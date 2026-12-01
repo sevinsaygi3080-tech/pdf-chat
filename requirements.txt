@@ -1,0 +1,44 @@
+# GUI ve uygulamanın açılışta zorunlu tuttuğu çoklu format paketleri
+customtkinter>=5.2,<6
+# HTML/PDF görüntüleyicisi (sohbet rendererından bağımsız)
+tkinterweb>=4.25.5,<4.26
+# PDF-çekirdeği (aday-91 F6): AGPL-PyMuPDF ÇIKARTILDI → pypdfium2 (BSD/Apache;
+# BSD-Apache-PDFium-tekerleği gömülü). fitz-API-pdfchat_fitz_compat kapısıyla
+# bağlanır; pymupdf kuruluysa aynen o kullanılır (otomatik-geri-düşme tersi).
+pypdfium2>=4.30,<8
+# PDF mantıksal sayfa etiketlerini Unicode ve özel ön eklerle okuyabilmek için
+pypdf>=6.21,<7
+requests>=2.31,<3
+# Çevrimiçi Cohere sağlayıcısı ve zengin biçimlendirme yedeği
+cohere>=5.15,<6
+mistune>=3,<4
+tomli-w>=1,<2
+python-docx>=1,<2
+odfpy>=1.4,<2
+beautifulsoup4>=4.12,<5
+Markdown>=3.5,<4
+striprtf>=0.0.26,<1
+chardet>=5,<6
+Pillow>=10,<13
+diskcache>=5.6,<6
+# Anahtar kelime araması için hafif BM25 motoru
+numpy>=1.26,<2.3
+rank-bm25>=0.2.2,<0.3
+bm25s>=0.2.14,<0.3
+tiktoken>=0.7,<1
+# Çalışma zamanında kullanılan dil ve anlamsal arama motorları
+nltk>=3.9,<4
+zeyrek>=0.1,<1
+spacy>=3.8,<3.9
+fastembed>=0.7,<0.8
+# Çevrimdışı sayfa çevirisi (Argos/OPUS-MT ct2 paketleri — pdfchat_translate;
+# model paketleri ayrıca ve yalnız kullanıcı onayıyla data/system/translate altına iner)
+ctranslate2>=4.5,<5
+sentencepiece>=0.2,<0.3
+
+# Pencereye belge sürükle-bırak (2026-11-09 D): tkdnd ikilileri tekerlekle gelir;
+# paket yoksa uygulama aynen açılır, yalnız sürükle-bırak kapalı kalır.
+tkinterdnd2>=0.4,<1
+
+# API anahtarları için sistem anahtarlığı (aday-63, #10); backend yoksa A5-uyarısıyla düz-metne düşer
+keyring>=24,<27

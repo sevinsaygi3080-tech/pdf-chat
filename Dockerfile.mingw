@@ -1,0 +1,15 @@
+# aday-108: C/C++ yardımcı araçlar — mingw-w64 çapraz-derleme imajı
+# (kanıt: x86_64-w64-mingw32-gcc PE32+ üretimi + wine-koşumu rc=0, 2026-11-18;
+# kullanıcı-kararı: "mingw-w64 yolunu kullanalım"). Kapsam: yalnız YARDIMCI
+# araçlar/native-lib'ler (native/ ağacı). Ana-GUI-exe yolları yerinde kalır:
+# --exe (Docker+wine, aday-100) ve --nuitka (aday-101); Nuitka/PyInstaller
+# çapraz-derlemediği için bu imaj onların YERİNE GEÇMEZ.
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+      gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 bash && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /proje
+CMD ["bash", "scripts/mingw_derle_ic.sh"]

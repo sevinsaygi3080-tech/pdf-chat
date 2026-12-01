@@ -1,0 +1,16 @@
+# Aday 25: kod-standartları kapısı (2026-11-10 denetimi baseline'ı).
+# Koşu: python3 -m ruff check .   →  "All checks passed!" beklenir.
+target-version = "py312"
+
+[lint]
+# aday-66 (dr9-S2): TRY400 - except icinde log.error exc_infosiz kalamaz
+select = ["E9", "F", "W605", "B033", "S324", "S607", "B904", "B905", "B007", "G004", "TRY400"]
+
+[lint.per-file-ignores]
+# Merge-dosyası: kullanılabilirlik-sondesi importlar + yeniden-dışa-açım bilinçli.
+"src/merged_auxiliary_modules.py" = ["F401", "F841", "B904", "B905", "B007", "G004"]
+# Vendor dosya: yer tutucusuz f-string'ler dokunulmaz.
+"src/zeyrek_combined.py" = ["F541", "B904", "B905", "B007", "G004"]
+# Test-hijyen havuzu (aday-22B): F811 pytest fixture ad-uzayı gereği; diğerleri
+# kozmetik ve davranış-riskli otomatik-fix'lerden kaçınmak için geçici toleranslı.
+"tests/*" = ["F401", "F811", "F841", "F541", "S324", "S607", "B904", "B905", "B007", "G004"]

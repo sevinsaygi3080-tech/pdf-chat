@@ -1,0 +1,60 @@
+# PDF Chat bağımlılıkları — örnek
+# Kullanıcı kendi uygulamasının bağımlılıklarını buraya yazmalı.
+# Eğer mevcut requirements.txt varsa, onu kopyalayabilirsiniz.
+
+# ── Temel GUI + PDF işleme ──
+customtkinter>=5.2.0
+PyMuPDF>=1.24.0
+requests>=2.31.0
+
+# ── TOML ──
+tomli>=2.0.1;python_version<"3.11"
+tomli-w>=1.0.0
+
+# ── Çoklu format desteği ──
+python-docx>=1.0.0
+ebooklib>=0.18
+odfpy>=1.4.1
+beautifulsoup4>=4.12.0
+markdown>=3.5
+striprtf>=0.0.1
+
+# ── Zeyrek (Türkçe morfolojik analiz) ──
+zeyrek>=0.1.0
+
+# ── SpaCy (cümle bazlı context optimizasyonu) ──
+spacy>=3.7.0
+
+# ── FastEmbed (ONNX Runtime semantic search) ──
+fastembed>=0.3.0
+numpy>=1.24.0
+
+# ── BM25 (bm25s ultra-hızlı) ──
+bm25s>=0.2.0
+rank-bm25>=0.2.2
+
+# ── LLM ──
+llama-cpp-python>=0.2.0
+
+# ── Reranker (opsiyonel, A9) ──
+onnxruntime>=1.16.0
+tokenizers>=0.15.0
+huggingface_hub>=0.20.0
+
+# ── Tika (opsiyonel) ──
+tiktoken>=0.5.0
+
+# ── Cohere (opsiyonel AI provider) ──
+cohere>=5.0.0
+
+# ── tkinterweb (opsiyonel, PDF visual viewer için) ──
+tkinterweb>=3.24
+
+# ── Rapidfuzz (Türkçe fuzzy matching) ──
+rapidfuzz>=3.5.0
+
+# ── PIL (ikon üretimi için) ──
+Pillow>=10.0.0
+
+# ── LZ4 (sıkıştırma, opsiyonel) ──
+lz4>=4.3.0

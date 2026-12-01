@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# scripts/ci_yerel.sh — yerel-CI kapı-zinciri (dr7-O1 kapanışı, 2026-11-12)
+#
+# Proje GitHub-host'ta DEĞİL (ZIP/Drive-dağıtımı; .github bilinçli-yok) →
+# CI'nin-yerine tüm-kapılar tek-komutta. Paket sonrası bütünlük-guard'ı:
+#   python3 scripts/paket_dogrula.py  (kurulu-ağaçta, MANIFEST vs disk)
+#
+# Kullanım: bash scripts/ci_yerel.sh [duman|tam]
+#   duman (varsayılan): ruff + collect + hızlı-batch (aday-60/64 + lifecycle +
+#             inceleme + core; aynı-process kompozisyonu)
+#   tam:            TÜM test-suite headless (uzun; Docker-host'ta önerilir)
+#
+# Python-seçimi: PDFCHAT_PYTHON env → yoksa .venv/bin/python → python3
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -z "${PDFCHAT_PYTHON:-}" ]; then
+  if [ -x ".venv/bin/python" ]; then PDFCHAT_PYTHON=".venv/bin/python"
+  else PDFCHAT_PYTHON="python3"; fi
+fi
+
+if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
+  echo "pytest yok — önce bağımlılıkları kurun:" >&2
+  echo "  $PDFCHAT_PYTHON -m pip install -r requirements.txt" >&2
+  exit 1
+fi
+if ! "$PDFCHAT_PYTHON" -m ruff --version >/dev/null 2>&1; then
+  "$PDFCHAT_PYTHON" -m pip install -q ruff
+fi
+
+# Küçük-tmpfs ortamları (sandbox): PDFCHAT_CI_BASETEMP=/disk/yol ile basetemp taşı
+BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d /tmp/pdfchat-ci-XXXXXX)}"
+mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
+trap 'rm -rf "$BASTEMP"' EXIT
+
+echo "── [1/4] ruff"
+"$PDFCHAT_PYTHON" -m ruff check src/ tests/
+rm -rf src/.ruff_cache tests/.ruff_cache .ruff_cache
+
+echo "── [2/4] collect-kapısı"
+( cd src && "$PDFCHAT_PYTHON" -m pytest ../tests --collect-only -q -p no:cacheprovider | tail -1 )
+
+echo "── [3/4] duman-batch (aynı-process kompozisyonu)"
+( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest \
+    ../tests/test_bellek_aday60.py \
+    ../tests/test_diskcache_aday64.py \
+    ../tests/test_pdf_page_index_lifecycle.py \
+    ../tests/test_inceleme_yamalari.py \
+    ../tests/test_core.py \
+    -q --basetemp="$BASTEMP/duman" -p no:cacheprovider | tail -1 )
+
+if [ "${1:-duman}" = "tam" ]; then
+  echo "── [4/4] tam-suite (headless; uzun)"
+  ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest ../tests \
+      -q --basetemp="$BASTEMP/tam" -p no:cacheprovider | tail -1 )
+else
+  echo "── [4/4] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
+fi
+
+echo "CI-YEREL: YEŞİL"

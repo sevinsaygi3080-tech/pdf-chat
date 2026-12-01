@@ -1,0 +1,14 @@
+{
+  "not": "aday-66 (dr9-S1): mevcut GEREKÇESIZ bare-pass envanteri (dosya→adet). Yeni-gerekçesiz-sessiz-except guard'ı bu-envanteri-aşamaz; yeni-siteler ya gerekçe-yorumu alır ya da bilinçli-olarak buraya eklenir. (aday-83: v44 55→0; 50 yorum + 4 daraltma + 1 None-guard)",
+  "izinli": {
+    "merged_auxiliary_modules.py": 8,
+    "pdf_chat_app_v44.py": 0,
+    "pdfchat_embed_islem.py": 7,
+    "pdfchat_models.py": 4,
+    "pdfchat_offline_answers.py": 1,
+    "pdfchat_pdf_html.py": 1,
+    "pdfchat_translate.py": 1,
+    "pdfchat_yedek.py": 2
+  },
+  "toplam": 24
+}

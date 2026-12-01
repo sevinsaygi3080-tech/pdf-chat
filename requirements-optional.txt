@@ -1,0 +1,17 @@
+# Büyük ML/yerel LLM bağımlılıkları; kurulum ve model indirmeleri isteğe bağlıdır.
+-r requirements.txt
+rapidfuzz>=3.5,<4
+# NOT (aday-91 F6): pymupdf4llm kendi PyMuPDF'sini (AGPL) çeker — yalnız
+# istekle ve bilinçli kurun; çalışma-zamanı-zorunluluğu DEĞİLDİR.
+pymupdf4llm>=0.0.17,<0.3
+fpdf2>=2.7,<3
+# llama-cpp-python donanıma göre kaynak koddan derlenebilir. Ayrı kurun.
+
+# Taranmış PDF için OCR (Docker: INSTALL_OPTIONAL=1 ile Tesseract kurulur; raster=pypdfium2, aday-82)
+pytesseract>=0.3.13,<0.4
+pypdfium2>=4.30,<8  # aday-82: pdf2image/Poppler → PDFium (wheel-gömülü; BSD/Apache)
+
+# EPUB okuma (aday-91 F7; kullanıcı-kararı 2026-11-17): EbookLib AGPLv3+ —
+# yalnız istekle ve bilinçli kurulur; PDF/DOCX/ODT/RTF yolları etkilenmez
+# (EPUB kodu ImportError-guard'lı: aday-68).
+EbookLib>=0.18,<1

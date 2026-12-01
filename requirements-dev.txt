@@ -1,0 +1,11 @@
+# Geliştirme/doğrulama ortamı (aday-91 F6; üretim requirements.txt'de DEĞİL).
+# PyMuPDF (AGPL-3.0) YALNIZ test-fikstürü-üretimi ve iki-motor-parite-
+# karşılaştırması için: testler fitz ile PDF üretir ve shim çıktısını
+# gerçek-pymupdf-çıktısıyla eşler. Çalışma-zamanı-kaynağı DEĞİLDİR.
+# LİSANS-NOTU: bu paket kurulu iken ortam AGPL-yükümlülüğü taşır — dağıtım
+# paketinde BULUNMAZ (LICENSE-kararı ayrı; kullanıcı-kararı bekliyor).
+-r requirements.txt
+PyMuPDF==1.28.2  # koşum-106-dersi: >=,<2 açıklığı pymupdf4llm-transitif-2.x-kaçağına izin verdi; parite-fikstürü-sürüm-sabiti
+pytest>=8,<9
+
+nuitka>=2.5,<3  # aday-97: derleme-araç-zinciri (yalnız-geliştirme/CI; çalışma-zamanı-bağımlılığı-değil)

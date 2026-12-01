@@ -1,0 +1,54 @@
+# aday-100: Windows-EXE derleme-imajı — AppImage-gibi-Docker-yolu
+# (kullanıcı-kararı: "Actions/PS1 yok, Docker ile oluşturulacak", 2026-11-17).
+# CROSS-COMPILE-YOK-GERÇEĞİ: Windows-exe yalnız Windows-Python ile üretilir;
+# bu imaj Linux-Docker İÇİNDE wine + Windows-Python-3.12.8 koşturur (aday-100
+# kanıtlı-pipeline: wine→msiexec→pip(win-wheels)→PyInstaller→EXE-ÇALIŞMA).
+# PyInstaller seçildi (Nuitka wine-altında-Windows-C-derleyicisi-kırılgan).
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    WINEPREFIX=/opt/wineprefix \
+    WINEDEBUG=-all \
+    XDG_RUNTIME_DIR=/tmp/xdg \
+    PYVER=3.12.8
+
+RUN dpkg --add-architecture i386 && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        wine wine64 wine32:i386 \
+        curl p7zip-full file ca-certificates python3-minimal && \
+    rm -rf /var/lib/apt/lists/*
+
+# Python-installer'ı indir + MSI'leri-ayıkla (aday-100: burn-kapsayıcı-karver)
+COPY scripts/msi_cikar.py /opt/msi_cikar.py
+RUN mkdir -p /opt/msi /opt/wineprefix /tmp/xdg && \
+    curl -fsSL -o /opt/python-installer.exe \
+      "https://www.python.org/ftp/python/${PYVER}/python-${PYVER}-amd64.exe" && \
+    python3 /opt/msi_cikar.py /opt/python-installer.exe /opt/msi && \
+    wineboot -u
+
+# Wine-altında Windows-Python kur (core/exe/dev/lib/tcltk/pip)
+RUN set -e; for m in /opt/msi/*.msi; do \
+      case "$(file -b "$m")" in \
+        *Test\ Suite*|*Documentation*|*Launcher*) continue ;; \
+      esac; \
+      wine msiexec /i "Z:$m" /qn \
+        TARGETDIR='C:\Python312' || exit 1; \
+    done && \
+    wine 'C:\Python312\python.exe' -V && \
+    wine 'C:\Python312\python.exe' -c "import tkinter; print('TK-OK')"
+
+# win-wheels: uygulama-bağımlılıkları + PyInstaller
+# numpy==1.26.4-SABİT (aday-100-kanıtı: numpy 2.x wine-builtin-ucrtbase
+# 'crealf-eşiğinde' kırılıyor; 1.26.4 C-ABI-kanıtlı). PyMuPDF YOK (F6/F7:
+# ana-requirements zaten PyMuPDF-içermez).
+COPY requirements.txt /opt/requirements.txt
+COPY requirements-exe.txt /opt/requirements-exe.txt
+RUN wine 'C:\Python312\python.exe' -m pip install --no-input \
+        -r /opt/requirements.txt \
+        -r /opt/requirements-exe.txt && \
+    wine 'C:\Python312\python.exe' -c "import PyInstaller; print('PYI-OK')"
+
+WORKDIR /proje
+# Derleme: docker run -v "$(pwd)":/proje → wine python -m PyInstaller ...
+CMD ["bash", "-lc", "wine 'C:\\Python312\\python.exe' -m PyInstaller --clean -y --noconfirm scripts/pdfchat_exe.spec && ls -la dist/"]

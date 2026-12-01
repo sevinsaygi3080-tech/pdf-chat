@@ -1,0 +1,101 @@
+.TH PDF-CHAT-NUITKA 1 "2026-11-18" "pdf-chat 3.12.0" "Kullanıcı Komutları"
+.SH AD
+pdf\-chat\-nuitka \(hy PDF Chat GUI uygulaması (Nuitka standalone Linux ikilisi).
+.SH ÖZET
+.B dist/nuitka/pdf\-chat\-nuitka.dist/pdf\-chat\-nuitka
+.PP
+İkili GUI uygulamasıdır; komut satırı seçeneği almaz. Veri ve davranış
+ayarları ortam değişkenleriyle yapılır.
+.SH AÇIKLAMA
+Pdf\-chat.sh \(hy\-nuitka (aday\-101) ile üretilen, Nuitka standalone
+paketli Python GUI'sidir (customtkinter/tkinterweb; tk\-inter). Çalışmak
+için sistem Python'una ihtiyaç duymaz; model dosyalarına ve kalıcı
+veri klasörüne erişir. Kullanıcı, belgeleri uygulama içinden seçer.
+Ağ (Groq/Ollama/Cohere) isteğe bağlıdır; yerel senaryo eşleşmelerinde
+ağ isteği gönderilmez (aday\-99).
+.SH VERİ DÜZENİ
+Veri kökü seçimi önceliği:
+1) \fIPDFCHAT_DATA_DIR\fR,
+2) Linux: \fI~/.config/pdf\-chat/data/user\fR,
+   Windows: \fI%APPDATA%\\pdf\-chat\\data\\user\fR,
+3) izin yoksa geçici dizine yedek (tempfile).
+Sistem klasörü \fIPDFCHAT_SYSTEM_DIR\fR ile değiştirilir; varsayılan
+veri kökünün kardeşidir. İçeriği: \fImodels/\fR, \fInltk_data/\fR,
+\fIspacy/\fR, \fIfastembed/\fR, \fIconfig/config.toml\fR.
+.SH ORTAM DEĞİŞKENLERİ (UYGULAMA)
+Sadece doğrulanmış olanlar listelenir; tümü isteğe bağlıdır.
+.SS Veri
+.TP
+.B PDFCHAT_DATA_DIR
+Kalıcı veri dizini (en yüksek öncelik; yoksa oluşturulur).
+.TP
+.B PDFCHAT_SYSTEM_DIR
+Sistem klasörü (modeller/nltk/spacy/fastembed/config).
+.SS Modeller ve ağ
+.TP
+.B PDFCHAT_AUTO_DOWNLOAD
+Eksik model indirmesi. Varsayılan: 1 (açık); 0 ile kapatılır.
+.TP
+.B PDFCHAT_MODEL_DIR
+Model dizini için ek arama yolu.
+.TP
+.B PDFCHAT_OFFLINE_FALLBACK
+Çevrimdışı düşüş davranışı.
+.TP
+.B GROQ_API_KEY, OLLAMA_API_KEY, COHERE_API_KEY, OPENROUTER_API_KEY
+Servis anahtarları (GUI'den de girilebilir; düz metin anahtar için
+PDFCHAT_ALLOW_PLAINTEXT_KEYS=1 gerekir). OpenRouter (aday\-109):
+OpenAI\-uyumlu ağ geçidi (https://openrouter.ai/api/v1); ':free'
+sonekli model kimlikleri ücretsiz katman; 'openrouter/free'
+yönlendiricisi hesapta kullanılabilir ücretsiz modeli seçer.
+.TP
+.B PDFCHAT_OLLAMA_BASE_URL, PDFCHAT_OLLAMA_NUM_CTX
+Ollama sunucu adresi ve bağlam penceresi.
+.TP
+.B PDFCHAT_GROQ_TPM_LIMIT
+Dakikalık belirteç sınırı. Varsayılan: 8000.
+.SS Performans ve OCR
+.TP
+.B PDFCHAT_OCR_DPI
+OCR raster çözünürlüğü. Varsayılan: 300.
+.TP
+.B PDFCHAT_EMBEDDING_IDLE_MINUTES
+Boşta embedding duraklatma süresi (0\(en120). Varsayılan: 10.
+.TP
+.B PDFCHAT_EMBED_ISLEM
+Embedding çalışma biçimi; \(dqyerel\(dq = aynı süreç (varsayılan
+\(dqsurec\(dq = alt süreç).
+.TP
+.B PDFCHAT_EMBEDDING_BATCH_SIZE, PDFCHAT_EMBEDDING_THREADS, PDFCHAT_GGUF_N_CTX
+Toplu boyutu, iş parçacığı sayısı, GGUF bağlam genişliği.
+.TP
+.B PDFCHAT_PDF_ENGINE (veya PDF_ENGINE)
+PDF motor seçimi (aday\-94: minimal kurulumda tek motor).
+.SS Davranış ve tanı
+.TP
+.B PDFCHAT_YEREL_SENARYO
+Varsayılan: 1 (dekont/fatura/form senaryolarında yerel yanıt öncelikli,
+ağ isteği gönderilmez \(em aday\-99; 0 ile devre dışı).
+.TP
+.B PDFCHAT_LOG_LEVEL
+Günlük düzeyi. Varsayılan: INFO.
+.TP
+.B PDFCHAT_DEBUG, PDFCHAT_DEBUG_RAISE, PDFCHAT_API_LOG, PDFCHAT_STRICT_PATHS
+Tanı ve katı\-yol denetimleri.
+.SH DOSYALAR
+.TP
+.I dist/nuitka/pdf\-chat\-nuitka.dist/
+İkili ve yanında taşınan paket verileri.
+.SH ÖRNEKLER
+.PP
+.nf
+.ft B
+\&./dist/nuitka/pdf\-chat\-nuitka.dist/pdf\-chat\-nuitka
+PDFCHAT_DATA_DIR=$HOME/pdf\-chat\-data/user ./dist/nuitka/pdf\-chat\-nuitka.dist/pdf\-chat\-nuitka
+.ft R
+.fi
+.SH AYRICA BAKINIZ
+.BR pdf\-chat (1)
+.SH NOT
+Derleyen betik: \fBpdf\-chat(1)\(en\-\-nuitka\fR. İlk çalıştırmada model
+dosyaları yoksa indirilir (PDFCHAT_AUTO_DOWNLOAD=0 ile kapatılır).

@@ -1,0 +1,36 @@
+# aday-101: Linux çalıştırılabilir (Nuitka-standalone) — Docker-yolu
+# (kullanıcı-kararı: "linux makinede çalıştırılabilir dosya … Docker ile",
+# 2026-11-17; --nuitka). NK-SMOKE kanıtı (aday-97): nuitka 2.8.10 + gcc-14
+# --standalone derlemesi ve binary-çalıştırma bu-pipeline'ın-bileşenlerinde
+# sandbox'ta-kanıtlı. Windows-exe-yolu: ./pdf-chat.sh --exe (aday-100).
+# Binary ana-ağacı AGPL-sızdır: yalnız requirements.txt (PyMuPDF-YOK —
+# F6/F7-duran-karar; çalışma-zamanında pypdfium2-shim-bağlanır).
+FROM python:3.12-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        gcc libc6-dev patchelf ccache \
+        tk libtk8.6 libtcl8.6 libx11-6 libxext6 libxrender1 libxft2 \
+        libfontconfig1 libfreetype6 \
+    && rm -rf /var/lib/apt/lists/*
+# aday-113: libc6-dev ŞART — Nuitka C-backend'i "#include_next <limits.h>"
+# ile sistemin gerçek limits.h'ine iner (/usr/include/limits.h = libc6-dev).
+# python:3.12-slim-getiriyor-DEĞİL + --no-install-recommends gcc'nin
+# libc6-dev-Recommends'ini-atlıyor → kullanıcı-logu 2026-11-18:
+# 'fatal error: limits.h: No such file or directory' (Scons-Error 1).
+
+COPY requirements.txt /opt/requirements.txt
+RUN pip install --no-cache-dir -r /opt/requirements.txt "nuitka>=2.5,<3" && \
+    python3 -c "import tkinter; print('TK-OK')" && \
+    python3 -m nuitka --version | head -1
+
+WORKDIR /proje
+# Derleme: docker run -v "$(pwd)":/proje → dist/nuitka/pdf-chat-nuitka.dist/
+# aday-116: Nuitka dist-klasörünü ana-modül-adından üretir (pdf_chat_app_v44.dist);
+# --output-filename yalnız binary-adı. Rename-dansı scriptin beklediği yola taşır.
+# aday-117 (log-kanıtlı): P3-bookworm traceback → zeyrek resources dist'te yoktu
+# (FileNotFoundError: zeyrek/resources/tr/phonetics/turkish-letter-names.txt;
+# backend-zinciri #629'a düştü) + anti-bloat strip kanıtları (mistune/pygments/
+# huggingface_hub "yok" — pip'li-yerde-vardi-binary-de-yok = aday-115 Madde-3).
+CMD ["bash", "-lc", "python3 -m nuitka --standalone --enable-plugin=tk-inter --include-package-data=customtkinter --include-package-data=tkinterweb --include-package-data=zeyrek --include-module=zeyrek_combined --include-data-dir=src/resources=resources --include-package=mistune --include-package=pygments --include-package=huggingface_hub --output-dir=dist/nuitka --output-filename=pdf-chat-nuitka --jobs=$(nproc) src/pdf_chat_app_v44.py && rm -rf dist/nuitka/pdf-chat-nuitka.dist && mv dist/nuitka/pdf_chat_app_v44.dist dist/nuitka/pdf-chat-nuitka.dist && ls -la dist/nuitka/pdf-chat-nuitka.dist/"]

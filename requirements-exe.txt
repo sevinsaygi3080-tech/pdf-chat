@@ -1,0 +1,5 @@
+# aday-100: EXE-derleme (wine/Docker) pip-seti — requirements.txt ile BİRLİKTE kurulur.
+# numpy SABİT: numpy>=2 wine-builtin-ucrtbase crealf-eşiğinde kırılıyor (aday-100
+# ölçümü); 1.26.4 wine-altında C-ABI-kanıtlı. requirements.txt >=1.26,<2.3-uyumlu.
+numpy==1.26.4
+pyinstaller>=6.10,<7

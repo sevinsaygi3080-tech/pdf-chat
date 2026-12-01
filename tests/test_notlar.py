@@ -1,0 +1,342 @@
+"""Vurgulama + notlar (2026-11-09 E).
+
+Görüntüleyicide metin seçilip not alınır (data/user/notlar altında belge
+adı başına JSON; taşınabilir veri kuralı). Sohbet komutları: notlarım(tı)
+göster / N. sayfadaki notlarım / tüm notlarım / not ekle: … / notlarımı
+temizle / notlarımı <dil>e çevir (yerel motor, paket indirmesi tek onayla).
+Vurgu tkinterweb find_text ile yapılır; arama not desenini birleştirir.
+"""
+import json
+import os
+import re
+import time
+from types import SimpleNamespace
+
+import pytest
+
+import pdf_chat_app_v44 as app
+import pdfchat_notlar as nmod
+
+GUI = pytest.mark.skipif(not os.environ.get('DISPLAY'), reason='X11 gerekli')
+
+
+# ── Depolama ────────────────────────────────────────────────────────────
+
+def test_not_deposu_ekle_oku_sil_temizle(tmp_path):
+    d = nmod.not_ekle(tmp_path, "Rapor 2026.pdf", 3,
+                      "Deney Mart 2019'da tamamlandı", "önemli")
+    assert d["sayfa"] == 3 and d["metin"].startswith("Deney") and d["not"] == "önemli"
+    ns = nmod.notlari_oku(tmp_path, "Rapor 2026.pdf")
+    assert len(ns) == 1 and ns[0]["id"] == d["id"]
+    nmod.not_ekle(tmp_path, "Rapor 2026.pdf", 0, "sayfasız")   # → sayfa 1
+    assert nmod.notlari_oku(tmp_path, "Rapor 2026.pdf")[1]["sayfa"] == 1
+    assert nmod.not_sil(tmp_path, "Rapor 2026.pdf", "yok") is False
+    assert nmod.not_sil(tmp_path, "Rapor 2026.pdf", d["id"]) is True
+    tum = nmod.tum_notlar(tmp_path)
+    assert list(tum) == ["Rapor 2026.pdf"]
+    assert nmod.notlari_temizle(tmp_path, "Rapor 2026.pdf") == 1
+    assert nmod.notlari_oku(tmp_path, "Rapor 2026.pdf") == []
+    # bozuk JSON asla patlamaz
+    yol = nmod.not_dosyasi(tmp_path, "bozuk.pdf")
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    yol.write_text("{bozuk", encoding="utf-8")
+    assert nmod.notlari_oku(tmp_path, "bozuk.pdf") == []
+    assert nmod.tum_notlar(tmp_path) == {}
+
+
+def test_not_vurgu_kalibi_ve_ozet():
+    assert nmod.not_vurgu_kalibi([]) is None
+    assert nmod.not_vurgu_kalibi([{"metin": "a"}, {"metin": ""}]) is None
+    kalip = nmod.not_vurgu_kalibi(
+        [{"metin": "Deney (2019) tamamlandı"}, {"metin": "Tablo 2"}])
+    assert "|" in kalip and "\\(2019\\)" in kalip and "Tablo\\ 2" in kalip
+    uzun = "x" * 500
+    kalip2 = nmod.not_vurgu_kalibi([{"metin": uzun}])
+    assert len(kalip2) < 300  # parçacık başına üst sınır
+    satir = nmod.not_listesi_metni("x.pdf", [
+        {"sayfa": 2, "metin": "özet cümle", "not": "bak"},
+        {"sayfa": 5, "metin": ""}])
+    assert "[s.2] özet cümle — bak" in satir and "[s.5]" in satir
+
+
+# ── Çözümleyiciler ──────────────────────────────────────────────────────
+
+def test_not_cozumleyiciler():
+    G, E, T, C = (app._parse_not_goster, app._parse_not_ekle,
+                  app._parse_not_temizle, app._parse_not_cevir)
+    poz = [("notlarım", ("aktif", None)), ("notlarımı göster", ("aktif", None)),
+           ("notları listele", ("aktif", None)), ("tüm notlarım", ("hepsi", None)),
+           ("3. sayfadaki notlarım", ("aktif", 3)),
+           ("12 sayfadaki notlar", ("aktif", 12)),
+           ("sayfa 4 notlarım", ("aktif", 4)),
+           ("notlar", ("aktif", None)), ("notum", ("aktif", None)),
+           ("notlarımız", ("aktif", None)), ("notunu göster", ("aktif", None))]
+    neg = ["not ekle: merhaba", "notlarımı türkçeye çevir", "notlarımı temizle",
+           "noter dairesi nerede", "nota bak", "anahtar kelimeleri çıkar",
+           "bu bölümün özetini çıkar", "notları çıkar", "notu yaz", "",
+           "not defterini aç", "bir not bıraktım", "not defterimi açar mısın",
+           "notunu bana yaz"]
+    for q, bek in poz:
+        assert G(q) == bek, q
+    for q in neg:
+        assert G(q) is None, q
+    assert E("not ekle: yarın buna bak") == "yarın buna bak"
+    assert E("not: önemli tanım") == "önemli tanım"
+    assert E("not ekle kısa özet") == "kısa özet"
+    assert E("not ekle:") is None and E("notlarımı göster") is None
+    assert T("notlarımı temizle") and T("notlarımı tümünü sil")
+    assert not T("not ekle: temizle") and not T("notlarım")
+    assert C("notlarımı türkçeye çevir") == "Türkçe"
+    assert C("notlarımı ingilizceye çevir") == "İngilizce"
+    assert C("notları çevir") == "Türkçe"
+    assert C("not ekle: çevir") is None and C("belgeyi çevir") is None
+
+
+# ── GUI: sohbet yolları ─────────────────────────────────────────────────
+
+def _kur(monkeypatch, tmp_path):
+    monkeypatch.setattr(app.App, '_async_preload_system_data', lambda self: None)
+    monkeypatch.setattr(app.App, '_startup_load', lambda self: None)
+    monkeypatch.setattr(app.App, '_preload_lemmatizer', lambda self: None)
+    monkeypatch.setenv('PDFCHAT_SYSTEM_DIR', str(tmp_path / 'system'))
+    w = app.App()
+    monkeypatch.setattr(w, '_autosave_async', lambda: None)
+    monkeypatch.setattr(app, 'DATA_DIR', str(tmp_path / 'user'), raising=False)
+    (tmp_path / 'user' / 'sessions').mkdir(parents=True, exist_ok=True)
+    w.pdfs['/tmp/belge-not.pdf'] = {
+        'text': '--- Sayfa 1 ---\nMerhaba.\f--- Sayfa 2 ---\nİkinci sayfa.',
+        'name': 'belge-not.pdf', 'pages': 2}
+    w.pdf_histories['/tmp/belge-not.pdf'] = []
+    w.active_pdf_path = '/tmp/belge-not.pdf'
+    w.history = []
+    w._enable_input()
+    w.chat_box.delete('1.0', 'end')
+    w._ph_active = False
+    return w
+
+
+def _bekle(w, kosul, zaman_asimi=15):
+    son = time.monotonic() + zaman_asimi
+    while time.monotonic() < son:
+        w.update()
+        if kosul():
+            return True
+        time.sleep(0.05)
+    return bool(kosul())
+
+
+@GUI
+def test_not_ekle_sohbetten_json_ve_bildiri(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        vurgular = []
+        monkeypatch.setattr(w, '_not_vurgularini_yenile',
+                            lambda: vurgular.append(1))
+        w.chat_box.insert('1.0', 'not ekle: Deney Mart 2019 sürpriz sonuç')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        assert '✓ Not eklendi' in w.history[-1]['content']
+        ns = nmod.notlari_oku(tmp_path / 'user', 'belge-not.pdf')
+        assert len(ns) == 1 and ns[0]['sayfa'] == 1
+        assert 'Deney Mart 2019' in ns[0]['metin']
+        assert vurgular == [1]
+    finally:
+        w.destroy()
+
+
+@GUI
+def test_not_goster_aktif_hepsi_sayfa(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 2, 'ikinci sayfa notu')
+        nmod.not_ekle(tmp_path / 'user', 'diger.pdf', 1, 'başka belge')
+        w.chat_box.insert('1.0', 'notlarımı göster')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        icerik = w.history[-1]['content']
+        assert 'belge-not.pdf' in icerik and 'ikinci sayfa notu' in icerik
+        assert 'diger.pdf' not in icerik  # aktif belge yalnız kendisi
+        w.chat_box.insert('1.0', 'tüm notlarım')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 4)
+        icerik = w.history[-1]['content']
+        assert 'belge-not.pdf' in icerik and 'diger.pdf' in icerik
+        w.chat_box.insert('1.0', '3. sayfadaki notlarım')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 6)
+        assert 'not yok' in w.history[-1]['content']
+    finally:
+        w.destroy()
+
+
+@GUI
+def test_not_temizle_onayli(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1, 'silinecek')
+        sorulan = []
+        monkeypatch.setattr(app.messagebox, 'askyesno',
+                            lambda *a, **k: (sorulan.append(a), True)[1])
+        w.chat_box.insert('1.0', 'notlarımı temizle')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        assert sorulan and 'belge-not.pdf' in sorulan[0][1]
+        assert '1 not silindi' in w.history[-1]['content']
+        assert nmod.notlari_oku(tmp_path / 'user', 'belge-not.pdf') == []
+        # onay verilmezse dokunulmaz
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1, 'kalıcı')
+        monkeypatch.setattr(app.messagebox, 'askyesno', lambda *a, **k: False)
+        w.chat_box.insert('1.0', 'notlarımı temizle')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 4)
+        assert 'onaylanmadı' in w.history[-1]['content']
+        assert len(nmod.notlari_oku(tmp_path / 'user', 'belge-not.pdf')) == 1
+    finally:
+        w.destroy()
+
+
+class _SahteNotMotoru:
+    def __init__(self):
+        self.cagrilar = []
+
+    def cevir(self, metin, hedef, kaynak=None, spacy_nlp=None):
+        self.cagrilar.append((metin, hedef))
+        return f"[{kaynak}->{hedef}] {metin}", f"{kaynak}->{hedef}"
+
+    def kapat(self):
+        pass
+
+
+class _SahteHtmlFrame:
+    def __init__(self, master, messages_enabled=False):
+        self.yol = None
+
+    def pack(self, **k):
+        pass
+
+    def load_file(self, p):
+        self.yol = str(p)
+
+    def find_text(self, *a, **k):
+        return 1
+
+
+@GUI
+def test_not_ceviri_uctan_uca_paket_onayli(monkeypatch, tmp_path):
+    import tkinterweb
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1,
+                      'The experiment was completed with clear results shown.')
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 2,
+                      'Second page note about translation quality checks.')
+        sorulan, indirilen = [], []
+        monkeypatch.setattr(app.messagebox, 'askyesno',
+                            lambda *a, **k: (sorulan.append(a), True)[1])
+        monkeypatch.setattr(app, '_ceviri_paket_indir',
+                            lambda c, progress=None: (indirilen.append(c), 'x')[1])
+        monkeypatch.setattr(app, '_YerelCeviri', _SahteNotMotoru)
+        monkeypatch.setattr(tkinterweb, 'HtmlFrame', _SahteHtmlFrame)
+        w.chat_box.insert('1.0', 'notlarımı türkçeye çevir')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2 and
+                      'Not çevirisi tamamlandı' in w.history[-1]['content'])
+        assert indirilen == ['en_tr']  # en→tr tek çift
+        dosyalar = list((tmp_path / 'user' / 'notlar').glob('notlar-*.html'))
+        assert len(dosyalar) == 1
+        icerik = dosyalar[0].read_text(encoding='utf-8')
+        assert 'belge-not (notlar)' in icerik
+        assert 'tr-&gt;en' not in icerik and 'en-&gt;tr' in icerik
+        pencereler = [c for c in w.winfo_children()
+                      if hasattr(c, '_belge_html_frame')]
+        assert pencereler, 'not çevirisi penceresi açılmadı'
+        assert pencereler[0]._belge_html_frame.yol == str(dosyalar[0])
+    finally:
+        w.destroy()
+
+
+# ── GUI: görüntüleyici vurgulama ────────────────────────────────────────
+
+def _kucuk_pdf(yol):
+    import fitz
+    d = fitz.open()
+    for i, metin in enumerate((
+            "Deney Mart 2019'da yirmi bes katilimciyla tamamlandi ve neticeler acik.",
+            "Ikinci sayfada tablo ve sonuclar ozetlenmistir ayrica ek veriler var.")):
+        sayfa = d.new_page()
+        for j in range(10):
+            sayfa.insert_text((72, 72 + j * 16),
+                              f"{metin} Satir {j} dolgu metni sayfayi zenginlestirir.")
+    d.save(str(yol))
+    d.close()
+
+
+@GUI
+def test_goruntuleyici_not_vurgulama_ve_diyalog(monkeypatch, tmp_path):
+    import tkinterweb
+    monkeypatch.setenv('PDFCHAT_SYSTEM_DIR', str(tmp_path / 'system'))
+    monkeypatch.setattr(app, 'DATA_DIR', str(tmp_path / 'user'), raising=False)
+    (tmp_path / 'user').mkdir(parents=True, exist_ok=True)
+    pdf = tmp_path / 'not-deneme.pdf'
+    _kucuk_pdf(pdf)
+    aramalar = []
+
+    class _VurguHtmlFrame(_SahteHtmlFrame):
+        def __init__(self, master, messages_enabled=False):
+            super().__init__(master, messages_enabled)
+            self.secim = ""
+
+        def find_text(self, kalip, *a, **k):
+            aramalar.append(kalip)
+            return 2
+
+        def get_selection(self):
+            return self.secim
+
+    monkeypatch.setattr(tkinterweb, 'HtmlFrame', _VurguHtmlFrame)
+    monkeypatch.setattr(app.App, '_async_preload_system_data', lambda self: None)
+    monkeypatch.setattr(app.App, '_startup_load', lambda self: None)
+    monkeypatch.setattr(app.App, '_preload_lemmatizer', lambda self: None)
+    w = app.App()
+    try:
+        monkeypatch.setattr(w, '_autosave_async', lambda: None)
+        w._open_html_viewer(str(pdf))
+        pencereler = [c for c in w.winfo_children()
+                      if hasattr(c, '_not_vurgula')]
+        assert pencereler, 'görüntüleyici açılmadı'
+        win = pencereler[0]
+        win.update()
+        # 1) not ekle (depolama yolu) → vurgu çağrısı kalibi içerir
+        nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 1,
+                      "Deney Mart 2019'da yirmi bes")
+        aramalar.clear()
+        adet = win._not_vurgula(1)
+        assert adet == 2
+        assert aramalar and re.escape("Deney Mart 2019'da yirmi bes") in aramalar[-1]
+        # 2) iletişim kutusu akışı: seçim metni öndoldi → kaydet → JSON
+        win._not_ekle_diyalogu()
+        diyaloglar = [c for c in win.winfo_children()
+                      if hasattr(c, '_not_kaydet_btn')]
+        assert diyaloglar, 'not ekleme diyaloğu açılmadı'
+        dlg = diyaloglar[0]
+        assert dlg._not_metin_t.get('1.0', 'end-1c').strip() == ''
+        dlg._not_metin_t.delete('1.0', 'end')
+        dlg._not_metin_t.insert('1.0', 'Ikinci sayfada tablo ve sonuclar')
+        dlg._not_sayfa_e.delete(0, 'end')
+        dlg._not_sayfa_e.insert(0, '2')
+        aramalar.clear()
+        dlg._not_kaydet_btn.invoke()
+        win.update()
+        ns = nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf')
+        assert len(ns) == 2 and any(n['sayfa'] == 2 for n in ns)
+        assert aramalar and re.escape('Ikinci sayfada tablo') in aramalar[-1]
+        # 3) arama birleşik desen: not parçacıkları kullanıcı aramasına eklenir
+        nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 1, 'Deney Mart 2019')
+        win.update()
+        # _bul closure'una doğrudan erişim yok; vurgu kancası yeterli kanıt
+        assert win._not_vurgula(1) == 2
+        win.destroy()
+        w.update()
+        assert getattr(w, '_viewer_not_vurgula', 'yok') is None  # temizlik
+    finally:
+        w.destroy()

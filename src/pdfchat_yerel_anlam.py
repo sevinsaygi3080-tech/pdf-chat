@@ -1,0 +1,386 @@
+"""Çevrimdışı mini anlama motoru (Zeyrek + spaCy, işlik: v1 tam zincir).
+
+2026-11-09 ölçümleriyle şekillendi: Zeyrek ekli Türkçeyi kök+tür düzeyinde
+çözer (``kitabımızdakilerden → kitap``, ~4 ms/kelime), ``xx_sent_ud_sm``
+yalnız cümle bölümleme verir (``senter``; kısaltmada hata yapabilir). Bu
+ikisiyle yazılan şey bir üretken dil modeli DEĞİL, deterministik bir NLU
+katmanıdır: soru-tipi + slot çıkarma + kök-tabanlı hizalama ile belgeden
+cümle seçer. Seçki üretmez; "teknik iyi, edebi değil" sınırı çeviri
+işliğindekiyle aynıdır.
+
+Tasarım sabitleri:
+- Ağ erişimi YOKTUR; indirme yoktur; data klasörüne yazmaz (kod-only).
+- Zeyrek/spaCy isteğe bağlıdır: lemmatizer gelmezse ek-soyma yedeği,
+  spaCy gelmezse regex bölümleyici çalışır — motor asla çökmez.
+- Zeyrek sorgu için önbellekli kullanılır (10-30 kelime → ~50 ms); belge
+  cümlelerinde puanlama ucuz önek-eşleşmesiyledir (yumuşama varyantlarıyla),
+  Zeyrek yalnız önek-aday token'lara, token başına bir kez ve ≤400 çağrı
+  tavanıyla iner (aday 10; kitabımızdakilerden → kitap artık tam kök bulur).
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from enum import Enum
+
+from pdfchat_extract_summary import physical_pages
+
+try:
+    # Aday 10: Türkçe küçültme tek kaynaktan (İ/ı-i eşleşmesi).
+    from merged_auxiliary_modules import tr_lower
+except ImportError:  # tek başına çalıştırma yedeği
+    def tr_lower(t: str) -> str:
+        return (t or '').replace('\u0130', 'i').replace('I', '\u0131').lower().replace('i\u0307', 'i')
+
+# ── Soru tipleri ────────────────────────────────────────────────────
+
+class SoruTipi(str, Enum):
+    NEDIR = "nedir"        # ne / nedir / ne demek / hangi
+    KIM = "kim"            # kim / kimler
+    NE_ZAMAN = "ne-zaman"  # ne zaman / hangi yıl / hangi tarih
+    NEREDE = "nerede"      # nerede / hangi bölümde / hangi sayfada
+    KAC = "kaç"            # kaç / ne kadar / yüzdesi / sayısı
+    NASIL = "nasıl"        # nasıl / nasıl yapılır
+    NEDEN = "neden"        # neden / niçin / nasıl olmuş da
+    LISTE = "liste"        # listele / say / hangi ... hangi ...
+    OZET = "özet"          # özetle / özeti
+    GENEL = "genel"
+
+
+_SORU_DESENLERI: tuple[tuple[SoruTipi, tuple[str, ...]], ...] = (
+    (SoruTipi.OZET, (r"\bözet(le|ini)?\b", r"\bsummary\b")),
+    (SoruTipi.NE_ZAMAN, (r"\bne\s+zaman\b", r"\bhangi\s+(yıl|tarih|dönem|ayda?)\b",
+                         r"\bkaç(ncı)?\s+yıl(da)?\b", r"\byılında\b", r"\bhangi\s+tarihte\b")),
+    (SoruTipi.KAC, (r"\bkaç\b", r"\bne\s+kadar\b", r"\byüzdes[ii]\b", r"\bsayısı\b",
+                    r"\btoplam\s+(sayısı|miktarı)\b", r"\boran[ıi]\b")),
+    (SoruTipi.KIM, (r"\bkim(dir|ler)?\b", r"\bhangi\s+(kişi|yazar|araştırmacı)\b", r"\bkime\b", r"\bkimin\b")),
+    (SoruTipi.NEREDE, (r"\bnerede\b", r"\bhangi\s+(bölümde|sayfada|kısımda|bölümde)\b", r"\bnere\s+aratır\b")),
+    (SoruTipi.NEDEN, (r"\bneden\b", r"\bni[çc]in\b", r"\bhangi\s+nedenle\b", r"\bsebebi\b")),
+    (SoruTipi.NASIL, (r"\bnasıl\b", r"\bhangi\s+(yöntem|şekilde|yolla)\b")),
+    (SoruTipi.LISTE, (r"\blistele\b", r"\bsay\s+bakalım\b", r"\bingele?\b", r"\bhangi\s+\w+\s+hangi\b")),
+    (SoruTipi.NEDIR, (r"\bned[ii]r\b", r"\bne\s+demek\b", r"\bne\s+anlama\s+gelir\b", r"\bkavram[ıi]\b")),
+)
+
+
+def soru_tipi(sorgu: str) -> SoruTipi:
+    """Skorlu desen eşleşmesi: en çok imza bulan tip kazanır, eşitlikte öncelik sırası."""
+    metin = tr_lower(sorgu or "")
+    en_iyi, en_skor = SoruTipi.GENEL, 0
+    for tip, desenler in _SORU_DESENLERI:
+        skor = sum(1 for d in desenler if re.search(d, metin))
+        if skor > en_skor:
+            en_iyi, en_skor = tip, skor
+    return en_iyi
+
+
+# ── Slot çıkarma ────────────────────────────────────────────────────
+
+_TARIH = re.compile(r"\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\b")
+_YIL = re.compile(r"\b(19|20)\d{2}\b")
+_YUZDE = re.compile(r"%\s*\d+(?:[.,]\d+)?|\b\d+(?:[.,]\d+)?\s*(?:yüzde|oran)\b")
+_SAYI = re.compile(r"\b\d+(?:[.,]\d+)?\b")
+# Düz kesme (') Türkçede ek ayırıcıdır (2020'de) — tırnak sınırı SAYILMAZ;
+# yalnız çift tırnak ve kıvrık tek tırnak çiftleri eşleşir.
+_TIRNAKLI = re.compile(r'["“]([^"“”]{2,120})["”]|‘([^’]{2,120})’')
+
+
+def slotlar(sorgu: str) -> dict[str, list[str]]:
+    """Sorgudaki sayılabilir bilgi parçaları: tarih, yıl, yüzde, sayı, tırnaklı."""
+    metin = sorgu or ""
+    return {
+        "tarihler": _TARIH.findall(metin),
+        "yillar": [m.group(0) for m in _YIL.finditer(metin)],
+        "yuzdeler": [m.group(0).strip() for m in _YUZDE.finditer(metin)],
+        "sayilar": [m.group(0) for m in _SAYI.finditer(metin)],
+        "tirnakli": [(m.group(1) or m.group(2)).strip()
+                     for m in _TIRNAKLI.finditer(metin)],
+    }
+
+
+# ── Kısaltma-koruyucu cümle bölümleme ───────────────────────────────
+
+_KISALTMALAR = (
+    "Dr", "Prof", "Doç", "Doc", "Av", "Müh", "Op", "Prş", "Cağ",
+    "vb", "vs", "bkz", "say", "s", "çev", "der", "ed", "yay", "no",
+    "Mr", "Mrs", "St", "Fig", "Eq", "approx",
+)
+# Maske = NOKTAYI SİLMEK (yabancı bir maske karakteri spaCy senter'da sınır
+# sanılıyordu — 2026-11-09). Aday 10: bölme bitince maskelenen kısaltmanın
+# ÖZGÜN metni (nokta + harf durumu) yer tutucudan geri konur; noktasız
+# yazılan kısaltmaya dokunulmaz ('no 5' 'no. 5'e çevrilmez).
+_ALT = "|".join(sorted((re.escape(k) for k in _KISALTMALAR), key=len, reverse=True))
+# Aday 10: geri-yükleme yer-tutuculudur — eski desen her eşleşmeye nokta
+# ekliyordu ('Tablo no 5'→'no. 5', '10 s'→'10 s.') ve re.I/re.U uyumsuzluğu
+# 'NO.'un noktasını YUTUYORDU. Artık yalnız maskelenen özgün metin geri konur.
+_YER_TUTUCU_RE = re.compile("\\ue000(\\d+)\\ue001")
+_MASK_RE = re.compile(r"\b(" + _ALT + r")\.", re.I)
+_CUMLE_BOL_REGEX = re.compile(r"(?<=[.!?…])\s+(?=[\"“'''(]?[A-ZÇĞİÖŞÜ0-9])")
+
+
+def cumlelere_bol(metin: str, spacy_nlp=None) -> list[str]:
+    """Cümle bölümleme; kısaltma noktaları silinerek korunur (spaCy
+    'Dr.'i bölüyordu). Noktasız bölme sonrası noktalar geri eklenir."""
+    metin = (metin or "").strip()
+    if not metin:
+        return []
+
+    kayit: list[str] = []
+
+    def _mask(icerik: str) -> str:
+        def _yer_tutucuya(m):
+            kayit.append(m.group(0))  # özgün biçim (nokta + harf durumu)
+            return "\ue000" + str(len(kayit) - 1) + "\ue001"
+        return _MASK_RE.sub(_yer_tutucuya, icerik)
+
+    def _unmask(parcalar):
+        return [_YER_TUTUCU_RE.sub(lambda m: kayit[int(m.group(1))], p).strip()
+                for p in parcalar if p.strip()]
+
+    if spacy_nlp is not None:
+        try:
+            doc = spacy_nlp(_mask(metin))
+            return _unmask([s.text for s in doc.sents])
+        except Exception:
+            pass  # spaCy yedeği: regex bölücü
+    return _unmask(_CUMLE_BOL_REGEX.split(_mask(metin)))
+
+
+# ── Kök çıkarma (Zeyrek isteğe bağlı) ───────────────────────────────
+
+_DURAK = frozenset(
+    "ve veya ile için gibi ama fakat ancak daha çok az en bir bu şu o mi mı mu mü "
+    "de da ki ne nasıl neden niçin kim nerede hangi kaç nedir the of in to a an and or "
+    "is are was were what when where who how why".split()
+)
+# Aday 10: tek-harf ekler ve mükerrer daki/deki çıkarıldı (kitabı→kitab
+# bozumu vardı); yumuşama kardeşleri _cumle_skoru tarafında eşleştirilir.
+_EKLER = ("nın", "nin", "nun", "nün", "ları", "leri", "daki", "deki",
+          "lardan", "lerden", "dan", "den", "tan", "ten", "ta", "te",
+          "lar", "ler")
+
+
+def _soyma(kelime: str) -> str:
+    """Zeyrek yoksa kaba ek-soyma (yalnız sorgu hizalaması için yeterli)."""
+    kok = kelime
+    for _ in range(2):
+        for ek in _EKLER:
+            if len(kok) > 4 and kok.endswith(ek):
+                kok = kok[: -len(ek)]
+                break
+    return kok
+
+
+def kokleri_cikar(sorgu: str, lemmatizer=None, sozluk: dict[str, str] | None = None) -> list[str]:
+    """Sorgu kökleri: stopword'süz; lemmatizer varsa Zeyrek (önbellekli)."""
+    on_bellek = sozluk if sozluk is not None else {}
+    kokler: list[str] = []
+    for ham in re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü0-9]+", sorgu or ""):
+        w = tr_lower(ham)
+        if w in _DURAK or w.isdigit():
+            continue
+        if w in on_bellek:
+            kok = on_bellek[w]
+        else:
+            try:
+                kok = lemmatizer.get_stem(w) if lemmatizer is not None else _soyma(w)
+            except Exception:
+                kok = _soyma(w)
+            kok = tr_lower(kok or w)
+            on_bellek[w] = kok
+        if kok not in kokler:
+            kokler.append(kok)
+    return kokler
+
+
+# ── Hizalama ve cevap kompozisyonu ──────────────────────────────────
+
+# Aday 10: ünsüz yumuşaması kardeşleri (kitap↔kitab). Yalnız ≥5 harflik
+# öneklerde uygulanır; kısa köklerde at/ad karışmasını önler.
+_YUMUSAT = str.maketrans("pçtk", "bcdğ")
+_SERTLESTIR = str.maketrans("bcdğg", "pçtkk")
+
+
+def _onek_kardesleri(onek: str) -> list[str]:
+    """Önekin yumuşama/sertleşme varyantları; sıralı → deterministik."""
+    kardesler = {onek, onek[:-1] + onek[-1:].translate(_YUMUSAT),
+                 onek[:-1] + onek[-1:].translate(_SERTLESTIR)}
+    return sorted(k for k in kardesler if k)
+
+
+_BELGE_KOK_BUTCESI = 400  # belge tarafı Zeyrek çağrısı tavanı (maliyet sınırı)
+
+
+def _belge_koku(token: str, lemmatizer, onbellek: dict, butce: list[int]) -> str:
+    """Belge token'ının kökü — token başına bir kez, bütçe bitince yüzey formu."""
+    hazir = onbellek.get(token)
+    if hazir is not None:
+        return hazir
+    kok = token
+    if butce[0] > 0:
+        butce[0] -= 1
+        try:
+            kok = tr_lower(lemmatizer.get_stem(token) or token)
+        except Exception:
+            kok = token  # işçi sözleşmesi: her koşulda string döner
+    onbellek[token] = kok
+    return kok
+
+@dataclass
+class Anlam:
+    sorgu: str
+    tip: SoruTipi
+    kokler: list[str]
+    slot: dict = field(default_factory=dict)
+    cumleler: list[str] = field(default_factory=list)
+
+
+def anla(sorgu: str, lemmatizer=None, spacy_nlp=None,
+         sozluk: dict[str, str] | None = None) -> Anlam:
+    """Sorguyu yapısal çözümler: tip + kökler + slotlar + cümleler."""
+    return Anlam(
+        sorgu=sorgu or "",
+        tip=soru_tipi(sorgu),
+        kokler=kokleri_cikar(sorgu, lemmatizer=lemmatizer, sozluk=sozluk),
+        slot=slotlar(sorgu),
+        cumleler=cumlelere_bol(sorgu or "", spacy_nlp),
+    )
+
+
+def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
+                 belge_kokleri: dict | None = None, butce: list[int] | None = None) -> float:
+    """Kök-örüşü + tip-bonusu (ucuz: altı-cümle token'larıyla önek eşleşmesi).
+
+    Aday 10: önek eşleşmesi ünsüz yumuşaması varyantlarıyla yapılır
+    (kitabımızdakilerden ↔ kitap); aday token belge-önbellekli Zeyrek ile
+    tam kök eşleşmesine yükselir (1.0), bütçe bitince/bulunamazsa 0.6 kalır.
+    """
+    dusuk = tr_lower(cumle)
+    tokenlar = set(re.findall(r"[a-zçğıöşü0-9]+", dusuk))
+    ortus = 0.0
+    for kok in anlam.kokler:
+        if kok in tokenlar:
+            ortus += 1.0
+            continue
+        if len(kok) < 5:
+            continue
+        # Ekli belge biçimi: yumuşama kardeşi önekler üzerinden taranır (sıralı → deterministik).
+        eslesme = 0.0
+        for onek in _onek_kardesleri(kok[:5]):
+            adaylar = sorted(t for t in tokenlar if t.startswith(onek))
+            if not adaylar:
+                continue
+            eslesme = 0.6  # ekli biçim (sayfa/sayfalarındaki)
+            if lemmatizer is not None:
+                onbellek = belge_kokleri if belge_kokleri is not None else {}
+                b = butce if butce is not None else [_BELGE_KOK_BUTCESI]
+                for aday in adaylar:  # ilk tam kök eşleşmesi kazanır
+                    if _belge_koku(aday, lemmatizer, onbellek, b) == kok:
+                        eslesme = 1.0
+                        break
+            break
+        ortus += eslesme
+    if ortus == 0:
+        return 0.0
+    skor = ortus
+    if anlam.tip is SoruTipi.NE_ZAMAN and (_TARIH.search(cumle) or _YIL.search(cumle)):
+        skor += 3.0
+    if anlam.tip is SoruTipi.KAC and (_YUZDE.search(cumle) or _SAYI.search(cumle)):
+        skor += 2.5
+    if anlam.tip is SoruTipi.NEDEN and re.search(r"\b(çünkü|nedeniyle|sebebiyle|dolayı|kaynaklı)\b", dusuk):
+        skor += 2.0
+    if anlam.tip is SoruTipi.KIM and re.search(r"\b(Dr|Prof|Doç|Av|Müh)\.?\s+[A-ZÇĞİÖŞÜ]", cumle):
+        skor += 2.0
+    if anlam.tip is SoruTipi.NEDIR and re.search(r"\bbir\b[^.!?]{2,60}\b(dir|dır|tir|tır|dur|dür)\b", dusuk):
+        skor += 1.5
+    return skor
+
+
+def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
+                 bm25_index=None, max_chars: int = 2400, lemmatizer=None
+                 ) -> tuple[str, list[int]] | None:
+    """Soru-tipine göre hizalanmış cümle seçkisi; boş belge/ortuşte None.
+
+    BM25 varsa en benzer paragraflardan, yoksa tüm sayfalardan cümle
+    taranır; seçim tamamen yerel ve deterministiktir. Aday 10: belge
+    tarafı kökü YALNIZ önek-aday token'lar için, ≤400 Zeyrek çağrısı
+    tavanıyla ve token başına bir kez yapılır (maliyet eski 'yalnız
+    sorgu' düzeniyle aynı mertebede kalır).
+    """
+    belge_kokleri: dict = {}
+    belge_butcesi = [_BELGE_KOK_BUTCESI]
+    metin = (pdf_text or "").strip()
+    if not metin or not anlam.kokler:
+        return None
+    budce = max(400, int(max_chars))
+    adaylar: list[tuple[float, str, int]] = []  # (skor, cümle, sayfa_no)
+    if bm25_index is not None:
+        try:
+            satirlar = bm25_index.get_top_chunks(anlam.sorgu, 40)
+        except Exception:
+            satirlar = []
+        for satir in satirlar:
+            sayfa_no = int(satir[1]) + 1  # 0-tabanlı sayfa indeksi → fiziksel no
+            for cumle in cumlelere_bol(str(satir[3])):
+                skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
+                if skor > 0:
+                    adaylar.append((skor, cumle, sayfa_no))
+    if not adaylar:
+        try:
+            sayfalar = physical_pages(metin, total_pages)
+        except Exception:
+            sayfalar = metin.split("\f")
+        for no, sayfa in enumerate(sayfalar, start=1):
+            for cumle in cumlelere_bol(sayfa):
+                skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
+                if skor > 0:
+                    adaylar.append((skor, cumle, no))
+    if not adaylar:
+        return None
+    adaylar.sort(key=lambda x: (-x[0], x[2]))
+    secilen: list[str] = []
+    kaynak: list[int] = []
+    uzunluk = 0
+    for _skor, cumle, sayfa_no in adaylar:
+        if cumle in secilen:
+            continue
+        if uzunluk + len(cumle) > budce:
+            continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
+        secilen.append(cumle)
+        if sayfa_no not in kaynak:
+            kaynak.append(sayfa_no)
+        uzunluk += len(cumle)
+    if not secilen:
+        return None
+    return "\n".join(f"• {c}" for c in secilen), kaynak
+
+
+_TIP_ADI = {
+    SoruTipi.NEDIR: "tanım", SoruTipi.KIM: "kişi", SoruTipi.NE_ZAMAN: "zaman",
+    SoruTipi.NEREDE: "yer", SoruTipi.KAC: "miktar", SoruTipi.NASIL: "yöntem",
+    SoruTipi.NEDEN: "neden", SoruTipi.LISTE: "liste", SoruTipi.OZET: "özet",
+    SoruTipi.GENEL: "genel",
+}
+
+
+def cevapla(sorgu: str, pdf_text: str, total_pages: int, *, lemmatizer=None,
+            spacy_nlp=None, bm25_index=None, max_chars: int = 2400,
+            reason: str = "") -> str | None:
+    """Akıllı çevrimdışı yanıt; hizalama boşsa None (çağıran eski yola döner).
+
+    GENEL tip (soru imzası taşımayan, örn. tek-terim aramalar) bilinçli
+    olarak eski sayfa-dengeli seçkiye bırakılır: o sözleşmenin
+    kapsam/sayfa-temsil garantileri vardır.
+    """
+    anlam = anla(sorgu, lemmatizer=lemmatizer, spacy_nlp=spacy_nlp)
+    if anlam.tip is SoruTipi.GENEL:
+        return None
+    hizali = hizala_cevap(anlam, pdf_text, total_pages,
+                          bm25_index=bm25_index, max_chars=max_chars,
+                          lemmatizer=lemmatizer)
+    if not hizali:
+        return None
+    govde, kaynak = hizali
+    baslik = (f"◉ Çevrimdışı anlama yanıtı (soru-tipi={_TIP_ADI[anlam.tip]}"
+              f"{f'; {reason}' if reason else ''}). Zeyrek kökleri + BM25 hizalamasıyla "
+              "belgeden seçildi; üretken model çağrılmadı, sayfa numaraları fizikseldir.")
+    return baslik + "\n\n" + govde + "\n\nKaynak sayfa(lar): " + ", ".join(map(str, kaynak))

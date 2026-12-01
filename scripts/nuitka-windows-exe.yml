@@ -1,0 +1,36 @@
+# aday-97: Nuitka-Windows-EXE (CI-matrix-yolu — Nuitka'nın-önerdiği-şekil).
+# Tetik: manuel (workflow_dispatch) veya 'exe-*' etiketi. Windows-exe yalnız
+# Windows-runner'da üretilir (cross-compile-yok — dis-rapor-aday-97).
+# aday-100-NOT: birincil-yol Artık ./pdf-chat.sh --exe (Docker+wine);
+# bu-workflow Alternatif (Nuitka; Windows-runner-gerektirir).
+name: Nuitka Windows EXE
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'exe-*'
+jobs:
+  derle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bağımlılıklar
+        run: |
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Nuitka derlemesi
+        run: >
+          python -m nuitka --standalone --enable-plugin=tk-inter
+          --include-package-data=customtkinter
+          --include-package-data=tkinterweb
+          --windows-console-mode=disable
+          --output-dir=dist/nuitka
+          --output-filename=pdf-chat.exe
+          src/pdf_chat_app_v44.py
+      - name: Artefakt
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-chat-windows-exe
+          path: dist/nuitka/

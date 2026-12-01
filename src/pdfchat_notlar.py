@@ -1,0 +1,158 @@
+"""Belge notları ve vurgulama (2026-11-09 E).
+
+Kullanıcı isteği: görüntüleyicide metin seçip vurgulama/not alma; notlar
+belge+sayfa bağlı kalıcıdır (taşınabilir veri kuralı: data/user/notlar/).
+Sohbet komutları: "notlarımı göster", "3. sayfadaki notlarım",
+"not ekle: …", "notlarımı temizle", "notlarımı <dil>e çevir".
+
+Kurallar:
+- Depolama tek doğruluk: belge ADI başına tek JSON (yol bağımsız — data
+  klasörü taşındığında notlar belgeyle birlikte gider). Yazmalar atomiktir
+  (tmp + os.replace) ve yalnız ana iş parçacığından yapılır.
+- Vurgulama tkinterweb find_text (arama) mekanizmasıyla yapılır: not
+  parçacıkları tek birleştirilmiş regex olarak aramaya eklenir; böylece
+  kullanıcının kendi araması not vurgularını silmez.
+- API anahtarı/kişisel veri dışa aktarılmaz; notlar tamamen yereldir.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+NOT_RENK = "#FFE066"          # sarı vurgu (arama vurgusuyla aynı aile)
+_PARCA_UZUNLUK = 200          # regex deseninde parçacık başına üst sınır
+
+
+def notlar_klasoru(data_dir) -> Path:
+    return Path(data_dir) / "notlar"
+
+
+def _guvenli_ad(doc_adi: str) -> str:
+    """Belge adı → güvenli dosya gövdesi (belge_cevirileri kuralıyla aynı).
+
+    NOT (aday-61 G4): kural BİLİNÇLİ farklıdır — stem-bazlı, 60-karakter;
+    pdfchat_okuma tam-ad-bazlı 80-karakter kullanır. Disk-anahtarları farklı
+    depoların; kuralları tekilleştirmek mevcut veri dosyalarını yetim
+    bırakır — değiştirmeyin.
+    """
+    return re.sub(r"[^\w\-]+", "_", Path(doc_adi).stem)[:60] or "belge"
+
+
+def not_dosyasi(data_dir, doc_adi: str) -> Path:
+    return notlar_klasoru(data_dir) / f"{_guvenli_ad(doc_adi)}.json"
+
+
+def notlari_oku(data_dir, doc_adi: str) -> list:
+    """Belgenin notları; dosya yoksa/bozuksa boş liste (asla patlamaz)."""
+    yol = not_dosyasi(data_dir, doc_adi)
+    if not yol.is_file():
+        return []
+    try:
+        veri = json.loads(yol.read_text(encoding="utf-8"))
+        notlar = veri.get("notlar", [])
+        return notlar if isinstance(notlar, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _yaz(data_dir, doc_adi: str, notlar: list) -> None:
+    klasor = notlar_klasoru(data_dir)
+    klasor.mkdir(parents=True, exist_ok=True)
+    yol = not_dosyasi(data_dir, doc_adi)
+    veri = {
+        "doc": Path(doc_adi).name,
+        "guncelleme": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "notlar": notlar,
+    }
+    tmp = yol.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1),
+                   encoding="utf-8")
+    os.replace(tmp, yol)
+
+
+def not_ekle(data_dir, doc_adi: str, sayfa: int, metin: str,
+             not_metni: str = "", renk: str = NOT_RENK) -> dict:
+    """Yeni not; metin/not boşaltılır-budanır, sayfa en az 1'e çekilir."""
+    kayit = {
+        "id": uuid.uuid4().hex[:8],
+        "sayfa": max(1, int(sayfa or 1)),
+        "metin": " ".join((metin or "").split())[:500],
+        "not": " ".join((not_metni or "").split())[:500],
+        "renk": renk or NOT_RENK,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    notlar = notlari_oku(data_dir, doc_adi)
+    notlar.append(kayit)
+    _yaz(data_dir, doc_adi, notlar)
+    return kayit
+
+
+def not_sil(data_dir, doc_adi: str, not_id: str) -> bool:
+    notlar = notlari_oku(data_dir, doc_adi)
+    kalan = [n for n in notlar if n.get("id") != not_id]
+    if len(kalan) == len(notlar):
+        return False
+    _yaz(data_dir, doc_adi, kalan)
+    return True
+
+
+def notlari_temizle(data_dir, doc_adi: str) -> int:
+    """Belgenin tüm notlarını siler; silinen adedi döndürür."""
+    notlar = notlari_oku(data_dir, doc_adi)
+    if notlar:
+        _yaz(data_dir, doc_adi, [])
+    return len(notlar)
+
+
+def tum_notlar(data_dir) -> dict:
+    """data/user/notlar altındaki TÜM belgelerin notları: {doc_adi: [not…]}."""
+    klasor = notlar_klasoru(data_dir)
+    sonuc: dict = {}
+    if not klasor.is_dir():
+        return sonuc
+    for yol in sorted(klasor.glob("*.json")):
+        try:
+            veri = json.loads(yol.read_text(encoding="utf-8"))
+            doc = str(veri.get("doc") or yol.stem)
+            notlar = veri.get("notlar", [])
+            if isinstance(notlar, list) and notlar:
+                sonuc[doc] = notlar
+        except (OSError, ValueError):
+            continue
+    return sonuc
+
+
+def not_vurgu_kalibi(notlar: list) -> str | None:
+    """Not parçacıklarından tek birleşik find_text regex'i (| ile).
+
+    Boş/çok kısa (2 krakter altı) parçacıklar atlanır; parçacık başına
+    üst sınır _PARCA_UZUNLUK. Not yoksa None — aramaya eklenmez.
+    """
+    parcalar = []
+    for n in notlar or ():
+        metin = str(n.get("metin") or "").strip()
+        if len(metin) < 2:
+            continue
+        parcalar.append(re.escape(metin[:_PARCA_UZUNLUK]))
+    return "|".join(parcalar) if parcalar else None
+
+
+def not_ozeti(n: dict, uzunluk: int = 70) -> str:
+    """Sohbet listesi için tek satır: [s.N] parçacık… (— not)"""
+    metin = str(n.get("metin") or "")
+    ozet = metin if len(metin) <= uzunluk else metin[:uzunluk - 1] + "…"
+    ek = str(n.get("not") or "").strip()
+    donen = f"[s.{n.get('sayfa', '?')}] {ozet}" if ozet else f"[s.{n.get('sayfa', '?')}]"
+    if ek:
+        donen += f" — {ek if len(ek) <= 60 else ek[:59] + '…'}"
+    return donen
+
+
+def not_listesi_metni(doc_adi: str, notlar: list) -> str:
+    satirlar = [f"▣ {doc_adi} — {len(notlar)} not:"]
+    satirlar += [f"  {i}. {not_ozeti(n)}" for i, n in enumerate(notlar, 1)]
+    return "\n".join(satirlar)

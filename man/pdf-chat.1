@@ -1,0 +1,112 @@
+.TH PDF-CHAT 1 "2026-11-18" "pdf-chat 3.12.0" "Kullanıcı Komutları"
+.SH AD
+pdf-chat \(hy Debian 13 için tek giriş noktası: Docker imajı, testler,
+AppImage, Windows EXE ve Linux Nuitka derlemesi.
+.SH ÖZET
+.B pdf\-chat.sh
+[\fB\-\-all\fR|\fB\-\-all\-run\fR|\fB\-\-build\fR|\fB\-\-test\fR|\fB\-\-dogrula\fR|\fB\-\-models\fR|\fB\-\-appimage\fR|\fB\-\-exe\fR|\fB\-\-nuitka\fR|\fB\-\-mingw\fR|\fB\-\-run\fR|\fB\-\-shell\fR|\fB\-\-help\fR]
+.SH AÇIKLAMA
+Tek betikle Debian 13 üzerinde PDF Chat uygulamasının tüm iş akışları
+yönetilir: Docker imajı, birim+GUI testleri, AppImage, Windows EXE
+(Docker+wine, aday\-100) ve Linux çalıştırılabilir (Docker+Nuitka,
+aday\-101). Betik proje klasöründen çalışır; sistemde kendiliğinden
+değişiklik yapmaz (Docker yoksa kurulum bağlantısı gösterir).
+.SH KOMUTLAR
+.TP
+.B \-\-all
+İmajı derle, tüm testleri koş, AppImage oluştur.
+.TP
+.B \-\-all\-run
+Yukarıdakilerden sonra Docker GUI'sini açar.
+.TP
+.B \-\-build
+Yalnızca Docker imajını oluşturur/günceller.
+.TP
+.B \-\-test
+Birim ve sanal ekran (Xvfb) GUI testleri. İlk adım paket\-bütünlüğü
+denetimidir (MANIFEST.sha256; bkz. \-\-dogrula).
+.TP
+.B \-\-dogrula
+Paket\-bütünlüğü denetimi: MANIFEST.sha256'yı diskteki ağaçla
+karşılaştırır (EKSİK/UYUŞMUYOR/FAZLA). Temiz çıkarımda \(dqPaket\-bütünlüğü
+OK\(dq beklenir.
+.TP
+.B \-\-models
+Eksik NLTK/FastEmbed modellerini Docker içinde indirir/doğrular.
+.TP
+.B \-\-appimage
+Docker içinde AppImage oluşturur ve test eder.
+.TP
+.B \-\-exe
+Yalnızca Windows EXE derler (Docker+wine+PyInstaller). İmaj yoksa
+Dockerfile.exe'den kurulur. Çıktı: dist/pdfchat_exe/pdf\-chat.exe.
+.TP
+.B \-\-nuitka
+Yalnızca Linux çalıştırılabilir derler (Docker+Nuitka standalone).
+İmaj yoksa Dockerfile.nuitka'dan kurulur (gcc+patchelf+ccache+tk;
+yalnız requirements.txt \(em ikili AGPL'siz). Çıktı:
+dist/nuitka/pdf\-chat\-nuitka.dist/pdf\-chat\-nuitka.
+.TP
+.B \-\-mingw
+Yalnızca native/ altındaki C/C++ yardımcılarını Windows .exe derler
+(Docker + mingw\-w64 çapraz\-derleme; aday\-108). Çıktı: dist/mingw/*.exe.
+Ana\-GUI yolları \-\-exe ve \-\-nuitka yerinde kalır.
+.TP
+.B \-\-run
+Uygulamayı Docker içinde masaüstünde açar.
+.TP
+.B \-\-shell
+Geliştirme kabuğu (src/ yazılabilir).
+.TP
+.B \-\-help
+Yardımı gösterir.
+.SH ETKİLEŞİMLİ MENÜ
+Bağımsız değişken olmadan çalıştırıldığında menü açılır; 5b=Windows EXE,
+5c=Nuitka derlemesi dahil tüm iş akışları seçilebilir.
+.SH ORTAM DEĞİŞKENLERİ (BETİK)
+.TP
+.B PDFCHAT_DATA_ROOT
+Kalıcı veri kökü. Varsayılan: ~/pdf\-chat\-data (proje klasörü silinse
+bile veriler korunur).
+.TP
+.B PDFCHAT_DOCUMENTS_DIR
+Konteynıra bağlanan belge klasörü. Varsayılan: ~/documents (salt okunur).
+.TP
+.B PDFCHAT_DOCUMENTS_MODE=rw
+Belge klasörüne yazma izni verir.
+.TP
+.B INSTALL_OPTIONAL=1
+İmaj derlemesinde isteğe bağlı (AGPL) paket ağacını da kurar.
+.TP
+.B PDFCHAT_IMAGE
+Docker imaj adı. Varsayılan: pdf\-chat:dev.
+.TP
+.B APP_VERSION
+Sürüm etiketi. Varsayılan: 3.12.0.
+.SH DOSYALAR
+.TP
+.I ~/pdf\-chat\-data
+Kalıcı veri kökü (user/, system/).
+.TP
+.I dist/nuitka/pdf\-chat\-nuitka.dist/pdf\-chat\-nuitka
+\(hy\-\-nuitka çıktısı (Linux çalıştırılabilir).
+.TP
+.I dist/pdfchat_exe/pdf\-chat.exe
+\(hy\-\-exe çıktısı (Windows, + _internal).
+.SH ÖRNEKLER
+.PP
+.nf
+.ft B
+rm \-rf ~/pdf\-chat && unzip \-o paket.zip \-d ~   # güncelleme ritüeli
+cd ~/pdf\-chat
+\&./pdf\-chat.sh \-\-dogrula                        # bütünlük
+\&./pdf\-chat.sh \-\-nuitka                         # Linux ikili
+cp man/pdf\-chat.1.gz man/pdf\-chat\-nuitka.1.gz ~/.local/share/man/man1/
+.ft R
+.fi
+.SH AYRICA BAKINIZ
+.BR pdf\-chat\-nuitka (1)
+.SH NOT
+Derleme imajı ilk kurulumda (gcc/Nuitka veya wine) birkaç dakika sürer;
+Nuitka derlemesi dakikalar sürebilir ve \(dq══ Hazır: ...\(dq satırıyla
+biter.

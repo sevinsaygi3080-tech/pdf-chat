@@ -1,0 +1,113 @@
+"""Conservative BM25 token-pipeline fingerprint; not an authenticated snapshot.
+
+Unknown/custom backends remain usable in memory but are not persisted. The
+fingerprint covers the bundled Turkish stemmer, its source/dictionaries,
+chunk recipe and selected behavioral probes. It cannot prove equivalence for
+every word or detect every mutation of an already-loaded analyzer.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib.metadata
+import inspect
+import json
+import sys
+import unicodedata
+from pathlib import Path
+
+
+def _feed(h, value):
+    value = value.encode('utf-8') if isinstance(value, str) else value
+    h.update(len(value).to_bytes(8, 'big'))
+    h.update(value)
+
+
+def pipeline_signature(index, lemma):
+    """Return a deterministic fingerprint or None if provenance is uncertain."""
+    try:
+        # The normal Docker/AppImage entry point runs the application as
+        # __main__. Never import a second copy of the app just to identify it.
+        app = sys.modules.get(type(lemma).__module__)
+        if (app is None or type(index) is not getattr(app, 'BM25PageIndex', None) or
+                type(lemma) is not getattr(app, 'TurkishLemmatizer', None)):
+            return None
+        import pdfchat_chunking
+        import zeyrek_combined as z
+        from pdfchat_semantic_compat import _stable_file_hash
+        h = hashlib.sha256(b'pdfchat-bm25-pipeline-v1\0')
+        tok = type(index)._tokenize
+        g = tok.__globals__
+        for value in (inspect.getsource(type(index).build), inspect.getsource(tok),
+                      inspect.getsource(g['tr_lower']), inspect.getsource(type(lemma)),
+                      inspect.getsource(app.tr_lower), _stable_file_hash(Path(pdfchat_chunking.__file__))):
+            _feed(h, value)
+        settings = {'stop': sorted(index._STOP_STEMS), 'stop_surface': sorted(index._STOP_SURFACE),
+                    'minimum_token': g['MIN_BM25_TOKEN_LEN'],
+                    'suffixes': list(app.TURKISH_SUFFIXES), 'minimum_stem': app.MIN_STEM_LEN,
+                    # v2: rank_bm25 fallback idf'sine Lucene tarzı pozitif taban;
+                    # eski kayıtlar bozuk idf'li motoru yeniden kullanmasın.
+                    'rank_idf_floor': 2,
+                    'python': list(sys.version_info[:3]), 'unicode': unicodedata.unidata_version,
+                    'active': bool(lemma.is_active)}
+        _feed(h, json.dumps(settings, ensure_ascii=False, sort_keys=True, separators=(',', ':')))
+        if lemma.is_active:
+            analyzer = lemma._analyzer
+            # Only the packaged analyzer and known dictionary types are identifiable.
+            if type(analyzer) is not z.MorphAnalyzer or type(analyzer.lexicon) is not z.RootLexicon:
+                return None
+            try:
+                _feed(h, importlib.metadata.version('nltk'))
+            except importlib.metadata.PackageNotFoundError:
+                _feed(h, 'nltk-absent')
+            _feed(h, _stable_file_hash(Path(z.__file__)))
+            root = Path(z.RootLexicon.RESOURCES_DIR)
+            for relative in z.RootLexicon.DEFAULT_DICTIONARY_RESOURCES:
+                name = Path(relative)
+                if name.is_absolute() or '..' in name.parts:
+                    return None
+                _feed(h, str(name));_feed(h, _stable_file_hash(root / name))
+            # Hash loaded dictionary entries too: files may have changed after
+            # loading, or a user dictionary may have been added in memory.
+            items = analyzer.lexicon.item_set
+            count = len(items)
+            for item in sorted(items, key=lambda obj: obj.id_):
+                if type(item) is not z.DictionaryItem:
+                    return None
+                refs = (getattr(getattr(item, 'reference_item', None), 'id_', ''),
+                        getattr(getattr(item, 'ref_item', None), 'id_', ''))
+                values = (item.id_, item.lemma, item.root, item.normalized_lemma,
+                          item.pronunciation, str(item.primary_pos.value), str(item.secondary_pos.value),
+                          str(item.index), ','.join(sorted(a.name for a in item.attributes)), *refs)
+                for value in values:
+                    _feed(h, value)
+            if len(items) != count:
+                return None
+            # A small behavioral probe can catch some other in-memory/model drift.
+            for word in ('kitabı', 'çocuklardan', 'istanbul', 'xyzqzxabc'):
+                _feed(h, word);_feed(h, lemma._get_stem_internal(word))
+            if not lemma.is_active or lemma._analyzer is not analyzer:
+                return None
+        return h.hexdigest()
+    except Exception:
+        return None
+
+
+def begin_build(index):
+    index._bm25_cache_signature = None
+    index._bm25_identity_changed = False
+    lemma = index._lemmatizer
+    state = (bool(getattr(lemma, 'is_active', False)), getattr(lemma, '_analyzer', None))
+    return pipeline_signature(index, lemma), state
+
+
+def finish_build(index, before):
+    signature, state = before
+    lemma = index._lemmatizer
+    after = pipeline_signature(index, lemma)
+    active, analyzer = state
+    if (bool(getattr(lemma, 'is_active', False)) != active or
+            getattr(lemma, '_analyzer', None) is not analyzer or
+            (signature is not None and after is not None and signature != after)):
+        index._bm25_identity_changed = True
+    elif signature is not None and signature == after:
+        index._bm25_cache_signature = signature
