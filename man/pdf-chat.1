@@ -1,4 +1,4 @@
-.TH PDF-CHAT 1 "2026-11-18" "pdf-chat 3.12.0" "Kullanıcı Komutları"
+.TH PDF-CHAT 1 "2026-12-01" "pdf-chat 3.12.0" "Kullanıcı Komutları"
 .SH AD
 pdf-chat \(hy Debian 13 için tek giriş noktası: Docker imajı, testler,
 AppImage, Windows EXE ve Linux Nuitka derlemesi.
@@ -63,6 +63,31 @@ Yardımı gösterir.
 .SH ETKİLEŞİMLİ MENÜ
 Bağımsız değişken olmadan çalıştırıldığında menü açılır; 5b=Windows EXE,
 5c=Nuitka derlemesi dahil tüm iş akışları seçilebilir.
+.SH UYGULAMAYI KULLANMA
+.TP
+.B İlk açılış
+GUI'yi \-\-run ile açın. Sol kenar çubuğundan sağlayıcıyı seçin, API
+anahtarını ayarlayın ve sağlayıcı hesabınızda kullanılabilen bir model seçin.
+PDF eklemek için \(dq+ Ekle\(dq düğmesini kullanın. Etkin PDF sohbet bağlamını
+belirler; birden fazla belgeyi Kütüphane panelinden yönetin.
+.TP
+.B Geçmiş ve dışa aktarma
+Geçmiş düğmesi kayıtlı sohbet oturumlarını açar (Ctrl\-H). Kaydet düğmesi
+(Ctrl\-S) mevcut sohbeti TXT, TOML, Markdown veya HTML olarak dışa aktarır.
+Dışa aktarılan dosyayı paylaşmadan önce içeriğini gözden geçirin.
+.TP
+.B Gizlilik
+Groq, Cohere, OpenRouter ve Ollama sağlayıcıları desteklenir. Ollama
+varsayılan olarak bulut servisini kullanır; yerel kullanım için
+PDFCHAT_OLLAMA_BASE_URL veya ollama_base_url değerini, uygulamanın çalıştığı
+ortamdan erişilebilen yerel sunucuya ayarlayın. Bulut sağlayıcısına PDF
+içeriği gönderilmeden önce onay istenir. Sağlayıcı hizmetlerinin kendi veri
+ve gizlilik koşulları geçerlidir.
+.TP
+.B Kullanıcı kılavuzu
+İş akışları, veri konumları, gizlilik ve sorun giderme için proje içindeki
+docs/KULLANIM.md dosyasına bakın. Lisans koşulları LICENSE; üçüncü taraf
+bileşenlerin bildirimleri THIRD_PARTY_NOTICES.md dosyasındadır.
 .SH ORTAM DEĞİŞKENLERİ (BETİK)
 .TP
 .B PDFCHAT_DATA_ROOT
@@ -106,6 +131,8 @@ cp man/pdf\-chat.1.gz man/pdf\-chat\-nuitka.1.gz ~/.local/share/man/man1/
 .fi
 .SH AYRICA BAKINIZ
 .BR pdf\-chat\-nuitka (1)
+.br
+.I docs/KULLANIM.md
 .SH NOT
 Derleme imajı ilk kurulumda (gcc/Nuitka veya wine) birkaç dakika sürer;
 Nuitka derlemesi dakikalar sürebilir ve \(dq══ Hazır: ...\(dq satırıyla
