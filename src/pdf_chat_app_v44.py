@@ -13355,7 +13355,7 @@ class App(ctk.CTk):
         r += 1
         self.provider_mode_lbl = ctk.CTkLabel(
             sb, text="", font=ctk.CTkFont(size=10), text_color=C["muted"],
-            wraplength=250, justify="left",
+            wraplength=275, justify="left",
         )
         self.provider_mode_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
         r += 1
@@ -13378,6 +13378,7 @@ class App(ctk.CTk):
             wraplength=250, justify="left",
         )
         self.local_only_feedback_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
+        self.local_only_feedback_lbl.grid_remove()
         r += 1
         self._update_local_only_toggle_state()
 
@@ -13407,9 +13408,10 @@ class App(ctk.CTk):
         self.model_menu.grid(row=r, column=0, sticky="ew", padx=20, pady=(0, 6))
         r += 1
         self.model_info_lbl = ctk.CTkLabel(sb, text=_groq_model_info(saved_model),
-            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left")
+            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=275, justify="left")
         self.model_info_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 5))
         self.model_var.trace_add("write", lambda *_: self._update_model_info())
+        self._update_model_info()
         r += 1
 
         # Çapraz PDF modu
@@ -13502,10 +13504,9 @@ class App(ctk.CTk):
             scrollbar_button_hover_color=C["muted"],
         )
         self.pdf_list_frame.grid(row=r, column=0, sticky="nsew", padx=12, pady=(0, 8))
-        # aday-84 (B): liste satırı TEK-esnek-satır — taşma-bütçesini kendisi
-        # absorbe eder (scrollable); alt-şerit (ayırıcı+token+istatistik)
-        # küçük-pencere/yüksek-ölçekte de görünür kalır.
-        sb.grid_rowconfigure(r, weight=1)
+        # Liste scrollable ve esnek, ancak ilk açılışta en az 120px ayırır;
+        # üstteki bilgi metinleri belgeleri görünmez hâle getiremez.
+        sb.grid_rowconfigure(r, weight=1, minsize=120)
         r += 1
         self.pdf_list_frame.grid_columnconfigure(0, weight=1)
         self.pdf_widgets: dict[str, dict[str, Any]] = {}
@@ -15888,24 +15889,18 @@ class App(ctk.CTk):
             return
         self._update_local_only_toggle_state()
         label = PROVIDERS[self.provider]["label"]
-        local_only, source = _yalniz_yerel_durum()
+        local_only, _source = _yalniz_yerel_durum()
         local_only_status = "etkin" if local_only else "kapalı"
-        source_text = (
-            f"{source} ortam değişkeni config.toml ayarını geçersiz kılıyor"
-            if source != "config.toml" else "config.toml"
-        )
         if self.provider == "ollama" and _ollama_yerel_mi():
             text = (
-                f"Yerel sağlayıcı: {label} (localhost)\n"
-                f"Yalnız yerel senaryo: {local_only_status} ({source_text}).\n"
+                f"Yerel: {label} · Yalnız yerel {local_only_status}.\n"
                 "Belge metni bu cihazdan çıkmaz."
             )
             color = C["green"]
         else:
             text = (
-                f"Bulut sağlayıcı: {label} · Yalnız yerel senaryo {local_only_status}.\n"
-                f"Ayar kaynağı: {source_text}.\n"
-                "Belge metni gönderilmeden önce açık izin gerekir."
+                f"Bulut: {label} · Yalnız yerel {local_only_status}.\n"
+                "Belge gönderimi için açık izin gerekir."
             )
             color = C["warn"]
         self.provider_mode_lbl.configure(text=text, text_color=color)
@@ -15922,10 +15917,13 @@ class App(ctk.CTk):
                 "bu ekrandaki anahtar kilitlendi.",
                 text_color=C["warn"],
             )
+            self.local_only_feedback_lbl.grid()
         else:
             self.local_only_check.configure(state="normal")
             if self.local_only_feedback_lbl.cget("text").startswith("PDFCHAT_"):
                 self.local_only_feedback_lbl.configure(text="", text_color=C["muted"])
+            if not self.local_only_feedback_lbl.cget("text"):
+                self.local_only_feedback_lbl.grid_remove()
 
     def _save_local_only_setting(self) -> None:
         old_value = _yalniz_yerel_config_degeri()
@@ -15943,6 +15941,7 @@ class App(ctk.CTk):
                 text="Ayar kaydedilemedi; önceki değer geri yüklendi.",
                 text_color=C["err"],
             )
+            self.local_only_feedback_lbl.grid()
             messagebox.showerror(
                 "Gizlilik ayarı",
                 "Yalnız yerel senaryo ayarı config.toml dosyasına kaydedilemedi. "
@@ -15956,6 +15955,7 @@ class App(ctk.CTk):
             text="Ayar config.toml dosyasına kaydedildi.",
             text_color=C["green"],
         )
+        self.local_only_feedback_lbl.grid()
 
     def _api_key_edited(self, *_args: Any) -> None:
         if self._api_entry_switching:
@@ -16061,8 +16061,12 @@ class App(ctk.CTk):
         if not hasattr(self, "model_info_lbl"):
             return
         if self.provider == "groq":
-            self.model_info_lbl.configure(text=_groq_model_info(self.model_var.get()))
-            self.model_info_lbl.grid()
+            info = _groq_model_info(self.model_var.get())
+            self.model_info_lbl.configure(text=info)
+            if info.startswith("ℹ "):
+                self.model_info_lbl.grid_remove()
+            else:
+                self.model_info_lbl.grid()
         else:
             self.model_info_lbl.grid_remove()
 
