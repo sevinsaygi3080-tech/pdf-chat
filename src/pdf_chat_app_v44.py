@@ -6250,6 +6250,16 @@ def _call_openai_uyumlu(
             govde = resp.json()
         except ValueError:
             govde = {}
+        # aday-151: 401/403 kalıcı yetki hatasıdır. NVIDIA/OpenRouter'da gövde
+        # metni ham geçiyordu; kullanıcıya "Invalid JWT serialization: Missing
+        # dot delimiter(s)" gibi sağlayıcı metni görünüyordu. Diğer sağlayıcılar
+        # gibi AUTH_FAILED + net kullanıcı mesajı üret (zincir de geçmez).
+        if resp.status_code in (401, 403):
+            if resp.status_code == 401:
+                metin = f"⚠ {saglayici} anahtarı doğrulanamadı (HTTP 401). Sol panelden kontrol edin."
+            else:
+                metin = f"⚠ {saglayici} isteğe izin vermedi (HTTP 403). Hesap, anahtar ve model yetkilerini kontrol edin."
+            raise APIError(f"Auth failed: HTTP {resp.status_code}", code="AUTH_FAILED", user_message=metin)
         err = govde.get("error", {}) if isinstance(govde, dict) else {}
         mesaj = err.get("message") if isinstance(err, dict) and err.get("message") else None
         if mesaj is None and isinstance(govde, dict) and isinstance(govde.get("detail"), str):

@@ -158,3 +158,17 @@ def test_132_akis_siz_ozet_yolu(monkeypatch):
     assert (metin, neden) == ("OZET", "stop")
     assert gorulen["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert gorulen["redirect"] is False
+
+
+def test_151_nvidia_401_jwt_metni_kullaniciya_temiz_gider(_cevrimdisi, monkeypatch):
+    """aday-151: NVIDIA 401 gövdesi net anahtar mesajına döner. Ham sağlayıcı
+    metni (Invalid JWT serialization...) kullanıcıya ulaşmaz; zincir geçmez."""
+    oturum = _Oturum(_Yanit(401, {"status": 401, "title": "Unauthorized",
+                                   "detail": "Invalid JWT serialization: Missing dot delimiter(s)"}))
+    monkeypatch.setattr(app, "_get_groq_session", lambda: oturum)
+    with pytest.raises(app.APIError) as exc:
+        app.call_nvidia("nvapi-x", "nvidia/nemotron-3.5-bolt-e4b", [{"role": "user", "content": "selam"}], "S")
+    assert exc.value.code == "AUTH_FAILED"
+    assert "Invalid JWT" not in str(exc.value) and "Missing dot" not in exc.value.user_message
+    assert "anahtarı doğrulanamadı" in exc.value.user_message
+    assert not app._gecici_saglayici_hatasi(exc.value)
