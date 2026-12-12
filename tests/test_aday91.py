@@ -868,7 +868,11 @@ def test_91_f7_lisans_katmani():
     assert "ÖZEL YAZILIM LİSANS SÖZLEŞMESİ" in lic
     assert "OLDUĞU GİBİ" in lic                       # garanti-red-kalibrasyonu
     assert "THIRD_PARTY_NOTICES" in lic               # üçüncü-taraf-atfı
-    assert "[HAK SAHİBİ" in lic                       # doldurulacak-çapa
+    assert "VEDAT ŞAHBAZ" in lic                       # hak-sahibi-dolduruldu
+    assert "VSAHBAZ@gmail.com" in lic                   # iletişim-dolduruldu
+    assert "Türkiye Cumhuriyeti hukukuna" in lic        # hukuk-dolduruldu
+    assert "İzmir iş mahkemeleri" in lic                # yargı-yeri-dolduruldu
+    assert "[HAK SAHİBİ" not in lic                      # yer-tutucu-kalmadı
     assert "yasal-danışmanlık" in lic                 # taslak-uyarısı
     tp = (KOK / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     zorunlu_tablo = tp.split("## İsteğe bağlı")[0]

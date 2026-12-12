@@ -823,7 +823,9 @@ LICENSE dosyası ayrı kullanıcı kararıdır. Testler: test_aday91.py.
 
 ## aday-91 F7 (2026-11-17): lisans-katmanı — EULA taslağı + üçüncü-taraf bildirimi
 
-Özel-ticari EULA taslağı (LICENSE; yer-tutucular doldurulacak) ve
+Özel-ticari EULA (LICENSE; yer-tutucular 2026-12-12'de dolduruldu: hak sahibi
+VEDAT ŞAHBAZ; iletişim VSAHBAZ@gmail.com; hukuk Türkiye Cumhuriyeti; yargı
+yeri İzmir iş mahkemeleri) ve
 THIRD_PARTY_NOTICES.md (paket-meta-verilerinden üretilmiş) eklendi.
 Bulgu: EbookLib (EPUB) AGPLv3+ → isteğe-bağlı bağımlılıklara taşındı;
 zorunlu bağımlılık ağacı AGPL-sız. EPUB kodu zaten ImportError-guard'lı.
