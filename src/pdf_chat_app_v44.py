@@ -583,79 +583,68 @@ def _ayar_oku(yol: Path) -> dict[str, Any]:
         return {}
 
 
-def _veri_koku_ozeti(eski: Path, aktif: Path) -> dict[str, Any]:
-    """Eski kökte olup etkine eksik olan ayar/PDF/anahtar özeti (aday-153)."""
+def _eksikler(eski: Path, aktif: Path) -> tuple[list[str], list[str], bool]:
+    """Eski kökte olup etkine eksik olanı verir: (pdf adları, anahtar sağlayıcıları, ayar var mı)."""
     aktif_ayar = _ayar_oku(aktif / 'settings.toml')
-    ozet: dict[str, Any] = {
-        'kok': eski, 'ayar_eklenecek': False,
-        'eksik_pdf': [], 'anahtar_saglayici': [],
-    }
-    eski_ayar_yolu = eski / 'settings.toml'
-    if eski_ayar_yolu.is_file():
-        eski_ayar = _ayar_oku(eski_ayar_yolu)
-        aktif_var_mi = (aktif / 'settings.toml').is_file()
-        if not aktif_var_mi:
-            ozet['ayar_eklenecek'] = True
-        else:
-            ozet['ayar_eklenecek'] = any(
-                k not in aktif_ayar for k in eski_ayar if not k.endswith('_key'))
-        for alan in list(eski_ayar):
+    pdf_adlari: list[str] = []
+    eski_pdf = eski / 'pdf'
+    if eski_pdf.is_dir():
+        aktif_pdf = aktif / 'pdf'
+        aktif_adlar = ({x.name for x in aktif_pdf.iterdir()}
+                       if aktif_pdf.is_dir() else set())
+        pdf_adlari = [x.name for x in sorted(eski_pdf.iterdir())
+                      if x.is_file() and x.name not in aktif_adlar]
+    saglayicilar: list[str] = []
+    ayar_var = False
+    eski_ayar = _ayar_oku(eski / 'settings.toml')
+    if eski_ayar:
+        ayar_var = (not (aktif / 'settings.toml').is_file()
+                    or any(k not in aktif_ayar for k in eski_ayar
+                           if not k.endswith('_key')))
+        for alan in eski_ayar:
             if (alan.endswith('_key') and isinstance(eski_ayar[alan], str)
                     and eski_ayar[alan]):
                 saglayici = alan[:-len('_key')]
                 if not _load_api_key_secure(saglayici, aktif_ayar):
-                    ozet['anahtar_saglayici'].append(saglayici)
-    eski_pdf = eski / 'pdf'
-    if eski_pdf.is_dir():
-        aktif_pdf = aktif / 'pdf'
-        aktif_adlar = ({p.name for p in aktif_pdf.iterdir()}
-                       if aktif_pdf.is_dir() else set())
-        for p in sorted(eski_pdf.iterdir()):
-            if p.is_file() and p.name not in aktif_adlar:
-                ozet['eksik_pdf'].append(p.name)
-    return ozet
+                    saglayicilar.append(saglayici)
+    return pdf_adlari, saglayicilar, ayar_var
 
 
-def _eski_veriyi_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
+def _eski_veriyi_bir_kokten_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
     """Eski kökteki eksik PDF + ayarları etkine kopyalar; ezme yok (aday-153).
 
     Düz-metin *_key yalnız keyring'e taşınır; hedef ayara düz metin yazılmaz.
     Hedefte anahtarı olan sağlayıcıda eski düz metin keyring'i ezmez.
-    Dönüş: {'pdf': [adlar], 'anahtar': [sağlayıcılar], 'ayar': bool}.
+    Dönüş: {'pdf': [adlar], 'anahtar': [sağlayıcılar]}.
     """
-    rapor: dict[str, Any] = {'pdf': [], 'anahtar': [], 'ayar': False}
+    rapor: dict[str, Any] = {'pdf': [], 'anahtar': []}
     eski_pdf = eski / 'pdf'
     if eski_pdf.is_dir():
         aktif_pdf = aktif / 'pdf'
         aktif_pdf.mkdir(parents=True, exist_ok=True)
-        for p in sorted(eski_pdf.iterdir()):
-            if not p.is_file():
+        for x in sorted(eski_pdf.iterdir()):
+            if not x.is_file():
                 continue
-            hedef = aktif_pdf / p.name
+            hedef = aktif_pdf / x.name
             if hedef.exists():
                 continue  # aday-153: var olan dosya ASLA ezilmez
             try:
-                shutil.copy2(p, hedef)
-                rapor['pdf'].append(p.name)
+                shutil.copy2(x, hedef)
+                rapor['pdf'].append(x.name)
             except OSError as e:
-                log.warning('aday-153: PDF kopyalanamadı (%s): %s', p.name, e)
-    eski_ayar_yolu = eski / 'settings.toml'
-    if not eski_ayar_yolu.is_file():
+                log.warning('aday-153: PDF kopyalanamadı (%s): %s', x.name, e)
+    icerik = _ayar_oku(eski / 'settings.toml')
+    if not icerik:
         return rapor
-    icerik = _ayar_oku(eski_ayar_yolu)
     hedef_yol = aktif / 'settings.toml'
-    hedef_ayar: dict[str, Any] = {}
-    yazilabilir = True
-    if hedef_yol.is_file():
-        try:
-            with open(hedef_yol, 'rb') as f:
-                yuklenen = tomllib.load(f)
-            hedef_ayar = yuklenen if isinstance(yuklenen, dict) else {}
-        except (OSError, tomllib.TOMLDecodeError) as e:
-            # Bozuk hedef ayar ezilmez; yalnız anahtar taşıma yapılır.
-            log.warning('aday-153: hedef ayar bozuk, birleştirme atlandı: %s', e)
-            yazilabilir = False
-    birlesik: dict[str, Any] = {**icerik, **hedef_ayar}  # hedef değerleri kazanır
+    hedef_ayar = _ayar_oku(hedef_yol)
+    hedef_bozuk = hedef_yol.is_file() and not hedef_ayar and hedef_yol.stat().st_size > 0
+    # Bozuk hedef ayarı olduğu gibi bırak; yalnız keyring taşıması yapılır.
+    if hedef_bozuk:
+        log.warning('aday-153: hedef ayar bozuk, birleştirme atlandı')
+        birlesik: dict[str, Any] = dict(icerik)
+    else:
+        birlesik = {**icerik, **hedef_ayar}  # hedef değerleri kazanır
     for alan in [k for k in list(birlesik) if k.endswith('_key')]:
         saglayici = alan[:-len('_key')]
         if _load_api_key_secure(saglayici, hedef_ayar):
@@ -664,14 +653,13 @@ def _eski_veriyi_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
     for alan in [k for k in list(birlesik) if k.endswith('_key')]:
         # Keyring'e gidemeyen düz metin hedef ayara ASLA yazılmaz.
         birlesik.pop(alan, None)
-    if yazilabilir and tomli_w is not None and birlesik != hedef_ayar:
+    if not hedef_bozuk and tomli_w is not None and birlesik != hedef_ayar:
         aktif.mkdir(parents=True, exist_ok=True)
         fd, gecici = tempfile.mkstemp(prefix='.pdfchat-settings-', dir=str(aktif))
         try:
             with os.fdopen(fd, 'wb') as f:
                 tomli_w.dump(birlesik, f)
             os.replace(gecici, hedef_yol)
-            rapor['ayar'] = True
         except (OSError, ValueError, TypeError) as e:
             log.warning('aday-153: ayar yazılamadı: %s', type(e).__name__)
             try:
@@ -679,36 +667,14 @@ def _eski_veriyi_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
             except OSError:
                 pass
     log.info(
-        'aday-153: %s kökünden kopyalandı pdf=%d anahtar=%s ayar=%s',
-        eski, len(rapor['pdf']), ', '.join(rapor['anahtar']) or '-', rapor['ayar'])
+        'aday-153: %s kökünden kopyalandı pdf=%d anahtar=%s',
+        eski, len(rapor['pdf']), ', '.join(rapor['anahtar']) or '-')
     return rapor
 
 
-def _veri_yolu_ipucu_goster(sahip: Any, widget: Any) -> None:
-    """Veri klasörü etiketi için tam yolu fareyle gösterince aç (aday-153)."""
-    try:
-        eski = getattr(sahip, '_veri_ipucu_win', None)
-        if eski is not None:
-            eski.destroy()
-        win = tk.Toplevel(sahip)
-        win.wm_overrideredirect(True)
-        tk.Label(win, text=str(DATA_DIR), bg='#ffffe0', fg='black',
-                 padx=6, pady=2).pack()
-        win.wm_geometry(
-            f'+{widget.winfo_rootx()}+{widget.winfo_rooty() + widget.winfo_height() + 2}')
-        sahip._veri_ipucu_win = win
-    except Exception as e:
-        log.debug('aday-153: veri yolu ipucu açılamadı: %s', type(e).__name__)
-
-
-def _veri_yolu_ipucu_gizle(sahip: Any) -> None:
-    win = getattr(sahip, '_veri_ipucu_win', None)
-    if win is not None:
-        try:
-            win.destroy()
-        except Exception:
-            pass
-        sahip._veri_ipucu_win = None
+def _eski_veriyi_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
+    """Eski verileri kopyalar; ezme yok (aday-153). Aday-153-gördengeçirme öncesi adı korur."""
+    return _eski_veriyi_bir_kokten_kopyala(eski, aktif)
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -22809,12 +22775,12 @@ class App(ctk.CTk):
                 log.info("Session'dan PDF eklendi: %s", Path(p).name)
 
     def _eski_veri_tasima_sor(self) -> None:
-        """aday-153: eski kökte etkine eksik veri varsa tek kez sor.
+        """aday-153: eski köklerde etkine eksik veri varsa tek kez sor.
 
-        Varsa: her eski kök için özet çıkarılır; kullanıcı yalnız bir kökü
-        seçebilir. Kopya asla var olan dosyayı ezmez; düz-metin anahtar
-        yalnız keyring'e gider. Seçimden sonra not kaydedilir; soru bir daha
-        sorulmaz. Hiç eksik yoksa soru sorulmaz."""
+        Her uygun eski kök için bir soru çıkar; her cevap bir bağımsız
+        karardır. Hayır/invalid seçim notu kaydeder; soru bir daha sorulmaz.
+        Kopya asla var olan dosyayı ezmez; düz-metin anahtar yalnız keyring'e
+        gider. Hiç eksik yoksa soru sorulmaz."""
         if getattr(self, '_aday153_soruldu', False):
             return
         self._aday153_soruldu = True
@@ -22825,97 +22791,28 @@ class App(ctk.CTk):
         for eski in _eski_veri_kokleri(aktif):
             if not eski.is_dir():
                 continue
-            ozet = _veri_koku_ozeti(eski, aktif)
-            if ozet['ayar_eklenecek'] or ozet['eksik_pdf'] or ozet['anahtar_saglayici']:
-                ozetler.append(ozet)
+            pdf_adlari, saglayicilar, ayar_var = _eksikler(eski, aktif)
+            if pdf_adlari or saglayicilar or ayar_var:
+                ozetler.append((eski, pdf_adlari, saglayicilar, ayar_var))
         if not ozetler:
             return
-        if len(ozetler) == 1:
-            ozet = ozetler[0]
+        for eski, pdf_adlari, saglayicilar, ayar_var in ozetler:
             metin = (
-                f"Eski veri klasöründe ({ozet['kok']}) etkin klasöre eksik "
-                f"veriler var:\n"
-                f"PDF: {len(ozet['eksik_pdf'])} dosya\n"
-                f"Ayar: {'evet' if ozet['ayar_eklenecek'] else 'hayır'}\n"
-                f"Düz-metin anahtar (keyring yoksa sorulmaz): "
-                f"{', '.join(ozet['anahtar_saglayici']) or '-'}\n\n"
+                f"Eski veri klasöründe ({eski}) etkin klasöre eksik veriler var:\n"
+                f"PDF: {len(pdf_adlari)} dosya\n"
+                f"Ayar: {'evet' if ayar_var else 'hayır'}\n"
+                f"Düz-metin anahtar: {', '.join(saglayicilar) or '-'}\n\n"
                 "Kopyalansın mı? Etkin klasördeki hiçbir dosya ezilmez. "
                 "Anahtar yalnız keyring'e taşınır; dosyaya düz metin yazılmaz."
             )
-            if not messagebox.askyesno('Eski veri klasörü', metin):
-                # aday-153 fix: decline counts as answered — mark and save at once.
-                self._settings['aday153_migration_done'] = True
-                save_settings(self._settings)
-                return
-            secilen = ozet
-        else:
-            # Birden çok kök: yol ve özet listelenir, kullanıcı birini seçer.
-            satirlar = []
-            for ozet in ozetler:
-                satirlar.append(
-                    f"{ozet['kok']} — PDF {len(ozet['eksik_pdf'])}, "
-                    f"ayar {'evet' if ozet['ayar_eklenecek'] else 'hayır'}, "
-                    f"anahtar {', '.join(ozet['anahtar_saglayici']) or '-'}")
-            metin = 'Aşağıdaki eski veri klasörlerinden BİRİNİ seçin (numara yazın):\n' + '\n'.join(
-                f"{i + 1}. {s}" for i, s in enumerate(satirlar))
-            metin += '\n\nSeçim için 1-' + str(len(ozetler)) + ' girin; iptal için boş bırakın.'
-            yanit = self._aday153_secim_sor(metin)
-            if yanit is None:
-                # aday-153 fix: cancel counts as answered — mark and save at once.
-                self._settings['aday153_migration_done'] = True
-                save_settings(self._settings)
-                return
-            try:
-                idx = int(str(yanit).strip()) - 1
-            except ValueError:
-                idx = -1
-            if idx < 0 or idx >= len(ozetler):
-                # aday-153 fix: invalid choice counts as answered — mark and save.
-                self._settings['aday153_migration_done'] = True
-                save_settings(self._settings)
-                return
-            secilen = ozetler[idx]
-        rapor = _eski_veriyi_kopyala(secilen['kok'], aktif)
-        self._settings['aday153_migration_done'] = True
-        # Kopyalanan PDF/ayarları hemen yükle: ayarlar yeniden okunur.
-        self._settings = load_settings()
+            if messagebox.askyesno('Eski veri klasörü', metin):
+                rapor = _eski_veriyi_bir_kokten_kopyala(eski, aktif)
+                self._settings = load_settings()
+                self._set_status(
+                    'ok', f"Eski veriler kopyalandı: PDF {len(rapor['pdf'])}, "
+                    f"anahtar {', '.join(rapor['anahtar']) or '-'}")
         self._settings['aday153_migration_done'] = True
         save_settings(self._settings)
-        log.info(
-            'aday-153: kök kopyalandı pdf=%d anahtar=%s',
-            len(rapor['pdf']), ', '.join(rapor['anahtar']) or '-')
-        self._set_status(
-            'ok', f"Eski veriler kopyalandı: PDF {len(rapor['pdf'])}, "
-            f"anahtar {', '.join(rapor['anahtar']) or '-'}")
-
-    def _aday153_secim_sor(self, metin: str) -> str | None:
-        """Çoklu-kök seçimi: küçük pencere, numara girişi (aday-153)."""
-        sonuc: dict[str, object] = {'deger': None}
-        win = ctk.CTkToplevel(self)
-        win.title('Eski veri klasörü seçimi')
-        win.geometry('560x320')
-        lbl = ctk.CTkLabel(win, text=metin, wraplength=520)
-        lbl.pack(padx=12, pady=10)
-        ent = ctk.CTkEntry(win)
-        ent.pack(padx=12, pady=6, fill='x')
-        ent.focus_set()
-
-        def _tamam(_e=None):
-            sonuc['deger'] = ent.get()
-            win.destroy()
-
-        def _iptal():
-            sonuc['deger'] = None
-            win.destroy()
-
-        btns = ctk.CTkFrame(win)
-        btns.pack(pady=8)
-        ctk.CTkButton(btns, text='Tamam', command=_tamam).pack(side='left', padx=4)
-        ctk.CTkButton(btns, text='İptal', command=_iptal).pack(side='left', padx=4)
-        ent.bind('<Return>', _tamam)
-        win.wait_window()
-        deger = sonuc['deger']
-        return str(deger) if deger is not None else None
 
     def _apply_startup_provider_model(self) -> None:
         """Settings'teki provider/model'i UI'a uygula."""

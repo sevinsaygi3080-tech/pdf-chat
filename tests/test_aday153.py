@@ -75,9 +75,9 @@ def test_153_ozet_ayar_ve_eksik_pdf(tmp_path, monkeypatch):
     (eski / "pdf" / "yeni.pdf").write_bytes(b"PDF")
     _ayar_yaz(eski / "settings.toml", 'provider = "nvidia"\ntheme = "light"\n')
     monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
-    ozet = v44._veri_koku_ozeti(eski, aktif)
-    assert ozet["ayar_eklenecek"] is True  # theme aktifte yok
-    assert ozet["eksik_pdf"] == ["yeni.pdf"]
+    pdf_adlari, _saglayicilar, ayar_var = v44._eksikler(eski, aktif)
+    assert ayar_var is True  # theme aktifte yok
+    assert pdf_adlari == ["yeni.pdf"]
 
 
 def test_153_kopya_ezmez_ve_anahtari_keyringe_tasi(tmp_path, monkeypatch):
@@ -217,8 +217,8 @@ def test_153_declined_copy_marks_done_and_saves(unwrap, monkeypatch, tmp_path):
 
 
 @GUI
-def test_153_cancelled_choice_marks_done_and_saves(unwrap, monkeypatch, tmp_path):
-    """Regression: cancel in multi-root choice must set + save the done flag."""
+def test_153_two_roots_each_gets_own_question(unwrap, monkeypatch, tmp_path):
+    """Review: two old roots -> two independent yes/no questions, one final save."""
     aktif = tmp_path / "aktif2"
     aktif.mkdir(exist_ok=True)
     kokler = []
@@ -230,7 +230,7 @@ def test_153_cancelled_choice_marks_done_and_saves(unwrap, monkeypatch, tmp_path
     monkeypatch.setattr(v44, "_eski_veri_kokleri", lambda a: kokler)
     monkeypatch.setattr(v44, "DATA_DIR", str(aktif))
     monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
-    monkeypatch.setattr(unwrap, "_aday153_secim_sor", lambda metin: None)
+    monkeypatch.setattr(v44, "load_settings", lambda: {})
     saved = {}
 
     def sahte_save(data):
@@ -238,8 +238,25 @@ def test_153_cancelled_choice_marks_done_and_saves(unwrap, monkeypatch, tmp_path
         return True
 
     monkeypatch.setattr(v44, "save_settings", sahte_save)
+    yanitlar = iter([True, False])
+    sorulan = []
+
+    def sahte_yesno(_baslik, metin="", **_k):
+        sorulan.append(metin)
+        return next(yanitlar)
+
+    monkeypatch.setattr(v44.messagebox, "askyesno", sahte_yesno)
+    kopyalanan = []
+
+    def sahte_kopyala(eski, aktif_yol):
+        kopyalanan.append(str(eski))
+        return {"pdf": [], "anahtar": []}
+
+    monkeypatch.setattr(v44, "_eski_veriyi_bir_kokten_kopyala", sahte_kopyala)
     unwrap._settings.pop("aday153_migration_done", None)
     unwrap._aday153_soruldu = False
     unwrap._eski_veri_tasima_sor()
+    assert len(sorulan) == 2
+    assert kopyalanan == [str(kokler[0])]
     assert unwrap._settings.get("aday153_migration_done") is True
     assert saved.get("aday153_migration_done") is True
