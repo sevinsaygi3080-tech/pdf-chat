@@ -3818,6 +3818,30 @@ def _duz_metin_anahtar_izinli() -> bool:
     return os.environ.get("PDFCHAT_ALLOW_PLAINTEXT_KEYS", "1") != "0"
 
 
+def _keyring_durumu() -> tuple[bool, str]:
+    """aday-159: keyring erisilebilir mi? (ok, kisa metin).
+
+    En sade sondaj: bos bir deneme anahtari yazip okur ve siler.
+    Depo kilitli/yoksa ya da paket kurulu degilse ok=False doner.
+    Anahtar degeri hicbir yere yazilmaz/gosterilmez; yalniz durum.
+    Backend hata metni gizli olabilecegi icin metne girmez.
+    """
+    try:
+        import keyring
+        keyring.set_password("pdfchat", "_aday159_sonde", "x")
+        ok_deger = keyring.get_password("pdfchat", "_aday159_sonde")
+        try:
+            keyring.delete_password("pdfchat", "_aday159_sonde")
+        except Exception:
+            pass
+        if ok_deger == "x":
+            return True, ""
+        return False, "Keyring kilitli veya bos; anahtarlar guvenli depoda saklanamaz."
+    except Exception as e:
+        log.debug("Keyring sondaji basarisiz: %s", type(e).__name__)
+        return False, "Keyring kilitli veya yok; anahtarlar guvenli depoda saklanamaz."
+
+
 def _save_api_key_secure(provider: str, key: str) -> bool:
     """API anahtarını keyring'e kaydet; backend hatalarında settings kullanılır."""
     try:
@@ -15896,6 +15920,11 @@ class App(ctk.CTk):
         bar.pack(fill="x", padx=12, pady=(12, 4))
         ctk.CTkLabel(bar, text="Anahtar durumu (değerler gösterilmez)",
                      font=ctk.CTkFont(size=15, weight="bold")).pack(side="left")
+        # aday-159: keyring kilitliyse uyari (yalniz durum; deger/anahtar yok)
+        _kr_ok, _kr_metin = _keyring_durumu()
+        if not _kr_ok:
+            ctk.CTkLabel(win, text=_kr_metin, text_color=C["warn"],
+                         font=ctk.CTkFont(size=11)).pack(fill="x", padx=12, pady=(0, 2))
         ctk.CTkButton(bar, text="Kapat", width=70, height=28,
                       fg_color="transparent", hover_color=C["surface3"],
                       text_color=C["muted"], command=win.destroy).pack(side="right")
@@ -17028,6 +17057,14 @@ class App(ctk.CTk):
             )
             color = C["warn"]
         self.provider_mode_lbl.configure(text=text, text_color=color)
+        # aday-159: keyring kilitli/yoksa uyar; saglayici metni degismez
+        if hasattr(self, "key_status_lbl"):
+            try:
+                _kr_ok, _kr_metin = _keyring_durumu()
+                if not _kr_ok:
+                    self.key_status_lbl.configure(text=_kr_metin, text_color=C["warn"])
+            except Exception:
+                pass
         # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir
         if hasattr(self, "provider_chain_lbl"):
             try:
