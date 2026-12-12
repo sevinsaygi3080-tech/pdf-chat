@@ -6012,8 +6012,7 @@ def call_groq_streaming(
         # Boş stream koruması: 0 token toplandıysa boş assistant mesajı engellenir
         result = "".join(full_tokens)
         if not result.strip():
-            on_complete("⚠ API boş yanıt döndürdü. Lütfen tekrar deneyin veya farklı bir soru sorun.")
-            return
+            raise RuntimeError("API boş yanıt döndürdü")
         on_complete(result)
     except (RetryableAPIError, APIError):
         raise
@@ -6041,8 +6040,16 @@ def _parse_ollama_openai_response(d: dict) -> str:
 
 
 def _parse_ollama_native_response(d: dict) -> str:
-    """Ollama native /api/chat yanıtını parse eder."""
-    return d.get("message", {}).get("content") or d.get("response", str(d))
+    """Ollama native /api/chat yanıtını parse eder.
+
+    aday-147: boş içerik ham JSON metniyle dönemez. Boş içerik
+    `ollama boş yanıt döndürdü` verir; zincir sıradakine geçer.
+    """
+    _msg = d.get("message")
+    _icerik = _msg.get("content") if isinstance(_msg, dict) else None
+    if not isinstance(_icerik, str) or not _icerik.strip():
+        raise RuntimeError("ollama boş yanıt döndürdü")
+    return _icerik
 
 
 def _yerel_ag_url_mu(url: str) -> bool:
@@ -6465,7 +6472,10 @@ def call_ollama_streaming(
                             token = ep["parse"](line)
                             if token == "__STREAM_END__":
                                 # Stream bitti
-                                on_complete("".join(full_tokens))
+                                _tam = "".join(full_tokens)
+                                if not _tam.strip():
+                                    raise RuntimeError("ollama boş yanıt döndürdü")
+                                on_complete(_tam)
                                 return
                             elif token is not None:
                                 full_tokens.append(token)
@@ -6817,7 +6827,10 @@ def call_cohere_streaming(
             log.debug("Cohere streaming iptal — on_complete atlanıyor")
             return
 
-        on_complete("".join(full_tokens))
+        _tam = "".join(full_tokens)
+        if not _tam.strip():
+            raise RuntimeError("Cohere API boş yanıt döndürdü")
+        on_complete(_tam)
 
     except (RetryableAPIError, APIError):
         raise
@@ -7288,11 +7301,16 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
     OpenRouter bir kez boş yanıt verdi, sonra aynı soruya doğru yanıt
     verdi. Boş yanıt kalıcı hata sayılırsa zincir durur ve kullanıcı
     yanıt alamaz. Kalıcı hata, KVKK reddi ve iptal yine zinciri durdurur.
+
+    aday-147: şekilsiz 200 yanıtı da geçicidir. `geçersiz yanıt`
+    metni yalnız bozuk 200 şeklinden gelir. Boş stream ayrıca
+    `_call_api_chained` içinde boş metin olarak yakalanır.
     """
     if isinstance(exc, RetryableAPIError):
         return True
     metin = str(exc)
-    if "boş yanıt" in metin or "boş content" in metin or "boş choices" in metin:
+    if ("boş yanıt" in metin or "boş content" in metin
+            or "boş choices" in metin or "geçersiz yanıt" in metin):
         return True
     return metin.rsplit(" ", 1)[-1] in ("429", "500", "502", "503", "504") \
         and metin.startswith("Sağlayıcı HTTP ")
@@ -7363,7 +7381,9 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
         try:
             metin, neden = once_fn(
                 saglayici, anahtar, model_ad, message, system, cancelled)
-            if not isinstance(metin, str) or not metin.strip():
+            _bos = not isinstance(metin, str) or not metin.strip()
+            _length = isinstance(neden, str) and neden.lower() in ("length", "max_tokens")
+            if _bos and not _length:
                 son_hata = RuntimeError(f"{saglayici} boş yanıt döndürdü")
                 log.info("aday-146 zincir: %s boş yanıt — sıradaki deneniyor", saglayici)
                 if on_provider_change is not None:

@@ -58,7 +58,51 @@ def test_bos_yanit_kurali_tablosu():
     assert app._gecici_saglayici_hatasi(RuntimeError("Cohere API boş content döndürdü"))
     assert app._gecici_saglayici_hatasi(RuntimeError("API boş choices döndürdü: {}"))
     assert app._gecici_saglayici_hatasi(RuntimeError("API boş yanıt döndürdü"))
+    assert app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı geçersiz yanıt döndürdü"))
+    assert app._gecici_saglayici_hatasi(RuntimeError("ollama boş yanıt döndürdü"))
     assert not app._gecici_saglayici_hatasi(RuntimeError("KVKK dış-aktarım onayı verilmedi"))
+
+
+def test_ollama_native_bos_icerik_ham_json_donmez():
+    for veri in ({}, {"message": {}}, {"message": {"content": ""}},
+                 {"message": {"content": "   "}}, {"message": None}):
+        with pytest.raises(RuntimeError, match="boş yanıt"):
+            app._parse_ollama_native_response(veri)
+    assert app._parse_ollama_native_response(
+        {"message": {"content": "cevap"}}) == "cevap"
+
+
+def test_ollama_openai_bos_icerik_gecici():
+    with pytest.raises(RuntimeError, match="geçersiz yanıt") as e:
+        app._parse_ollama_openai_response(
+            {"choices": [{"message": {"content": None}}]})
+    assert app._gecici_saglayici_hatasi(e.value)
+    assert app._parse_ollama_openai_response(
+        {"choices": [{"message": {"content": "   "}}]}) == "   "
+
+
+def test_ozet_bos_length_ayni_saglayicida_kalir(zincir_ortam):
+    cagrilar = []
+
+    def fake_once(provider, key, model, message, system, cancelled, **kw):
+        cagrilar.append(provider)
+        if provider == "groq":
+            return "", "length"
+        return "Ankara", "stop"
+
+    metin, neden, sag = app._call_economic_summary_chained(
+        "groq", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
+    assert (metin, neden, sag) == ("", "length", "groq")
+    assert cagrilar == ["groq"]
+
+
+def test_ozet_bos_yanit_siradaki_saglayiciya_gecer(zincir_ortam):
+    def fake_once(provider, key, model, message, system, cancelled, **kw):
+        return ("   ", "stop") if provider == "groq" else ("Ankara", "stop")
+
+    metin, neden, sag = app._call_economic_summary_chained(
+        "groq", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
+    assert (metin, sag) == ("Ankara", "ollama")
 
 
 def test_kalici_hata_yine_zinciri_durdurur(monkeypatch, zincir_ortam):
