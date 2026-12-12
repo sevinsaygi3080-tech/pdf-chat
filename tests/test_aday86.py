@@ -261,7 +261,6 @@ def test_sari_bayrak_toplam_ve_rapor(tmp_path, monkeypatch):
     """aday-86c sarı bayrak: build_index şüpheli toplamını taşır;
     format_build sarı bayrak satırını gösterir (sıfırda 'yok' der)."""
     import pdfchat_ocr_index as ix
-    import pdfchat_ocr_compare as ocr_cmp
     from test_ocr_compare import create_pdf
     from test_ocr_index import setup_fake
     path = create_pdf(tmp_path, 2)
