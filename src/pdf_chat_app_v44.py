@@ -13032,12 +13032,14 @@ class App(ctk.CTk):
             log.debug("Kapanış zamanlayıcıları okunamadı", exc_info=True)
         flush_pending_tk_deletions()
         super().destroy()
-        # aday-140: köprüyü de bırak — yıkılan kökün bound-method'ları
-        # küresel hook'larda (aday-92/aday-130 kapıları) kalırsa sonraki
-        # (test) çağrıları ölü pencereye gider; daha yeni kök korunur.
-        global _DIS_AKTARIM_ONAYI, _YALNIZ_YEREL_ONAYI
+        # aday-141 (aday-140 sadeleştirme): yalnız kendi köprülerini bırak;
+        # oturum başına izinler sahipsiz kalırsa sonraki köke sızar, onları da boşalt.
+        global _DIS_AKTARIM_ONAYI, _YALNIZ_YEREL_ONAYI, _YALNIZ_YEREL_OTURUM_ISTISNASI
         if _DIS_AKTARIM_ONAYI == self._kvkk_dis_aktarim_onayi:
             _DIS_AKTARIM_ONAYI = None
+            _YALNIZ_YEREL_OTURUM_ISTISNASI = None
+            with _DOCUMENT_CHAT_CONSENTS_LOCK:
+                _DOCUMENT_CHAT_CONSENTS.clear()
         if _YALNIZ_YEREL_ONAYI == self._yalniz_yerel_onayi:
             _YALNIZ_YEREL_ONAYI = None
         # Do not retain a destroyed root (and its Tk objects) in the global
@@ -13138,10 +13140,9 @@ class App(ctk.CTk):
 
         # aday-92 D2: KVKK-dış-aktarım-onay-köprüsü-installer (tek-chokepoint
         # _call_economic_summary_once bunu çağırır; işçi-olayı-ana-evrede-sorar)
-        global _DIS_AKTARIM_ONAYI
-        _DIS_AKTARIM_ONAYI = self._kvkk_dis_aktarim_onayi
         # aday-130: yalnız-yerel şeffaf-onay köprüsü (işçi→ana-evre modal)
-        global _YALNIZ_YEREL_ONAYI
+        global _DIS_AKTARIM_ONAYI, _YALNIZ_YEREL_ONAYI
+        _DIS_AKTARIM_ONAYI = self._kvkk_dis_aktarim_onayi
         _YALNIZ_YEREL_ONAYI = self._yalniz_yerel_onayi
 
         self.pdfs: dict[str, dict[str, Any]] = {}

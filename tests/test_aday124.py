@@ -127,3 +127,22 @@ def test_aday124_doldur_suresi_bandi(monkeypatch, tmp_path):
         win.destroy()
     finally:
         w.destroy()
+
+
+@GUI
+def test_aday141_yikilan_kok_kopruyu_birakir(monkeypatch, tmp_path):
+    """aday-141: gerçek App yıkılınca kendi köprüleri bırakılır (None),
+    oturum izinleri boşaltılır; destroy sonrası global hook'lar ölü pencereye gitmez."""
+    import pdf_chat_app_v44 as app
+    w = _kur(monkeypatch, tmp_path)
+    assert app._DIS_AKTARIM_ONAYI == w._kvkk_dis_aktarim_onayi
+    assert app._YALNIZ_YEREL_ONAYI == w._yalniz_yerel_onayi
+    app._YALNIZ_YEREL_OTURUM_ISTISNASI = "groq"
+    with app._DOCUMENT_CHAT_CONSENTS_LOCK:
+        app._DOCUMENT_CHAT_CONSENTS.add(("groq", "c-test", "d-test"))
+    w.destroy()
+    assert app._DIS_AKTARIM_ONAYI is None
+    assert app._YALNIZ_YEREL_ONAYI is None
+    assert app._YALNIZ_YEREL_OTURUM_ISTISNASI is None
+    with app._DOCUMENT_CHAT_CONSENTS_LOCK:
+        assert app._DOCUMENT_CHAT_CONSENTS == set()
