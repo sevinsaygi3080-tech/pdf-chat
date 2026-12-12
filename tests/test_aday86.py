@@ -283,6 +283,33 @@ def test_sari_bayrak_toplam_ve_rapor(tmp_path, monkeypatch):
     assert "Sarı bayrak: şüpheli alan yok" in ix.format_build(r2, e2)[0]
 
 
+def test_sari_bayrak_yalniz_kaydedilen_sayfada_sayilir(tmp_path, monkeypatch):
+    """Failed / empty pages do not add to the run yellow-flag total.
+    Only a page saved with status 'ok' counts. (cancel-before-save: the
+    count sits after commit_page, so an uncommitted page adds nothing.)"""
+    import pdfchat_ocr_index as ix
+    from pdfchat_ocr_filtre import NetlestirSonuc
+    from test_ocr_compare import create_pdf
+    from test_ocr_index import setup_fake
+    path = create_pdf(tmp_path, 3)
+    setup_fake(monkeypatch)
+
+    def sonuc(n, metin, supheli):
+        return NetlestirSonuc(number=n, original="a", metin=metin,
+                              rapor={"effective_scope": "whole_page"}, gorunen_n=1, aday_n=1,
+                              supheli=supheli)
+
+    def fake(p, ps, n):
+        if n == 1:
+            return sonuc(1, "metin sayfa 1", 2), ""
+        if n == 2:
+            return sonuc(2, "", 4), ""
+        return sonuc(3, "metin", 3), "genel OCR hatası; işlem durur"
+    monkeypatch.setattr(ix, "compare_page", fake)
+    r, e = ix.build_index(path, ["a"] * 3, str(tmp_path))
+    assert not e and r.supheli == 2 and r.count == 1 and r.empty == 1 and r.failed == 1
+
+
 def _pytesseract_sahte(monkeypatch, tsv):
     sahte = types.SimpleNamespace(
         image_to_data=lambda *a, **k: tsv,

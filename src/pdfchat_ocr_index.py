@@ -328,9 +328,9 @@ def build_index(path,pages,data_dir,cancelled=lambda:False,progress=lambda *a:No
             # aday-86: compare_page artık sayfa_ocr_netlestir'e bağlı (üstteki
             # ad-uyumluluk-notu); hata-sözleşmesi-aynı, test-fake'leri-geçerli.
             result,error=compare_page(path,pages,number)
+            supheli=0
             if getattr(result, 'gorunen_n', None) is not None:
                 supheli = getattr(result, 'supheli', 0) or 0
-                supheli_toplam += supheli
                 progress(f'Sayfa {number} filtre: {result.gorunen_n}/{result.aday_n} '
                          f"OCR adayı ({result.rapor.get('effective_scope', '?')})"
                          + (f"; DOĞRULAMA: {supheli} şüpheli alan" if supheli else ""))
@@ -360,7 +360,7 @@ def build_index(path,pages,data_dir,cancelled=lambda:False,progress=lambda *a:No
             text=result.ocr[:MAX_PAGE_CHARS];truncated=int(len(result.ocr)>MAX_PAGE_CHARS)
             if char_total+len(text)>MAX_TOTAL_CHARS:
                 state='limit';detail='20 milyon OCR karakteri sınırına ulaşıldı; kalan sayfalar işlenmedi.';break
-            commit_page(number,'ok',text,truncated,'');char_total+=len(text)
+            commit_page(number,'ok',text,truncated,'');supheli_toplam+=supheli;char_total+=len(text)
         _verify_build_identity(path,ident,signature)
         _guard_loaded_identity(loaded_pdf_sha256,snapshot_current,ident)
         if cancelled() and state!='cancelled':
