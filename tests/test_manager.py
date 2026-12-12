@@ -34,6 +34,17 @@ def _manifest_yaz(project):
     (project / 'MANIFEST.sha256').write_text(''.join(satirlar), encoding='utf-8')
 
 
+def _sahte_df_yaz(fakebin):
+    """aday-126: sahte df — bol alan bildirir (27 GB); appimage() 5GB-guard'ı
+    gerçek `df -Pk $ROOT/dist` okur, küçük-tmpfs hostlarda RED verir (3F).
+    Guard yapısı aynen sınanır; yalnız ölçüm yapaydır. Üretim betiği aynı."""
+    df_sahte = fakebin / 'df'
+    df_sahte.write_text('#!/bin/sh\n'
+                      'echo "Filesystem 1K-blocks Used Available Use% Mounted on"\n'
+                      'echo "/dev/fake 100000000 73000000 27000000 73% /fake"\n')
+    df_sahte.chmod(0o755)
+
+
 def test_help():
     result = subprocess.run(['bash', str(PROJECT / 'pdf-chat.sh'), '--help'], capture_output=True, text=True)
     assert result.returncode == 0
@@ -43,6 +54,7 @@ def test_help():
 def test_all_invokes_expected_steps(tmp_path):
     fakebin = tmp_path / 'bin'
     fakebin.mkdir()
+    _sahte_df_yaz(fakebin)  # aday-126
     log = tmp_path / 'docker.log'
     docker = fakebin / 'docker'
     docker.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_MOCK_LOG"\ncase "$*" in *pdfchat-install-model.py*) mkdir -p "$PDFCHAT_DATA_ROOT/system/models/fastembed-pinned"; for f in config.json special_tokens_map.json tokenizer_config.json tokenizer.json model_optimized.onnx; do touch "$PDFCHAT_DATA_ROOT/system/models/fastembed-pinned/$f"; done;; esac\nexit 0\n')
@@ -188,6 +200,7 @@ def _mock_project(tmp_path):
     shutil.copytree(PROJECT / 'scripts', project / 'scripts')
     fakebin = tmp_path / 'bin'
     fakebin.mkdir()
+    _sahte_df_yaz(fakebin)  # aday-126
     docker = fakebin / 'docker'
     docker.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOCKER_MOCK_LOG"\n'
                       'case "$*" in *"image inspect"*"--format"*) '
@@ -482,6 +495,37 @@ def test_appimage_uses_live_scripts_directory(tmp_path):
     cmd=next(x for x in lines if 'bash /app/scripts/appdir_builder.sh' in x)
     assert f'{project}/scripts:/app/scripts:ro' in cmd
     assert ' --init ' in cmd
+
+
+def test_aday126_mock_project_sahte_df_bol_alan_bildirir(tmp_path):
+    """aday-126 pin: _mock_project fakebin'inde sahte df var ve 5GB üstü alan
+    bildirir (appimage guard eşiği 5242880 KB); awk $4 alanı gerçekçi biçimde
+    okunur (ikinci satır, dördüncü sütun)."""
+    _proj, env = _mock_project(tmp_path)
+    fakebin = tmp_path / 'bin'
+    df_yolu = fakebin / 'df'
+    assert df_yolu.is_file() and os.access(df_yolu, os.X_OK)
+    cikti = subprocess.run([str(df_yolu), '-Pk', str(tmp_path)],
+                           capture_output=True, text=True, timeout=10)
+    assert cikti.returncode == 0
+    satirlar = cikti.stdout.splitlines()
+    assert len(satirlar) == 2
+    bos_kb = int(satirlar[1].split()[3])
+    assert bos_kb >= 5242880  # 5 GB eşiği (pdf-chat.sh appimage guard)
+    # guard'ın awk sorgusu da aynı değeri okur:
+    awk_cikti = subprocess.run(
+        ['awk', 'NR==2{print $4}'], input=cikti.stdout,
+        capture_output=True, text=True, timeout=10)
+    assert int(awk_cikti.stdout.strip()) == bos_kb
+
+
+def test_aday126_kaynak_pinleri():
+    """aday-126 pin: üretim betiğinde sahte df yok; gerçek df kontrolü yerinde.
+    (Sahte df'nin konumu ve sayısı davranış testiyle kanıtlanır; bu dosyanın
+    kendisini sayan doğrulamalar kırılgandır, burada yok.)"""
+    uretim = (PROJECT / 'pdf-chat.sh').read_text(encoding='utf-8')
+    assert 'fakebin' not in uretim
+    assert 'bos_kb=$(df -Pk "$ROOT/dist"' in uretim
 
 
 def test_empty_test_directory_fails_before_running_or_building_appimage(tmp_path):

@@ -3392,3 +3392,69 @@ yanıt-vermiyor (aday-125)'). HATA-L-düzeltildi (K-4-flake'i-yapısal-skip'e-
 döndü). Teks: py_compile+tekil-1P-(probe-sağlıklı-yolu)+dosya-25P+ruff-✓.
 Tam-ritüel-×3-aşağıda. **4.-zincir-koşumu-BU-zip'le** (aday-127+125 birlikte;
 önceki-6de49a7f-zip-ÜSTÜNE-YENİLENMİŞTİR).
+
+## K-8 — TAM-ZİNCİR YEŞİL (2026-11-29; elma@armut; zip 415bb7e8): --test → --appimage → --run İLK KEZ kesintisiz
+Faz-1 **2829P+906S+0F** (678.66s; 3.-yeşil) · Faz-2 Xvfb 8/8-grup **3725P+10S+0F**
+(evren-3735 ✓; Δ3S-container-X11-guard) · **--appimage İLK-KEZ-zincirde:**
+dist/pdf-chat-3.12.0-x86_64.AppImage-(498.76MB-squashfs-Success)+duman-×2-OK ·
+**--run:** guard-4/4 + oturum-4-PDF/20-mesaj + aday-120b-BM25-HIT-4079.4ms/
+semantic-HIT-7984.8ms-(embed pid=34) + **OpenRouter-canlı-OK**-(7199-token;
+12.07s)-+autosave-4-PDF. **HATA-N-(aday-127-bant-800)-kullanıcıda-dogrulandı**
+(grup-1-134P; 1F-YOK) · **HATA-L-(aday-125-probe)-doğrulandı** (faz-1-0F) ·
+**HATA-M-(K-5)-doğrulandı** (5GB-guard-gerçek-dist'ten-GEÇTİ). K-4/K-6/K-7
+kopmaları-K-8'de-SIFIR. Benign-(belgeli): AppDir-probe-TclError-no-display
+(builder-tasarımı; 2007); llama_cpp-opsiyonel; appstreamcli/gpg-missing.
+Detay-koşum-logu: dogrulama-loglari/K-8-20261129-tam-zincir-yesil.md
+(ağaç-DIŞI + Drive). src/tests-DOKUNULMADI (doc-only) → MANIFEST/zip-yenilendi
+(yeni-SHA; aday-127/125-sandbox-zinciri-duran-kanıt).
+
+## K-9 — analist-3 hükmü: yayın/dağıtım-öncelikli 6-madde (2026-11-29; doc-only)
+Kaynak: kullanıcı-sunanı (GitHub sevinsaygi3080-tech/pdf-chat bağlamında
+öncelik-sıralı öneriler). **Repo-durumu harici-teyit-EDİLEMEDİ** (fetch ×2
+hata + arama-söküğünde-repo-görünmüyor → private/çok-yeni; analist-erişiminden
+biliyorsa-geçerli — agaç-kanitları-aşağıda-bağımsız).
+- **M1 lisans: GERÇEK + ÖNCELİK-HAKLI.** LICENSE=EULA v1.0 placeholder'lı
+  (`[HAK SAHİBİ / ŞİRKET ÜNVANI]`, `[İLETİŞİM...]` satır-4-5). ANCAK
+  düzeltme-yasal-KULLANICI-kararı (duran-kural 2026-11-17 "EULA-boş";
+  ben-placeholder-dolduramam). Varsayılan-paket-AGPL-İÇERMİYOR zaten-kanıtlı:
+  F6/F7 (PyMuPDF+EbookLib yalnız-opsiyonel-kurulum) + requirements.txt
+  pypdfium2-(BSD/Apache) + THIRD_PARTY_NOTICES.md → analistin "varsayılan
+  paketi doğrulama" maddesi büyük-ölçüde-TAMAM. EULA-özel-yazılım vs AGPL-
+  binary→kaynak-public kuralı: repo-public-gerçekse NETLEŞTİRİLMELİ (tek
+  karar: lisans-modeli + doldurma) → binary-(Nuitka)-dağıtım-ÖN-ŞARTI.
+- **M2 CI: GERÇEK (.github/workflows-YOK) + referansı-bizim-kayıtlar**
+  (HATA-M/L/N disk/ortam-bağımlı test-sınıfı). aday-128-önerisi (ONAYSIZ):
+  ci.yml = ruff+collect+duman+tam-headless+paket_dogrula+zip-SHA256-artifact;
+  AppImage/Nuitka-derlemesi-Actions'a-YOK (aday-107-runner-limit-dersi;
+  ubuntu-latest-public-4vCPU/16GB-duran-araştırma).
+- **M3 gizlilik: KISMEN-GERÇEK.** İfade-GERÇEK (kvkk-veri-akis-degerlendirme-
+  20261117.md; KVKK-D1..D5). "Kalıcı-yalnız-yerel" KISMEN-MEVÇUT:
+  PDFCHAT_YEREL_SENARYO-lever (default-1=yerel-koruma; 6648/19584: eşleşirse
+  ağ-isteği-GÖNDERİLMEZ) env-seviyesinde-VAR; UI-kalıcı-düğme + gönderim-
+  öncesi-açık-ifade-YOK → aday-130-tasarım-adayı (120b-önce).
+- **M4 README: GERÇEK.** 1070-satır; head=aday-log-blokları; kurulum-924'te →
+  aday-129-önerisi (hızlı-başlangıç-önde; loglar-arsiv-bölümü).
+- **M5 kalite-ölçümü / M6 rapor-ihracı:** fikir-KALİTELİ; yol-haritası-adayı
+  (5: 120b-ölçüm-disipliniyle-birebir-uyumlu; 6: tasarım-önce; mevcut-zemin
+  oturum-TOML+rich-render-alıntı/ref-taşıyor → orta-efort). Sıra-kullanıcıda.
+KOD-DOKUNULMADI → koşum-yok (kanıt: bu-turn-grep/ls'leri).
+
+## aday-128/129/130-uygulama (2026-11-29; onay="devam et")
+- **aday-128 UYGULANDI:** .github/workflows/ci.yml (YENİ; 10-step; push/
+  workflow_dispatch): ruff→collect→duman→tam-headless→validator-ÇİFT→
+  kaynak-zip+SHA-256-artifact. Runner-limit-dersi-belgeli: AppImage/Nuitka-
+  DERLEMESİ-Actions'a-YOK. Teks: yaml-parse-OK (10-steps). Not: .github
+  MANIFEST-ve-zip-kapsamı-DIŞI (mevcut-politika) → CI-dosyası-hash-çiftine
+  girmiyor (bilinçli); GitHub'da-yeşil-çapa-ilk-push'ta-üretilir.
+- **aday-129 UYGULANDI:** README.md baş-restructure (MINIMAL-güvenli-adım):
+  yeni-# PDF-CHAT-başlığı + Hızlı-başlangıç-(4-adım-komut; temiz-çıkarım-
+  ritüeli-içinde)+ortam/gizlilik-özetleri (38-satır-insert) + mevcut-aday-
+  logları-"Aday-geliştirme-kayıtları (arşiv)"-başlığıyla-sarmalandı
+  (taşıma-YOK → link-tutarlılığı-korunur). 1070→1108-satır. Analist-3-M4.
+- **aday-130 TASARIM-ACILDI:** dogrulama/aday-130-yerel-kilit-ui-tasarimi.md
+  (Seçenek-A: config-[gizlilik] yalniz_yerel default-TRUE + env-lever-EZME
+  önceliği + UI-toggle + tek-sefer-şeffaf-onay-diyaloğu + rozet; Seçenek-B
+  kaba-kalıcı-izin-RED; ölçüm-2-kalem+kabul-4+pin-planı) → yama-AYRI-onay.
+- M5/M6: K-9-hükümünde-yol-haritası-olarak-kayıtlı (sıra-kullanıcıda).
+KOD-DOKUNULMADI (yalnız-config-ekleme+README-head) → koşum-ISRAR-yok;
+MANIFEST-yenilendi (README-hash'i-değişti; ci.yml-.github-DIŞI).

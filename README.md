@@ -1104,6 +1104,9 @@ Tasarım: dogrulama/aday-130-yerel-kilit-ui-tasarimi.md (Seçenek-A). Öncelik: 
 Kök: `_satir_gruplari` `round(oy/2)` anahtarı ±1.4pt baseline-jitter'ı yanlış satırlara bölüyordu + dict span'ları tek-run altında toplayıp bbox-x ile sıralamak karışık fontlu satırda kelimeleri taşıyordu (shim: 'cumlede vurgulu ... Bu'; pymupdf doğru). Düzeltme (`src/pdfchat_pdfium_compat.py`): oy-farkı toleransı (`max(2.0, 0.25×size)`) zincirleme satır gruplama + ardışık-run span'ları (bbox-x sıralama kaldırıldı). Pinler: `tests/test_b1_sira.py` (3 test: jitter'li fikstürde sıra + kaynak pinleri + HTML E2E). Regresyon: aday92/94/95/96/99/130 ile 42 passed; ruff temiz; MANIFEST yenilendi.
 
 
+## aday-126 (2026-12-12): test_manager sahte df — ortam-bağımlı 5GB-guard flaky'si kapandı
+Kök: appimage() 5GB-disk-guard'ı gerçek `df -Pk $ROOT/dist` okuyordu; testler tmp_path → küçük-tmpfs'de (`/tmp` ~2GB boş) guard-RED → 3 test düşüyordu (test_all + 2 appimage testi). Kod-bug değil, test-kusuru. Düzeltme: `_mock_project` + `test_all_invokes_expected_steps` fakebin'ine sahte `df` (27GB boş bildirir; eşiğin üstünde) — guard yapısı aynen sınanır, yalnız ölçüm yapaydır. Üretim betiği aynen kaldı. Pinler: test_manager içinde 2 aday-126 testi (sahte-df çıktısı + awk $4 okuması; kaynak pinleri). Doğrulama: test_manager 35 passed; ruff temiz; MANIFEST yenilendi.
+
 ## aday-114 (2026-11-18): builder-imaj-stampı — eski-imaj-tuzası kapandı
 Kullanıcı-logu-1: libc6-dev-yamasına RAĞMEN --nuitka aynı limits.h-FATAL'i
 üretti. Kök: pdf-chat.sh builder imajlarını SADECE etiket-yoksa kuruyordu
