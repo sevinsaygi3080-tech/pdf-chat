@@ -13325,6 +13325,8 @@ class App(ctk.CTk):
         self._build_sidebar()
         self._update_provider_privacy_status()
         self._build_main()
+        # aday-150: üst rozet açılışta boş kalıyordu; ilk değerini burada yaz.
+        self._yalniz_yerel_rozet_guncelle()
         self._disable_input()
 
         # Tema uygula ve buton ikonunu güncelle
@@ -17343,7 +17345,12 @@ class App(ctk.CTk):
 
             if self._loading_cancelled:
                 return
-            text = self._prepare_structured_pdf_text(path, text, pages, ocr_used)
+            # aday-150: yapısal hazırlık görünür olmayı beklemez. Ham metin anında
+            # yayınlanır; font-bilgili hazırlık _refine_pdf_text_background ile
+            # arka planda tek kez, kopya yolunda çalışır (önceden aynı iş hem
+            # yolda hem arkada, iki ayrı önbellek anahtarıyla yapılıyordu).
+            iscten_after(self, 0, self._show_prog_indeterminate,
+                         f"Sayfalar okundu ({pages} sayfa) — {Path(path).name}")
 
             user_pdf_path = self._copy_pdf_to_user_dir(path)
             _, source_digest = load_hash(path, load_stat)
