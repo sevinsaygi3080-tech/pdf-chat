@@ -4644,13 +4644,25 @@ def _check_ollama_cloud_key(api_key: str) -> tuple[str, str]:
 
 
 
+def _anahtar_durum_metni(etiket: str, kod: int) -> tuple[str, str] | None:
+    """Ortak HTTP-kodu → (tür, metin). 200/404 burada yok (çağıran karar verir)."""
+    if kod == 401:
+        return "err", f"✗ {etiket} anahtarı geçersiz veya süresi dolmuş (401)"
+    if kod == 402:
+        return "err", f"✗ {etiket} anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
+    if kod == 403:
+        return "warn", f"⚠ {etiket} doğrulama erişimi reddedildi (403)"
+    if kod == 429:
+        return "warn", f"⚠ {etiket} doğrulama sınırı; sonra tekrar deneyin"
+    return None
+
+
 def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
     """Anahtar kontrolü: yalnız anahtar, belge-içeriği yok. aday-152:
     NVIDIA ve OpenRouter'da `/models` herkese açık katalogdur (kötü anahtarla
     bile 200) — eski kontrol yanlış anahtarı "doğrulandı" gösteriyordu.
-    OpenRouter: kimlikli `GET /api/v1/auth/key` (200=geçerli, 401=geçersiz).
-    NVIDIA: kimlikli küçük sohbet denemesi (max_tokens=1); 200=geçerli,
-    401/403=geçersiz/izin yok. Groq/Cohere `/models` kimlik ister; değişmedi."""
+    OpenRouter: kimlikli `GET /api/v1/auth/key`. NVIDIA: katalogda hâlâ var olan
+    bir modelle kimlikli küçük sohbet denemesi. Groq/Cohere `/models` kimlik ister."""
     if provider == "openrouter":
         return _check_openrouter_key_auth(api_key)
     if provider == "nvidia":
@@ -4667,35 +4679,39 @@ def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
             headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json", "Cache-Control": "no-store"},
             timeout=(5, 10), allow_redirects=False)
         try:
-            code=response.status_code
+            code = response.status_code
             if code == 200:
-                try: data=response.json()
-                except ValueError: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                if not isinstance(data,dict) or "error" in data:
+                try:
+                    data = response.json()
+                except ValueError:
                     return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                valid=(isinstance(data.get("data"),list) and data.get("object")=="list") if provider in ("groq",) else isinstance(data.get("models"),list)
-                if not valid: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
+                if not isinstance(data, dict) or "error" in data:
+                    return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
+                gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
+                if not gecerli:
+                    return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
                 return "ok", f"✓ {label} anahtarı doğrulandı"
-            if code == 401: return "err", f"✗ {label} anahtarı geçersiz veya süresi dolmuş (401)"
-            if code == 402: return "err", f"✗ {label} anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
-            if code == 403: return "warn", f"⚠ {label} doğrulama erişimi reddedildi (403)"
-            if code == 429: return "warn", f"⚠ {label} doğrulama sınırı; sonra tekrar deneyin"
+            ortak = _anahtar_durum_metni(label, code)
+            if ortak is not None:
+                return ortak
             return "warn", f"⚠ {label} doğrulama yapılamadı (HTTP {code})"
-        finally: response.close()
+        finally:
+            response.close()
     except (requests.RequestException, ValueError):
         return "warn", f"⚠ {label} doğrulanamadı: ağ bağlantısını kontrol edin"
 
 
-def _check_groq_cloud_key(api_key: str) -> tuple[str,str]:
-    return _check_models_cloud_key("groq",api_key)
+def _check_groq_cloud_key(api_key: str) -> tuple[str, str]:
+    return _check_models_cloud_key("groq", api_key)
 
 
-def _check_cohere_cloud_key(api_key: str) -> tuple[str,str]:
-    return _check_models_cloud_key("cohere",api_key)
+def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
+    return _check_models_cloud_key("cohere", api_key)
 
 
 def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
-    """aday-152: OpenRouter kimlikli anahtar ucu (public `/models` DEĞİL)."""
+    """aday-152: OpenRouter kimlikli anahtar ucu (public `/models` DEĞİL).
+    Canlı kanıt (2026-12-12): sahte anahtar iki uçta da 401; ikisi de canlı."""
     try:
         response = requests.get(
             "https://openrouter.ai/api/v1/auth/key",
@@ -4708,18 +4724,13 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                     data = response.json()
                 except ValueError:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
-                inner = data.get("data") if isinstance(data, dict) else None
-                if not isinstance(inner, dict) or "error" in data:
+                ic = data.get("data") if isinstance(data, dict) else None
+                if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
                 return "ok", "✓ OpenRouter anahtarı doğrulandı"
-            if code == 401:
-                return "err", "✗ OpenRouter anahtarı geçersiz veya süresi dolmuş (401)"
-            if code == 402:
-                return "err", "✗ OpenRouter anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
-            if code == 403:
-                return "warn", "⚠ OpenRouter doğrulama erişimi reddedildi (403)"
-            if code == 429:
-                return "warn", "⚠ OpenRouter doğrulama sınırı; sonra tekrar deneyin"
+            ortak = _anahtar_durum_metni("OpenRouter", code)
+            if ortak is not None:
+                return ortak
             return "warn", f"⚠ OpenRouter doğrulama yapılamadı (HTTP {code})"
         finally:
             response.close()
@@ -4728,14 +4739,33 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
 
 
 def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
-    """aday-152: NVIDIA'da kimlikli küçük sohbet denemesi (public `/models` değil).
-    Kötü anahtar 401 JWT-metni verir; geçerli anahtar küçük yanıt verir."""
+    """aday-152: NVIDIA kimlik uçsuzdur; /models public katalogdur. Önce katalogdan
+    hâlâ listeli bir model seçilir, sonra kimlikli küçük sohbet denemesi yapılır.
+    Kötü anahtarla bilinmeyen model 401 yerine 404 verir (canlı kanıt) — o yüzden
+    katalogsuz deneme anahtar hakkında hiçbir şey söylemez. Model yoksa: belirsiz."""
     try:
+        katalog = requests.get(
+            "https://integrate.api.nvidia.com/v1/models",
+            headers={"Accept": "application/json", "Cache-Control": "no-store"},
+            timeout=(5, 10), allow_redirects=False)
+        try:
+            if katalog.status_code != 200:
+                return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {katalog.status_code})"
+            try:
+                veri = katalog.json()
+            except ValueError:
+                return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+            kayitlar = veri.get("data") if isinstance(veri, dict) else None
+            model_idleri = [k.get("id") for k in kayitlar if isinstance(k, dict) and isinstance(k.get("id"), str)] if isinstance(kayitlar, list) else []
+        finally:
+            katalog.close()
+        model = next((m for m in ("nvidia/nemotron-3.5-bolt-e4b",) if m in model_idleri), None)
+        if model is None:
+            return "warn", "⚠ NVIDIA doğrulama yapılamadı: katalogda deneme modeli bulunamadı"
         response = requests.post(
             "https://integrate.api.nvidia.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
-            json={"model": "nvidia/nemotron-3.5-bolt-e4b",
-                  "messages": [{"role": "user", "content": "Selam yaz."}],
+            json={"model": model, "messages": [{"role": "user", "content": "Selam yaz."}],
                   "max_tokens": 8, "temperature": 0.5, "stream": False},
             timeout=(5, 30), allow_redirects=False)
         try:
@@ -4745,20 +4775,13 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
                     data = response.json()
                 except ValueError:
                     return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
-                choices = data.get("choices") if isinstance(data, dict) else None
-                if not isinstance(choices, list) or not choices:
+                secimler = data.get("choices") if isinstance(data, dict) else None
+                if not isinstance(secimler, list) or not secimler:
                     return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
                 return "ok", "✓ NVIDIA anahtarı doğrulandı"
-            if code == 401:
-                return "err", "✗ NVIDIA anahtarı geçersiz veya süresi dolmuş (401)"
-            if code == 402:
-                return "err", "✗ NVIDIA anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
-            if code == 403:
-                return "warn", "⚠ NVIDIA doğrulama erişimi reddedildi (403)"
-            if code == 404:
-                return "warn", "⚠ NVIDIA doğrulama yapılamadı (HTTP 404)"
-            if code == 429:
-                return "warn", "⚠ NVIDIA doğrulama sınırı; sonra tekrar deneyin"
+            ortak = _anahtar_durum_metni("NVIDIA", code)
+            if ortak is not None:
+                return ortak
             return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {code})"
         finally:
             response.close()
@@ -4766,12 +4789,12 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
         return "warn", "⚠ NVIDIA doğrulanamadı: ağ bağlantısını kontrol edin"
 
 
-def _check_openrouter_cloud_key(api_key: str) -> tuple[str,str]:   # aday-109
-    return _check_models_cloud_key("openrouter",api_key)
+def _check_openrouter_cloud_key(api_key: str) -> tuple[str, str]:   # aday-109
+    return _check_models_cloud_key("openrouter", api_key)
 
 
-def _check_nvidia_cloud_key(api_key: str) -> tuple[str,str]:   # aday-132
-    return _check_models_cloud_key("nvidia",api_key)
+def _check_nvidia_cloud_key(api_key: str) -> tuple[str, str]:   # aday-132
+    return _check_models_cloud_key("nvidia", api_key)
 
 def _close_all_sessions() -> None:
     """
