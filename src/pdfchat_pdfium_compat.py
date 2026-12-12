@@ -337,16 +337,23 @@ class _Sayfa:
         return metin, bilgi2
 
     def _satir_gruplari(self, bilgi: list) -> list:
-        # baseline-origin'e-göre (PDF-y; 2pt-tolerans) grup; okuma-sırası:
-        # büyük-y-önce (üst-satır); satır-içi x-artan
-        gruplar: dict[int, list] = {}
-        for kb in bilgi:
-            if kb["ch"] in ("\r", "\n"):
-                continue
-            gruplar.setdefault(int(round(kb["oy"] / 2.0)), []).append(kb)
-        satirlar = []
-        for anahtar in sorted(gruplar, key=lambda k: -gruplar[k][0]["oy"]):
-            satirlar.append(sorted(gruplar[anahtar], key=lambda k: k["x0"]))
+        # baseline-origin'e-göre (PDF-y; tolerans) grup; okuma-sırası:
+        # büyük-y-önce (üst-satır); satır-içi x-artan.
+        # B1 (aday-96-sonrası; kullanıcı-"sıradan devam et" 2026-12-12): eski
+        # round(oy/2)-anahtarı ±1.4pt-jitter'ı yanlış-satırlara bölüyordu →
+        # kelimeler karışık sırada birleşiyordu (sentetik-kanıt:
+        # 'vurgulu kelime Bu cumlede...' → shim 'cumlede vurgulu ... Bu').
+        # Düzeltme: oy'a göre sırala, ardışık karakterler arası oy-farkı
+        # tolerans içindeyse aynı satır (zincirleme; tek-geçiş).
+        satirlar: list[list] = []
+        for kb in sorted((k for k in bilgi if k["ch"] not in ("\r", "\n")),
+                         key=lambda k: -k["oy"]):
+            if satirlar and abs(kb["oy"] - satirlar[-1][0]["oy"]) <= max(2.0, 0.25 * kb["size"]):
+                satirlar[-1].append(kb)
+            else:
+                satirlar.append([kb])
+        for satir in satirlar:
+            satir.sort(key=lambda k: k["x0"])
         return satirlar
 
     @_kilitli
@@ -418,12 +425,19 @@ class _Sayfa:
             onceki_oy = None
             for satir in self._satir_gruplari(bilgi):
                 # satır-metni + span-run'ları (font/size/flags-key)
-                runs: dict[tuple, list] = {}
+                # B1: ardışık-aynı-run parçaları ayrı span kalır (pymupdf
+                # paritesi; tüm-run'ı tek span yapmak kelime sırasını bozar)
+                parcalar: list[tuple[tuple, list]] = []
+                onceki_run: tuple | None = None
                 for kb in satir:
-                    runs.setdefault((kb["font"], round(kb["size"], 1),
-                                     kb["flags"]), []).append(kb)
+                    run = (kb["font"], round(kb["size"], 1), kb["flags"])
+                    if run == onceki_run and parcalar:
+                        parcalar[-1][1].append(kb)
+                    else:
+                        parcalar.append((run, [kb]))
+                        onceki_run = run
                 spans: list[dict] = []
-                for (font, size, bayrak), kb_listesi in runs.items():
+                for (font, size, bayrak), kb_listesi in parcalar:
                     metin_s = "".join(k["ch"] for k in kb_listesi)
                     # aday-96 B1: rect-sayımı yalnız-GERÇEK-charlarla (sentez
                     # -boşluklar textpage-index'siz; count_rects gerçek-aralık)
@@ -445,7 +459,9 @@ class _Sayfa:
                                   "origin": (kb_listesi[0]["ox"],
                                              yuk - kb_listesi[0]["oy"]),
                                   "ascender": 0.0, "descender": 0.0})
-                spans.sort(key=lambda s: s["bbox"][0])
+                # B1: span'lar satırın x-sıralı karakter sırasında kurulur;
+                # bbox-x sıralaması KULLANILMAZ (karışık fontlu satırda
+                # aynı-run parçalarını birleştirip kelimeleri taşır).
                 satir_y0 = min(s["bbox"][1] for s in spans)
                 satir_y1 = max(s["bbox"][3] for s in spans)
                 satir_x0 = min(s["bbox"][0] for s in spans)

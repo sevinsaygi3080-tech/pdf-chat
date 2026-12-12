@@ -1100,6 +1100,8 @@ zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 ## aday-130 (2026-12-12): Yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık
 Tasarım: dogrulama/aday-130-yerel-kilit-ui-tasarimi.md (Seçenek-A). Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel > varsayılan true. Sağlayıcı satırı altına "Yalnız-yerel modu (belge-içerik ağa-gönderilmez)" düğmesi (anında-kalıcı yazım); chat-başlığında rozet: 🛡 yalnız-yerel / ☁ {sağlayıcı}. Kilit-açık + yerel-yetersiz + anahtar-kurulu ise üç-seçenekli açık onay: bu-sohbet-için-izin / bu-belge-için-hatırla / iptal; iptalde ağ-çağrısı YOK, çevrimdışı ekstraktif yanıt. Ağ-katmanı (aday-92 KVKK kapısı) yedek-kapı olarak aynı akışı uygular. Pinler: tests/test_aday130.py (9 test; üç-dal + env-ezmesi + <50ms toggle + iptalde post-yok + rozet + tek-pencere üç-düğme). MANIFEST.sha256 yenilendi (391 satır; paket_dogrula OK).
 
+## B1 (2026-12-12): HTML kelime sırası — shim satır-gruplama + span üretimi
+Kök: `_satir_gruplari` `round(oy/2)` anahtarı ±1.4pt baseline-jitter'ı yanlış satırlara bölüyordu + dict span'ları tek-run altında toplayıp bbox-x ile sıralamak karışık fontlu satırda kelimeleri taşıyordu (shim: 'cumlede vurgulu ... Bu'; pymupdf doğru). Düzeltme (`src/pdfchat_pdfium_compat.py`): oy-farkı toleransı (`max(2.0, 0.25×size)`) zincirleme satır gruplama + ardışık-run span'ları (bbox-x sıralama kaldırıldı). Pinler: `tests/test_b1_sira.py` (3 test: jitter'li fikstürde sıra + kaynak pinleri + HTML E2E). Regresyon: aday92/94/95/96/99/130 ile 42 passed; ruff temiz; MANIFEST yenilendi.
 
 
 ## aday-114 (2026-11-18): builder-imaj-stampı — eski-imaj-tuzası kapandı

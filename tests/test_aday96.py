@@ -70,8 +70,11 @@ print("F96T:" + json.dumps(spanlar, ensure_ascii=False))
 def test_96_b1_gap_sonrasi_span_bosluklu(gap_fixture):
     spanlar = _shim_dict_spanlar(gap_fixture)
     tum = " | ".join(spanlar)
-    # gap-komşuları arada boşlukla (bitişiklik-yok)
-    assert "KelimeBir KelimeIki" in tum, spanlar
+    # B1-sıra (2026-12-12, tests/test_b1_sira.py): gap-komşuları ayrı span
+    # olabilir; koşul = bitişik YAZILMAMIŞ olmaları (arada boşluk/sınır):
+    aday = tum.replace(" | ", " ")
+    assert "KelimeBir KelimeIki" in aday, spanlar
+    assert "KelimeBirKelimeIki" not in aday, spanlar
     # gerçek-space-glyph'li satır: TEK-boşluklar (çift-boşluk-sentez-engeli)
     assert "Gerçek Bosluklu Satir" in tum, spanlar
 
