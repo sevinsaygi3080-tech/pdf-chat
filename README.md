@@ -1134,6 +1134,10 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 
+## aday-138 (2026-12-12): aday-137 düşüş dalı sadeleştirme (inceleme)
+İç `try/finally` ve QA yerellerinin tekrar kurulumu kaldırıldı; dış
+`finally` temizliği sürdürüyor. Davranış aynı.
+
 ## aday-137 (2026-12-12): Akışta ilk kelime öncesi geçici hatada akışsız zincire düşüş
 `_worker_streaming`: `_do_streaming` hiç token akıtmadan geçici hata verirse
 (`_gecici_saglayici_hatasi`) cevap akışsız zincirden (`_call_api_chained`)

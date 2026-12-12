@@ -20306,18 +20306,13 @@ class App(ctk.CTk):
             except Exception as stream_exc:
                 # aday-137: ilk kelime gelmeden geçici hata olursa akışsız zincire düş.
                 # Kelime akmaya başladıysa sağlayıcı değiştirme. İptal ve KVKK-reddi zinciri durdurur.
+                # QA kapsamı/guard zaten kurulu; dış finally temizler.
                 if (token_seen or stream_finished or ctx.cancelled_ref[0]
                         or not _gecici_saglayici_hatasi(stream_exc)):
                     raise
                 log.info("aday-137: %s ilk kelime öncesi geçici hata — akışsız zincire düşülüyor", ctx.provider)
-                _QA_SCOPE_LOCAL.active = audit
-                _QA_REQUEST_GUARD_LOCAL.active = qa_request_guard
-                try:
-                    reply = _call_api_chained(ctx.provider, ctx.api_key, ctx.model, hist, system, max_comp)
-                finally:
-                    _QA_SCOPE_LOCAL.active = None
-                    _QA_REQUEST_GUARD_LOCAL.active = previous_guard
-                on_complete(reply)
+                on_complete(_call_api_chained(ctx.provider, ctx.api_key, ctx.model,
+                                              hist, system, max_comp))
             finally:
                 _QA_SCOPE_LOCAL.active = None
                 _QA_REQUEST_GUARD_LOCAL.active = previous_guard

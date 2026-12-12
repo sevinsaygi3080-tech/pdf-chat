@@ -120,8 +120,8 @@ def test_akisli_yol_zincirsiz_pinleri():
     assert "token_seen" in bolge and "_gecici_saglayici_hatasi(stream_exc)" in bolge
     assert "_call_api_chained(ctx.provider" in bolge
     # Akışsız normal sohbet (send_message + send_message_multi) zincirdendir;
-    # aday-137 düşüşü üçüncü çağrı noktasıdır (streaming işçi).
-    assert SRC.count("reply = _call_api_chained(") == 3
+    # aday-137 düşüşü üçüncü çağrı noktasıdır (streaming işçi, on_complete içinde).
+    assert SRC.count("_call_api_chained(") == 4
     assert "def _call_api_chained(" in SRC
     assert "def _gecici_saglayici_hatasi(" in SRC
 

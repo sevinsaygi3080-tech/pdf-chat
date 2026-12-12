@@ -146,4 +146,8 @@ def test_kaynak_pini():
     assert "aday-137" in bolge
     assert "token_seen or stream_finished" in bolge
     assert "_call_api_chained(ctx.provider, ctx.api_key, ctx.model" in bolge
-    assert "on_complete(reply)" in bolge
+    assert "on_complete(_call_api_chained(" in bolge
+    # Düşüş dalında iç kapsam tekrarı yok; QA yerelleri dış finally'de temizlenir.
+    dusus = bolge.split("except Exception as stream_exc:")[1].split("finally:")[0]
+    assert "_QA_SCOPE_LOCAL.active" not in dusus
+    assert "_QA_REQUEST_GUARD_LOCAL.active" not in dusus
