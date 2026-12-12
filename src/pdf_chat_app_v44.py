@@ -22843,12 +22843,9 @@ class App(ctk.CTk):
                 "Anahtar yalnız keyring'e taşınır; dosyaya düz metin yazılmaz."
             )
             if not messagebox.askyesno('Eski veri klasörü', metin):
-                metin2 = (
-                    'Kopya yapılmadı. Bu klasörden bir daha sorulmaması için "Bir daha sorma" da işaretli mi?'
-                )
-                if messagebox.askyesno('Eski veri klasörü', metin2):
-                    self._settings['aday153_migration_done'] = True
-                    save_settings(self._settings)
+                # aday-153 fix: decline counts as answered — mark and save at once.
+                self._settings['aday153_migration_done'] = True
+                save_settings(self._settings)
                 return
             secilen = ozet
         else:
@@ -22864,12 +22861,18 @@ class App(ctk.CTk):
             metin += '\n\nSeçim için 1-' + str(len(ozetler)) + ' girin; iptal için boş bırakın.'
             yanit = self._aday153_secim_sor(metin)
             if yanit is None:
+                # aday-153 fix: cancel counts as answered — mark and save at once.
+                self._settings['aday153_migration_done'] = True
+                save_settings(self._settings)
                 return
             try:
                 idx = int(str(yanit).strip()) - 1
             except ValueError:
                 idx = -1
             if idx < 0 or idx >= len(ozetler):
+                # aday-153 fix: invalid choice counts as answered — mark and save.
+                self._settings['aday153_migration_done'] = True
+                save_settings(self._settings)
                 return
             secilen = ozetler[idx]
         rapor = _eski_veriyi_kopyala(secilen['kok'], aktif)

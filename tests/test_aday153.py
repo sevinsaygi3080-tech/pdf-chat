@@ -155,10 +155,11 @@ def test_153_acilis_sorusu_tek_kez_ve_sessiz(unwrap, monkeypatch, tmp_path):
         return False  # hayır de; ikinci soru (bir daha sorma?) de hayır sayılır
 
     monkeypatch.setattr(v44.messagebox, "askyesno", sahte_yesno)
-    # migration_done yok: ilk çağrıda sorulur (hayır → ikinci soru), ikinci çağrı sessiz.
+    # migration_done yok: hayır de; not kaydedilir ve ikinci çağrı sessiz olur.
     unwrap._eski_veri_tasima_sor()
     ilk = sorular["s"]
-    assert ilk >= 1
+    assert ilk == 1  # decline tek sorudur; ikinci soru yok
+    assert unwrap._settings.get("aday153_migration_done") is True
     unwrap._eski_veri_tasima_sor()
     assert sorular["s"] == ilk  # ikinci çağrı sessiz (guard)
 
@@ -181,3 +182,64 @@ def test_153_migration_done_sonrasi_sessiz(unwrap, monkeypatch, tmp_path):
     monkeypatch.setattr(v44.messagebox, "askyesno", sahte_yesno)
     unwrap._eski_veri_tasima_sor()
     assert cagrildi == []  # sorulmaz
+
+
+@GUI
+def test_153_declined_copy_marks_done_and_saves(unwrap, monkeypatch, tmp_path):
+    """Regression: decline must set + save aday153_migration_done (one ask only)."""
+    eski = tmp_path / "eski"
+    eski.mkdir()
+    (eski / "settings.toml").write_text('provider = "groq"\n', encoding="utf-8")
+    monkeypatch.setattr(v44, "_eski_veri_kokleri", lambda aktif: [eski])
+    monkeypatch.setattr(v44, "DATA_DIR", str(tmp_path / "aktif"))
+    (tmp_path / "aktif").mkdir(exist_ok=True)
+    monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
+    saved = {}
+
+    def sahte_save(data):
+        saved.update(data)
+        return True
+
+    monkeypatch.setattr(v44, "save_settings", sahte_save)
+    sorular = {"s": 0}
+
+    def sahte_yesno(*_a, **_k):
+        sorular["s"] += 1
+        return False
+
+    monkeypatch.setattr(v44.messagebox, "askyesno", sahte_yesno)
+    unwrap._settings.pop("aday153_migration_done", None)
+    unwrap._aday153_soruldu = False
+    unwrap._eski_veri_tasima_sor()
+    assert sorular["s"] == 1
+    assert unwrap._settings.get("aday153_migration_done") is True
+    assert saved.get("aday153_migration_done") is True
+
+
+@GUI
+def test_153_cancelled_choice_marks_done_and_saves(unwrap, monkeypatch, tmp_path):
+    """Regression: cancel in multi-root choice must set + save the done flag."""
+    aktif = tmp_path / "aktif2"
+    aktif.mkdir(exist_ok=True)
+    kokler = []
+    for ad in ("eski1", "eski2"):
+        kok = tmp_path / ad
+        kok.mkdir()
+        (kok / "settings.toml").write_text('provider = "groq"\n', encoding="utf-8")
+        kokler.append(kok)
+    monkeypatch.setattr(v44, "_eski_veri_kokleri", lambda a: kokler)
+    monkeypatch.setattr(v44, "DATA_DIR", str(aktif))
+    monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
+    monkeypatch.setattr(unwrap, "_aday153_secim_sor", lambda metin: None)
+    saved = {}
+
+    def sahte_save(data):
+        saved.update(data)
+        return True
+
+    monkeypatch.setattr(v44, "save_settings", sahte_save)
+    unwrap._settings.pop("aday153_migration_done", None)
+    unwrap._aday153_soruldu = False
+    unwrap._eski_veri_tasima_sor()
+    assert unwrap._settings.get("aday153_migration_done") is True
+    assert saved.get("aday153_migration_done") is True
