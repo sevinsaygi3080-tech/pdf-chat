@@ -17,7 +17,7 @@ def test_112_btn_open_pini():
     assert 'command=lambda: self._switch("openrouter")' in s
     assert "self.btn_open = ctk.CTkButton(" in s
     assert 'self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))' in s
-    assert "pf.grid_columnconfigure((0, 1, 2, 3), weight=1)" in s
+    assert "pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)" in s   # aday-132: +NV
 
 
 def test_112_switch_dongusu_4_buton():

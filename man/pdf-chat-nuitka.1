@@ -42,12 +42,15 @@ Model dizini için ek arama yolu.
 .B PDFCHAT_OFFLINE_FALLBACK
 Çevrimdışı düşüş davranışı.
 .TP
-.B GROQ_API_KEY, OLLAMA_API_KEY, COHERE_API_KEY, OPENROUTER_API_KEY
+.B GROQ_API_KEY, OLLAMA_API_KEY, COHERE_API_KEY, OPENROUTER_API_KEY, NVIDIA_API_KEY
 Servis anahtarları (GUI'den de girilebilir; düz metin anahtar için
 PDFCHAT_ALLOW_PLAINTEXT_KEYS=1 gerekir). OpenRouter (aday\-109):
 OpenAI\-uyumlu ağ geçidi (https://openrouter.ai/api/v1); ':free'
 sonekli model kimlikleri ücretsiz katman; 'openrouter/free'
 yönlendiricisi hesapta kullanılabilir ücretsiz modeli seçer.
+NVIDIA (aday\-132): OpenAI\-uyumlu NIM ucu
+(https://integrate.api.nvidia.com/v1); sohbet modelleri listede
+canlı /models ile doğrulanır.
 .TP
 .B PDFCHAT_OLLAMA_BASE_URL, PDFCHAT_OLLAMA_NUM_CTX
 Ollama sunucu adresi ve bağlam penceresi.

@@ -1923,6 +1923,7 @@ class AppConfig:
     OLLAMA_TIMEOUT_SEC: int = 90
     COHERE_TIMEOUT_SEC: int = 90
     OPENROUTER_TIMEOUT_SEC: int = 90   # aday-109: OpenRouter (OpenAI-uyumlu)
+    NVIDIA_TIMEOUT_SEC: int = 90       # aday-132: NVIDIA NIM (OpenAI-uyumlu)
     MAX_API_RETRIES: int = 3
     MIN_AVAILABLE_TOKENS: int = 400
 
@@ -1950,6 +1951,7 @@ class AppConfig:
     RATE_LIMIT_GROQ_SEC: float = 6.0  # Groq free: ~10 req/min
     RATE_LIMIT_OLLAMA_SEC: float = 6.0  # Ollama Cloud
     RATE_LIMIT_COHERE_SEC: float = 6.0  # Cohere free: ~10 req/min
+    RATE_LIMIT_NVIDIA_SEC: float = 6.0  # aday-132: NVIDIA NIM
 
     # Map-reduce RAG ayarları
     MAP_REDUCE_MAX_CHUNKS: int = 10  # Güvenlik sınırı (rate limit)
@@ -3021,7 +3023,22 @@ PROVIDERS: dict[str, dict[str, Any]] = {
             "nvidia/nemotron-3-ultra-550b-a55b:free",
         ],
     },
-    # NOT: "local" provider kaldırıldı — sohbet için sadece online AI (Groq, Ollama, Cohere, OpenRouter).
+    "nvidia": {                                        # aday-132
+        "label": "NVIDIA",
+        "color": "#76b900",
+        "color_h": "#5f9200",
+        "placeholder": "nvapi-...",
+        "default_key": os.environ.get("NVIDIA_API_KEY", ""),
+        # OpenAI-uyumlu NIM ucu (https://integrate.api.nvidia.com/v1).
+        # Liste canlı /models ile doğrulanır; güvenlik/gömme modelleri
+        # sohbet için kullanılamaz, yalnız sohbet modelleri konulur.
+        "models": [
+            "nvidia/nemotron-3.5-bolt-e4b",
+            "minimaxai/minimax-m3.1-flash",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+        ],
+    },
+    # NOT: "local" provider kaldırıldı — sohbet için sadece online AI (Groq, Ollama, Cohere, OpenRouter, NVIDIA).
     # Yerel GGUF modeli yalnızca önişlem (LocalPreprocessor) için kullanılır.
 }
 
@@ -4464,6 +4481,7 @@ def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
         "groq": ("Groq", "https://api.groq.com/openai/v1/models"),
         "cohere": ("Cohere", "https://api.cohere.com/v1/models"),
         "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1/models"),  # aday-109
+        "nvidia": ("NVIDIA", "https://integrate.api.nvidia.com/v1/models"),  # aday-132
     }
     if provider not in endpoints:
         return "warn", "⚠ Bilinmeyen sağlayıcı"
@@ -4479,7 +4497,7 @@ def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
                 except ValueError: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
                 if not isinstance(data,dict) or "error" in data:
                     return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                valid=(isinstance(data.get("data"),list) and data.get("object")=="list") if provider in ("groq", "openrouter") else isinstance(data.get("models"),list)
+                valid=(isinstance(data.get("data"),list) and data.get("object")=="list") if provider in ("groq", "openrouter", "nvidia") else isinstance(data.get("models"),list)
                 if not valid: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
                 return "ok", f"✓ {label} anahtarı doğrulandı"
             if code == 401: return "err", f"✗ {label} anahtarı geçersiz veya süresi dolmuş (401)"
@@ -4502,6 +4520,10 @@ def _check_cohere_cloud_key(api_key: str) -> tuple[str,str]:
 
 def _check_openrouter_cloud_key(api_key: str) -> tuple[str,str]:   # aday-109
     return _check_models_cloud_key("openrouter",api_key)
+
+
+def _check_nvidia_cloud_key(api_key: str) -> tuple[str,str]:   # aday-132
+    return _check_models_cloud_key("nvidia",api_key)
 
 def _close_all_sessions() -> None:
     """
@@ -4603,12 +4625,14 @@ _rate_limit_locks: dict[str, threading.Lock] = {
     "ollama": threading.Lock(),
     "cohere": threading.Lock(),
     "openrouter": threading.Lock(),          # aday-109
+    "nvidia": threading.Lock(),              # aday-132
 }
 _last_api_call_times: dict[str, float] = {
     "groq": 0.0,
     "ollama": 0.0,
     "cohere": 0.0,
     "openrouter": 0.0,                       # aday-109
+    "nvidia": 0.0,                           # aday-132
 }
 
 
@@ -6051,6 +6075,72 @@ def call_openrouter(
         resp.close()
 
 
+def call_nvidia(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, str]],
+    system: str,
+    max_completion: int | None = None,
+) -> str:
+    """aday-132: NVIDIA NIM (OpenAI-uyumlu) — tek-POST, akış-yok.
+    KVKK-kapısı + rate-limit aynı ritüel; hata-mesajı gövdeden alınır."""
+    if not _dis_aktarim_onayi_iste("nvidia"):
+        raise RuntimeError("KVKK dış-aktarım onayı verilmedi; istek gönderilmedi.")
+    _enforce_rate_limit("nvidia")
+    if max_completion is None:
+        max_completion = 4096
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": model,
+        "messages": [{"role": "system", "content": system}] + messages,
+        "max_tokens": max_completion,
+        "temperature": 0.5,
+        "stream": False,
+    }
+    _run_qa_request_guard()
+    try:
+        resp = _get_groq_session().post(
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            headers=headers, json=payload,
+            timeout=CONFIG.NVIDIA_TIMEOUT_SEC, allow_redirects=False,
+        )
+    except requests.exceptions.Timeout as e:
+        raise RetryableAPIError("NVIDIA zaman aşımı", 0, 5) from e
+    except requests.exceptions.ConnectionError as e:
+        raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
+    try:
+        if resp.status_code == HTTP_OK:
+            data = resp.json()
+            _choices = data.get("choices")
+            _choice = _choices[0] if isinstance(_choices, list) and _choices \
+                and isinstance(_choices[0], dict) else {}
+            _msg = _choice.get("message")
+            content = _msg.get("content") if isinstance(_msg, dict) else None
+            if not content:
+                raise RuntimeError("NVIDIA boş yanıt döndürdü")
+            usage = data.get("usage") or {}
+            if usage:
+                log.info("NVIDIA kullanım: prompt=%s comp=%s total=%s",
+                         usage.get("prompt_tokens", 0),
+                         usage.get("completion_tokens", 0),
+                         usage.get("total_tokens", 0))
+            return content
+        try:
+            err = resp.json().get("error", {})
+            if not err and isinstance(resp.json().get("detail"), str):
+                err = {"message": resp.json()["detail"]}
+        except ValueError:
+            err = {}
+        mesaj = err.get("message") if isinstance(err, dict) and err.get("message") \
+            else f"Sağlayıcı HTTP {resp.status_code}"
+        raise RuntimeError(mesaj)
+    finally:
+        resp.close()
+
+
 def call_ollama(
     api_key: str,
     model: str,
@@ -6612,6 +6702,8 @@ def call_api(
         return call_cohere(api_key, model, messages, system, max_completion)
     if provider == "openrouter":                      # aday-109
         return call_openrouter(api_key, model, messages, system, max_completion)
+    if provider == "nvidia":                          # aday-132
+        return call_nvidia(api_key, model, messages, system, max_completion)
     # NOT: "local" provider sohbet için kaldırıldı — sadece online AI provider'lar desteklenir.
     # Yerel GGUF modeli yalnızca önişlem (LocalPreprocessor) için kullanılır.
     raise RuntimeError(f"Bilinmeyen provider: {provider}")
@@ -6879,6 +6971,11 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
         payload={"model":model,"messages":[{"role":"system","content":system}]+messages,
                  "max_tokens":max_tokens,"temperature":0.5,"stream":False}
         timeout=CONFIG.OPENROUTER_TIMEOUT_SEC
+    elif provider == "nvidia":                        # aday-132
+        url="https://integrate.api.nvidia.com/v1/chat/completions"
+        payload={"model":model,"messages":[{"role":"system","content":system}]+messages,
+                 "max_tokens":max_tokens,"temperature":0.5,"stream":False}
+        timeout=CONFIG.NVIDIA_TIMEOUT_SEC
     else: raise ValueError("Bilinmeyen sağlayıcı")
     if strict_exact and payload != strict_payload:
         raise VerifiedPlanPreflightError("Hazırlanan istek doğrulanmış planla uyuşmuyor; çevrimiçi istek yapılmadı.")
@@ -6912,7 +7009,7 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
             try:
                 if provider == "ollama":
                     inp, out = data.get("prompt_eval_count"), data.get("eval_count")
-                elif provider in ("groq", "openrouter"):
+                elif provider in ("groq", "openrouter", "nvidia"):
                     u=data.get("usage") or {}; inp, out=u.get("prompt_tokens"), u.get("completion_tokens")
                 else:
                     u=(data.get("usage") or {}).get("tokens") or {}
@@ -6922,7 +7019,7 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
         # aday-80 (m4): bozuk-200-şekilleri KeyError/TypeError olarak ham
         # sızamaz — get-zincirleri + mevcut isinstance-guard temiz
         # RuntimeError üretir (çağıran graceful-yolları bunu bilir).
-        if provider in ("groq", "openrouter"):
+        if provider in ("groq", "openrouter", "nvidia"):
             _choices = data.get("choices")
             _choice = _choices[0] if isinstance(_choices, list) and _choices and isinstance(_choices[0], dict) else {}
             _msg = _choice.get("message")
@@ -6953,7 +7050,7 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
 
     Sıra kaynağı: PDFCHAT_PROVIDER_CHAIN (virgüllü) yoksa ayarlar
     'provider_chain' (liste ya da virgüllü metin) yoksa varsayılan
-    groq > ollama > openrouter. Bilinmeyen ad düşer; anahtarı olmayan
+    groq > ollama > openrouter > nvidia. Bilinmeyen ad düşer; anahtarı olmayan
     çağıran katmanda atlanır — burada yalnız ad-sırası kurulur.
     """
     ham = os.environ.get("PDFCHAT_PROVIDER_CHAIN", "").strip()
@@ -6964,7 +7061,7 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
             ayar = ""
         ham = ayar if isinstance(ayar, str) else ",".join(map(str, ayar or []))
     sira: list[str] = []
-    for parca in [ilk_saglayici] + ham.split(",") + ["groq", "ollama", "openrouter"]:
+    for parca in [ilk_saglayici] + ham.split(",") + ["groq", "ollama", "openrouter", "nvidia"]:
         ad = parca.strip().lower()
         if ad in PROVIDERS and ad not in sira:
             sira.append(ad)
@@ -8196,7 +8293,7 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
         cap = min(cap, int(min(GROQ_MODEL_LIMITS.get(model, 8192), _groq_tpm_limit(model)) * .80))
     elif provider == "cohere":
         cap = min(cap, COHERE_MODEL_LIMITS.get(model, 8192))
-    elif provider not in ("ollama", "openrouter"):
+    elif provider not in ("ollama", "openrouter", "nvidia"):
         return "Sağlayıcı desteklenmiyor; çevrimiçi istek yapılmadı.", [], "", False
     if cap < 4096:
         return "Modelin güvenli istek bütçesi yetersiz; çevrimiçi istek yapılmadı.", [], "", False
@@ -8334,7 +8431,7 @@ def _answer_ocr_index_question(api_key: str, question: str, pdf_text: str, pdf_n
         cap=min(cap,int(min(GROQ_MODEL_LIMITS.get(model,8192),_groq_tpm_limit(model))*.80))
     elif provider == "cohere":
         cap=min(cap,COHERE_MODEL_LIMITS.get(model,8192))
-    elif provider not in ("ollama", "openrouter"):
+    elif provider not in ("ollama", "openrouter", "nvidia"):
         return "Sağlayıcı desteklenmiyor; çevrimiçi istek yapılmadı.", [], "", False
     if cap<4096:
         return "Modelin güvenli istek bütçesi yetersiz; çevrimiçi istek yapılmadı.", [], "", False
@@ -13214,7 +13311,7 @@ class App(ctk.CTk):
         pf = ctk.CTkFrame(sb, fg_color="transparent")
         pf.grid(row=r, column=0, sticky="ew", padx=20)
         r += 1
-        pf.grid_columnconfigure((0, 1, 2, 3), weight=1)   # aday-112: +Open
+        pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)   # aday-112: +Open; aday-132: +NV
 
         self.btn_groq = ctk.CTkButton(
             pf,
@@ -13272,6 +13369,21 @@ class App(ctk.CTk):
             border_color=C["border"],
         )
         self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))
+
+        self.btn_nvidia = ctk.CTkButton(                      # aday-132: NVIDIA
+            pf,
+            text="NV",
+            command=lambda: self._switch("nvidia"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_nvidia.grid(row=0, column=4, sticky="ew", padx=(3, 0))
 
         # aday-130: yalnız-yerel kalıcı kilit düğmesi (sağlayıcı satırı altı)
         self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
@@ -15865,7 +15977,8 @@ class App(ctk.CTk):
         # 3-dallı-if'in renkleriyle eşdeğer: groq=C[accent], ollama=C[green],
         # cohere=#6366f1, openrouter=#f59e0b).
         for _ad, _btn in (("groq", self.btn_groq), ("ollama", self.btn_ollama),
-                          ("cohere", self.btn_cohere), ("openrouter", self.btn_open)):
+                          ("cohere", self.btn_cohere), ("openrouter", self.btn_open),
+                          ("nvidia", self.btn_nvidia)):
             if _ad == p:
                 _btn.configure(fg_color=pv["color"], hover_color=pv["color_h"],
                                text_color="white")
@@ -15942,7 +16055,8 @@ class App(ctk.CTk):
         checkers = {"ollama": _check_ollama_cloud_key,
                     "groq": _check_groq_cloud_key,
                     "cohere": _check_cohere_cloud_key,
-                    "openrouter": _check_openrouter_cloud_key}   # aday-109
+                    "openrouter": _check_openrouter_cloud_key,   # aday-109
+                    "nvidia": _check_nvidia_cloud_key}   # aday-132
         if provider not in checkers: return
         identity = (provider,key)
         if self._key_check_inflight == identity: return
@@ -16044,7 +16158,7 @@ class App(ctk.CTk):
         iscten_after(self, ms, fn, *args)
 
     _KVKK_SAGLAYICI_ETIKET = {"groq": "Groq", "cohere": "Cohere",
-                              "ollama": "Ollama servisi"}
+                              "ollama": "Ollama servisi", "nvidia": "NVIDIA"}
 
     def _kvkk_dis_aktarim_onayi(self, saglayici: str) -> bool:
         """aday-92 D2: işçi→ana-evre-marshalling'li-modal-onay (askyesno;

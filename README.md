@@ -1134,6 +1134,19 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 
+## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
+Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);
+sohbet modelleri yanıt verir (`nvidia/nemotron-3.5-bolt-e4b`,
+`minimaxai/minimax-m3.1-flash`, `nvidia/nemotron-3.5-lightning-30b-a3b`).
+Sağlayıcı en sade hâliyle eklendi: `PROVIDERS["nvidia"]`, anahtar kontrolü
+(`/v1/models`), hız sınırı, `call_nvidia` (akışsız sohbet dalı),
+`_call_economic_summary_once` NVIDIA dalı (OpenRouter ile aynı
+OpenAI-uyumlu `choices` biçimi), `NVIDIA_TIMEOUT_SEC`, zincir sırası
+son halka (`groq > ollama > openrouter > nvidia`), NV düğmesi ve KVKK
+etiketi. Akışlı sohbet değişmez (NVIDIA akışsız çalışır). Pinler:
+`tests/test_aday132.py` (offline fake-session). Anahtar yalnız yerel
+ayar dosyalarında durur; Git'e girmez.
+
 ## aday-131 (2026-12-12): Akışsız yollarda ücretsiz-önce sağlayıcı zinciri
 `_call_economic_summary_chained`: ilk sağlayıcı kullanıcının seçimi; sonra
 ayar `provider_chain` ya da `PDFCHAT_PROVIDER_CHAIN` (virgüllü), varsayılan

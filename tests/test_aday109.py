@@ -34,9 +34,9 @@ def test_109_kaynak_pinleri():
               'https://openrouter.ai/api/v1/models',
               "return call_openrouter(api_key, model, messages, system, max_completion)",
               "elif provider == \"openrouter\":                    # aday-109",
-              'provider in ("groq", "openrouter")'):
+              'provider in ("groq", "openrouter", "nvidia")'):
         assert a in s, a
-    assert len(re.findall(r'provider not in \("ollama", "openrouter"\)', s)) == 2
+    assert len(re.findall(r'provider not in \("ollama", "openrouter", "nvidia"\)', s)) == 2
     man = (KOK / "man" / "pdf-chat-nuitka.1").read_text(encoding="utf-8")
     assert "OPENROUTER_API_KEY" in man
 
