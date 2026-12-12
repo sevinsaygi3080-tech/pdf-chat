@@ -51,6 +51,20 @@ def _satir(win, yol):
 
 
 @GUI
+def test_pdf_sidebar_keeps_library_items_visible(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        w.geometry("1280x728")
+        for path in w.pdfs:
+            w._add_pdf_widget(path)
+        w.update()
+        assert len(w.pdfs) == 2
+        assert w.pdf_list_frame._parent_frame.winfo_height() >= 112
+    finally:
+        w.destroy()
+
+
+@GUI
 def test_kutuphane_paneli_ozet_ve_satirlar(monkeypatch, tmp_path):
     w = _kur(monkeypatch, tmp_path)
     try:

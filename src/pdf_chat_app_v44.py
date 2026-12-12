@@ -96,6 +96,7 @@ def _env_bool(name: str, default: bool = True) -> bool:
 # Çapraz-istek sızıntısı kökten kapanır; istek-başı thread'in ölümü bayat-
 # değer temizliğini de güçlendirir (aday-85a ruhu).
 _STREAM_STATE = threading.local()
+_DOCUMENT_SEND_CONTEXT = threading.local()
 
 
 def _set_last_finish_reason(reason: str | None) -> None:
@@ -1909,7 +1910,8 @@ def clear_index_cache(pdf_path: str | None = None) -> int:
 @dataclass(frozen=True)
 class AppConfig:
     WINDOW_SIZE: str = "1280x820"
-    MIN_SIZE: tuple[int, int] = (1000, 660)
+    # uzlaşma: uzak gizlilik kontrolleri alt-şeridi 670px yaptı; min 680.
+    MIN_SIZE: tuple[int, int] = (1000, 680)
     BUBBLE_WRAP_LENGTH: int = 580
     SIDEBAR_WIDTH: int = 320
 
@@ -2201,6 +2203,10 @@ class ConfigManager:
         "general.log_level": "INFO",
         "general.autosave": True,
         "general.compression": True,
+
+        # ── Gizlilik ──
+        "gizlilik.yalniz_yerel": True,
+        "gizlilik.izinli_belge_saglayici_hashleri": [],
     }
 
     def __new__(cls) -> "ConfigManager":
@@ -2415,6 +2421,72 @@ sys_cfg = ConfigManager()
 # İlk çalıştırmada varsayılanları kaydet
 if sys_cfg.is_dirty:
     sys_cfg.save()
+
+
+def _yalniz_yerel_etkin() -> bool:
+    """Privacy default in config; the historical scenario env var takes priority."""
+    return _yalniz_yerel_durum()[0]
+
+
+def _yalniz_yerel_config_degeri() -> bool:
+    value = sys_cfg._data.get(
+        "gizlilik.yalniz_yerel",
+        sys_cfg.DEFAULTS.get("gizlilik.yalniz_yerel", True),
+    )
+    return value if isinstance(value, bool) else True
+
+
+def _yalniz_yerel_legacy_env_override() -> tuple[bool, str] | None:
+    legacy_value = os.environ.get("PDFCHAT_YEREL_SENARYO")
+    if legacy_value is not None:
+        normalized = legacy_value.strip().lower()
+        if normalized in ("true", "1", "yes", "on", "evet", "doğru"):
+            return True, "PDFCHAT_YEREL_SENARYO"
+        if normalized in ("false", "0", "no", "off", "hayır", "hayir", "yanlış", "yanlis"):
+            return False, "PDFCHAT_YEREL_SENARYO"
+        log.warning(
+            "Config: bilinmeyen boole değeri %r (PDFCHAT_YEREL_SENARYO) — "
+            "yapılandırma değeri kullanılacak",
+            legacy_value,
+        )
+
+    return None
+
+
+def _yalniz_yerel_durum() -> tuple[bool, str]:
+    override = _yalniz_yerel_legacy_env_override()
+    if override is not None:
+        return override
+    return _yalniz_yerel_config_degeri(), "config.toml"
+
+
+def _privacy_document_id(source: str, text: str) -> str:
+    digest = hashlib.sha256()
+    digest.update(source.encode("utf-8", errors="replace"))
+    digest.update(b"\0")
+    digest.update(text.encode("utf-8", errors="replace"))
+    return digest.hexdigest()
+
+
+@contextmanager
+def _document_send_context(
+    documents: list[tuple[str, str, str]],
+    chat_id: str | None = None,
+):
+    previous_documents = getattr(_DOCUMENT_SEND_CONTEXT, "documents", ())
+    previous_chat_id = getattr(_DOCUMENT_SEND_CONTEXT, "chat_id", None)
+    current_documents = tuple(
+        (_privacy_document_id(source, text), name)
+        for source, name, text in documents
+        if text
+    )
+    _DOCUMENT_SEND_CONTEXT.documents = current_documents or previous_documents
+    _DOCUMENT_SEND_CONTEXT.chat_id = chat_id or previous_chat_id
+    try:
+        yield
+    finally:
+        _DOCUMENT_SEND_CONTEXT.documents = previous_documents
+        _DOCUMENT_SEND_CONTEXT.chat_id = previous_chat_id
 
 
 # SpaCy model yolu — pip site-packages yerine sistem dizininde aransın
@@ -4121,6 +4193,103 @@ def _confidence_label(value: object) -> str:
     if normalized not in ("YÜKSEK", "ORTA", "DÜŞÜK"):
         normalized = "bilinmiyor"
     return f"Etiket: {normalized} · doğrulama değil"
+
+
+def _markdown_export_escape_metadata(value: object) -> str:
+    """Keep export metadata on one safe Markdown line without altering content."""
+    import html as _html
+
+    text = _MD_KONTROL_RE.sub("", str(value if value is not None else ""))
+    text = text.replace("\r", " ").replace("\n", " ")
+    text = _html.escape(text, quote=False)
+    specials = frozenset("\\`*_{}[]()#+-.!|~")
+    return "".join(f"\\{char}" if char in specials else char for char in text)
+
+
+def _chat_history_to_markdown(
+    history: list[dict[str, Any]],
+    *,
+    pdf_name: str,
+    pdf_pages: object,
+    session_id: str,
+    provider: str,
+    model: str,
+    exported_at: str | None = None,
+) -> str:
+    """Serialize stored messages with their recorded page references and context."""
+    stamp = exported_at or datetime.now().strftime("%Y-%m-%d %H:%M")
+    active_pdf = _markdown_export_escape_metadata(pdf_name or "yok")
+    lines = [
+        f"# PDF Chat — {active_pdf}",
+        "",
+        f"- Dışa aktarım: {_markdown_export_escape_metadata(stamp)}",
+        f"- Oturum: {_markdown_export_escape_metadata(session_id)}",
+        f"- Seçili sağlayıcı/model (dışa aktarım anı): "
+        f"{_markdown_export_escape_metadata(provider)} / "
+        f"{_markdown_export_escape_metadata(model)}",
+        f"- Etkin PDF (dışa aktarım anı): {active_pdf}",
+        f"- Etkin PDF sayfa sayısı: {_markdown_export_escape_metadata(pdf_pages)}",
+        "",
+        "> Aday sayfalar mesaj kaydındaki `sources` alanından aynen alınır; "
+        "bu alan doğrulama değildir. Kaynak alıntıları dışa aktarılmaz. "
+        "Çoklu PDF yanıtlarında kayıt, sayfaları kaynak PDF adına bağlamıyorsa "
+        "bu eşleme üretilemez.",
+        "",
+        "---",
+        "",
+    ]
+
+    for message in history:
+        role = message.get("role", "user")
+        role_label = "Kullanıcı" if role == "user" else "Asistan"
+        timestamp = message.get("ts")
+        response_num = message.get("response_num")
+        heading = role_label
+        if timestamp:
+            heading += f" · {_markdown_export_escape_metadata(timestamp)}"
+        if response_num is not None:
+            heading += f" · Yanıt {_markdown_export_escape_metadata(response_num)}"
+        lines.extend((f"### {heading}", ""))
+
+        message_provider = message.get("provider")
+        message_model = message.get("model")
+        if message_provider or message_model:
+            model_details = []
+            if message_provider:
+                model_details.append(
+                    f"sağlayıcı: {_markdown_export_escape_metadata(message_provider)}"
+                )
+            if message_model:
+                model_details.append(
+                    f"model: {_markdown_export_escape_metadata(message_model)}"
+                )
+            lines.extend((f"_{'; '.join(model_details)}_", ""))
+
+        lines.extend((str(message.get("content", "") or ""), ""))
+        if role == "assistant":
+            sources = message.get("sources")
+            source_values = sources if isinstance(sources, (list, tuple)) else [sources]
+            source_values = [
+                _markdown_export_escape_metadata(source)
+                for source in source_values
+                if source is not None
+            ]
+            if source_values:
+                lines.extend((
+                    f"**Aday sayfalar (kayıttaki kaynaklar):** "
+                    f"{', '.join(source_values)}",
+                    "",
+                ))
+            confidence = message.get("confidence")
+            if confidence:
+                lines.extend((
+                    f"**Güven etiketi:** "
+                    f"{_markdown_export_escape_metadata(_confidence_label(confidence))}",
+                    "",
+                ))
+        lines.extend(("---", ""))
+
+    return "\n".join(lines)
 
 
 def _markdown_to_html_content(text: str) -> str:
@@ -6717,9 +6886,12 @@ class VerifiedPlanPreflightError(ValueError):
 
 # ══ aday-92 (KVKK-bulguları D1+D2; kullanıcı-"devam et"=onay 2026-11-17) ══
 _COHERE_UYARILDI = False                                   # D1: işlem-başına-bir
-DIS_AKTARIM_ONAYI_AYAR = "kvkk_dis_aktarim_onayi"          # D2: kalıcı-bayrak
-# D2: App-init-installer-(UI-var); None → UI-olmayan-ortam (test/headless)
-_DIS_AKTARIM_ONAYI: "Callable[[str], bool] | None" = None
+DIS_AKTARIM_ONAYI_AYAR = "kvkk_dis_aktarim_onayi"          # Eski, belgesiz istekler için geriye uyum.
+_DOCUMENT_CONSENT_KEY = "gizlilik.izinli_belge_saglayici_hashleri"
+_DOCUMENT_CHAT_CONSENTS: set[tuple[str, str, str]] = set()
+_DOCUMENT_CHAT_CONSENTS_LOCK = threading.Lock()
+# App-init-installer: document requests require a visible consent hook; absent hook fails closed.
+_DIS_AKTARIM_ONAYI: "Callable[..., str | bool] | None" = None
 
 # ══ aday-130 (yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık) ══
 # Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel
@@ -6872,29 +7044,80 @@ def _ollama_yerel_mi() -> bool:
     return sunucu in ("localhost", "127.0.0.1", "::1") or sunucu.endswith(".localhost")
 
 
-def _dis_aktarim_onayi_iste(saglayici: str) -> bool:
-    """aday-92 D2: kullanıcı-verisi-taşıyan-çevrimiçi-istek-öncesi-tek-seferlik
-    KVKK-bilgilendirme-kapısı. Yerel-ollama-veya-mevcut-onay → True
-    (diyalogsuz); UI-olmayan-ortam-(hook-None) → davranış-korunur-True;
-    diyalog-red → False (çağıran isteği İPTAL eder; bayrak-kaydedilmez).
+def _dis_aktarim_onayi_iste(
+    saglayici: str,
+    documents: tuple[tuple[str, str], ...] | None = None,
+    chat_id: str | None = None,
+) -> bool:
+    """Require per-chat or per-document consent before sending document text.
 
-    aday-130: yalnız-yerel kilit AÇIKSA belge-bağlamı-olmayan (genel)
-    istekler bu kapıdan GEÇER (KVKK-bilgisi sorulur); kilit burada
-    bloklamaz — belge-genel soru ayrımı çağıran-işçi katmanındadır.
+    aday-92 D2: eski tek-seferlik KVKK bildirimi belge-metinsiz isteklerde
+    sürer. aday-130: yalnız-yerel kilit AÇIKSA belge-dışı genel istekler bu
+    kapıdan GEÇER; belge/genel ayrımı çağıran işçi katmanındadır.
     """
+    documents = documents or getattr(_DOCUMENT_SEND_CONTEXT, "documents", ())
+    chat_id = chat_id or getattr(_DOCUMENT_SEND_CONTEXT, "chat_id", None)
     if saglayici == "ollama" and _ollama_yerel_mi():
         return True
+
+    if documents:
+        if any(not isinstance(doc_id, str) or not doc_id
+               for doc_id, _ in documents):
+            log.error("Belge kimliği doğrulanamadı; belge metni gönderilmedi")
+            return False
+        document_ids = tuple(dict.fromkeys(doc_id for doc_id, _ in documents))
+        if chat_id:
+            with _DOCUMENT_CHAT_CONSENTS_LOCK:
+                if all((saglayici, chat_id, doc_id) in _DOCUMENT_CHAT_CONSENTS
+                       for doc_id in document_ids):
+                    return True
+        try:
+            remembered = sys_cfg.get(_DOCUMENT_CONSENT_KEY, [])
+        except Exception:
+            remembered = []
+        remembered_keys = {f"{saglayici}:{doc_id}" for doc_id in document_ids}
+        if isinstance(remembered, list) and remembered_keys.issubset(remembered):
+            return True
+        if _DIS_AKTARIM_ONAYI is None:
+            log.warning("Belge metni gönderilmedi: görünür dış aktarım onayı kullanılamıyor")
+            return False
+        choice = _DIS_AKTARIM_ONAYI(saglayici, documents, chat_id)
+        if choice is True:
+            choice = "allow_chat"
+        elif choice is False:
+            choice = "cancel"
+        if choice == "allow_chat":
+            if chat_id:
+                with _DOCUMENT_CHAT_CONSENTS_LOCK:
+                    _DOCUMENT_CHAT_CONSENTS.update(
+                        (saglayici, chat_id, doc_id) for doc_id in document_ids
+                    )
+            return True
+        if choice == "remember_document":
+            old_value = sys_cfg.get(_DOCUMENT_CONSENT_KEY, [])
+            old_ids = old_value if isinstance(old_value, list) else []
+            provider_document_keys = [
+                f"{saglayici}:{doc_id}" for doc_id in document_ids
+            ]
+            updated = list(dict.fromkeys([*old_ids, *provider_document_keys]))
+            sys_cfg.set(_DOCUMENT_CONSENT_KEY, updated)
+            if sys_cfg.save():
+                return True
+            sys_cfg.set(_DOCUMENT_CONSENT_KEY, old_ids)
+            log.error("Belge aktarım izni kaydedilemedi; belge metni gönderilmedi")
+            raise RuntimeError(
+                "Belge aktarım izni kaydedilemedi; metin gönderilmedi. "
+                "Dosya izinlerini veya boş alanı kontrol edin."
+            )
+        return False
+
+    # Keep the older one-time notice for requests that contain no document text.
     try:
         if bool(load_settings().get(DIS_AKTARIM_ONAYI_AYAR)):
             return True
     except Exception:
-        pass  # aday-92 D2: bozuk-ayar-dosyası → bayrak-okunamaz say (sorulur)
-    if _test_ortami():
-        # aday-92 D2: test-ortamında gerçek-diyalog-YOK (GUI-testlerinden-
-        # sızan-hook/ana-thread-mainloopsuzluk determinizmi-bozar); diyalog-
-        # akışı fake-hook-testleriyle (test_aday92) kanıtlanır.
-        return True
-    if _DIS_AKTARIM_ONAYI is None:
+        pass
+    if _test_ortami() or _DIS_AKTARIM_ONAYI is None:
         return True
     tamam = bool(_DIS_AKTARIM_ONAYI(saglayici))
     if tamam:
@@ -6916,7 +7139,7 @@ def _dis_aktarim_onayi_iste(saglayici: str) -> bool:
     return tamam
 
 
-def _call_economic_summary_once(provider: str, key: str, model: str, message: str, system: str, cancelled, max_tokens: int = 1200, context_limit: int | None = None, usage_collector=None, *, strict_exact: bool = False, strict_tokenizer=None, strict_completion: int | None = None, strict_payload=None) -> tuple[str, str | None]:
+def _call_economic_summary_once(provider: str, key: str, model: str, message: str, system: str, cancelled, max_tokens: int = 1200, context_limit: int | None = None, usage_collector=None, *, privacy_documents: tuple[tuple[str, str], ...] | None = None, chat_id: str | None = None, strict_exact: bool = False, strict_tokenizer=None, strict_completion: int | None = None, strict_payload=None) -> tuple[str, str | None]:
     """No retry, no endpoint fallback, no redirects: at most one HTTP request."""
     global _COHERE_UYARILDI
     # aday-92 D1: seçilen-sağlayıcı-Cohere → deprecated-uyarısı (bir-kez)
@@ -6927,7 +7150,7 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
         _COHERE_UYARILDI = True
     # aday-92 D2: belge-içeriği-taşıyan-istek-öncesi-KVKK-kapısı (yerel-
     # ollama-ve-mevcut-onay-diyalogsuz; red → istek GÖNDERİLMEZ).
-    if not _dis_aktarim_onayi_iste(provider):
+    if not _dis_aktarim_onayi_iste(provider, privacy_documents, chat_id):
         raise RuntimeError("KVKK dış-aktarım onayı verilmedi; istek gönderilmedi.")
     messages=[{"role":"user", "content":message}]
     # aday-90q (bayt-vs-token): guard BAYT sayıp TOKEN limitiyle (num_ctx)
@@ -7102,7 +7325,7 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
 
 def _call_economic_summary_chained(provider: str, key: str, model: str, message: str, system: str, cancelled,
                                    max_tokens: int = 1200, context_limit: int | None = None,
-                                   usage_collector=None, *, on_provider_change=None) -> tuple[str, str | None, str]:
+                                   usage_collector=None, *, on_provider_change=None, once_fn=None) -> tuple[str, str | None, str]:
     """aday-131: ücretsiz-önce zincir — sıradaki sağlayıcıyı dener.
 
     Geçiş kuralı: yalnız geçici hata (RetryableAPIError / 5xx / 429).
@@ -7112,15 +7335,14 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
     (metin, neden, cevap-veren-sağlayıcı). Anahtarsız/boş-anahtarlı
     sağlayıcı atlanır; hepsi atlanırsa ilk hata yeniden atılır.
     """
+    once_fn = once_fn or _call_economic_summary_once
     son_hata = None
     for saglayici, anahtar, model_ad in _zincir_halkalari(provider, key, model):
         if cancelled():
             raise RuntimeError("İptal edildi")
         try:
-            metin, neden = _call_economic_summary_once(
-                saglayici, anahtar, model_ad, message, system, cancelled,
-                max_tokens=max_tokens, context_limit=context_limit,
-                usage_collector=usage_collector)
+            metin, neden = once_fn(
+                saglayici, anahtar, model_ad, message, system, cancelled)
         except Exception as exc:
             if not _gecici_saglayici_hatasi(exc):
                 raise
@@ -8361,9 +8583,18 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
         return "İşlem iptal edildi; çevrimiçi istek yapılmadı.", [], "", False
     # aday-131: tek-istek yolu geçici hatada zincirle sıradaki sağlayıcıyı
     # dener (geçmiş yok, tek sayfa). Kalıcı hata zinciri durdurur.
-    reply, reason, _vap = _call_economic_summary_chained(provider, api_key, model, question, system,
-                                                 cancelled, max_tokens=output_tokens, context_limit=cap,
-                                                 on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"))
+    # privacy_documents/chat_id: zincir her halkada aynı belge bağlamını taşır.
+    def _tek_istek(_sag, _anahtar, _model):
+        return _call_economic_summary_once(
+            _sag, _anahtar, _model, question, system, cancelled,
+            max_tokens=output_tokens, context_limit=cap,
+            privacy_documents=((before_digest, Path(path).name),),
+            chat_id=path)
+    reply, reason, _vap = _call_economic_summary_chained(
+        provider, api_key, model, question, system, cancelled,
+        max_tokens=output_tokens, context_limit=cap,
+        on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
+        once_fn=_tek_istek)
     if _vap != provider:
         progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     sources, confidence, clean = engine.parse_metadata(reply)
@@ -8513,8 +8744,17 @@ def _answer_ocr_index_question(api_key: str, question: str, pdf_text: str, pdf_n
         return "Yüklü PDF kaydı değişti; belgeyi yeniden açın. Çevrimiçi istek yapılmadı.", [], "", False
     if cancelled():return "İşlem iptal edildi; çevrimiçi istek yapılmadı.", [], "", False
     usage=[]
-    reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,
-                                              max_tokens=output_tokens,context_limit=cap,usage_collector=usage)
+    def _dizin_tek(_sag, _anahtar, _model):
+        return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled,
+                                           max_tokens=output_tokens, context_limit=cap, usage_collector=usage,
+                                           privacy_documents=((ranked.pdf_hash, Path(path).name),),
+                                           chat_id=path)
+    reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
+        max_tokens=output_tokens,context_limit=cap,usage_collector=usage,
+        on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
+        once_fn=_dizin_tek)
+    if _vap != provider:
+        progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     if cancelled():
         return "İptal istendi; başlamış sağlayıcı isteği tamamlanmış olabilir, yanıt gösterilmedi. Otomatik tekrar yapılmadı.", [], "", True
     if not snapshot_ok():
@@ -8834,7 +9074,8 @@ def _answer_ocr_index_pages_question(api_key: str, question: str, first: int, la
     if not snapshot_ok():return changed()
     if cancelled():return "İşlem iptal edildi; çevrimiçi istek yapılmadı.",[],"",False
     usage=[]
-    request_options={'max_tokens':output_tokens,'context_limit':cap,'usage_collector':usage}
+    request_options={'max_tokens':output_tokens,'context_limit':cap,'usage_collector':usage,
+                     'privacy_documents':((selected.pdf_hash, Path(path).name),),'chat_id':path}
     if expected_fingerprint is not None:
         # The HTTP adapter independently builds the JSON and compares every value
         # against the fingerprinted candidate immediately before sending.
@@ -8844,10 +9085,13 @@ def _answer_ocr_index_pages_question(api_key: str, question: str, first: int, la
         if expected_fingerprint is not None:
             reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,**request_options)
         else:
+            def _aralik_tek(_sag, _anahtar, _model):
+                return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled, **request_options)
             reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
                 max_tokens=request_options['max_tokens'],context_limit=request_options['context_limit'],
                 usage_collector=request_options['usage_collector'],
-                on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"))
+                on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
+                once_fn=_aralik_tek)
             if _vap != provider:
                 progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     except VerifiedPlanPreflightError as exc:
@@ -13024,6 +13268,7 @@ class App(ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
 
         self._build_sidebar()
+        self._update_provider_privacy_status()
         self._build_main()
         self._disable_input()
 
@@ -13480,6 +13725,34 @@ class App(ctk.CTk):
         )
         self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
         r += 1
+        self.provider_mode_lbl = ctk.CTkLabel(
+            sb, text="", font=ctk.CTkFont(size=10), text_color=C["muted"],
+            wraplength=275, justify="left",
+        )
+        self.provider_mode_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
+        r += 1
+        self.local_only_var = ctk.BooleanVar(value=_yalniz_yerel_config_degeri())
+        self.local_only_check = ctk.CTkCheckBox(
+            sb,
+            text="Yalnız yerel senaryoyu etkinleştir",
+            variable=self.local_only_var,
+            command=self._save_local_only_setting,
+            fg_color=C["accent"],
+            hover_color=C["accent_h"],
+            font=ctk.CTkFont(size=10),
+            text_color=C["dim"],
+            checkmark_color="white",
+        )
+        self.local_only_check.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 2))
+        r += 1
+        self.local_only_feedback_lbl = ctk.CTkLabel(
+            sb, text="", font=ctk.CTkFont(size=9), text_color=C["muted"],
+            wraplength=250, justify="left",
+        )
+        self.local_only_feedback_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
+        self.local_only_feedback_lbl.grid_remove()
+        r += 1
+        self._update_local_only_toggle_state()
 
         _UI.sep(sb, r)
         r += 1
@@ -13507,9 +13780,10 @@ class App(ctk.CTk):
         self.model_menu.grid(row=r, column=0, sticky="ew", padx=20, pady=(0, 6))
         r += 1
         self.model_info_lbl = ctk.CTkLabel(sb, text=_groq_model_info(saved_model),
-            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left")
+            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=275, justify="left")
         self.model_info_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 5))
         self.model_var.trace_add("write", lambda *_: self._update_model_info())
+        self._update_model_info()
         r += 1
 
         # Çapraz PDF modu
@@ -13602,10 +13876,9 @@ class App(ctk.CTk):
             scrollbar_button_hover_color=C["muted"],
         )
         self.pdf_list_frame.grid(row=r, column=0, sticky="nsew", padx=12, pady=(0, 8))
-        # aday-84 (B): liste satırı TEK-esnek-satır — taşma-bütçesini kendisi
-        # absorbe eder (scrollable); alt-şerit (ayırıcı+token+istatistik)
-        # küçük-pencere/yüksek-ölçekte de görünür kalır.
-        sb.grid_rowconfigure(r, weight=1)
+        # Liste scrollable ve esnek, ancak ilk açılışta en az 120px ayırır;
+        # üstteki bilgi metinleri belgeleri görünmez hâle getiremez.
+        sb.grid_rowconfigure(r, weight=1, minsize=120)
         r += 1
         self.pdf_list_frame.grid_columnconfigure(0, weight=1)
         self.pdf_widgets: dict[str, dict[str, Any]] = {}
@@ -14450,7 +14723,13 @@ class App(ctk.CTk):
 
         def run() -> None:
             try:
-                translated = call_api(provider, api_key, model, [], prompt, max_tokens, on_retry=None)
+                with _document_send_context(
+                    [(target_path, Path(target_path).name, pages_blob)],
+                    target_path,
+                ):
+                    translated = call_api(
+                        provider, api_key, model, [], prompt, max_tokens, on_retry=None
+                    )
                 results.put(("done", translated))
             except Exception as exc:  # ağ/sağlayıcı hatası metin olarak sohbete düşer
                 results.put(("error", str(exc)))
@@ -16028,6 +16307,7 @@ class App(ctk.CTk):
             v.configure(text_color=col)
         self.tb_prov.configure(text=f"[{pv['label']}]", text_color=col)
         self._yalniz_yerel_rozet_guncelle()
+        self._update_provider_privacy_status()
 
         key = self.api_entry.get().strip()
         self._set_status("" if not key else "ok", "○ Bağlantı bekleniyor..." if not key else "● Anahtar yüklendi")
@@ -16041,6 +16321,83 @@ class App(ctk.CTk):
     def _set_key_status(self, kind: str, msg: str) -> None:
         colors = {"ok": C["green"], "err": C["err"], "warn": C["warn"], "": C["muted"]}
         self.key_status_lbl.configure(text=msg, text_color=colors.get(kind, C["muted"]))
+
+    def _update_provider_privacy_status(self) -> None:
+        if not hasattr(self, "provider_mode_lbl"):
+            return
+        self._update_local_only_toggle_state()
+        label = PROVIDERS[self.provider]["label"]
+        local_only, source = _yalniz_yerel_durum()
+        local_only_status = "etkin" if local_only else "kapalı"
+        senaryo_status = ("Yalnız yerel senaryo etkin" if local_only
+                          else "Yalnız yerel senaryo kapalı")
+        if self.provider == "ollama" and _ollama_yerel_mi():
+            text = (
+                f"Yerel sağlayıcı: {label} · Yalnız yerel {local_only_status}.\n"
+                f"{senaryo_status} ({source}). "
+                "Belge metni bu cihazdan çıkmaz."
+            )
+            color = C["green"]
+        else:
+            text = (
+                f"Bulut sağlayıcı: {label} · Yalnız yerel {local_only_status}.\n"
+                f"{senaryo_status} ({source}). "
+                "Belge gönderimi için açık izin gerekir."
+            )
+            color = C["warn"]
+        self.provider_mode_lbl.configure(text=text, text_color=color)
+
+    def _update_local_only_toggle_state(self) -> None:
+        if not hasattr(self, "local_only_check"):
+            return
+        override = _yalniz_yerel_legacy_env_override()
+        if override is not None:
+            _, source = override
+            self.local_only_check.configure(state="disabled")
+            self.local_only_feedback_lbl.configure(
+                text=f"{source} etkin değeri config.toml ayarını geçersiz kılıyor; "
+                "bu ekrandaki anahtar kilitlendi.",
+                text_color=C["warn"],
+            )
+            self.local_only_feedback_lbl.grid()
+        else:
+            self.local_only_check.configure(state="normal")
+            if self.local_only_feedback_lbl.cget("text").startswith("PDFCHAT_"):
+                self.local_only_feedback_lbl.configure(text="", text_color=C["muted"])
+            if not self.local_only_feedback_lbl.cget("text"):
+                self.local_only_feedback_lbl.grid_remove()
+
+    def _save_local_only_setting(self) -> None:
+        old_value = _yalniz_yerel_config_degeri()
+        if _yalniz_yerel_legacy_env_override() is not None:
+            self.local_only_var.set(old_value)
+            self._update_local_only_toggle_state()
+            return
+
+        new_value = bool(self.local_only_var.get())
+        sys_cfg.set("gizlilik.yalniz_yerel", new_value)
+        if not sys_cfg.save():
+            sys_cfg.set("gizlilik.yalniz_yerel", old_value)
+            self.local_only_var.set(old_value)
+            self.local_only_feedback_lbl.configure(
+                text="Ayar kaydedilemedi; önceki değer geri yüklendi.",
+                text_color=C["err"],
+            )
+            self.local_only_feedback_lbl.grid()
+            messagebox.showerror(
+                "Gizlilik ayarı",
+                "Yalnız yerel senaryo ayarı config.toml dosyasına kaydedilemedi. "
+                "Dosya izinlerini veya boş alanı kontrol edin.",
+                parent=self,
+            )
+            return
+
+        self._update_provider_privacy_status()
+        self.local_only_feedback_lbl.configure(
+            text="Ayar config.toml dosyasına kaydedildi.",
+            text_color=C["green"],
+        )
+        self.local_only_feedback_lbl.grid()
 
     def _api_key_edited(self, *_args: Any) -> None:
         if self._api_entry_switching:
@@ -16147,8 +16504,12 @@ class App(ctk.CTk):
         if not hasattr(self, "model_info_lbl"):
             return
         if self.provider == "groq":
-            self.model_info_lbl.configure(text=_groq_model_info(self.model_var.get()))
-            self.model_info_lbl.grid()
+            info = _groq_model_info(self.model_var.get())
+            self.model_info_lbl.configure(text=info)
+            if info.startswith("ℹ "):
+                self.model_info_lbl.grid_remove()
+            else:
+                self.model_info_lbl.grid()
         else:
             self.model_info_lbl.grid_remove()
 
@@ -16173,27 +16534,78 @@ class App(ctk.CTk):
     _KVKK_SAGLAYICI_ETIKET = {"groq": "Groq", "cohere": "Cohere",
                               "ollama": "Ollama servisi", "nvidia": "NVIDIA"}
 
-    def _kvkk_dis_aktarim_onayi(self, saglayici: str) -> bool:
-        """aday-92 D2: işçi→ana-evre-marshalling'li-modal-onay (askyesno;
-        600s-zaman-aşımı → red). Onay → bayrak save_settings-ile-kalıcı
-        (bir-daha-sorulmaz)."""
+    def _kvkk_dis_aktarim_onayi(
+        self,
+        saglayici: str,
+        documents: tuple[tuple[str, str], ...] = (),
+        chat_id: str | None = None,
+    ) -> str | bool:
+        """Ask on the UI thread before document text can leave the machine."""
         etiket = self._KVKK_SAGLAYICI_ETIKET.get(saglayici, saglayici)
+        if not documents:
+            return bool(messagebox.askyesno(
+                "Dış aktarım onayı",
+                f"Sorunuz {etiket} servisine gönderilecek. Devam edilsin mi?",
+                parent=self,
+            ))
+        names = ", ".join(dict.fromkeys(name for _, name in documents))
+        remember_label = "Bu belge(leri) hatırla" if len(documents) > 1 else "Bu belgeyi hatırla"
         mesaj = (
-            "KVKK bilgilendirmesi (bir kez sorulur)\n\n"
-            f"Sorunuz ve belgenizin ilgili bölümü, cevap üretimi için {etiket} "
-            "servisine gönderilecek; işleme o servisin sunucularında ve kendi "
-            "gizlilik politikası altında yapılır.\n\n"
-            "Yerel alternatif: Ollama'yı http://localhost:11434 adresine kurup "
-            '"Ollama" sağlayıcısını seçerseniz belge-içeriği makinenizden çıkmaz.\n\n'
-            "Devam edilsin mi?")
+            f"Sorunuz ve {names} belgesinden seçilen metin, yanıt üretimi için "
+            f"{etiket} sağlayıcısına gönderilecek. Bu sağlayıcı bulut üzerindeyse "
+            "içerik bu makineden çıkar ve sağlayıcının gizlilik koşullarına tabi olur.\n\n"
+            "Yalnız bu sohbet için izin verebilir, bu belge(ler)i kalıcı olarak "
+            "hatırlayabilir veya aktarımı iptal edebilirsiniz."
+        )
         olay = threading.Event()
-        sonuc = {"d": False}
+        sonuc = {"choice": "cancel"}
 
         def _sor() -> None:
+            win = None
             try:
-                sonuc["d"] = bool(messagebox.askyesno("Dış aktarım onayı", mesaj, parent=self))
+                win = ctk.CTkToplevel(self)
+                win.title("Belge aktarım izni")
+                win.geometry("560x300")
+                win.transient(self)
+                win.grab_set()
+                win.grid_columnconfigure(0, weight=1)
+                ctk.CTkLabel(
+                    win, text="Belge metni gönderilsin mi?",
+                    font=ctk.CTkFont(size=16, weight="bold"),
+                ).grid(row=0, column=0, sticky="w", padx=20, pady=(20, 10))
+                ctk.CTkLabel(
+                    win, text=mesaj, wraplength=510, justify="left",
+                    font=ctk.CTkFont(size=12),
+                ).grid(row=1, column=0, sticky="ew", padx=20, pady=(0, 18))
+                buttons = ctk.CTkFrame(win, fg_color="transparent")
+                buttons.grid(row=2, column=0, sticky="ew", padx=20, pady=(0, 20))
+                buttons.grid_columnconfigure((0, 1, 2), weight=1)
+
+                def choose(choice: str) -> None:
+                    sonuc["choice"] = choice
+                    if win is not None and win.winfo_exists():
+                        win.destroy()
+
+                ctk.CTkButton(
+                    buttons, text="Bu sohbet için izin ver",
+                    command=lambda: choose("allow_chat"),
+                ).grid(row=0, column=0, padx=(0, 5), sticky="ew")
+                ctk.CTkButton(
+                    buttons, text=remember_label,
+                    fg_color=C["surface2"], hover_color=C["surface3"],
+                    command=lambda: choose("remember_document"),
+                ).grid(row=0, column=1, padx=5, sticky="ew")
+                ctk.CTkButton(
+                    buttons, text="İptal",
+                    fg_color=C["surface2"], hover_color=C["surface3"],
+                    command=lambda: choose("cancel"),
+                ).grid(row=0, column=2, padx=(5, 0), sticky="ew")
+                win.protocol("WM_DELETE_WINDOW", lambda: choose("cancel"))
+                self._privacy_consent_dialog = win
+                self.wait_window(win)
             except Exception:
-                sonuc["d"] = False
+                log.exception("Belge aktarım onayı penceresi açılamadı")
+                sonuc["choice"] = "cancel"
             finally:
                 olay.set()
 
@@ -16202,9 +16614,9 @@ class App(ctk.CTk):
         else:
             self._iscten_after(0, _sor)
         if not olay.wait(timeout=600.0):
-            log.warning("aday-92: KVKK dış-aktarım onayı zaman aşımı; istek gönderilmedi")
-            return False
-        return sonuc["d"]
+            log.warning("Belge aktarım onayı zaman aşımı; belge metni gönderilmedi")
+            return "cancel"
+        return sonuc["choice"]
 
     def _ui_pompa_dongusu(self) -> None:
         """Kök pompa zinciri: kuyruğu ana iş parçacığında boşalt, yeniden planla."""
@@ -18765,9 +19177,17 @@ class App(ctk.CTk):
                     for attempt, token_limit in enumerate((max_tokens, 2000)):
                         if cancelled(): raise RuntimeError("İptal")
                         calls[0]+=1
-                        answer, reason, _vap = _call_economic_summary_chained(provider, api_key, model, prompt, system, cancelled,
-                                                                  max_tokens=token_limit, context_limit=cap, usage_collector=usage,
-                                                                  on_provider_change=lambda eski: results.put(("progress", f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor")))
+                        def _ozet_tek(_sag, _anahtar, _model):
+                            return _call_economic_summary_once(
+                                _sag, _anahtar, _model, prompt, system, cancelled,
+                                max_tokens=token_limit, context_limit=cap, usage_collector=usage,
+                                privacy_documents=((_privacy_document_id(target_path, pdf_text), Path(target_path).name),),
+                                chat_id=target_path)
+                        answer, reason, _vap = _call_economic_summary_chained(
+                            provider, api_key, model, prompt, system, cancelled,
+                            max_tokens=token_limit, context_limit=cap, usage_collector=usage,
+                            on_provider_change=lambda eski: results.put(("progress", f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor")),
+                            once_fn=_ozet_tek)
                         if _vap != provider: results.put(("progress", f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi"))
                         normalized=reason.lower() if isinstance(reason,str) else ""
                         if not normalized:
@@ -20302,7 +20722,10 @@ class App(ctk.CTk):
             previous_guard = getattr(_QA_REQUEST_GUARD_LOCAL, "active", None)
             _QA_REQUEST_GUARD_LOCAL.active = qa_request_guard
             try:
-                _do_streaming(ctx.model)
+                with _document_send_context(
+                    [(target_path, ctx.pdf_name, ctx.pdf_txt)], target_path
+                ):
+                    _do_streaming(ctx.model)
             except Exception as stream_exc:
                 # aday-137: ilk kelime gelmeden geçici hata olursa akışsız zincire düş.
                 # Kelime akmaya başladıysa sağlayıcı değiştirme. İptal ve KVKK-reddi zinciri durdurur.
@@ -20311,8 +20734,11 @@ class App(ctk.CTk):
                         or not _gecici_saglayici_hatasi(stream_exc)):
                     raise
                 log.info("aday-137: %s ilk kelime öncesi geçici hata — akışsız zincire düşülüyor", ctx.provider)
-                on_complete(_call_api_chained(ctx.provider, ctx.api_key, ctx.model,
-                                              hist, system, max_comp))
+                with _document_send_context(
+                    [(target_path, ctx.pdf_name, ctx.pdf_txt)], target_path
+                ):
+                    on_complete(_call_api_chained(ctx.provider, ctx.api_key, ctx.model,
+                                                  hist, system, max_comp))
             finally:
                 _QA_SCOPE_LOCAL.active = None
                 _QA_REQUEST_GUARD_LOCAL.active = previous_guard
@@ -20686,14 +21112,19 @@ class App(ctk.CTk):
                     for guard in indexes_guards:
                         guard(True, True)
                 # Çapraz PDF modu
-                clean, sources, confidence = engine.send_message_multi(
-                    user_text,
-                    checked_pdf_data,
-                    history_snapshot,
-                    on_retry=self._on_retry,
-                    custom_prompt=custom_prompt,
-                    before_request=guard_multi,
-                )
+                with _document_send_context(
+                    [(item["path"], item["name"], item["text"])
+                     for item in checked_pdf_data],
+                    target_path,
+                ):
+                    clean, sources, confidence = engine.send_message_multi(
+                        user_text,
+                        checked_pdf_data,
+                        history_snapshot,
+                        on_retry=self._on_retry,
+                        custom_prompt=custom_prompt,
+                        before_request=guard_multi,
+                    )
                 unavailable_bm25 = sum(item["bm25_index"] is None for item in checked_pdf_data)
                 unavailable = sum(item["semantic_index"] is None for item in checked_pdf_data)
                 if unavailable_bm25:
@@ -20719,23 +21150,27 @@ class App(ctk.CTk):
                     identity_notice = self._qa_identity_for_snapshot(
                         target_path, source_pdf_text, lambda: self._shutting_down, qa_record, qa_meta)
                     indexes_guard(bm25_may_be_used, semantic_may_be_used)
-                clean, sources, confidence = engine.send_message(
-                    user_text,
-                    pdf_txt,
-                    pdf_name,
-                    pages,
-                    history_snapshot,
-                    on_retry=self._on_retry,
-                    custom_prompt=custom_prompt,
-                    bm25_index=bm25_index,
-                    semantic_index=semantic_index,
-                    response_lang=response_lang,  # Dil tespiti (HATA #3)
-                    prebuilt_context=prebuilt,
-                    user_prefix=_intent_constraint_instruction(toml_constraint),
-                    source_pdf_text=source_pdf_text,
-                    prebuilt_pages=tuple(librarian_plan.pages) if librarian_fetched_text and librarian_plan else (),
-                    before_indexes_request=guard_single,
-                )
+                with _document_send_context(
+                    [(target_path, pdf_name, source_pdf_text or pdf_txt)],
+                    target_path,
+                ):
+                    clean, sources, confidence = engine.send_message(
+                        user_text,
+                        pdf_txt,
+                        pdf_name,
+                        pages,
+                        history_snapshot,
+                        on_retry=self._on_retry,
+                        custom_prompt=custom_prompt,
+                        bm25_index=bm25_index,
+                        semantic_index=semantic_index,
+                        response_lang=response_lang,  # Dil tespiti (HATA #3)
+                        prebuilt_context=prebuilt,
+                        user_prefix=_intent_constraint_instruction(toml_constraint),
+                        source_pdf_text=source_pdf_text,
+                        prebuilt_pages=tuple(librarian_plan.pages) if librarian_fetched_text and librarian_plan else (),
+                        before_indexes_request=guard_single,
+                    )
             if identity_notice:
                 clean = clean.rstrip() + "\n\n" + identity_notice
             api_call_time = (time.time() - api_call_start) * 1000
@@ -25928,19 +26363,21 @@ class App(ctk.CTk):
                     messagebox.showerror("Hata", "HTML dışa aktarma başarısız")
 
             elif ext == ".md":
+                with lock_mgr.acquire("pdf"):
+                    active = self.active_pdf_path
+                    pdf_info = self.pdfs.get(active, {})
+                    pdf_name = pdf_info.get("name", "")
+                    pdf_pages = pdf_info.get("pages", 0)
+                markdown = _chat_history_to_markdown(
+                    hist_snap,
+                    pdf_name=str(pdf_name or ""),
+                    pdf_pages=pdf_pages,
+                    session_id=self.session_id,
+                    provider=self.provider,
+                    model=self.model_var.get(),
+                )
                 with open(path, "w", encoding="utf-8") as fh_text:
-                    with lock_mgr.acquire("pdf"):
-                        active = self.active_pdf_path
-                        pdf_name = self.pdfs.get(active, {}).get("name", "?")
-                        pdf_pages = self.pdfs.get(active, {}).get("pages", 0)
-                    fh_text.write(f"# PDF Chat — {pdf_name}\n\n")
-                    fh_text.write(f"_Tarih: {datetime.now().strftime('%Y-%m-%d %H:%M')}_\n")
-                    fh_text.write(f"_Model: {self.model_var.get()}_\n")
-                    fh_text.write(f"_Sayfa sayısı: {pdf_pages}_\n\n")
-                    fh_text.write("---\n\n")
-                    for m in hist_snap:
-                        role = "Sen **Kullanıcı**" if m["role"] == "user" else "AI **AI**"
-                        fh_text.write(f"### {role}\n\n{m['content']}\n\n---\n\n")
+                    fh_text.write(markdown)
 
             else:  # .txt
                 with open(path, "w", encoding="utf-8") as fh_text:

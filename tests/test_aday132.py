@@ -71,7 +71,7 @@ class _Oturum:
 
 @pytest.fixture()
 def _cevrimdisi(monkeypatch):
-    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p: True)
+    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p, d=None, c=None: True)
     monkeypatch.setattr(app, "_enforce_rate_limit", lambda p: None)
     monkeypatch.setattr(app, "_run_qa_request_guard", lambda: None)
     oturum = _Oturum(_Yanit(200, {"choices": [{"message": {"content": "TAMAM"},
@@ -114,7 +114,7 @@ def test_132_call_nvidia_bos_yanit_hatasi(_cevrimdisi, monkeypatch):
 
 
 def test_132_kvkk_kapisi(monkeypatch):
-    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p: False)
+    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p, d=None, c=None: False)
     with pytest.raises(RuntimeError, match="KVKK"):
         app.call_nvidia("nvapi-x", "nvidia/nemotron-3.5-bolt-e4b",
                         [{"role": "user", "content": "selam"}], "S")
@@ -149,7 +149,7 @@ def test_132_akis_siz_ozet_yolu(monkeypatch):
         gorulen.update(url=url, headers=headers, json=json, redirect=allow_redirects)
         return _R()
 
-    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p: True)
+    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p, d=None, c=None: True)
     monkeypatch.setattr(app, "_enforce_rate_limit", lambda p: None)
     monkeypatch.setattr(app.requests, "post", fake_post)
     metin, neden = app._call_economic_summary_once(

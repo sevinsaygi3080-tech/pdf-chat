@@ -1,40 +1,86 @@
-# PDF-CHAT
+# PDF Chat
 
-Türkçe-odaklı, yerelde-öncelikli PDF sohbet-uygulaması (tkinter/CustomTkinter;
-pypdfium2-çekirdek; opsiyonel-OCR/semantic/AI-sağlayıcılar).
+PDF Chat, PDF belgelerini masaüstü arayüzünde açıp içerikleri hakkında sohbet etmeye, belge kütüphanesini ve oturum geçmişini yönetmeye yarayan bir Linux uygulamasıdır. Kullanıcı arayüzü Türkçedir.
 
-## Hızlı-başlangıç (aday-129; ayrıntı-aşağıda "Kurulum" ve "Kullanım"-bölümlerinde)
+## Hızlı başlangıç
+
+Desteklenen yönetim ve derleme yolu Linux x86_64 üzerinde Docker Engine kullanır. Debian 13 hedeflenen ortamdır. Docker Engine ve çalışır bir X11/XWayland masaüstü oturumu gerekir.
+
 ```bash
-# 1) Taze-kaynak çıkar (elle-kopya DEĞİL — MANIFEST hash'leri buna bağlı)
-unzip -o pdf-chat-debian13-ikinci-kaynak.zip -d ~
-cd ~/pdf-chat
-
-# 2) Doğrula (paket-bütünlüğü)
-python3 scripts/paket_dogrula.py "$PWD"
-
-# 3) Docker-imajı + ekransız testler + AppImage
-./pdf-chat.sh --test && ./pdf-chat.sh --appimage
-
-# 4) GUI (X11/Docker; oturum-kökü proje-dışı: PDFCHAT_DATA_ROOT)
+git clone https://github.com/sevinsaygi3080-tech/pdf-chat.git
+cd pdf-chat
 ./pdf-chat.sh --run
 ```
 
-**Desteklenen-ortamlar:** Debian-13-(referans)/Docker-(canonical)-· GUI-çalışma-zamanı
-X11-(Xvfb-da-olur).-Windows-.exe → mingw-yolu-(`--mingw`).-PDF-çekirdeği:
-**pypdfium2**-(BSD/Apache);-pymupdf-**yalnız-opsiyonel**-(kurulursa-otomatik-kullanılır;
-aday-91-F6).-OCR-(taramalı-PDF):-opsiyonel-tesseract-(`INSTALL_OPTIONAL=1`).
+İlk çalıştırmada betik gerekli Docker imajını hazırlar. Uygulama penceresinde desteklenen bir sağlayıcıyı seçin, API anahtarınızı girin ve kullanılabilir bir model seçin. Sağlayıcı hesabı ve internet erişimi gerekir. Yerel kurulum adımları, belge iş akışları ve gizlilik açıklaması için [Türkçe kullanım kılavuzuna](docs/KULLANIM.md) bakın.
 
-**Gizlilik-özeti (aday-130-öncesi-durum):** yerel-mod-**varsayılan-AÇIK**
-(`PDFCHAT_YEREL_SENARYO`-default-1: yerel-senaryo-eşleşirse-ağ-isteği-GÖNDERİLMEZ);
-yerel-yanıt-yetersizse-oturum-açık-ai-sağlayıcısına-(Groq/OpenRouter/…)-gidebilir
-— belge-içeriği-içeren-istekler-için-sağlayıcı-anahtarı-ŞART-(hiç-anahtar-yoksa
-genel-sorular-da-erişilemez).-Kalıcı-"yalnız-yerel"-UI-düğmesi-aday-130-tasarım-
-aşamasında.-(Ayrıntı: `dogrulama/kvkk-veri-akis-degerlendirme-20261117.md`.)
+## AppImage oluşturma
 
-**Geliştirme-kayıtları**-(aday-zaman-tüneli; yeni-kullanıcı-önceliğiyle-AŞAĞIDA
-arşiv-bölümü-olarak-bırakıldı):
+AppImage'i bu makinede üretmek için:
 
-## Aday-geliştirme-kayıtları (arşiv; en-yeni-ilk)
+```bash
+./pdf-chat.sh --appimage
+```
+
+Varsayılan çıktı `dist/pdf-chat-3.12.0-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
+
+```bash
+chmod +x dist/pdf-chat-3.12.0-x86_64.AppImage
+./dist/pdf-chat-3.12.0-x86_64.AppImage
+```
+
+Depoda sabit bir indirme veya GitHub Release bağlantısı yoktur; yukarıdaki komut yerel derleme içindir.
+
+## Belgeler
+
+- [Kullanım kılavuzu (Türkçe)](docs/KULLANIM.md) — ilk açılış, PDF ve oturumlar, gizlilik, dışa aktarma, sorun giderme.
+- [Komut satırı man sayfası](man/pdf-chat.1) — `pdf-chat.sh` yönetim komutları.
+- [Tarihsel geliştirme günlüğü](dogrulama/README-gelistirme-arsivi.md) — önceki README'deki dahili geliştirme notları.
+
+## Lisans ve üçüncü taraf bildirimleri
+
+Yazılımın lisans koşulları [`LICENSE`](LICENSE) dosyasındadır; lütfen kullanmadan önce okuyun. Üçüncü taraf bileşenler kendi lisanslarına tabidir; paket ve lisans ayrıntıları [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) dosyasında yer alır. Bu bildirimler ve lisans dosyaları yazılımla birlikte korunmalıdır.
+
+## Proje
+
+Kaynak kodu ve proje geçmişi: [sevinsaygi3080-tech/pdf-chat](https://github.com/sevinsaygi3080-tech/pdf-chat).
+
+<details>
+<summary>Bakım ve taşınabilirlik notları</summary>
+
+### Ollama: yerel vs cloud
+
+Varsayılan Ollama tabanı `https://ollama.com` bulut servisidir. Yerel bir Ollama
+kurulumuna geçerken `ollama_base_url` ayarını veya
+`PDFCHAT_OLLAMA_BASE_URL` ortam değişkenini kullanın; örnek adres
+`http://localhost:11434`'tür. Docker içinde çalışan uygulamada `localhost`
+konteyneri belirtir; ana makineden erişim için konteynerden erişilebilir bir
+adres gerekir. Bu davranışın gizlilik/onay istisnası için aday-92 D2 notuna
+bakın.
+
+## aday-115 — paket bakımı
+
+Çalışma zamanı için gereken varlıklar derleme zamanında hazır olmalı ve
+varlığı kontrol edilebilmeli; Sessiz-çökme yasaktır. Nuitka ikilileri için
+bu varlık kuralı geçerlidir.
+
+## aday-118 — ikili dosya yolu
+
+Nuitka ikililerini yalnız ASCII yolda çalıştır; `pdfchat-bin` bu kuralı
+test etmekte kullanılan örnek addır.
+
+### Codespaces
+
+Codespaces derlemesi için `docker-in-docker` ortamı gerekir ve depo önce
+GitHub'a `git push` edilmelidir; desteklenen örnek komut `./pdf-chat.sh --exe`
+olup Nuitka+MSVC Codespaces'te yoktur.
+
+</details>
+
+## Aday-geliştirme kayıtları (arşiv; en yeni ilk)
+
+## aday-139 (2026-12-12): uzak kopyayla uzlaşma
+Uzak 4 commit birleştirildi. Uzak özet: belgeli KVKK onayı (sohbet/belge), markdown dışa aktarım, gizlilik durumu etiketi, açılışta PDF listesi düzeltmesi, CI ve sade README + docs/KULLANIM.md. Yerel zincir işleri korundu: sağlayıcı zinciri belgeli gizlilik bağlamını her halkada taşır; akış düşüşü belge bağlamı içinde çalışır. LICENSE yerel imzayla kaldı. MIN_SIZE 680: uzak gizlilik kontrolleri alt-şeridi büyüttü.
 
 ## aday-122 — senkron-paket: man/TRY400/ölü-kod + np-parite (DIŞ-ANALİZ-14, 2026-11-25)
 ruff-kapısı-yeşil (TRY400: `exc_info=True`); man sayfalarında `.nf` içinde

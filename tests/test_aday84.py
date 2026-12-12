@@ -10,10 +10,11 @@ varsayılanı 200px talep eden istatistik-çerçevesi + weight'siz-liste+filler.
 Yamalar (kullanıcı onayı A+B):
 - A: pencere açılışta ekrana sığdırılır (min(config, ekran-40)).
 - B: PDF-liste satırı TEK weight'li satır (taşma-bütçesini absorbe eder; liste
-  scrollable); işlevsiz 200px filler kaldırıldı; istatistik çerçevesi
+  scrollable, 120px taban yüksekliği); ilk-açılış bilgi etiketleri
+  sıkıştırıldı; işlevsiz 200px filler kaldırıldı; istatistik çerçevesi
   kart-içeriği boyutuna (68px + propagate-kapalı) indirildi.
-Kanıt-ölçüm (yama-sonrası, en-kötü-olası 500px-master bile): liste 212→1px
-büzüldü, sep/token/istatistik 520/525/557'de GÖRÜNÜR (önce 741/745/773+).
+Ölçüm (1280x728 ekran): PDF listesinin viewport'u 15px'ten yaklaşık 117px'e çıktı;
+alt-şerit için sabit-bütçe testi korunuyor.
 """
 import os
 from pathlib import Path
@@ -34,9 +35,9 @@ def test_a_pencere_ekrana_sigdirma_pini():
 
 
 def test_b1_pdf_liste_tek_weight_satiri():
-    assert V44SRC.count("sb.grid_rowconfigure(r, weight=1)") == 1
+    assert V44SRC.count("sb.grid_rowconfigure(r, weight=1, minsize=120)") == 1
     liste = V44SRC.index("self.pdf_list_frame.grid(row=r")
-    weight = V44SRC.index("sb.grid_rowconfigure(r, weight=1)")
+    weight = V44SRC.index("sb.grid_rowconfigure(r, weight=1, minsize=120)")
     assert liste < weight < V44SRC.index("self.pdf_list_frame.grid_columnconfigure(0, weight=1)")
     # işlevsiz filler kaldırıldı (200px hayalet-bütçenin-eski-parçası)
     assert "Filler - PDF list" not in V44SRC

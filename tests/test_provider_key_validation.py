@@ -2,6 +2,7 @@
 import os
 import threading
 import time
+import tomllib
 import pytest
 import requests
 import pdf_chat_app_v44 as app
@@ -143,6 +144,114 @@ def test_pending_result_discarded_after_provider_switch(gui,monkeypatch):
     end=time.monotonic()+.3
     while time.monotonic()<end:w.update();time.sleep(.01)
     assert 'Cohere anahtarı girin' in w.key_status_lbl.cget('text')
+
+
+@GUI
+def test_provider_privacy_status_shows_local_and_cloud(gui,monkeypatch):
+    w=gui
+    w._switch('groq')
+    assert 'Bulut sağlayıcı: Groq' in w.provider_mode_lbl.cget('text')
+    assert 'açık izin gerekir' in w.provider_mode_lbl.cget('text')
+
+    monkeypatch.setattr(app, '_ollama_base_url', lambda: 'http://localhost:11434')
+    w._switch('ollama')
+    assert 'Yerel sağlayıcı: Ollama' in w.provider_mode_lbl.cget('text')
+    assert 'bu cihazdan çıkmaz' in w.provider_mode_lbl.cget('text')
+
+
+@GUI
+def test_local_only_toggle_persists_config_and_reports_success(gui,monkeypatch,tmp_path):
+    cfg=app.sys_cfg
+    monkeypatch.setattr(cfg,'_data',dict(cfg._data))
+    monkeypatch.setattr(cfg,'_file_path',str(tmp_path/'config.toml'))
+    monkeypatch.setattr(cfg,'_dirty',False)
+    monkeypatch.delenv('PDFCHAT_YEREL_SENARYO',raising=False)
+    monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
+    cfg.set('gizlilik.yalniz_yerel',True)
+    cfg.save()
+    gui.local_only_var.set(False)
+
+    gui._save_local_only_setting()
+
+    with open(cfg._file_path,'rb') as stream:
+        saved=tomllib.load(stream)
+    assert saved['gizlilik']['yalniz_yerel'] is False
+    assert gui.local_only_var.get() is False
+    assert 'kaydedildi' in gui.local_only_feedback_lbl.cget('text')
+
+
+@GUI
+def test_local_only_toggle_save_failure_restores_value(gui,monkeypatch):
+    cfg=app.sys_cfg
+    monkeypatch.setattr(cfg,'_data',dict(cfg._data))
+    monkeypatch.setattr(cfg,'_dirty',False)
+    monkeypatch.delenv('PDFCHAT_YEREL_SENARYO',raising=False)
+    monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
+    cfg.set('gizlilik.yalniz_yerel',True)
+    gui.local_only_var.set(False)
+    monkeypatch.setattr(cfg,'save',lambda:False)
+    errors=[]
+    monkeypatch.setattr(app.messagebox,'showerror',lambda *args,**kwargs:errors.append(args))
+
+    gui._save_local_only_setting()
+
+    assert cfg._data['gizlilik.yalniz_yerel'] is True
+    assert gui.local_only_var.get() is True
+    assert 'kaydedilemedi' in gui.local_only_feedback_lbl.cget('text')
+    assert len(errors)==1
+
+
+@GUI
+@pytest.mark.parametrize(('legacy_value','effective'), [('1',True),('0',False)])
+def test_legacy_environment_override_is_visible_and_locks_toggle(
+    gui,monkeypatch,legacy_value,effective
+):
+    cfg=app.sys_cfg
+    monkeypatch.setattr(cfg,'_data',dict(cfg._data))
+    cfg._data['gizlilik.yalniz_yerel']=not effective
+    gui.local_only_var.set(not effective)
+    monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
+    monkeypatch.setenv('PDFCHAT_YEREL_SENARYO',legacy_value)
+
+    gui._update_provider_privacy_status()
+    text=gui.provider_mode_lbl.cget('text')
+
+    assert app._yalniz_yerel_etkin() is effective
+    assert gui.local_only_check.cget('state')=='disabled'
+    assert gui.local_only_var.get() is not effective
+    assert 'PDFCHAT_YEREL_SENARYO' in text
+    expected_status = (
+        'Yalnız yerel senaryo etkin' if effective
+        else 'Yalnız yerel senaryo kapalı'
+    )
+    assert expected_status in text
+
+
+@GUI
+@pytest.mark.parametrize(('label','expected'), [
+    ('Bu sohbet için izin ver', 'allow_chat'),
+    ('Bu belgeyi hatırla', 'remember_document'),
+    ('İptal', 'cancel'),
+])
+def test_document_consent_dialog_exposes_all_choices(gui,label,expected):
+    w=gui
+
+    def click_choice():
+        window=w._privacy_consent_dialog
+        pending=list(window.winfo_children())
+        while pending:
+            item=pending.pop()
+            if isinstance(item,app.ctk.CTkButton) and item.cget('text')==label:
+                item.invoke()
+                return
+            pending.extend(item.winfo_children())
+        raise AssertionError(f'Consent choice not found: {label}')
+
+    w.after(100,click_choice)
+    result=w._kvkk_dis_aktarim_onayi(
+        'groq',(('sha256-document','report.pdf'),),'chat-a'
+    )
+    assert result==expected
 
 
 @GUI

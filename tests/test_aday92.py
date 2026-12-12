@@ -157,12 +157,15 @@ def test_92_d2_kaynak_pinleri():
     assert 'RuntimeError("KVKK dış-aktarım onayı verilmedi; istek gönderilmedi.")' in kaynak
     assert "_DIS_AKTARIM_ONAYI = self._kvkk_dis_aktarim_onayi" in kaynak
     assert "def _test_ortami() -> bool:" in kaynak           # test-kaçışı-yerinde
-    assert "if _test_ortami():" in kaynak
+    assert "if documents and _test_ortami():" not in kaynak
     assert "threading.current_thread() is threading.main_thread():" in kaynak
-    # diyalog-metodu: marshalling + modal + zaman-aşımı + yerel-alternatif
-    assert "def _kvkk_dis_aktarim_onayi(self, saglayici: str) -> bool:" in kaynak
+    # Belge-metni aktarımı açık seçim gerektirir; eski diyalog belgesiz
+    # isteklere geriye uyum için kalır.
+    assert "def _kvkk_dis_aktarim_onayi(" in kaynak
     assert "messagebox.askyesno" in kaynak
+    assert 'text="Bu sohbet için izin ver"' in kaynak
+    assert 'else "Bu belgeyi hatırla"' in kaynak
     assert "self._iscten_after(0, _sor)" in kaynak
     assert "olay.wait(timeout=600.0)" in kaynak
-    assert "http://localhost:11434" in kaynak.split("def _kvkk_dis_aktarim_onayi")[1][:1200]
-    assert "KVKK bilgilendirmesi (bir kez sorulur)" in kaynak
+    assert "Belge metni gönderilsin mi?" in kaynak
+    assert "http://localhost:11434" in kaynak
