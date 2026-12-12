@@ -14515,6 +14515,10 @@ class App(ctk.CTk):
             self._set_status("warn", "⚠ Yalnız-yerel ayarı kaydedilemedi; dosya izinlerini kontrol edin")
             return
         self._yalniz_yerel_rozet_guncelle()
+        self._update_provider_privacy_status()
+        # İkinci düğme de aynı değişkeni gösterir; ayrı değişken eski değeri tutarsa kapalı sanılır.
+        if hasattr(self, "local_only_var"):
+            self.local_only_var.set(deger)
         if deger:
             self._set_status("ok", "🛡 Yalnız-yerel modu aktif — belge-içerik ağa-gönderilmez")
         else:
@@ -16447,7 +16451,13 @@ class App(ctk.CTk):
             )
             return
 
+        self._yalniz_yerel_rozet_guncelle()
         self._update_provider_privacy_status()
+        # İkinci düğme de aynı değişkeni gösterir; ayrı değişken eski değeri tutarsa kapalı sanılır.
+        if hasattr(self, "yalniz_yerel_var"):
+            self.yalniz_yerel_var.set(_yalniz_yerel_etkin())
+        if hasattr(self, "btn_yalniz_yerel"):
+            self.btn_yalniz_yerel.configure(state="disabled" if _yalniz_yerel_legacy_env_override() is not None else "normal")
         self.local_only_feedback_lbl.configure(
             text="Ayar config.toml dosyasına kaydedildi.",
             text_color=C["green"],
@@ -17347,6 +17357,13 @@ class App(ctk.CTk):
                 raise InterruptedError("PDF yükleme durduruldu.")
             words = text.split()
             iscten_after(self, 0, self._pdf_ready, user_pdf_path, text, pages, words, True, load_digest.hex())
+            # Belge hazır; yavaş yapısal hazırlığı beklemeden arkaya al (aday-149).
+            if not ocr_used:
+                thread_tracker.start(
+                    target=self._refine_pdf_text_background,
+                    args=(user_pdf_path, text, pages),
+                    name=f"refine_{Path(path).name[:20]}",
+                )
         except InterruptedError:
             if not getattr(self, "_shutting_down", False):
                 iscten_after(self, 0, self._hide_prog)
@@ -17527,6 +17544,29 @@ class App(ctk.CTk):
         tazele = getattr(self, "_kutuphane_tazele", None)
         if callable(tazele):
             tazele()
+
+    def _refine_pdf_text_background(self, path: str, raw_text: str, pages: int) -> None:
+        """Arka planda yapısal metni hazırla; belge görünür kalsın (aday-149)."""
+        try:
+            refined = self._prepare_structured_pdf_text(path, raw_text, pages, False)
+        except Exception:  # belge kaybı sessiz olmasın; ham metin zaten yayında
+            log.warning("Yapısal metin hazırlığı atlandı; ham metin kullanılıyor: %s", Path(path).name, exc_info=True)
+            return
+        if refined == raw_text or getattr(self, "_shutting_down", False):
+            return
+
+        def yayinla() -> None:
+            with lock_mgr.acquire("pdf"):
+                kayit = self.pdfs.get(path)
+                if kayit is None or kayit.get("text") != raw_text:
+                    return
+                kayit["text"] = refined
+                kayit["words"] = len(refined.split())
+                kayit["chars"] = len(refined)
+            self._start_document_indexes(path, refined)
+            log.info("Yapısal metin hazır: %s", Path(path).name)
+
+        iscten_after(self, 0, yayinla)
 
     def _document_ready(
         self,
