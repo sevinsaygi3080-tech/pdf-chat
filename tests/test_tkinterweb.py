@@ -2,7 +2,6 @@
 import os
 import tkinter as tk
 import pytest
-import pymupdf as fitz  # fikstür-yazımı: gerçek pymupdf (PDFium shim'i yazamaz)
 import customtkinter as ctk
 import merged_auxiliary_modules as aux
 import pdf_chat_app_v44 as app
@@ -12,6 +11,10 @@ pytestmark = pytest.mark.skipif(not os.environ.get('DISPLAY'), reason='X11 ekran
 
 @pytest.fixture
 def pdf_file(tmp_path):
+    # Fikstür yazımı gerçek pymupdf ister; modül-seviyesi import PDFium-only
+    # kurulumda toplama (collection) hatası verir. Skip burada, temiz.
+    fitz = pytest.importorskip('pymupdf',
+        reason='fikstür yazımı için pymupdf gerekli (PDFium shim yazamaz)')
     path = tmp_path / 'belge.pdf'
     doc = fitz.open()
     page = doc.new_page()
