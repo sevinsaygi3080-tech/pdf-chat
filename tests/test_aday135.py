@@ -112,12 +112,16 @@ def test_gecici_kural_tablosu():
 
 
 def test_akisli_yol_zincirsiz_pinleri():
-    # Akışlı sohbet değişmez: _worker_streaming zincire girmez.
+    # aday-137 değişti: akışlı işçi zincire düşer — ama yalnız token öncesi.
     assert "call_groq_streaming(" in SRC and "call_cohere_streaming(" in SRC \
         and "call_ollama_streaming(" in SRC
-    assert "_call_api_chained(" not in SRC.split("def _worker_streaming")[1].split("def _clear_failed_stream")[0]
-    # Akışsız normal sohbet (send_message + send_message_multi) zincirdendir.
-    assert SRC.count("reply = _call_api_chained(") == 2
+    bolge = SRC.split("def _worker_streaming")[1].split("def _clear_failed_stream")[0]
+    assert "_do_streaming(ctx.model)" in bolge
+    assert "token_seen" in bolge and "_gecici_saglayici_hatasi(stream_exc)" in bolge
+    assert "_call_api_chained(ctx.provider" in bolge
+    # Akışsız normal sohbet (send_message + send_message_multi) zincirdendir;
+    # aday-137 düşüşü üçüncü çağrı noktasıdır (streaming işçi).
+    assert SRC.count("reply = _call_api_chained(") == 3
     assert "def _call_api_chained(" in SRC
     assert "def _gecici_saglayici_hatasi(" in SRC
 

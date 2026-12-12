@@ -20129,6 +20129,7 @@ class App(ctk.CTk):
 
             identity_notice = ""
             stream_finished = False
+            token_seen = False
             stream_clean = ""
             stream_sources = None
             stream_confidence = None
@@ -20137,8 +20138,11 @@ class App(ctk.CTk):
             audit = _QARequestScope(system, requested_pages)
 
             def on_token(token: str) -> None:
+                nonlocal token_seen
                 if ctx.cancelled_ref[0] or stream_finished:
                     return
+                if token:
+                    token_seen = True
                 _stream_tbl_buf.feed(token)
 
             def on_complete(reply: str) -> None:
@@ -20299,6 +20303,21 @@ class App(ctk.CTk):
             _QA_REQUEST_GUARD_LOCAL.active = qa_request_guard
             try:
                 _do_streaming(ctx.model)
+            except Exception as stream_exc:
+                # aday-137: ilk kelime gelmeden geçici hata olursa akışsız zincire düş.
+                # Kelime akmaya başladıysa sağlayıcı değiştirme. İptal ve KVKK-reddi zinciri durdurur.
+                if (token_seen or stream_finished or ctx.cancelled_ref[0]
+                        or not _gecici_saglayici_hatasi(stream_exc)):
+                    raise
+                log.info("aday-137: %s ilk kelime öncesi geçici hata — akışsız zincire düşülüyor", ctx.provider)
+                _QA_SCOPE_LOCAL.active = audit
+                _QA_REQUEST_GUARD_LOCAL.active = qa_request_guard
+                try:
+                    reply = _call_api_chained(ctx.provider, ctx.api_key, ctx.model, hist, system, max_comp)
+                finally:
+                    _QA_SCOPE_LOCAL.active = None
+                    _QA_REQUEST_GUARD_LOCAL.active = previous_guard
+                on_complete(reply)
             finally:
                 _QA_SCOPE_LOCAL.active = None
                 _QA_REQUEST_GUARD_LOCAL.active = previous_guard

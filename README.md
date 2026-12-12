@@ -1134,6 +1134,13 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 
+## aday-137 (2026-12-12): Akışta ilk kelime öncesi geçici hatada akışsız zincire düşüş
+`_worker_streaming`: `_do_streaming` hiç token akıtmadan geçici hata verirse
+(`_gecici_saglayici_hatasi`) cevap akışsız zincirden (`_call_api_chained`)
+gelir, `on_complete` ile gösterilir. Token akmışsa, akış bitmişse, iptal
+edilmişse ya da hata kalıcıysa (KVKK, HTTP 401) düşüş olmaz. Pinler:
+`tests/test_aday137.py` (sahte işçi; ağ yok).
+
 ## aday-135 (2026-12-12): Akışsız normal sohbete ücretsiz-önce zincir
 `_call_api_chained` (akışsız `call_api` üstünde): `send_message` +
 `send_message_multi` zincirden geçer — yalnız geçici hata
