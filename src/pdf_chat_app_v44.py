@@ -4802,6 +4802,41 @@ def _anahtar_durum_metni(etiket: str, kod: int) -> tuple[str, str] | None:
     return None
 
 
+def _anahtar_ozeti(provider: str, settings_dict: dict[str, Any]) -> tuple[str, int]:
+    """aday-154: (kaynak etiketi, anahtar uzunluğu). Değer AÇIĞA ÇIKMAZ.
+
+    Kaynak sırası _load_api_key_secure ile aynı: session > settings >
+    keyring > env. Uzunluk sıfırsa kaynak 'yok' olur.
+    """
+    key = _load_api_key_secure(provider, settings_dict)
+    if not key:
+        return "yok", 0
+    source = settings_dict.get(f"{provider}_key_source")
+    field = f"{provider}_key"
+    if source == "session" and provider in _OTURUM_ANAHTARLARI:
+        return "oturum", len(key)
+    if source == "settings" or (source != "keyring" and field in settings_dict):
+        return "ayar dosyası", len(key)
+    if source == "keyring":
+        return "keyring", len(key)
+    try:
+        import keyring
+        if keyring.get_password("pdfchat", field):
+            return "keyring", len(key)
+    except Exception:
+        pass
+    return "ortam değişkeni", len(key)
+
+
+def _anahtar_kontrolu(provider: str, api_key: str) -> tuple[str, str]:
+    """aday-154: tek sağlayıcının anahtarını doğrular. Boş anahtar ağa çıkmaz."""
+    if not api_key:
+        return "yok", "Anahtar yok"
+    if provider == "ollama":
+        return _check_ollama_cloud_key(api_key)
+    return _check_models_cloud_key(provider, api_key)
+
+
 def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
     """Anahtar kontrolü: yalnız anahtar, belge-içeriği yok. aday-152:
     NVIDIA ve OpenRouter'da `/models` herkese açık katalogdur (kötü anahtarla
@@ -14028,6 +14063,11 @@ class App(ctk.CTk):
             fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
         )
         self.key_check_btn.grid(row=0, column=2, padx=(5, 0))
+        self.key_doctor_btn = ctk.CTkButton(
+            aw, text="Tümü", width=54, height=34, command=self._anahtar_doktoru_penceresi,
+            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
+        )
+        self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
         self.key_status_lbl = ctk.CTkLabel(
             sb, text="○ Groq anahtarı girin", font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left"
         )
@@ -15677,6 +15717,145 @@ class App(ctk.CTk):
         win._saglik_yenile = _raporu_iste
         win.after(150, _pomba)
         _raporu_iste()
+
+    def _anahtar_satirlari(self) -> list[tuple[str, str, str, str]]:
+        """aday-154: (sağlayıcı, kaynak+uzunluk, anahtar, kaynak etiketi).
+
+        Anahtar değeri satırda tutulur; ekrana YALNIZ kaynak ve uzunluk
+        yazılır. Değer yalnız doğrulama çağrısına gider.
+        """
+        satirlar = []
+        for provider in PROVIDERS:
+            kaynak, uzunluk = _anahtar_ozeti(provider, self._settings)
+            anahtar = _load_api_key_secure(provider, self._settings)
+            bilgi = "yok" if uzunluk == 0 else f"{kaynak} · {uzunluk} karakter"
+            satirlar.append((provider, bilgi, anahtar, kaynak))
+        return satirlar
+
+    def _anahtar_doktoru_penceresi(self) -> None:
+        """aday-154 anahtar doktoru: beş sağlayıcının anahtar durumu tek pencerede.
+
+        Yalnız okur: anahtar değiştirmez, kaydırmaz, silmez. Açılışta ağa
+        çıkmaz; doğrulama yalnız 'Denetle' düğmesiyle (iş parçacığında)
+        çalışır ve sonuçlar kuyruk+pompayla ana iş parçacığına gelir.
+        """
+        win = ctk.CTkToplevel(self)
+        win.title("Anahtar durumu")
+        win.geometry("720x420")
+        win.configure(fg_color=C["surface"])
+        try:
+            win.after(150, lambda: self._safe_grab(win))
+        except Exception:
+            pass
+        win._doktor_satirlar = {}
+        win._doktor_calisiyor = False
+        win._doktor_bitti = 0
+
+        bar = ctk.CTkFrame(win, fg_color="transparent")
+        bar.pack(fill="x", padx=12, pady=(12, 4))
+        ctk.CTkLabel(bar, text="Anahtar durumu (değerler gösterilmez)",
+                     font=ctk.CTkFont(size=15, weight="bold")).pack(side="left")
+        ctk.CTkButton(bar, text="Kapat", width=70, height=28,
+                      fg_color="transparent", hover_color=C["surface3"],
+                      text_color=C["muted"], command=win.destroy).pack(side="right")
+        denetle_btn = ctk.CTkButton(bar, text="Denetle", width=92, height=28,
+                                    fg_color=C["surface2"], hover_color=C["surface3"])
+        denetle_btn.pack(side="right", padx=(0, 6))
+
+        head = ctk.CTkFrame(win, fg_color="transparent")
+        head.pack(fill="x", padx=12)
+        for sutun, ad in enumerate(("Sağlayıcı", "Kaynak", "Durum")):
+            ctk.CTkLabel(head, text=ad, anchor="w", text_color=C["dim"],
+                         font=ctk.CTkFont(size=11, weight="bold")
+                         ).grid(row=0, column=sutun, sticky="w", padx=(0, 10))
+        head.grid_columnconfigure(2, weight=1)
+
+        govde = ctk.CTkFrame(win, fg_color="transparent")
+        govde.pack(fill="both", expand=True, padx=12, pady=(2, 4))
+        govde.grid_columnconfigure(2, weight=1)
+
+        durum_lbl = ctk.CTkLabel(win, text="", anchor="w", height=24,
+                                 text_color=C["dim"])
+        durum_lbl.pack(fill="x", padx=12, pady=(0, 10))
+
+        ikonlar = {"ok": ("✓", C["green"]), "err": ("✗", C["err"]),
+                   "warn": ("⚠", C["warn"]), "yok": ("○", C["muted"])}
+
+        def _satirlari_ciz(satirlar) -> None:
+            for w in govde.winfo_children():
+                w.destroy()
+            win._doktor_satirlar = {}
+            for i, (provider, bilgi, _anahtar, _kaynak) in enumerate(satirlar):
+                ctk.CTkLabel(govde, text=PROVIDERS[provider]["label"], anchor="w",
+                             width=150, font=ctk.CTkFont(size=12, weight="bold")
+                             ).grid(row=i, column=0, sticky="nw", padx=(0, 8), pady=4)
+                ctk.CTkLabel(govde, text=bilgi, anchor="w", width=170,
+                             text_color=C["dim"]
+                             ).grid(row=i, column=1, sticky="nw", padx=(0, 8), pady=4)
+                durum = ctk.CTkLabel(govde, text="○ Denetlenmedi", anchor="w",
+                                     text_color=C["muted"])
+                durum.grid(row=i, column=2, sticky="nw", pady=4)
+                win._doktor_satirlar[provider] = durum
+
+        olaylar: queue.SimpleQueue = queue.SimpleQueue()
+
+        def _pomba() -> None:
+            try:
+                while True:
+                    tip, veri = olaylar.get_nowait()
+                    if tip == "durum":
+                        durum_lbl.configure(text=veri, text_color=C["warn"])
+                    elif tip == "satir":
+                        provider, kind, msg = veri
+                        satir_lbl = win._doktor_satirlar.get(provider)
+                        if satir_lbl is not None and satir_lbl.winfo_exists():
+                            simge, renk = ikonlar.get(kind, ikonlar["warn"])
+                            satir_lbl.configure(text=f"{simge} {msg}", text_color=renk)
+                        win._doktor_bitti += 1
+                    elif tip == "bitir":
+                        win._doktor_calisiyor = False
+                        denetle_btn.configure(state="normal")
+                        durum_lbl.configure(text=veri, text_color=C["dim"])
+            except queue.Empty:
+                pass
+            try:
+                win.after(150, _pomba)
+            except (RuntimeError, tk.TclError):
+                pass
+
+        def _denetle() -> None:
+            if win._doktor_calisiyor:
+                return
+            win._doktor_calisiyor = True
+            win._doktor_bitti = 0
+            denetle_btn.configure(state="disabled")
+            satirlar = self._anahtar_satirlari()
+            _satirlari_ciz(satirlar)
+            # Pencere kapanırsa sonuçlar ölü kuyruğa gider; düğme kilidi
+            # pencereyle birlikte gider, kalıcı kilit olmaz.
+            durum_lbl.configure(text="Anahtarlar denetleniyor…", text_color=C["dim"])
+
+            def calis() -> None:
+                for provider, _bilgi, anahtar, _kaynak in satirlar:
+                    try:
+                        kind, msg = _anahtar_kontrolu(provider, anahtar)
+                    except Exception as exc:
+                        log.warning("Anahtar denetimi hatası: %s", provider, exc_info=True)
+                        kind, msg = "warn", "⚠ Doğrulama yapılamadı"
+                    olaylar.put(("satir", (provider, kind, msg)))
+                olaylar.put(("bitir", "Denetim tamamlandı."))
+
+            thread_tracker.start(target=calis, name="anahtar_doktoru")
+
+        _satirlari_ciz(self._anahtar_satirlari())
+        denetle_btn.configure(command=_denetle)
+        win.bind("<Destroy>", lambda e: setattr(win, "_doktor_calisiyor", False)
+                 if e.widget is win else None)
+        # Test çapaları
+        win._doktor_durum = durum_lbl
+        win._doktor_denetle = _denetle
+        win.after(150, _pomba)
+        return win
 
     def _not_vurgularini_yenile(self) -> None:
         """Görüntüleyici açıksa not vurgularını yeniden uygular (kapalıysa sessiz)."""
