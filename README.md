@@ -1134,6 +1134,17 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 
+## aday-131 (2026-12-12): Akışsız yollarda ücretsiz-önce sağlayıcı zinciri
+`_call_economic_summary_chained`: ilk sağlayıcı kullanıcının seçimi; sonra
+ayar `provider_chain` ya da `PDFCHAT_PROVIDER_CHAIN` (virgüllü), varsayılan
+`groq > ollama > openrouter`. Yedek kendi ilk modelini ve kendi anahtarını
+kullanır; anahtarsız atlanır. Yalnız geçici hatada (zaman aşımı, 429, 5xx)
+sıradakine geçilir; kalıcı hata, KVKK-reddi ve iptal zinciri durdurur.
+`strict_exact` (doğrulanmış plan) zincire girmez. Tam metin özeti ve OCR
+soruları zincirle çalışır; normal akışlı sohbet değişmez. Zincir de geçici
+hatayla biterse son hata çağırana gider — ağ yoksa mevcut çevrimdışı yedek
+devrededir (bkz. should_fall_offline).
+
 ## aday-130 (2026-12-12): Yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık
 Tasarım: dogrulama/aday-130-yerel-kilit-ui-tasarimi.md (Seçenek-A). Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel > varsayılan true. Sağlayıcı satırı altına "Yalnız-yerel modu (belge-içerik ağa-gönderilmez)" düğmesi (anında-kalıcı yazım); chat-başlığında rozet: 🛡 yalnız-yerel / ☁ {sağlayıcı}. Kilit-açık + yerel-yetersiz + anahtar-kurulu ise üç-seçenekli açık onay: bu-sohbet-için-izin / bu-belge-için-hatırla / iptal; iptalde ağ-çağrısı YOK, çevrimdışı ekstraktif yanıt. Ağ-katmanı (aday-92 KVKK kapısı) yedek-kapı olarak aynı akışı uygular. Pinler: tests/test_aday130.py (9 test; üç-dal + env-ezmesi + <50ms toggle + iptalde post-yok + rozet + tek-pencere üç-düğme). MANIFEST.sha256 yenilendi (391 satır; paket_dogrula OK).
 

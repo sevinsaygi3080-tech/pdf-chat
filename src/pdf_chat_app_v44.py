@@ -6948,6 +6948,87 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
     finally: response.close()
 
 
+def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
+    """Ücretsiz-önce zincir: ilk sağlayıcı + ayar/env sırası, tekrarsız.
+
+    Sıra kaynağı: PDFCHAT_PROVIDER_CHAIN (virgüllü) yoksa ayarlar
+    'provider_chain' (liste ya da virgüllü metin) yoksa varsayılan
+    groq > ollama > openrouter. Bilinmeyen ad düşer; anahtarı olmayan
+    çağıran katmanda atlanır — burada yalnız ad-sırası kurulur.
+    """
+    ham = os.environ.get("PDFCHAT_PROVIDER_CHAIN", "").strip()
+    if not ham:
+        try:
+            ayar = load_settings().get("provider_chain", "")
+        except Exception:
+            ayar = ""
+        ham = ayar if isinstance(ayar, str) else ",".join(map(str, ayar or []))
+    sira: list[str] = []
+    for parca in [ilk_saglayici] + ham.split(",") + ["groq", "ollama", "openrouter"]:
+        ad = parca.strip().lower()
+        if ad in PROVIDERS and ad not in sira:
+            sira.append(ad)
+    return sira
+
+
+def _call_economic_summary_chained(provider: str, key: str, model: str, message: str, system: str, cancelled,
+                                   max_tokens: int = 1200, context_limit: int | None = None,
+                                   usage_collector=None, *, on_provider_change=None) -> tuple[str, str | None, str]:
+    """aday-131: ücretsiz-önce zincir — sıradaki sağlayıcıyı dener.
+
+    Geçiş kuralı: yalnız geçici hata (RetryableAPIError / 5xx / 429).
+    Kalıcı hata (401/403 dahil APIError), KVKK-reddi, iptal ve bütçe
+    reddi zinciri durdurur. strict_exact yolları bu fonksiyona GİRMEZ
+    (doğrulanmış plan tek sağlayıcıya bağlıdır). Dönüş:
+    (metin, neden, cevap-veren-sağlayıcı). Anahtarsız/boş-anahtarlı
+    sağlayıcı atlanır; hepsi atlanırsa ilk hata yeniden atılır.
+    """
+    sira = _provider_chain_sirasi(provider)
+    son_hata: Exception | None = None
+    for sira_no, saglayici in enumerate(sira):
+        if cancelled():
+            raise RuntimeError("İptal edildi")
+        if sira_no == 0:
+            anahtar, model_ad = key, model
+        else:
+            try:
+                ayar = load_settings()
+            except Exception:
+                ayar = {}
+            anahtar = _load_api_key_secure(saglayici, ayar)
+            model_ad = PROVIDERS[saglayici]["models"][0]
+            if not (anahtar or "").strip():
+                continue
+        try:
+            metin, neden = _call_economic_summary_once(
+                saglayici, anahtar, model_ad, message, system, cancelled,
+                max_tokens=max_tokens, context_limit=context_limit,
+                usage_collector=usage_collector)
+        except RetryableAPIError as exc:
+            son_hata = exc
+            kod = getattr(exc, "status_code", None)
+            log.info("aday-131 zincir: %s geçici hata (%s) — sıradaki deneniyor", saglayici, kod)
+            if on_provider_change is not None:
+                on_provider_change(saglayici)
+            continue
+        except Exception as exc:
+            # 5xx/429 burada 'Sağlayıcı HTTP <kod>' RuntimeError olarak
+            # yüzeye çıkar. Yalnız 429/5xx geçici sayılır; 401/403/404 kalıcı.
+            metin_h = str(exc)
+            if metin_h.startswith("Sağlayıcı HTTP ") and metin_h.rsplit(" ", 1)[-1] in (
+                    "429", "500", "502", "503", "504"):
+                son_hata = exc
+                log.info("aday-131 zincir: %s geçici HTTP hatası — sıradaki deneniyor", saglayici)
+                if on_provider_change is not None:
+                    on_provider_change(saglayici)
+                continue
+            raise
+        return metin, neden, saglayici
+    if son_hata is not None:
+        raise son_hata
+    raise RuntimeError("Zincirde anahtarlı sağlayıcı yok; istek gönderilmedi.")
+
+
 # ══════════════════════════════════════════════════════════════════
 #  DEBOUNCED SCROLL (V2.8 FIX)
 # ══════════════════════════════════════════════════════════════════
@@ -8172,10 +8253,13 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
         return "PDF veya yükleme kaydı OCR sırasında değişti; belgeyi yeniden açın. Çevrimiçi istek yapılmadı.", [], "", False
     if cancelled():
         return "İşlem iptal edildi; çevrimiçi istek yapılmadı.", [], "", False
-    # Unlike the normal interactive provider wrapper this deliberately never
-    # retries, never sends previous history and never falls back to another model.
-    reply, reason = _call_economic_summary_once(provider, api_key, model, question, system,
-                                                 cancelled, max_tokens=output_tokens, context_limit=cap)
+    # aday-131: tek-istek yolu geçici hatada zincirle sıradaki sağlayıcıyı
+    # dener (geçmiş yok, tek sayfa). Kalıcı hata zinciri durdurur.
+    reply, reason, _vap = _call_economic_summary_chained(provider, api_key, model, question, system,
+                                                 cancelled, max_tokens=output_tokens, context_limit=cap,
+                                                 on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"))
+    if _vap != provider:
+        progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     sources, confidence, clean = engine.parse_metadata(reply)
     # Use only the trusted page marker, not arbitrary page-like strings in OCR.
     sources, source_warning = _validate_context_sources(sources, f"--- Sayfa {page} ---", pages)
@@ -8651,7 +8735,15 @@ def _answer_ocr_index_pages_question(api_key: str, question: str, first: int, la
         request_options.update(strict_exact=True,strict_tokenizer=preview_tokenizer,strict_payload=expected_payload,
                                strict_completion=groq_completion if provider=='groq' else output_tokens)
     try:
-        reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,**request_options)
+        if expected_fingerprint is not None:
+            reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,**request_options)
+        else:
+            reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
+                max_tokens=request_options['max_tokens'],context_limit=request_options['context_limit'],
+                usage_collector=request_options['usage_collector'],
+                on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"))
+            if _vap != provider:
+                progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     except VerifiedPlanPreflightError as exc:
         return str(exc),[],"",False
     if cancelled():
@@ -18546,8 +18638,10 @@ class App(ctk.CTk):
                     for attempt, token_limit in enumerate((max_tokens, 2000)):
                         if cancelled(): raise RuntimeError("İptal")
                         calls[0]+=1
-                        answer, reason=_call_economic_summary_once(provider, api_key, model, prompt, system, cancelled,
-                                                                  max_tokens=token_limit, context_limit=cap, usage_collector=usage)
+                        answer, reason, _vap = _call_economic_summary_chained(provider, api_key, model, prompt, system, cancelled,
+                                                                  max_tokens=token_limit, context_limit=cap, usage_collector=usage,
+                                                                  on_provider_change=lambda eski: results.put(("progress", f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor")))
+                        if _vap != provider: results.put(("progress", f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi"))
                         normalized=reason.lower() if isinstance(reason,str) else ""
                         if not normalized:
                             unknown_reason[0]=True
