@@ -21,6 +21,22 @@ os.environ.pop('PDFCHAT_BUNDLED_NLTK_DATA', None)
 
 
 @pytest.fixture(autouse=True)
+def clear_key_check_cache_between_tests():
+    # aday-156: önbellek süreç geneli; testler birbirinin kaydını görmesin.
+    try:
+        import pdf_chat_app_v44 as _app
+        _app._ANAHTAR_KONTROL_ONBELLEGI.clear()
+    except Exception:
+        pass
+    yield
+    try:
+        import pdf_chat_app_v44 as _app
+        _app._ANAHTAR_KONTROL_ONBELLEGI.clear()
+    except Exception:
+        pass
+
+
+@pytest.fixture(autouse=True)
 def collect_closed_tk_roots_between_gui_tests(request):
     # Testler tek süreçte çok sayıda bağımsız Tk kökü oluşturuyor. Önceki
     # testten kalmış döngüleri yeni GUI işçisi başlamadan ana thread'de topla;

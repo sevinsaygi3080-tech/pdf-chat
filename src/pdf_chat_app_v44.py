@@ -4750,6 +4750,16 @@ def _get_ollama_session() -> requests.Session:
 
 
 def _check_ollama_cloud_key(api_key: str) -> tuple[str, str]:
+    # aday-156: ayni (saglayici, anahtar) ikinci kez sorulursa agsiz doner.
+    sakli = _anahtar_kontrol_onbellekten("ollama", api_key)
+    if sakli is not None:
+        return sakli
+    sonuc = _check_ollama_cloud_key_ag(api_key)
+    _anahtar_kontrol_onbellege_yaz("ollama", api_key, sonuc)
+    return sonuc
+
+
+def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
     """Authenticated, read-only Cloud usage endpoint; no PDF or conversation sent."""
     try:
         # aday-90q (DIŞ-ANALİZ-12): taban-URL hardcoded DEĞİL — anahtar-
@@ -4802,6 +4812,40 @@ def _anahtar_durum_metni(etiket: str, kod: int) -> tuple[str, str] | None:
     return None
 
 
+# aday-156: anahtar-kontrolu onbellegi. Ayni (saglayici, anahtar) icin
+# ikinci kontrol aga cikmaz; sakli sonuc doner. Anahtar degeri saklanmaz:
+# yalniz saglayici + SHA-256 ozeti + sonuc + zaman tutulur. warn (ag/
+# gecici) saklanmaz; sure 10 dakikadir; en cok 20 kayit tutulur.
+_ANAHTAR_KONTROL_ONBELLEGI: dict[tuple[str, str], tuple[float, tuple[str, str]]] = {}
+_ANAHTAR_KONTROL_ONBELLEGI_SURESI = 600.0
+
+
+def _anahtar_kontrol_anahtari(provider: str, api_key: str) -> tuple[str, str]:
+    return (provider, hashlib.sha256((api_key or '').encode()).hexdigest())
+
+
+def _anahtar_kontrol_onbellekten(provider: str, api_key: str):
+    anahtar = _anahtar_kontrol_anahtari(provider, api_key)
+    kayit = _ANAHTAR_KONTROL_ONBELLEGI.get(anahtar)
+    if kayit is None:
+        return None
+    zaman, sonuc = kayit
+    if time.monotonic() - zaman < _ANAHTAR_KONTROL_ONBELLEGI_SURESI:
+        return sonuc
+    _ANAHTAR_KONTROL_ONBELLEGI.pop(anahtar, None)
+    return None
+
+
+def _anahtar_kontrol_onbellege_yaz(provider: str, api_key: str, sonuc) -> None:
+    if sonuc[0] not in ("ok", "err"):
+        return
+    anahtar = _anahtar_kontrol_anahtari(provider, api_key)
+    _ANAHTAR_KONTROL_ONBELLEGI[anahtar] = (time.monotonic(), sonuc)
+    while len(_ANAHTAR_KONTROL_ONBELLEGI) > 20:
+        en_eski = min(_ANAHTAR_KONTROL_ONBELLEGI, key=lambda k: _ANAHTAR_KONTROL_ONBELLEGI[k][0])
+        _ANAHTAR_KONTROL_ONBELLEGI.pop(en_eski, None)
+
+
 def _anahtar_ozeti(provider: str, settings_dict: dict[str, Any]) -> tuple[str, int]:
     """aday-154: (kaynak etiketi, anahtar uzunluğu). Değer AÇIĞA ÇIKMAZ.
 
@@ -4829,8 +4873,9 @@ def _anahtar_ozeti(provider: str, settings_dict: dict[str, Any]) -> tuple[str, i
 
 
 def _anahtar_kontrolu(provider: str, api_key: str) -> tuple[str, str]:
-    """aday-154: tek sağlayıcının anahtarını doğrular. Boş anahtar ağa çıkmaz."""
-    if not api_key:
+    """aday-154: tek sağlayıcının anahtarını doğrular. Boş anahtar ağa çıkmaz.
+    aday-156: önbellek ortak kontrol işlevlerindedir; ikinci soru ağsızdır."""
+    if not api_key or not api_key.strip():
         return "yok", "Anahtar yok"
     if provider == "ollama":
         return _check_ollama_cloud_key(api_key)
@@ -4872,6 +4917,15 @@ def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
     bile 200) — eski kontrol yanlış anahtarı "doğrulandı" gösteriyordu.
     OpenRouter: kimlikli `GET /api/v1/auth/key`. NVIDIA: katalogda hâlâ var olan
     bir modelle kimlikli küçük sohbet denemesi. Groq/Cohere `/models` kimlik ister."""
+    sakli = _anahtar_kontrol_onbellekten(provider, api_key)
+    if sakli is not None:
+        return sakli
+    sonuc = _check_models_cloud_key_ag(provider, api_key)
+    _anahtar_kontrol_onbellege_yaz(provider, api_key, sonuc)
+    return sonuc
+
+
+def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
     if provider == "openrouter":
         return _check_openrouter_key_auth(api_key)
     if provider == "nvidia":

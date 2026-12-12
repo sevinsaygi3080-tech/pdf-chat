@@ -60,7 +60,8 @@ def test_90q_headroom_tek_tanim():
 
 
 def test_90q_ollama_key_pinleri():
-    govde = _govde("def _check_ollama_cloud_key", "\ndef ")
+    # aday-156: ağ gövdesi _ag altında; pinler orayı okur (davranış aynı).
+    govde = _govde("def _check_ollama_cloud_key_ag", "\ndef ")
     assert '_ollama_base_url() + "/api/usage?range=24h"' in govde
     assert "https://ollama.com/api/usage" not in govde            # hardcoded-GİTTİ
 
@@ -144,10 +145,12 @@ def test_90q_ollama_key_ayni_taban(monkeypatch):
 
     monkeypatch.setattr(app.requests, "get", get)
     monkeypatch.setattr(app, "_ollama_base_url", lambda: "http://localhost:11434")
+    app._ANAHTAR_KONTROL_ONBELLEGI.clear()  # aday-156: ayni-anahtar kaydi temizle
     durum, mesaj = app._check_ollama_cloud_key("test-key-90q")
     assert yakalanan == ["http://localhost:11434/api/usage?range=24h"]
     assert (durum, mesaj) == ("ok", "✓ Ollama anahtarı doğrulandı")
 
     monkeypatch.setattr(app, "_ollama_base_url", lambda: "https://ollama.com")
+    app._ANAHTAR_KONTROL_ONBELLEGI.clear()  # aday-156: taban degisti, yeni ag
     app._check_ollama_cloud_key("test-key-90q")
     assert yakalanan[-1] == "https://ollama.com/api/usage?range=24h"  # default-değişmez
