@@ -107,7 +107,7 @@ def test_gecici_kural_tablosu():
     assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 401"))
     assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 402"))
     assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 404"))
-    assert not app._gecici_saglayici_hatasi(RuntimeError("boş yanıt"))
+    assert not app._gecici_saglayici_hatasi(RuntimeError("KVKK dış-aktarım onayı verilmedi"))
     assert not app._gecici_saglayici_hatasi(app.APIError("x", code="AUTH_FAILED"))
 
 

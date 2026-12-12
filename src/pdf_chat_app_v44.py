@@ -5211,7 +5211,10 @@ def call_groq(
             choices = data.get("choices", [])
             if not choices:
                 raise RuntimeError(f"API boş choices döndürdü: {data}")
-            return choices[0]["message"]["content"]
+            _icerik = choices[0]["message"]["content"]
+            if not isinstance(_icerik, str) or not _icerik.strip():
+                raise RuntimeError("API boş yanıt döndürdü")
+            return _icerik
 
         _raise_groq_http_error(resp, model=model)
         raise RuntimeError("unreachable")  # pragma: no cover (defensive — for type checker)
@@ -6227,7 +6230,7 @@ def _call_openai_uyumlu(
                 and isinstance(_choices[0], dict) else {}
             _msg = _choice.get("message")
             content = _msg.get("content") if isinstance(_msg, dict) else None
-            if not content:
+            if not isinstance(content, str) or not content.strip():
                 raise RuntimeError(f"{saglayici} boş yanıt döndürdü")
             usage = data.get("usage") or {}
             if usage:
@@ -6318,6 +6321,8 @@ def call_ollama(
                     except (ValueError, KeyError, IndexError, TypeError) as e:
                         raise RetryableAPIError("Ollama yanıtı ayrıştırılamadı", 0) from e
                     _log_ollama_api_response(model, ep["url"], result)
+                    if not isinstance(result, str) or not result.strip():
+                        raise RuntimeError("ollama boş yanıt döndürdü")
                     return result
                 last_err = _ollama_handle_http_status(resp, ep["url"]) or last_err
             finally:
@@ -6695,6 +6700,8 @@ def call_cohere(
         if not content:
             raise RuntimeError("Cohere API boş content döndürdü")
         result = content[0].text
+        if not isinstance(result, str) or not result.strip():
+            raise RuntimeError("Cohere API boş content döndürdü")
         _log_cohere_api_response(model, result)
         return result
 
@@ -6864,8 +6871,12 @@ def _call_api_chained(provider: str, api_key: str, model: str,
     son_hata = None
     for saglayici, anahtar, model_ad in _zincir_halkalari(provider, api_key, model):
         try:
-            return call_api(saglayici, anahtar, model_ad, messages, system,
+            cevap = call_api(saglayici, anahtar, model_ad, messages, system,
                             max_completion, on_retry=on_retry)
+            if isinstance(cevap, str) and cevap.strip():
+                return cevap
+            son_hata = RuntimeError(f"{saglayici} boş yanıt döndürdü")
+            log.info("aday-146 zincir: %s boş yanıt — sıradaki deneniyor", saglayici)
         except Exception as exc:
             if not _gecici_saglayici_hatasi(exc):
                 raise
@@ -7272,11 +7283,19 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
     Kural: RetryableAPIError ya da gövdesi `Sağlayıcı HTTP <kod>` ile biten
     hata (429/500/502/503/504). Bu HTTP gövdesi iki üreticiden gelir
     (_call_openai_uyumlu + özet-once); üreticiler değişince kural bozulur.
+
+    aday-146: boş ya da yalnız boşluk yanıt da geçicidir. Canlı kanıt:
+    OpenRouter bir kez boş yanıt verdi, sonra aynı soruya doğru yanıt
+    verdi. Boş yanıt kalıcı hata sayılırsa zincir durur ve kullanıcı
+    yanıt alamaz. Kalıcı hata, KVKK reddi ve iptal yine zinciri durdurur.
     """
     if isinstance(exc, RetryableAPIError):
         return True
-    return str(exc).rsplit(" ", 1)[-1] in ("429", "500", "502", "503", "504") \
-        and str(exc).startswith("Sağlayıcı HTTP ")
+    metin = str(exc)
+    if "boş yanıt" in metin or "boş content" in metin or "boş choices" in metin:
+        return True
+    return metin.rsplit(" ", 1)[-1] in ("429", "500", "502", "503", "504") \
+        and metin.startswith("Sağlayıcı HTTP ")
 
 
 def _zincir_halkalari(provider: str, api_key: str, model: str):
@@ -7328,7 +7347,8 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
                                    usage_collector=None, *, on_provider_change=None, once_fn=None) -> tuple[str, str | None, str]:
     """aday-131: ücretsiz-önce zincir — sıradaki sağlayıcıyı dener.
 
-    Geçiş kuralı: yalnız geçici hata (RetryableAPIError / 5xx / 429).
+    Geçiş kuralı: yalnız geçici hata (RetryableAPIError / 5xx / 429 /
+    aday-146: boş ya da yalnız boşluk yanıt).
     Kalıcı hata (401/403 dahil APIError), KVKK-reddi, iptal ve bütçe
     reddi zinciri durdurur. strict_exact yolları bu fonksiyona GİRMEZ
     (doğrulanmış plan tek sağlayıcıya bağlıdır). Dönüş:
@@ -7343,6 +7363,12 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
         try:
             metin, neden = once_fn(
                 saglayici, anahtar, model_ad, message, system, cancelled)
+            if not isinstance(metin, str) or not metin.strip():
+                son_hata = RuntimeError(f"{saglayici} boş yanıt döndürdü")
+                log.info("aday-146 zincir: %s boş yanıt — sıradaki deneniyor", saglayici)
+                if on_provider_change is not None:
+                    on_provider_change(saglayici)
+                continue
         except Exception as exc:
             if not _gecici_saglayici_hatasi(exc):
                 raise
