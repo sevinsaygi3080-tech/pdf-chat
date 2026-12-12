@@ -1047,6 +1047,16 @@ Eleme: env ✗ locale ✗ rseq ✗ kernel ✗ glibc (konteyner 2.41-12+deb13u4 =
 ✗. Çözüm: dist'i ~/pdfchat-bin/ gibi ASCII yola koyup çalıştır.
 Upstream-rapor-adayı: Nuitka 2.8.10 non-ASCII install-path abort.
 
+## PDFium görüntüleyici kolu (2026-12-12)
+
+PdfVisualViewer artık iki motorda da çalışır: pymupdf kuruluysa o,
+yalnız pypdfium2 kuruluysa PDFium katmanı (aday-91 shim). Görüntüleyici
+zaten ortak `fitz` katmanını kullanıyordu; eksik tek parça
+`Rect.get_area` idi (seçim testi kullanır) — shim'e eklendi. Motor yoksa
+mesaj artık motor-nötr: "PDF motoru bulunamadı. pip install pypdfium2".
+Canlı koşum: venv'de pypdfium2 ile open/get_pixmap/search/get_text(words)
++ get_area doğrulandı. Testler: tests/test_pdfium_viewer_branch.py.
+
 ## aday-86c sarı bayrak — UI göstergesi (2026-12-12)
 
 OCR dizini oluşturma koşumu bitince rapor artık sarı bayrak satırını taşır:

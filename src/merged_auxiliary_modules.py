@@ -7516,7 +7516,7 @@ if GUI_AVAILABLE:
                 from tkinter import messagebox
                 messagebox.showerror(
                     "Hata",
-                    "PyMuPDF bulunamadı.\npip install pymupdf",
+                    "PDF motoru bulunamadı.\npip install pypdfium2",
                     parent=parent,
                 )
                 self.destroy()
@@ -8279,7 +8279,7 @@ if GUI_AVAILABLE:
             from tkinter import messagebox
             messagebox.showerror(
                 "Bağımlılık Eksik",
-                "PyMuPDF bulunamadı.\n\npip install pymupdf",
+                "PDF motoru bulunamadı.\n\npip install pypdfium2",
                 parent=parent,
             )
             return None
