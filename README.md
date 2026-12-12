@@ -1047,6 +1047,15 @@ Eleme: env ✗ locale ✗ rseq ✗ kernel ✗ glibc (konteyner 2.41-12+deb13u4 =
 ✗. Çözüm: dist'i ~/pdfchat-bin/ gibi ASCII yola koyup çalıştır.
 Upstream-rapor-adayı: Nuitka 2.8.10 non-ASCII install-path abort.
 
+## aday-86c sarı bayrak — UI göstergesi (2026-12-12)
+
+OCR dizini oluşturma koşumu bitince rapor artık sarı bayrak satırını taşır:
+şüpheli alan varsa "⚠ Sarı bayrak: bu koşumda N şüpheli alan bulundu;
+görüntüden doğrulayın", yoksa "Sarı bayrak: şüpheli alan yok." Durum
+satırı da şüpheli alan varken sarı (warn) renkte aynı uyarıyı gösterir.
+Sayı yalnız bu koşumdaki yeni OCR sayfalarından toplanır; eski kayıtlar
+sayıya girmez. Test: tests/test_aday86.py::test_sari_bayrak_toplam_ve_rapor.
+
 ## aday-117 bayrakları 3 derleme yoluna da (2026-12-12)
 
 Eskiden aday-117'nin 6 bayrağı yalnız `./pdf-chat.sh --nuitka` (Docker)

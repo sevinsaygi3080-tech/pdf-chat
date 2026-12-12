@@ -257,6 +257,32 @@ def test_tckn_baglamsiz_gurultu():
     assert rapor["kayitlar"] == [] and rapor["şüpheli"] == 0
 
 
+def test_sari_bayrak_toplam_ve_rapor(tmp_path, monkeypatch):
+    """aday-86c sarı bayrak: build_index şüpheli toplamını taşır;
+    format_build sarı bayrak satırını gösterir (sıfırda 'yok' der)."""
+    import pdfchat_ocr_index as ix
+    import pdfchat_ocr_compare as ocr_cmp
+    from test_ocr_compare import create_pdf
+    from test_ocr_index import setup_fake
+    path = create_pdf(tmp_path, 2)
+    setup_fake(monkeypatch)
+
+    def fake(p, ps, n):
+        from pdfchat_ocr_filtre import NetlestirSonuc
+        return NetlestirSonuc(number=n, original=ps[n-1], metin=f"metin sayfa {n}",
+                              rapor={"effective_scope": "whole_page"}, gorunen_n=3, aday_n=4,
+                              supheli=2 if n == 1 else 0), ""
+    monkeypatch.setattr(ix, "compare_page", fake)
+    r, e = ix.build_index(path, ["a", "b"], str(tmp_path))
+    assert not e and r.supheli == 2
+    out, _ = ix.format_build(r, e)
+    assert "Sarı bayrak: bu koşumda 2 şüpheli alan bulundu" in out
+    # sıfır dalı
+    r2, e2 = ix.build_index(path, ["a", "b"], str(tmp_path))
+    assert not e2 and r2.supheli == 0
+    assert "Sarı bayrak: şüpheli alan yok" in ix.format_build(r2, e2)[0]
+
+
 def _pytesseract_sahte(monkeypatch, tsv):
     sahte = types.SimpleNamespace(
         image_to_data=lambda *a, **k: tsv,

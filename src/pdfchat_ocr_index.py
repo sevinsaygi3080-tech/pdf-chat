@@ -70,6 +70,7 @@ class BuildResult:
     reused:int
     scope:RangeBuildInfo | None = None
     identity_known:bool = True
+    supheli:int = 0  # aday-86c sarı bayrak: bu koşumda şüpheli alan toplamı
 
 @dataclass(frozen=True)
 class SearchResult:
@@ -313,7 +314,7 @@ def build_index(path,pages,data_dir,cancelled=lambda:False,progress=lambda *a:No
                 if not isinstance(text,str) or (status=='ok' and not text.strip()):
                     raise ValueError('Seçili OCR dizin kaydı geçersiz; işlem yapılmadı.')
         char_total=con.execute('SELECT COALESCE(SUM(LENGTH(text)),0) FROM pages').fetchone()[0]
-        state='completed';detail='';attempts=0
+        state='completed';detail='';attempts=0;supheli_toplam=0
         for number in range(first,last+1):
             if cancelled():state='cancelled';detail='Durduruldu; daha önce kaydedilen sayfalar korunur.';break
             _guard_loaded_identity(loaded_pdf_sha256,snapshot_current,ident)
@@ -329,6 +330,7 @@ def build_index(path,pages,data_dir,cancelled=lambda:False,progress=lambda *a:No
             result,error=compare_page(path,pages,number)
             if getattr(result, 'gorunen_n', None) is not None:
                 supheli = getattr(result, 'supheli', 0) or 0
+                supheli_toplam += supheli
                 progress(f'Sayfa {number} filtre: {result.gorunen_n}/{result.aday_n} '
                          f"OCR adayı ({result.rapor.get('effective_scope', '?')})"
                          + (f"; DOĞRULAMA: {supheli} şüpheli alan" if supheli else ""))
@@ -371,7 +373,7 @@ def build_index(path,pages,data_dir,cancelled=lambda:False,progress=lambda *a:No
             scope=RangeBuildInfo(first,last,attempts,tuple(
                 RangePageState(n,rows.get(n,('pending',False))[0],rows.get(n,('pending',False))[1],n in existing)
                 for n in range(first,last+1)))
-        return BuildResult(ok,empty,failed,pending,trunc,len(pages),state,detail,reused,scope),''
+        return BuildResult(ok,empty,failed,pending,trunc,len(pages),state,detail,reused,scope,supheli=supheli_toplam),''
     except InterruptedError:
         return None,f'İşlem iptal edildi; bu işlemde bilinen kaydedilmiş sayfa: {committed}. Önceden kaydedilen sayfalar korunur. Çevrimiçi istek yapılmadı.'
     except _CommitOutcomeUnknown as exc:
@@ -652,6 +654,7 @@ def format_build(result,error):
                f'Belge genelinde: {result.total} fiziksel sayfa; kayıtlı OCR metni {result.count}; '
                f'boş {result.empty}; hatalı {result.failed}; işlenmemiş {result.pending}; kısaltılmış kayıt {result.truncated}.',
                result.detail or 'Seçilen sayfaların işlenebilenleri tamamlandı.',
+               (f'⚠ Sarı bayrak: bu koşumda {result.supheli} şüpheli alan bulundu; görüntüden doğrulayın.' if getattr(result,'supheli',0) else 'Sarı bayrak: şüpheli alan yok.'),
                'Yalnız seçilen, önceden işlenmemiş sayfalarda yeni OCR denendi. Önceden kayıtlı boş veya hatalı sayfaları yeniden denemek için '
                'önce “OCR dizini hatalarını sıfırla: 2-3” gibi seçili aralık komutunu kullanın; metni kayıtlı sayfalar yeniden OCR edilmez.',
                'OCR metni yerel önbelleğe şifrelenmeden kaydedilir; yanlış veya eksik olabilir. '
@@ -668,6 +671,10 @@ def format_build(result,error):
            'Aramak için “OCR dizininde ara: ifade”; silmek için “OCR dizinini sil”.']
     if result.state=='status':
         lines.append('Bu durum okuması yeni OCR çalıştırmaz ve OCR dizinini değiştirmez. Çevrimiçi istek yapılmadı.')
+    elif getattr(result,'supheli',0):
+        lines.append(f'⚠ Sarı bayrak: bu koşumda {result.supheli} şüpheli alan bulundu; görüntüden doğrulayın.')
+    else:
+        lines.append('Sarı bayrak: şüpheli alan yok.')
     if result.state=='status' and not result.identity_known:
         lines.append('**Dosya kimliği uyarısı:** Yükleme kimliği bilinmiyor; disk PDF ile yüklenmiş belgenin aynı olduğu doğrulanamadı. Belgeyi yeniden açın.')
     return '\n\n'.join(lines),()

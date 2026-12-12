@@ -18653,22 +18653,26 @@ class App(ctk.CTk):
                     progress=lambda msg: results.put(("progress", msg)),target_range=target_range,
                     loaded_pdf_sha256=digest,snapshot_current=snapshot_current,require_loaded_identity=True)
                 text,_sources = format_build(result,error)
-                results.put(("done", text))
+                _supheli = 0 if error or result is None else (getattr(result, 'supheli', 0) or 0)
+                results.put(("done", (text, _supheli)))
             except ValueError:
-                results.put(("done", "Sayfa sınırları doğrulanamadı; OCR dizini oluşturulmadı. Çevrimiçi istek yapılmadı."))
+                results.put(("done", ("Sayfa sınırları doğrulanamadı; OCR dizini oluşturulmadı. Çevrimiçi istek yapılmadı.", 0)))
             except Exception as exc:
                 log.warning("OCR dizini oluşturulamadı: %s", type(exc).__name__, exc_info=True)  # aday-66: traceback-koru
-                results.put(("done", "OCR dizini işlemi tamamlanamadı; sayfalar kaydedilmiş olabilir. Dizin durumunu kontrol edin. Çevrimiçi istek yapılmadı."))
+                results.put(("done", ("OCR dizini işlemi tamamlanamadı; sayfalar kaydedilmiş olabilir. Dizin durumunu kontrol edin. Çevrimiçi istek yapılmadı.", 0)))
         def finish():
             if self._shutting_down:
                 signal[0] = True
                 lock_mgr.release("send"); return
+            supheli_sayisi = 0
             try:
                 while True:
                     kind, payload = results.get_nowait()
                     if kind == "progress":
                         if not signal[0]:self._set_status("info", payload)
                         continue
+                    if isinstance(payload, tuple):
+                        payload, supheli_sayisi = payload
                     break
             except queue.Empty:
                 try:self.after(75,finish)
@@ -18696,7 +18700,7 @@ class App(ctk.CTk):
                     self.token_lbl.configure(text="≡ Yerel işlem — token tahmini güncellenmedi")
                     self._update_pdf_msg_badges()
                 self._autosave_async()
-                self._set_status("info", "Yerel OCR dizin işlemi sona erdi; raporu kontrol edin")
+                self._set_status("warn" if supheli_sayisi else "info", f"⚠ Sarı bayrak: {supheli_sayisi} şüpheli alan — görüntüyü doğrulayın" if supheli_sayisi else "Yerel OCR dizin işlemi sona erdi; raporu kontrol edin")
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(state="normal",text="➤",fg_color=C["accent"],hover_color=C["accent_deep"],command=self._send)
