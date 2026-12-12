@@ -7735,6 +7735,30 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
     return sira
 
 
+def _zincir_gosterim_metni(ilk_saglayici: str, ayar: dict | None = None) -> str:
+    """aday-157: etkin zincirin en sade gorunumu (tek satir metin).
+
+    Sira _provider_chain_sirasi ile ayni kuraldir: ilk saglayici +
+    env/ayar sirasi + varsayilan. Anahtarsiz yedek parantez icinde
+    'anahtarsiz' isaretiyle gorunur; ilk halka anahtarsiz bile olsa
+    her zaman gorunur cunku istegii cagiran tarafi gonderir.
+    Anahtar degeri asla donmez.
+    """
+    try:
+        ayar_dict = load_settings() if ayar is None else ayar
+    except Exception:
+        ayar_dict = {}
+    adlar = []
+    for sira_no, ad in enumerate(_provider_chain_sirasi(ilk_saglayici)):
+        etiket = PROVIDERS[ad]["label"]
+        if sira_no == 0:
+            adlar.append(etiket)
+            continue
+        anahtar = _load_api_key_secure(ad, ayar_dict)
+        adlar.append(etiket if (anahtar or "").strip() else f"{etiket} (anahtarsız)")
+    return "Sıra: " + " > ".join(adlar)
+
+
 def _call_economic_summary_chained(provider: str, key: str, model: str, message: str, system: str, cancelled,
                                    max_tokens: int = 1200, context_limit: int | None = None,
                                    usage_collector=None, *, on_provider_change=None, once_fn=None) -> tuple[str, str | None, str]:
@@ -14166,7 +14190,14 @@ class App(ctk.CTk):
             sb, text="", font=ctk.CTkFont(size=10), text_color=C["muted"],
             wraplength=275, justify="left",
         )
-        self.provider_mode_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
+        self.provider_mode_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 2))
+        r += 1
+        # aday-157: etkin saglayici sirasi (yalniz gosterim; zincir degismez)
+        self.provider_chain_lbl = ctk.CTkLabel(
+            sb, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
+            wraplength=275, justify="left",
+        )
+        self.provider_chain_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
         r += 1
         self.local_only_var = ctk.BooleanVar(value=_yalniz_yerel_config_degeri())
         self.local_only_check = ctk.CTkCheckBox(
@@ -16972,6 +17003,12 @@ class App(ctk.CTk):
             )
             color = C["warn"]
         self.provider_mode_lbl.configure(text=text, text_color=color)
+        # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir
+        if hasattr(self, "provider_chain_lbl"):
+            try:
+                self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
+            except Exception:
+                self.provider_chain_lbl.configure(text="")
 
     def _update_local_only_toggle_state(self) -> None:
         if not hasattr(self, "local_only_check"):
