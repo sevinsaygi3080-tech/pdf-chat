@@ -13,6 +13,12 @@ python -m nuitka `
   --enable-plugin=tk-inter `
   --include-package-data=customtkinter `
   --include-package-data=tkinterweb `
+  --include-package-data=zeyrek `
+  --include-module=zeyrek_combined `
+  --include-data-dir="src/resources=resources" `
+  --include-package=mistune `
+  --include-package=pygments `
+  --include-package=huggingface_hub `
   --windows-console-mode=disable `
   --output-dir="$Cikti" `
   --output-filename=pdf-chat.exe `

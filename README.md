@@ -1047,6 +1047,16 @@ Eleme: env ✗ locale ✗ rseq ✗ kernel ✗ glibc (konteyner 2.41-12+deb13u4 =
 ✗. Çözüm: dist'i ~/pdfchat-bin/ gibi ASCII yola koyup çalıştır.
 Upstream-rapor-adayı: Nuitka 2.8.10 non-ASCII install-path abort.
 
+## aday-117 bayrakları 3 derleme yoluna da (2026-12-12)
+
+Eskiden aday-117'nin 6 bayrağı yalnız `./pdf-chat.sh --nuitka` (Docker)
+yolundaydı; `scripts/nuitka_derle.sh`, `scripts/nuitka_derle_windows.ps1`
+ve `scripts/nuitka-windows-exe.yml` bayraksız derleniyordu (zeyrek/
+resources/mistune/pygments/huggingface_hub binary'e giremezdi). Üç yerel
+yola aynı 6 bayrak eklendi; `tests/test_aday97.py` içinde pinleniyor.
+#3825 yorumu: taslak hâlâ hazır, gönderim kullanıcıda — başlığına durum
+notu eklendi.
+
 ## aday-117 (2026-11-19): Binary başlangıç-bulguları — zeyrek kaynakları + anti-bloat strip
 Kanıt (kullanıcı P3-docker-bookworm koşumu): binary yüzlerce init-satırı aştı
 (fitz-uyum, 10-format, diskcache/bm25s patch, spaCy, CTk-polygon ✓) ve

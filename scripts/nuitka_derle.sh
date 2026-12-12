@@ -24,11 +24,19 @@ python3 -m nuitka \
   --enable-plugin=tk-inter \
   --include-package-data=customtkinter \
   --include-package-data=tkinterweb \
+  --include-package-data=zeyrek \
+  --include-module=zeyrek_combined \
+  --include-data-dir="$KOK/src/resources=resources" \
+  --include-package=mistune \
+  --include-package=pygments \
+  --include-package=huggingface_hub \
   --output-dir="$CIKTI" \
   --output-filename=pdf-chat-nuitka \
   --jobs="$(nproc)" \
   "${EK[@]}" \
   "$GIRIS"
 echo "══ Bitti: $CIKTI ══"
+# aday-117 bayrakları: zeyrek resources + vendor-modül + uygulama resources/
+# + mistune/pygments/huggingface_hub (Dockerfile.nuitka ile aynı set).
 echo "Not: çalışma-verisi PDFCHAT_DATA_ROOT ile verilir (belge/OCR/oturum"
 echo "dizini); Docker-/data-mount mantığı bu-ikili-için-geçerli-değildir."

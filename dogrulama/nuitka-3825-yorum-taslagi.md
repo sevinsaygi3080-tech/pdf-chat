@@ -1,4 +1,4 @@
-# Nuitka #3825 — bağımsız doğrulama yorumu (FİNAL v2; gönderim kullanıcıya ait)
+# Nuitka #3825 — bağımsız doğrulama yorumu (FİNAL v2; gönderim kullanıcıya ait) — 2026-12-12'de durum teyidi yapıldı: taslak hâlâ hazır, gönderim bekliyor
 
 Hedef: https://github.com/Nuitka/Nuitka/issues/3825 (başlık evrilmiş:
 "Locale issues with paths containing surrogates")

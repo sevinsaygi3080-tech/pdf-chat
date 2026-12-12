@@ -7,11 +7,24 @@ scripti + Windows-PS1 + CI-workflow (windows-latest) + requirements-dev
 -nuitka; (2) araç-zinciri-sigara-testi (Linux-smoke: NK-SMOKE kanıtı
 dis-raporda). Bu-testler altyapı-PİNLERİ — gerçek-exe-derlemesi CI/Windows
 -sız-kullanıcı-tarafında.
+
+aday-117 (2026-11-19) bayrakları: üç-yerel-yol (sh/ps1/yml) bu dosyada
+pinlenir — Dockerfile.nuitka CMD'siyle aynı set olmak zorunda (test_aday117).
 """
 import pathlib
 import subprocess
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
+
+# aday-117 seti (Dockerfile.nuitka CMD'si ile birebir; şema ayrılığı yasak)
+BAYRAKLAR_117 = [
+    "--include-package-data=zeyrek",
+    "--include-module=zeyrek_combined",
+    "resources=resources",  # --include-data-dir=...src/resources=resources (yol-farkı serbest)
+    "--include-package=mistune",
+    "--include-package=pygments",
+    "--include-package=huggingface_hub",
+]
 
 
 def test_97_linux_script_pini():
@@ -20,6 +33,8 @@ def test_97_linux_script_pini():
     assert "--enable-plugin=tk-inter" in s
     assert "--include-package-data=customtkinter" in s
     assert "--include-package-data=tkinterweb" in s
+    for bayrak in BAYRAKLAR_117:
+        assert bayrak in s, bayrak
     assert "src/pdf_chat_app_v44.py" in s
     # bash-söz-dizimi
     r = subprocess.run(["bash", "-n", str(KOK / "scripts" / "nuitka_derle.sh")],
@@ -34,6 +49,8 @@ def test_97_windows_ps1_pini():
     assert "--windows-console-mode=disable" in s
     assert "pdf_chat_app_v44.py" in s
     assert "pdf-chat.exe" in s
+    for bayrak in BAYRAKLAR_117:
+        assert bayrak in s, bayrak
 
 
 def test_97_ci_workflow_pini():
@@ -47,6 +64,8 @@ def test_97_ci_workflow_pini():
     assert "--enable-plugin=tk-inter" in y
     assert "pdf-chat.exe" in y
     assert "upload-artifact" in y
+    for bayrak in BAYRAKLAR_117:
+        assert bayrak in y, bayrak
 
 
 def test_97_requirements_dev_nuitka():
