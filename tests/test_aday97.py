@@ -50,7 +50,15 @@ def test_97_windows_ps1_pini():
     assert "pdf_chat_app_v44.py" in s
     assert "pdf-chat.exe" in s
     for bayrak in BAYRAKLAR_117:
+        if bayrak == "resources=resources":
+            continue  # ps1'de mutlak yol: $Kaynaklar=resources
         assert bayrak in s, bayrak
+    # resources yolu $Kok'tan kurulmalı; göreli "src/resources=resources"
+    # yalnız proje-kökünden çalışır — başka klasörden kırılır (2026-12-12).
+    assert 'Join-Path $Kok "src\\resources"' in s
+    assert '--include-data-dir="$Kaynaklar=resources"' in s
+    assert '--include-data-dir="src/resources=resources"' not in s
+    assert '--include-data-dir="src\\resources=resources"' not in s
 
 
 def test_97_ci_workflow_pini():

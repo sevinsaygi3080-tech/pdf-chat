@@ -7,6 +7,7 @@ $ErrorActionPreference = "Stop"
 $Kok = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Giris = Join-Path $Kok "src\pdf_chat_app_v44.py"
 $Cikti = Join-Path $Kok "dist\nuitka"
+$Kaynaklar = Join-Path $Kok "src\resources"
 Write-Host "== Nuitka Windows derlemesi basliyor =="
 python -m nuitka `
   --standalone `
@@ -15,7 +16,7 @@ python -m nuitka `
   --include-package-data=tkinterweb `
   --include-package-data=zeyrek `
   --include-module=zeyrek_combined `
-  --include-data-dir="src/resources=resources" `
+  --include-data-dir="$Kaynaklar=resources" `
   --include-package=mistune `
   --include-package=pygments `
   --include-package=huggingface_hub `
