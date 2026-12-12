@@ -3,6 +3,8 @@
 Kapsam: boş anahtar ağa çıkmaz; başarı kısa durum etiketi verir ve
 yanıt metnini döndürmez; hata o sağlayıcıda kalır (zincir yok);
 doktor penceresinde satır-başına düğme yalnız o sağlayıcıyı dener.
+Gördengeçirme: başlık simgesi metinde DEĞİL yalnız pencerededir;
+anahtar/model tıklama anında taze okunur (bayat yakalama yok).
 """
 
 import pathlib
@@ -65,6 +67,8 @@ def test_155_basari_ilk_model_ve_kisa_istek(monkeypatch):
     assert "Merhaba!" not in msg
     assert "giz-1234" not in msg
     assert gorulen["model"] in msg
+    # simge yok: pencere pompası simgeyi ekler, metin çift simgeli olmasın
+    assert not msg.startswith(("✓", "✗", "⚠"))
 
 
 def test_155_kayitli_model_kullanilir(monkeypatch):
@@ -81,6 +85,17 @@ def test_155_bos_yanit_hatadir(monkeypatch):
     kind, msg = v44._canli_sohbet_testi("cohere", "coh-1")
     assert kind == "err"
     assert "boş yanıt" in msg
+
+
+def test_155_genel_hata_da_kisa_metin_verir(monkeypatch):
+    def sahte(provider, api_key, model, messages, system, max_completion=None):
+        raise RuntimeError("Sağlayıcı HTTP 503")
+
+    monkeypatch.setattr(v44, "call_api", sahte)
+    kind, msg = v44._canli_sohbet_testi("ollama", "oll-1")
+    assert kind == "err"
+    assert "503" in msg
+    assert not msg.startswith(("✓", "✗", "⚠"))
 
 
 def test_155_hata_o_saglayicida_kalir(monkeypatch):
@@ -106,10 +121,7 @@ def test_155_pencere_satir_dugmeleri(unwrap, monkeypatch):
     win = unwrap._anahtar_doktoru_penceresi()
     try:
         win.update()
-        for provider in v44.PROVIDERS:
-            assert provider in win._doktor_canli_dugmeleri
-            assert str(win._doktor_canli_dugmeleri[provider].cget("text")) == "Canlı test"
-        # değerler ekranda yok
+        # satır başına bir 'Canlı test' düğmesi var (ardından duruma bakılır)
         metinler = []
         stack = [win]
         while stack:
@@ -119,6 +131,8 @@ def test_155_pencere_satir_dugmeleri(unwrap, monkeypatch):
                 metinler.append(str(w.cget("text")))
             except Exception:
                 pass
+        assert metinler.count("Canlı test") >= len(v44.PROVIDERS)
+        # değerler ekranda yok
         birlesik = "\n".join(metinler)
         for deger in gizli.values():
             assert deger not in birlesik
@@ -132,7 +146,7 @@ def test_155_satir_dugmesi_yalniz_o_saglayiciyi_dener(unwrap, monkeypatch):
     cagrilan = []
 
     def sahte(provider, anahtar, model=""):
-        cagrilan.append(provider)
+        cagrilan.append((provider, anahtar, model))
         if provider == "groq":
             return "ok", "✓ Groq canlı test tamam (openai/gpt-oss-20b)"
         return "err", f"✗ {provider} canlı test başarısız"
@@ -140,22 +154,24 @@ def test_155_satir_dugmesi_yalniz_o_saglayiciyi_dener(unwrap, monkeypatch):
     monkeypatch.setattr(v44, "_canli_sohbet_testi", sahte)
     win = unwrap._anahtar_doktoru_penceresi()
     try:
-        win._doktor_canli_test("groq", "anahtar-groq")
+        # pencere açıldıktan SONRA anahtar/kayıtlı model değişir; taze okunmalı
+        monkeypatch.setattr(v44, "_load_api_key_secure",
+                            lambda p, d: "taze-groq" if p == "groq" else "x")
+        unwrap._settings["groq_model"] = "taze/model-1"
+        win._doktor_canli_test("groq")
         assert _bekle(win, lambda: not win._doktor_calisiyor)
-        assert cagrilan == ["groq"]
+        assert cagrilan == [("groq", "taze-groq", "taze/model-1")]
         assert "canlı test tamam" in str(win._doktor_satirlar["groq"].cget("text"))
         # diğer satırlar dokunulmadı
         for provider in v44.PROVIDERS:
             if provider != "groq":
                 assert "Denetlenmedi" in str(
                     win._doktor_satirlar[provider].cget("text"))
-        # düğmeler yeniden etkin
-        assert str(win._doktor_canli_dugmeleri["groq"].cget("state")) == "normal"
     finally:
         win.destroy()
 
 
-def test_155_kaynak_anchlari_var():
+def test_155_yapilan_is_yok_ve_kaynak_anchlari_var():
     src = pathlib.Path(v44.__file__).read_text(encoding="utf-8")
     assert "_canli_sohbet_testi" in src
     assert "Canlı test" in src
@@ -163,3 +179,5 @@ def test_155_kaynak_anchlari_var():
     bolum = src[src.index("def _canli_sohbet_testi"):src.index("def _check_models_cloud_key")]
     assert "_call_api_chained" not in bolum
     assert "call_api(" in bolum
+    # düğme-sözlüğü kurulumu kaldırıldı; tek kilit bayrağıdır
+    assert "_doktor_canli_dugmeleri" not in src

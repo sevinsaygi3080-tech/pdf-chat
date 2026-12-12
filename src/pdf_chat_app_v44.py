@@ -4845,28 +4845,25 @@ def _canli_sohbet_testi(provider: str, api_key: str, model: str = "") -> tuple[s
     yalnız durum + kısa etiket döner. Zincir kullanılmaz: hata o sağlayıcıda kalır.
     """
     if provider not in PROVIDERS:
-        return "warn", "⚠ Bilinmeyen sağlayıcı"
+        return "warn", "Bilinmeyen sağlayıcı"
     if not api_key or not api_key.strip():
         return "yok", "Anahtar yok"
     etiket = PROVIDERS[provider]["label"]
     secilen = (model or "").strip() or (PROVIDERS[provider]["models"][0]
                                           if PROVIDERS[provider]["models"] else "")
     if not secilen:
-        return "warn", f"⚠ {etiket} için deneme modeli yok"
+        return "warn", f"{etiket} için deneme modeli yok"
     try:
         cevap = call_api(provider, api_key.strip(), secilen,
                          [{"role": "user", "content": "Merhaba de."}],
                          "Kısa bir merhaba yanıtı ver.", max_completion=16)
-    except APIError as exc:
-        metin = (getattr(exc, "user_message", "") or "").strip() or str(exc)
-        metin = " ".join(metin.split())[:120]
-        return "err", f"✗ {etiket} canlı test başarısız: {metin}"
     except Exception as exc:
-        metin = " ".join(str(exc).split())[:120]
-        return "err", f"✗ {etiket} canlı test başarısız: {metin or type(exc).__name__}"
+        # APIError'da user_message; diğer hatalarda kısa hata metni.
+        metin = " ".join((getattr(exc, "user_message", "") or str(exc)).split())[:120]
+        return "err", f"{etiket} canlı test başarısız: {metin or type(exc).__name__}"
     if not isinstance(cevap, str) or not cevap.strip():
-        return "err", f"✗ {etiket} canlı test boş yanıt verdi"
-    return "ok", f"✓ {etiket} canlı test tamam ({secilen})"
+        return "err", f"{etiket} canlı test boş yanıt verdi"
+    return "ok", f"{etiket} canlı test tamam ({secilen})"
 
 
 def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
@@ -15798,7 +15795,7 @@ class App(ctk.CTk):
 
         head = ctk.CTkFrame(win, fg_color="transparent")
         head.pack(fill="x", padx=12)
-        for sutun, ad in enumerate(("Sağlayıcı", "Kaynak", "Durum", "")):
+        for sutun, ad in enumerate(("Sağlayıcı", "Kaynak", "Durum")):
             ctk.CTkLabel(head, text=ad, anchor="w", text_color=C["dim"],
                          font=ctk.CTkFont(size=11, weight="bold")
                          ).grid(row=0, column=sutun, sticky="w", padx=(0, 10))
@@ -15807,7 +15804,6 @@ class App(ctk.CTk):
         govde = ctk.CTkFrame(win, fg_color="transparent")
         govde.pack(fill="both", expand=True, padx=12, pady=(2, 4))
         govde.grid_columnconfigure(2, weight=1)
-        win._doktor_canli_dugmeleri = {}
 
         durum_lbl = ctk.CTkLabel(win, text="", anchor="w", height=24,
                                  text_color=C["dim"])
@@ -15820,7 +15816,6 @@ class App(ctk.CTk):
             for w in govde.winfo_children():
                 w.destroy()
             win._doktor_satirlar = {}
-            win._doktor_canli_dugmeleri = {}
             for i, (provider, bilgi, _anahtar, _kaynak) in enumerate(satirlar):
                 ctk.CTkLabel(govde, text=PROVIDERS[provider]["label"], anchor="w",
                              width=150, font=ctk.CTkFont(size=12, weight="bold")
@@ -15836,8 +15831,7 @@ class App(ctk.CTk):
                 dugme = ctk.CTkButton(govde, text="Canlı test", width=84, height=24,
                                       fg_color=C["surface2"], hover_color=C["surface3"])
                 dugme.grid(row=i, column=3, sticky="nw", padx=(8, 0), pady=4)
-                dugme.configure(command=lambda p=provider, k=_anahtar, m=(self._settings.get(f"{provider}_model", "") or ""): _canli_isle(p, k, m))
-                win._doktor_canli_dugmeleri[provider] = dugme
+                dugme.configure(command=lambda p=provider: _canli_isle(p))
 
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
@@ -15857,11 +15851,6 @@ class App(ctk.CTk):
                     elif tip == "bitir":
                         win._doktor_calisiyor = False
                         denetle_btn.configure(state="normal")
-                        for _dugme in win._doktor_canli_dugmeleri.values():
-                            try:
-                                _dugme.configure(state="normal")
-                            except Exception:
-                                pass
                         durum_lbl.configure(text=veri, text_color=C["dim"])
             except queue.Empty:
                 pass
@@ -15894,19 +15883,19 @@ class App(ctk.CTk):
 
             thread_tracker.start(target=calis, name="anahtar_doktoru")
 
-        def _canli_isle(provider: str, anahtar: str, model: str = "") -> None:
-            """aday-155: yalnız bu sağlayıcıya kısa canlı sohbet denemesi."""
+        def _canli_isle(provider: str) -> None:
+            """aday-155: yalnız bu sağlayıcıya kısa canlı sohbet denemesi.
+
+            Anahtar ve kayıtlı model tıklama anında taze okunur; bayat
+            lambda yakalaması yok. Tek kilit _doktor_calisiyor bayrağıdır.
+            """
             if win._doktor_calisiyor:
                 return
             win._doktor_calisiyor = True
             win._doktor_bitti = 0
             denetle_btn.configure(state="disabled")
-            dugme = win._doktor_canli_dugmeleri.get(provider)
-            if dugme is not None:
-                try:
-                    dugme.configure(state="disabled")
-                except Exception:
-                    pass
+            anahtar = _load_api_key_secure(provider, self._settings)
+            model = self._settings.get(f"{provider}_model", "") or ""
             etiket = PROVIDERS[provider]["label"]
             durum_lbl.configure(text=f"Canlı test çalışıyor: {etiket}…", text_color=C["dim"])
 
@@ -15915,7 +15904,7 @@ class App(ctk.CTk):
                     kind, msg = _canli_sohbet_testi(provider, anahtar, model)
                 except Exception as exc:
                     log.warning("Canlı test hatası: %s", provider, exc_info=True)
-                    kind, msg = "err", f"✗ {etiket} canlı test başarısız: {type(exc).__name__}"
+                    kind, msg = "err", f"{etiket} canlı test başarısız: {type(exc).__name__}"
                 olaylar.put(("satir", (provider, kind, msg)))
                 olaylar.put(("bitir", f"Canlı test tamamlandı: {etiket}."))
 
