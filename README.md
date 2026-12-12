@@ -1142,6 +1142,10 @@ hata, KVKK-reddi ve iptal zinciri durdurur. Akışlı yol (token akışı)
 değişmez; geçiş kuralı `_gecici_saglayici_hatasi` tek yardımcısında toplandı
 (adayı-131 zinciri de bunu kullanır). Bağlam bütçesi yedeğe geçince yeniden
 hesaplanmaz (aday-131 ile aynı sadelik). Pinler: `tests/test_aday135.py`.
+İnceleme tutumu (aday-136): halka kurma `_zincir_halkalari` tek üreticisinde
+toplandı (aday-131/135 aynı iskeleti paylaşır); iptal parametresi akışsız
+sohbetten kaldırıldı (kullanılmıyordu); log kodu `status_code` yerine
+sağlayıcı adını taşır. Davranış birebir.
 
 ## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
 Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);

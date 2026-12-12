@@ -6685,33 +6685,15 @@ def call_api(
 def _call_api_chained(provider: str, api_key: str, model: str,
                       messages: list[dict[str, str]], system: str,
                       max_completion: int | None = None,
-                      on_retry: Callable | None = None,
-                      cancelled=None) -> str:
-    """aday-135: normal sohbette de ücretsiz-önce zincir (akışsız tek-POST).
+                      on_retry: Callable | None = None) -> str:
+    """aday-135 incelemesi: akışsız normal sohbet — halka kurma `_zincir_halkalari`.
 
-    İlk sağlayıcı kullanıcının seçimi; sonra `_provider_chain_sirasi`.
-    Yedek kendi ilk modeli ve kendi anahtarıyla `call_api` üzerinden çağrılır
-    (her çağrı tek POST; retry yok). Yalnız geçici hata sıradakine geçirir
-    (`_gecici_saglayici_hatasi`); kalıcı hata, KVKK-reddi ve iptal zinciri
-    durdurur. Hiçbir halka anahtarlı değilse ilk hata yeniden atılır.
-    Akışlı yol (`call_*_streaming`) bunu KULLANMAZ; burası yalnız akışsız
-    normal sohbet yoludur.
+    İlk halka kullanıcının seçimi; yedekler kendi anahtarı/ilks modeliyle
+    `call_api` üzerinden (tek POST). Geçiş kuralı `_gecici_saglayici_hatasi`;
+    kalıcı hata zinciri durdurur. Akışlı yol bunu KULLANMAZ.
     """
-    son_hata: Exception | None = None
-    for sira_no, saglayici in enumerate(_provider_chain_sirasi(provider)):
-        if cancelled is not None and cancelled():
-            raise RuntimeError("İptal edildi")
-        if sira_no == 0:
-            anahtar, model_ad = api_key, model
-        else:
-            try:
-                ayar = load_settings()
-            except Exception:
-                ayar = {}
-            anahtar = _load_api_key_secure(saglayici, ayar)
-            model_ad = PROVIDERS[saglayici]["models"][0]
-            if not (anahtar or "").strip():
-                continue
+    son_hata = None
+    for saglayici, anahtar, model_ad in _zincir_halkalari(provider, api_key, model):
         try:
             return call_api(saglayici, anahtar, model_ad, messages, system,
                             max_completion, on_retry=on_retry)
@@ -6719,9 +6701,7 @@ def _call_api_chained(provider: str, api_key: str, model: str,
             if not _gecici_saglayici_hatasi(exc):
                 raise
             son_hata = exc
-            kod = getattr(exc, "status_code", None)
-            log.info("aday-135 zincir: %s geçici hata (%s) — sıradaki deneniyor", saglayici, kod)
-            continue
+            log.info("aday-135 zincir: %s geçici hata — sıradaki deneniyor", saglayici)
     if son_hata is not None:
         raise son_hata
     raise RuntimeError("Zincirde anahtarlı sağlayıcı yok; istek gönderilmedi.")
@@ -7064,12 +7044,37 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
 
 
 def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
-    """aday-135: zincir geçişi için tek kural — yalnız geçici hata sıradakine geçirir."""
+    """aday-135 incelemesi: yalnız geçici hata sıradakine geçirir.
+
+    Kural: RetryableAPIError ya da gövdesi `Sağlayıcı HTTP <kod>` ile biten
+    hata (429/500/502/503/504). Bu HTTP gövdesi iki üreticiden gelir
+    (_call_openai_uyumlu + özet-once); üreticiler değişince kural bozulur.
+    """
     if isinstance(exc, RetryableAPIError):
         return True
-    metin_h = str(exc)
-    return metin_h.startswith("Sağlayıcı HTTP ") and metin_h.rsplit(" ", 1)[-1] in (
-        "429", "500", "502", "503", "504")
+    return str(exc).rsplit(" ", 1)[-1] in ("429", "500", "502", "503", "504") \
+        and str(exc).startswith("Sağlayıcı HTTP ")
+
+
+def _zincir_halkalari(provider: str, api_key: str, model: str):
+    """(sağlayıcı, anahtar, model) üretir: ilk halka girdi; yedekler ayarlarda.
+
+    Ayar okuması bir kez; anahtarsız yedekler elenir. `cancelled` kontrolü
+    burada DEĞİL — `_call_economic_summary_once` kendi içinde guard çalıştırır
+    ve `strict_exact`/bütçe/kapsam reddi oradan gelir (aday-131); akışsız
+    sohbette iptal sinyali yoktur (aday-135 notu).
+    """
+    try:
+        ayar = load_settings()
+    except Exception:
+        ayar = {}
+    for sira_no, saglayici in enumerate(_provider_chain_sirasi(provider)):
+        if sira_no == 0:
+            yield saglayici, api_key, model
+        else:
+            anahtar = _load_api_key_secure(saglayici, ayar)
+            if (anahtar or "").strip():
+                yield saglayici, anahtar, PROVIDERS[saglayici]["models"][0]
 
 
 def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
@@ -7107,22 +7112,10 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
     (metin, neden, cevap-veren-sağlayıcı). Anahtarsız/boş-anahtarlı
     sağlayıcı atlanır; hepsi atlanırsa ilk hata yeniden atılır.
     """
-    sira = _provider_chain_sirasi(provider)
-    son_hata: Exception | None = None
-    for sira_no, saglayici in enumerate(sira):
+    son_hata = None
+    for saglayici, anahtar, model_ad in _zincir_halkalari(provider, key, model):
         if cancelled():
             raise RuntimeError("İptal edildi")
-        if sira_no == 0:
-            anahtar, model_ad = key, model
-        else:
-            try:
-                ayar = load_settings()
-            except Exception:
-                ayar = {}
-            anahtar = _load_api_key_secure(saglayici, ayar)
-            model_ad = PROVIDERS[saglayici]["models"][0]
-            if not (anahtar or "").strip():
-                continue
         try:
             metin, neden = _call_economic_summary_once(
                 saglayici, anahtar, model_ad, message, system, cancelled,
@@ -7132,8 +7125,7 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
             if not _gecici_saglayici_hatasi(exc):
                 raise
             son_hata = exc
-            kod = getattr(exc, "status_code", None)
-            log.info("aday-131 zincir: %s geçici hata (%s) — sıradaki deneniyor", saglayici, kod)
+            log.info("aday-131 zincir: %s geçici hata — sıradaki deneniyor", saglayici)
             if on_provider_change is not None:
                 on_provider_change(saglayici)
             continue

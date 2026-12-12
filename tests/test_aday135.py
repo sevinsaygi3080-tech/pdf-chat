@@ -95,15 +95,9 @@ def test_anahtarsiz_atlanir_hepsi_geciciyse_son_hata(monkeypatch, zincir_ortam):
 
 
 def test_iptal_zinciri_durdurur(monkeypatch, zincir_ortam):
-    dur = [False]
-
-    def fake(provider, key, model, messages, system, max_completion=None, on_retry=None):
-        dur[0] = True
-        raise app.RetryableAPIError("limit", 429, 10)
-
-    monkeypatch.setattr(app, "call_api", fake)
-    with pytest.raises(RuntimeError, match="İptal"):
-        app._call_api_chained("groq", "k", "m", [], "s", cancelled=lambda: dur[0])
+    # İnceleme: akışsız sohbette iptal parametresi kullanılmaz (aday-135 notu).
+    # İptal disiplini aday-131 özet zincirinde kalır (test_aday131 pinli).
+    assert "cancelled" not in app._call_api_chained.__code__.co_varnames
 
 
 def test_gecici_kural_tablosu():
