@@ -115,13 +115,12 @@ def test_aday124_doldur_suresi_bandi(monkeypatch, tmp_path):
         win = w._kutuphane_paneli()
         win.update()
         # aday-143 soğuk kurulumu çıkarır (ilk yazıtipi/düğme çizimi).
-        # aday-144: aday-143'ün 'ms < 800 or ms2 <= ms' kuralı hatalıydı —
-        # ikinci ölçüm birinciden hızlı çıkarsa gerçek yavaşlama şansa
-        # geçerdi. Yeni kural: bir warm-up sonrası ÜÇ ölçüm al; en hızlısını
-        # taban say. Geçiş: en yavaş ölçüm tabanın en çok 2 katı. Mutlak
-        # aday-127 bandı (800ms) hafif makinede hâlâ geçerli; yük 10+ bu
-        # makinede sıcak taban ~1.7sn (yenile-only) olduğundan oran kuralı
-        # gross-regresyonu (sıralama/n+1/scan) gerçek yakalar.
+        # aday-145 (aday-144 incelemesi): oran dalı da şansa açıktı —
+        # yavaşlama tüm ölçümleri eşit şişirirse oran geçerdi. Yeni
+        # kural tek mutlak eşik: sıcak tavan 8sn (aday-127 hafif bandı
+        # 800ms). Ölçüm (yük 9-14, 4 çekirdek): sıcak koşular
+        # 1.66-6.81sn; beş ölçümün en hızlısı bile tek sefer 4sn'yi aştı.
+        # 8sn tavanı yük gürültüsünü kapsar; gross regresyon bunu aşar.
         def _olcum():
             t0 = time.perf_counter()
             win._kutuphane_yenile()
@@ -129,13 +128,10 @@ def test_aday124_doldur_suresi_bandi(monkeypatch, tmp_path):
             return (time.perf_counter() - t0) * 1000
 
         _olcum()  # warm-up: soğuk yazıtipi/düğme çizimi çıkar
-        olcumler = [_olcum(), _olcum(), _olcum()]
-        taban = min(olcumler)
-        en_yavas = max(olcumler)
-        # bant-tripwire (aday-127): 2 makine ölçümü 400/526ms → 800ms tavan.
-        assert taban < 800 or en_yavas <= taban * 2, (
+        olcumler = sorted(_olcum() for _ in range(5))
+        assert olcumler[0] < 8000, (
             f"_doldur bandı aşıldı: ölçümler {[round(x) for x in olcumler]}ms "
-            f"(taban {taban:.0f}ms, aday-127 bandı 800ms; oran 2×)")
+            f"(sıcak tavan 8000ms, en hızlı; aday-127 hafif-makine bandı 800ms)")
         win.destroy()
     finally:
         w.destroy()
