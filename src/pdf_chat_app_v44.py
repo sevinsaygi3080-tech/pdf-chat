@@ -6008,26 +6008,30 @@ def _ollama_handle_http_status(resp: requests.Response, ep_url: str) -> str | No
     return f"HTTP {resp.status_code}: {resp.text[:150]}"
 
 
-def call_openrouter(
+def _call_openai_uyumlu(
+    saglayici: str,
     api_key: str,
     model: str,
     messages: list[dict[str, str]],
     system: str,
+    url: str,
+    timeout: int,
+    ek_baslik: dict[str, str] | None = None,
     max_completion: int | None = None,
 ) -> str:
-    """aday-109: OpenRouter (OpenAI-uyumlu ağ geçidi) — tek-POST, akış-yok.
-    KVKK-kapısı + rate-limit aynı ritüel; ':free' modellerin kullanılabilirliği
-    değişkendir, hata-mesajı gövdeden alınır (aday-83-guard tarzı)."""
-    if not _dis_aktarim_onayi_iste("openrouter"):
+    """OpenAI-uyumlu tek-POST çekirdeği (OpenRouter + NVIDIA): KVKK kapısı,
+    hız sınırı, hata çevirisi ve `choices` ayrıştırması burada tek yerde.
+    Hata gövdesi tek `resp.json()` ile okunur; `error.message` yoksa
+    NVIDIA `detail` alanına bakılır."""
+    if not _dis_aktarim_onayi_iste(saglayici):
         raise RuntimeError("KVKK dış-aktarım onayı verilmedi; istek gönderilmedi.")
-    _enforce_rate_limit("openrouter")
+    _enforce_rate_limit(saglayici)
     if max_completion is None:
         max_completion = 4096
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "https://github.com/pdf-chat",   # OpenRouter-attribution (opsiyonel)
-        "X-Title": "pdf-chat",
+        **(ek_baslik or {}),
     }
     payload = {
         "model": model,
@@ -6039,12 +6043,11 @@ def call_openrouter(
     _run_qa_request_guard()
     try:
         resp = _get_groq_session().post(
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers=headers, json=payload,
-            timeout=CONFIG.OPENROUTER_TIMEOUT_SEC, allow_redirects=False,
+            url, headers=headers, json=payload,
+            timeout=timeout, allow_redirects=False,
         )
     except requests.exceptions.Timeout as e:
-        raise RetryableAPIError("OpenRouter zaman aşımı", 0, 5) from e
+        raise RetryableAPIError(f"{saglayici} zaman aşımı", 0, 5) from e
     except requests.exceptions.ConnectionError as e:
         raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
     try:
@@ -6056,23 +6059,44 @@ def call_openrouter(
             _msg = _choice.get("message")
             content = _msg.get("content") if isinstance(_msg, dict) else None
             if not content:
-                raise RuntimeError("OpenRouter boş yanıt döndürdü")
+                raise RuntimeError(f"{saglayici} boş yanıt döndürdü")
             usage = data.get("usage") or {}
             if usage:
-                log.info("OpenRouter kullanım: prompt=%s comp=%s total=%s",
+                log.info("%s kullanım: prompt=%s comp=%s total=%s", saglayici,
                          usage.get("prompt_tokens", 0),
                          usage.get("completion_tokens", 0),
                          usage.get("total_tokens", 0))
             return content
         try:
-            err = resp.json().get("error", {})
+            govde = resp.json()
         except ValueError:
-            err = {}
-        mesaj = err.get("message") if isinstance(err, dict) and err.get("message") \
-            else f"Sağlayıcı HTTP {resp.status_code}"
-        raise RuntimeError(mesaj)
+            govde = {}
+        err = govde.get("error", {}) if isinstance(govde, dict) else {}
+        mesaj = err.get("message") if isinstance(err, dict) and err.get("message") else None
+        if mesaj is None and isinstance(govde, dict) and isinstance(govde.get("detail"), str):
+            mesaj = govde["detail"]
+        raise RuntimeError(mesaj or f"Sağlayıcı HTTP {resp.status_code}")
     finally:
         resp.close()
+
+
+def call_openrouter(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, str]],
+    system: str,
+    max_completion: int | None = None,
+) -> str:
+    """aday-109: OpenRouter (OpenAI-uyumlu ağ geçidi) — tek-POST, akış-yok.
+    ':free' modellerin kullanılabilirliği değişkendir, hata-mesajı
+    gövdeden alınır (aday-83-guard tarzı)."""
+    return _call_openai_uyumlu(
+        "openrouter", api_key, model, messages, system,
+        "https://openrouter.ai/api/v1/chat/completions",
+        CONFIG.OPENROUTER_TIMEOUT_SEC,
+        ek_baslik={"HTTP-Referer": "https://github.com/pdf-chat",   # OpenRouter-attribution (opsiyonel)
+                   "X-Title": "pdf-chat"},
+        max_completion=max_completion)
 
 
 def call_nvidia(
@@ -6082,63 +6106,12 @@ def call_nvidia(
     system: str,
     max_completion: int | None = None,
 ) -> str:
-    """aday-132: NVIDIA NIM (OpenAI-uyumlu) — tek-POST, akış-yok.
-    KVKK-kapısı + rate-limit aynı ritüel; hata-mesajı gövdeden alınır."""
-    if not _dis_aktarim_onayi_iste("nvidia"):
-        raise RuntimeError("KVKK dış-aktarım onayı verilmedi; istek gönderilmedi.")
-    _enforce_rate_limit("nvidia")
-    if max_completion is None:
-        max_completion = 4096
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "model": model,
-        "messages": [{"role": "system", "content": system}] + messages,
-        "max_tokens": max_completion,
-        "temperature": 0.5,
-        "stream": False,
-    }
-    _run_qa_request_guard()
-    try:
-        resp = _get_groq_session().post(
-            "https://integrate.api.nvidia.com/v1/chat/completions",
-            headers=headers, json=payload,
-            timeout=CONFIG.NVIDIA_TIMEOUT_SEC, allow_redirects=False,
-        )
-    except requests.exceptions.Timeout as e:
-        raise RetryableAPIError("NVIDIA zaman aşımı", 0, 5) from e
-    except requests.exceptions.ConnectionError as e:
-        raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
-    try:
-        if resp.status_code == HTTP_OK:
-            data = resp.json()
-            _choices = data.get("choices")
-            _choice = _choices[0] if isinstance(_choices, list) and _choices \
-                and isinstance(_choices[0], dict) else {}
-            _msg = _choice.get("message")
-            content = _msg.get("content") if isinstance(_msg, dict) else None
-            if not content:
-                raise RuntimeError("NVIDIA boş yanıt döndürdü")
-            usage = data.get("usage") or {}
-            if usage:
-                log.info("NVIDIA kullanım: prompt=%s comp=%s total=%s",
-                         usage.get("prompt_tokens", 0),
-                         usage.get("completion_tokens", 0),
-                         usage.get("total_tokens", 0))
-            return content
-        try:
-            err = resp.json().get("error", {})
-            if not err and isinstance(resp.json().get("detail"), str):
-                err = {"message": resp.json()["detail"]}
-        except ValueError:
-            err = {}
-        mesaj = err.get("message") if isinstance(err, dict) and err.get("message") \
-            else f"Sağlayıcı HTTP {resp.status_code}"
-        raise RuntimeError(mesaj)
-    finally:
-        resp.close()
+    """aday-132: NVIDIA NIM (OpenAI-uyumlu) — tek-POST, akış-yok."""
+    return _call_openai_uyumlu(
+        "nvidia", api_key, model, messages, system,
+        "https://integrate.api.nvidia.com/v1/chat/completions",
+        CONFIG.NVIDIA_TIMEOUT_SEC,
+        max_completion=max_completion)
 
 
 def call_ollama(
