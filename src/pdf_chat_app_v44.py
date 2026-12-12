@@ -4972,6 +4972,30 @@ def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
     return _check_models_cloud_key("cohere", api_key)
 
 
+def _openrouter_kalan_metni(ic: dict) -> str:
+    """aday-158: kalan kredi + gunluk kullanim; yoksa bos metin.
+
+    Alanlar docs'ta number|null; yine de bool/str tipleri reddedilir
+    (sayisal olmayan deger metne girmez). Etiket/anahtar alani okunmaz.
+    """
+    def _sayi(alan: str):
+        deger = ic.get(alan)
+        if isinstance(deger, bool) or not isinstance(deger, (int, float)):
+            return None
+        return float(deger)
+
+    kalan = _sayi("limit_remaining")
+    gunluk = _sayi("usage_daily")
+    parcalar = []
+    if kalan is not None:
+        parcalar.append(f"kalan ${kalan:.2f}")
+    if gunluk is not None:
+        parcalar.append(f"bugun ${gunluk:.2f}")
+    if not parcalar:
+        return ""
+    return " (" + ", ".join(parcalar) + ")"
+
+
 def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
     """aday-152: OpenRouter kimlikli anahtar ucu (public `/models` DEĞİL).
     Canlı kanıt (2026-12-12): sahte anahtar iki uçta da 401; ikisi de canlı."""
@@ -4990,7 +5014,8 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 ic = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
-                return "ok", "✓ OpenRouter anahtarı doğrulandı"
+                # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
+                return "ok", f"✓ OpenRouter anahtarı doğrulandı{_openrouter_kalan_metni(ic)}"
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
                 return ortak
