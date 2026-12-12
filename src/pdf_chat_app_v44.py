@@ -4645,12 +4645,19 @@ def _check_ollama_cloud_key(api_key: str) -> tuple[str, str]:
 
 
 def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
-    """Authentication-only GET: no user content, no generation, no redirects."""
+    """Anahtar kontrolü: yalnız anahtar, belge-içeriği yok. aday-152:
+    NVIDIA ve OpenRouter'da `/models` herkese açık katalogdur (kötü anahtarla
+    bile 200) — eski kontrol yanlış anahtarı "doğrulandı" gösteriyordu.
+    OpenRouter: kimlikli `GET /api/v1/auth/key` (200=geçerli, 401=geçersiz).
+    NVIDIA: kimlikli küçük sohbet denemesi (max_tokens=1); 200=geçerli,
+    401/403=geçersiz/izin yok. Groq/Cohere `/models` kimlik ister; değişmedi."""
+    if provider == "openrouter":
+        return _check_openrouter_key_auth(api_key)
+    if provider == "nvidia":
+        return _check_nvidia_key_probe(api_key)
     endpoints = {
         "groq": ("Groq", "https://api.groq.com/openai/v1/models"),
         "cohere": ("Cohere", "https://api.cohere.com/v1/models"),
-        "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1/models"),  # aday-109
-        "nvidia": ("NVIDIA", "https://integrate.api.nvidia.com/v1/models"),  # aday-132
     }
     if provider not in endpoints:
         return "warn", "⚠ Bilinmeyen sağlayıcı"
@@ -4666,7 +4673,7 @@ def _check_models_cloud_key(provider: str, api_key: str) -> tuple[str, str]:
                 except ValueError: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
                 if not isinstance(data,dict) or "error" in data:
                     return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                valid=(isinstance(data.get("data"),list) and data.get("object")=="list") if provider in ("groq", "openrouter", "nvidia") else isinstance(data.get("models"),list)
+                valid=(isinstance(data.get("data"),list) and data.get("object")=="list") if provider in ("groq",) else isinstance(data.get("models"),list)
                 if not valid: return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
                 return "ok", f"✓ {label} anahtarı doğrulandı"
             if code == 401: return "err", f"✗ {label} anahtarı geçersiz veya süresi dolmuş (401)"
@@ -4685,6 +4692,78 @@ def _check_groq_cloud_key(api_key: str) -> tuple[str,str]:
 
 def _check_cohere_cloud_key(api_key: str) -> tuple[str,str]:
     return _check_models_cloud_key("cohere",api_key)
+
+
+def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
+    """aday-152: OpenRouter kimlikli anahtar ucu (public `/models` DEĞİL)."""
+    try:
+        response = requests.get(
+            "https://openrouter.ai/api/v1/auth/key",
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json", "Cache-Control": "no-store"},
+            timeout=(5, 10), allow_redirects=False)
+        try:
+            code = response.status_code
+            if code == 200:
+                try:
+                    data = response.json()
+                except ValueError:
+                    return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
+                inner = data.get("data") if isinstance(data, dict) else None
+                if not isinstance(inner, dict) or "error" in data:
+                    return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
+                return "ok", "✓ OpenRouter anahtarı doğrulandı"
+            if code == 401:
+                return "err", "✗ OpenRouter anahtarı geçersiz veya süresi dolmuş (401)"
+            if code == 402:
+                return "err", "✗ OpenRouter anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
+            if code == 403:
+                return "warn", "⚠ OpenRouter doğrulama erişimi reddedildi (403)"
+            if code == 429:
+                return "warn", "⚠ OpenRouter doğrulama sınırı; sonra tekrar deneyin"
+            return "warn", f"⚠ OpenRouter doğrulama yapılamadı (HTTP {code})"
+        finally:
+            response.close()
+    except (requests.RequestException, ValueError):
+        return "warn", "⚠ OpenRouter doğrulanamadı: ağ bağlantısını kontrol edin"
+
+
+def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
+    """aday-152: NVIDIA'da kimlikli küçük sohbet denemesi (public `/models` değil).
+    Kötü anahtar 401 JWT-metni verir; geçerli anahtar küçük yanıt verir."""
+    try:
+        response = requests.post(
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+            json={"model": "nvidia/nemotron-3.5-bolt-e4b",
+                  "messages": [{"role": "user", "content": "Selam yaz."}],
+                  "max_tokens": 8, "temperature": 0.5, "stream": False},
+            timeout=(5, 30), allow_redirects=False)
+        try:
+            code = response.status_code
+            if code == 200:
+                try:
+                    data = response.json()
+                except ValueError:
+                    return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                choices = data.get("choices") if isinstance(data, dict) else None
+                if not isinstance(choices, list) or not choices:
+                    return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                return "ok", "✓ NVIDIA anahtarı doğrulandı"
+            if code == 401:
+                return "err", "✗ NVIDIA anahtarı geçersiz veya süresi dolmuş (401)"
+            if code == 402:
+                return "err", "✗ NVIDIA anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
+            if code == 403:
+                return "warn", "⚠ NVIDIA doğrulama erişimi reddedildi (403)"
+            if code == 404:
+                return "warn", "⚠ NVIDIA doğrulama yapılamadı (HTTP 404)"
+            if code == 429:
+                return "warn", "⚠ NVIDIA doğrulama sınırı; sonra tekrar deneyin"
+            return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {code})"
+        finally:
+            response.close()
+    except (requests.RequestException, ValueError):
+        return "warn", "⚠ NVIDIA doğrulanamadı: ağ bağlantısını kontrol edin"
 
 
 def _check_openrouter_cloud_key(api_key: str) -> tuple[str,str]:   # aday-109

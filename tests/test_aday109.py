@@ -31,7 +31,7 @@ def test_109_kaynak_pinleri():
     for a in ("https://openrouter.ai/api/v1/chat/completions",
               "OPENROUTER_API_KEY",
               '"openrouter": _check_openrouter_cloud_key',
-              'https://openrouter.ai/api/v1/models',
+              'https://openrouter.ai/api/v1/auth/key',  # aday-152: kimlikli anahtar ucu (public /models degil)
               "return call_openrouter(api_key, model, messages, system, max_completion)",
               "elif provider == \"openrouter\":                    # aday-109",
               'provider in ("groq", "openrouter", "nvidia")'):
@@ -96,11 +96,13 @@ def test_109_call_openrouter_basarili(_cevrimdisi):
 
 
 def test_109_call_openrouter_401_mesaj(_cevrimdisi, monkeypatch):
+    # aday-151: 401 AUTH_FAILED + net mesaj; ham sağlayıcı metni kullanıcıya gitmez.
     oturum = _Oturum(_Yanit(401, {"error": {"message": "No auth credentials"}}))
     monkeypatch.setattr(app, "_get_groq_session", lambda: oturum)
-    with pytest.raises(RuntimeError, match="No auth credentials"):
+    with pytest.raises(app.APIError) as exc:
         app.call_openrouter("kotu", "openrouter/free",
                             [{"role": "user", "content": "selam"}], "S")
+    assert exc.value.code == "AUTH_FAILED"
 
 
 def test_109_kvkk_kapisi(monkeypatch):

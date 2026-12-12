@@ -33,7 +33,7 @@ def test_132_kaynak_pinleri():
     for a in ("https://integrate.api.nvidia.com/v1/chat/completions",
               "NVIDIA_API_KEY",
               '"nvidia": _check_nvidia_cloud_key',
-              "https://integrate.api.nvidia.com/v1/models",
+              "https://integrate.api.nvidia.com/v1/chat/completions",  # aday-152: kimlikli deneme (public /models degil)
               "return call_nvidia(api_key, model, messages, system, max_completion)",
               'elif provider == "nvidia":                        # aday-132',
               'provider in ("groq", "openrouter", "nvidia")'):
