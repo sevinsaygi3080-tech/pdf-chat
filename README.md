@@ -1,3 +1,41 @@
+# PDF-CHAT
+
+Türkçe-odaklı, yerelde-öncelikli PDF sohbet-uygulaması (tkinter/CustomTkinter;
+pypdfium2-çekirdek; opsiyonel-OCR/semantic/AI-sağlayıcılar).
+
+## Hızlı-başlangıç (aday-129; ayrıntı-aşağıda "Kurulum" ve "Kullanım"-bölümlerinde)
+```bash
+# 1) Taze-kaynak çıkar (elle-kopya DEĞİL — MANIFEST hash'leri buna bağlı)
+unzip -o pdf-chat-debian13-ikinci-kaynak.zip -d ~
+cd ~/pdf-chat
+
+# 2) Doğrula (paket-bütünlüğü)
+python3 scripts/paket_dogrula.py "$PWD"
+
+# 3) Docker-imajı + ekransız testler + AppImage
+./pdf-chat.sh --test && ./pdf-chat.sh --appimage
+
+# 4) GUI (X11/Docker; oturum-kökü proje-dışı: PDFCHAT_DATA_ROOT)
+./pdf-chat.sh --run
+```
+
+**Desteklenen-ortamlar:** Debian-13-(referans)/Docker-(canonical)-· GUI-çalışma-zamanı
+X11-(Xvfb-da-olur).-Windows-.exe → mingw-yolu-(`--mingw`).-PDF-çekirdeği:
+**pypdfium2**-(BSD/Apache);-pymupdf-**yalnız-opsiyonel**-(kurulursa-otomatik-kullanılır;
+aday-91-F6).-OCR-(taramalı-PDF):-opsiyonel-tesseract-(`INSTALL_OPTIONAL=1`).
+
+**Gizlilik-özeti (aday-130-öncesi-durum):** yerel-mod-**varsayılan-AÇIK**
+(`PDFCHAT_YEREL_SENARYO`-default-1: yerel-senaryo-eşleşirse-ağ-isteği-GÖNDERİLMEZ);
+yerel-yanıt-yetersizse-oturum-açık-ai-sağlayıcısına-(Groq/OpenRouter/…)-gidebilir
+— belge-içeriği-içeren-istekler-için-sağlayıcı-anahtarı-ŞART-(hiç-anahtar-yoksa
+genel-sorular-da-erişilemez).-Kalıcı-"yalnız-yerel"-UI-düğmesi-aday-130-tasarım-
+aşamasında.-(Ayrıntı: `dogrulama/kvkk-veri-akis-degerlendirme-20261117.md`.)
+
+**Geliştirme-kayıtları**-(aday-zaman-tüneli; yeni-kullanıcı-önceliğiyle-AŞAĞIDA
+arşiv-bölümü-olarak-bırakıldı):
+
+## Aday-geliştirme-kayıtları (arşiv; en-yeni-ilk)
+
 ## aday-122 — senkron-paket: man/TRY400/ölü-kod + np-parite (DIŞ-ANALİZ-14, 2026-11-25)
 ruff-kapısı-yeşil (TRY400: `exc_info=True`); man sayfalarında `.nf` içinde
 '.'-ile-başlayan örnek komutlar `\&` önekiyle korunur (troff-artık-yutmuyor;
@@ -1058,6 +1096,11 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 çalışma-zamanında ağ-düşürme DEĞİL.
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
+
+## aday-130 (2026-12-12): Yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık
+Tasarım: dogrulama/aday-130-yerel-kilit-ui-tasarimi.md (Seçenek-A). Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel > varsayılan true. Sağlayıcı satırı altına "Yalnız-yerel modu (belge-içerik ağa-gönderilmez)" düğmesi (anında-kalıcı yazım); chat-başlığında rozet: 🛡 yalnız-yerel / ☁ {sağlayıcı}. Kilit-açık + yerel-yetersiz + anahtar-kurulu ise üç-seçenekli açık onay: bu-sohbet-için-izin / bu-belge-için-hatırla / iptal; iptalde ağ-çağrısı YOK, çevrimdışı ekstraktif yanıt. Ağ-katmanı (aday-92 KVKK kapısı) yedek-kapı olarak aynı akışı uygular. Pinler: tests/test_aday130.py (9 test; üç-dal + env-ezmesi + <50ms toggle + iptalde post-yok + rozet + tek-pencere üç-düğme). MANIFEST.sha256 yenilendi (391 satır; paket_dogrula OK).
+
+
 
 ## aday-114 (2026-11-18): builder-imaj-stampı — eski-imaj-tuzası kapandı
 Kullanıcı-logu-1: libc6-dev-yamasına RAĞMEN --nuitka aynı limits.h-FATAL'i

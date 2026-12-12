@@ -2155,6 +2155,9 @@ class ConfigManager:
         "preprocessing.enabled": True,
         "preprocessing.timeout": 8.0,
 
+        # ── Gizlilik (aday-130) ──
+        "gizlilik.yalniz_yerel": True,
+
         # ── BM25 / Semantic Arama ──
         "search.bm25_top_k": 25,
         "search.semantic_top_k": 25,
@@ -6628,6 +6631,106 @@ DIS_AKTARIM_ONAYI_AYAR = "kvkk_dis_aktarim_onayi"          # D2: kalıcı-bayrak
 # D2: App-init-installer-(UI-var); None → UI-olmayan-ortam (test/headless)
 _DIS_AKTARIM_ONAYI: "Callable[[str], bool] | None" = None
 
+# ══ aday-130 (yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık) ══
+# Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel
+# > varsayılan True. False yalnızca açık izinle (oturum/belge) aşılır; kalıcı
+# tam-yasak/izin (Seçenek-B) reddedildi — hassas-belge farkındalığı korunur.
+_YALNIZ_YEREL_ONAY_SECENEKLERI = ("oturum", "belge", "iptal")
+# UI-hook: Callable[[str, str, int], str] -> "oturum"|"belge"|"iptal";
+# None → UI-yok; kapı test-güvenliği için yalnızca bunu çağırır, UI açmaz.
+_YALNIZ_YEREL_ONAYI: "Callable[[str, str, int], str] | None" = None
+_YALNIZ_YEREL_BELGE_ISTISNALARI: set[str] = set()
+_YALNIZ_YEREL_OTURUM_ISTISNASI: str | None = None
+
+
+def _yalniz_yerel_onay_penceresi(ebeveyn, mesaj: str) -> str:
+    """aday-130: tek pencerede üç düğme. Kapatma (X) = iptal."""
+    secim = {"secim": "iptal"}
+    pencere = tk.Toplevel(ebeveyn)
+    pencere.title("Gönderim onayı (yalnız-yerel)")
+    pencere.transient(ebeveyn)
+    ctk.CTkLabel(pencere, text=mesaj, justify="left", wraplength=420).pack(padx=16, pady=14)
+    satir = ctk.CTkFrame(pencere, fg_color="transparent")
+    satir.pack(pady=(0, 14))
+
+    def _sec(deger: str) -> None:
+        secim["secim"] = deger
+        pencere.destroy()
+
+    ctk.CTkButton(satir, text="Bu sohbet için izin ver",
+                  command=lambda: _sec("oturum")).pack(side="left", padx=4)
+    ctk.CTkButton(satir, text="Bu belge için hatırla",
+                  command=lambda: _sec("belge")).pack(side="left", padx=4)
+    ctk.CTkButton(satir, text="İptal",
+                  command=lambda: _sec("iptal")).pack(side="left", padx=4)
+    pencere.protocol("WM_DELETE_WINDOW", pencere.destroy)
+    pencere.wait_window()
+    return secim["secim"]
+
+
+def _yalniz_yerel_aktif() -> bool:
+    """aday-130: env > config [gizlilik] yalniz_yerel > varsayılan(True)."""
+    _env = os.environ.get("PDFCHAT_YEREL_SENARYO")
+    if _env is not None:
+        return _env != "0"
+    try:
+        return bool(ConfigManager().get("gizlilik.yalniz_yerel", True))
+    except Exception:
+        return True
+
+
+def _yalniz_yerel_yaz(deger: bool) -> bool:
+    """aday-130: kalıcı ayarı anında yaz (toggle <50ms ölçümü; tek-yazı)."""
+    try:
+        cfg = ConfigManager()
+        cfg.set("gizlilik.yalniz_yerel", bool(deger))
+        return bool(cfg.save())
+    except Exception:
+        log.debug("aday-130: yalniz_yerel ayarı kaydedilemedi", exc_info=True)
+        return False
+
+
+def _yalniz_yerel_istisnasi_var(saglayici: str, belge_yolu: str) -> bool:
+    if saglayici == "ollama" and _ollama_yerel_mi():
+        return True
+    if belge_yolu and belge_yolu in _YALNIZ_YEREL_BELGE_ISTISNALARI:
+        return True
+    return _YALNIZ_YEREL_OTURUM_ISTISNASI == saglayici
+
+
+def _yalniz_yerel_kilidi(saglayici: str, belge_yolu: str = "",
+                         n_paragraf: int = 0) -> bool:
+    """aday-130: True → ağ isteği gönderilebilir; False → belge-içerik
+    ağa gönderilmez (çağıran yerel yanıt/ret üretir).
+
+    Kapı kapalı + anahtar kurulu + sorusu-yerelden-yetersiz akışında
+    çağırılır. UI-yok/test-ortamında diyalog açılmaz, kapı kapalı kalır.
+    """
+    if not _yalniz_yerel_aktif():
+        return True
+    if _yalniz_yerel_istisnasi_var(saglayici, belge_yolu):
+        return True
+    if _YALNIZ_YEREL_ONAYI is None:
+        return False          # UI-yok (headless): güvenli-kapalı
+    if _test_ortami():
+        return True           # aday-92 deseni: test-pass-through; üç-dal
+                              # akışı _test_ortami=False-yamalı fake-hook'la
+                              # kanıtlanır (tests/test_aday130.py)
+    try:
+        secim = _YALNIZ_YEREL_ONAYI(saglayici, belge_yolu, n_paragraf)
+    except Exception:
+        log.debug("aday-130: yalnız-yerel onay diyaloğu başarısız", exc_info=True)
+        return False
+    if secim == "belge":
+        if belge_yolu:
+            _YALNIZ_YEREL_BELGE_ISTISNALARI.add(belge_yolu)
+        return True
+    if secim == "oturum":
+        global _YALNIZ_YEREL_OTURUM_ISTISNASI
+        _YALNIZ_YEREL_OTURUM_ISTISNASI = saglayici
+        return True
+    return False
+
 
 def _test_ortami() -> bool:
     """aday-92 D2: test-ortamı-tanımı (pytest her-faz-de-env'i yeniden-set
@@ -6646,7 +6749,9 @@ def _yerel_senaryo_yaniti(soru: str, pdf_txt: str) -> tuple[str, str, int] | Non
     if not soru or not pdf_txt:
         return None
     if os.environ.get("PDFCHAT_YEREL_SENARYO", "1") == "0":
-        return None                      # lever: yerel-senaryo-kapalı
+        return None                      # lever: yerel-senaryo-kapalı (aday-130)
+    if not _yalniz_yerel_aktif():
+        return None                      # aday-130: config-kilit-kapalı → hijack-yok
     try:
         import pdfchat_finans_dogrulama as _fd
         import pdfchat_formul_atolyesi as _fa
@@ -6681,7 +6786,12 @@ def _dis_aktarim_onayi_iste(saglayici: str) -> bool:
     """aday-92 D2: kullanıcı-verisi-taşıyan-çevrimiçi-istek-öncesi-tek-seferlik
     KVKK-bilgilendirme-kapısı. Yerel-ollama-veya-mevcut-onay → True
     (diyalogsuz); UI-olmayan-ortam-(hook-None) → davranış-korunur-True;
-    diyalog-red → False (çağıran isteği İPTAL eder; bayrak-kaydedilmez)."""
+    diyalog-red → False (çağıran isteği İPTAL eder; bayrak-kaydedilmez).
+
+    aday-130: yalnız-yerel kilit AÇIKSA belge-bağlamı-olmayan (genel)
+    istekler bu kapıdan GEÇER (KVKK-bilgisi sorulur); kilit burada
+    bloklamaz — belge-genel soru ayrımı çağıran-işçi katmanındadır.
+    """
     if saglayici == "ollama" and _ollama_yerel_mi():
         return True
     try:
@@ -6704,6 +6814,15 @@ def _dis_aktarim_onayi_iste(saglayici: str) -> bool:
             save_settings(ayar)
         except Exception:
             log.debug("aday-92: dış-aktarım-onay-bayrağı kaydedilemedi", exc_info=True)
+    # aday-130: yedek kapı — işçi katmanı belge-bağlamı görmeden bu ağ
+    # kapısına düşerse kilit AÇIK ve istisnasız ise belgeli paylaşım
+    # için şeffaf-onay sor (yalnız bu sohbet dalı; belge-dalı işçi katmanı).
+    # İptal → False (istek GÖNDERİLMEZ).
+    if tamam and _yalniz_yerel_aktif() and not _yalniz_yerel_istisnasi_var(saglayici, ""):
+        if _YALNIZ_YEREL_ONAYI is not None and not _test_ortami():
+            if not _yalniz_yerel_kilidi(saglayici, "", 0):
+                log.info("aday-130: yalnız-yerel iptali (ağ-katmanı) — istek gönderilmedi")
+                return False
     return tamam
 
 
@@ -12567,6 +12686,9 @@ class App(ctk.CTk):
         # _call_economic_summary_once bunu çağırır; işçi-olayı-ana-evrede-sorar)
         global _DIS_AKTARIM_ONAYI
         _DIS_AKTARIM_ONAYI = self._kvkk_dis_aktarim_onayi
+        # aday-130: yalnız-yerel şeffaf-onay köprüsü (işçi→ana-evre modal)
+        global _YALNIZ_YEREL_ONAYI
+        _YALNIZ_YEREL_ONAYI = self._yalniz_yerel_onayi
 
         self.pdfs: dict[str, dict[str, Any]] = {}
         self.active_pdf_path: str = ""
@@ -13059,6 +13181,22 @@ class App(ctk.CTk):
         )
         self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))
 
+        # aday-130: yalnız-yerel kalıcı kilit düğmesi (sağlayıcı satırı altı)
+        self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
+        self.btn_yalniz_yerel = ctk.CTkCheckBox(
+            sb,
+            text="Yalnız-yerel modu (belge-içerik ağa-gönderilmez)",
+            variable=self.yalniz_yerel_var,
+            command=self._on_yalniz_yerel_toggle,
+            fg_color=C["green"],
+            hover_color=C["green_h"],
+            font=ctk.CTkFont(size=11),
+            text_color=C["dim"],
+            checkmark_color="white",
+        )
+        self.btn_yalniz_yerel.grid(row=r, column=0, sticky="w", padx=20, pady=(6, 2))
+        r += 1
+
         _UI.sep(sb, r)
         r += 1
 
@@ -13410,6 +13548,12 @@ class App(ctk.CTk):
             left_frame, text="[Groq]", font=ctk.CTkFont(size=10), text_color=C["accent"]
         )
         self.tb_prov.pack(side="left", padx=(10, 0))
+
+        # aday-130: gizlilik rozeti (chat başlığı)
+        self.tb_yalniz_rozet = ctk.CTkLabel(
+            left_frame, text="", font=ctk.CTkFont(size=10), text_color=C["green"]
+        )
+        self.tb_yalniz_rozet.pack(side="left", padx=(6, 0))
 
         self.tb_save_indicator = ctk.CTkLabel(
             left_frame, text="", font=ctk.CTkFont(size=10), text_color=C["dim"]
@@ -13818,6 +13962,64 @@ class App(ctk.CTk):
         else:
             self.tb_cross_badge.grid_forget()
             self._set_status("ok", "● Tek PDF modu")
+
+    def _on_yalniz_yerel_toggle(self) -> None:
+        """aday-130: kilit düğmesi — anında kalıcı yaz + rozet."""
+        deger = bool(self.yalniz_yerel_var.get())
+        if not _yalniz_yerel_yaz(deger):
+            self._set_status("warn", "⚠ Yalnız-yerel ayarı kaydedilemedi; dosya izinlerini kontrol edin")
+            return
+        self._yalniz_yerel_rozet_guncelle()
+        if deger:
+            self._set_status("ok", "🛡 Yalnız-yerel modu aktif — belge-içerik ağa-gönderilmez")
+        else:
+            self._set_status("warn", "☁ Yalnız-yerel kapalı — belge-içerik sağlayıcıya gidebilir")
+
+    def _yalniz_yerel_rozet_guncelle(self) -> None:
+        """aday-130: başlık rozeti — 🛡 yalnız-yerel / ☁ {sağlayıcı}."""
+        lbl = getattr(self, "tb_yalniz_rozet", None)
+        if lbl is None:
+            return
+        try:
+            label = PROVIDERS.get(getattr(self, "provider", "groq"), {}).get("label", "")
+        except Exception:
+            label = ""
+        if _yalniz_yerel_aktif():
+            lbl.configure(text="🛡 yalnız-yerel", text_color=C["green"])
+        else:
+            lbl.configure(text=f"☁ {label}", text_color=C["dim"])
+
+    def _yalniz_yerel_onayi(self, saglayici: str, belge_yolu: str, n_paragraf: int) -> str:
+        """aday-130: işçi→ana-evre marshalling'li 3-seçenekli şeffaf onay.
+        "oturum"|"belge"|"iptal"; 600s-zaman-aşımı → iptal."""
+        etiket = self._KVKK_SAGLAYICI_ETIKET.get(saglayici, saglayici)
+        belge_adi = Path(belge_yolu).name if belge_yolu else "bu belge"
+        mesaj = (
+            "Yalnız-yerel modu aktif\n\n"
+            f"Bu soru yerelde yetersiz; belge bölümü ({belge_adi}, "
+            f"{n_paragraf} paragraf) {etiket}'ya gidecek.\n\n"
+            "• Bu sohbet için izin ver — bu sağlayıcıya bu oturumda sorulur\n"
+            "• Bu belge için hatırla — bu belge için bir daha sorulmaz\n"
+            "• İptal — belge içeriği ağa gönderilmez, yerel yanıt verilir")
+        olay = threading.Event()
+        sonuc: dict[str, str] = {"secim": "iptal"}
+
+        def _sor() -> None:
+            try:
+                sonuc["secim"] = _yalniz_yerel_onay_penceresi(self, mesaj)
+            except Exception:
+                sonuc["secim"] = "iptal"
+            finally:
+                olay.set()
+
+        if threading.current_thread() is threading.main_thread():
+            _sor()
+        else:
+            self._iscten_after(0, _sor)
+        if not olay.wait(timeout=600.0):
+            log.warning("aday-130: yalnız-yerel gönderim onayı zaman aşımı; istek gönderilmedi")
+            return "iptal"
+        return sonuc["secim"]
 
     def _on_map_reduce_toggle(self) -> None:
         """Çoklu üretken istek modu, tek istek tercihini aşamaz."""
@@ -15607,6 +15809,7 @@ class App(ctk.CTk):
         for v in self.stats.values():
             v.configure(text_color=col)
         self.tb_prov.configure(text=f"[{pv['label']}]", text_color=col)
+        self._yalniz_yerel_rozet_guncelle()
 
         key = self.api_entry.get().strip()
         self._set_status("" if not key else "ok", "○ Bağlantı bekleniyor..." if not key else "● Anahtar yüklendi")
@@ -19582,7 +19785,11 @@ class App(ctk.CTk):
 
         # aday-99: yerel-senaryo önceliği — finansal-doğrulama/formül-atölyesi
         # (tamamen-yerel; eşleşirse ağ-isteği GÖNDERİLMEZ; lever PDFCHAT_YEREL_SENARYO=0)
-        if os.environ.get("PDFCHAT_YEREL_SENARYO", "1") != "0" and ctx.pdf_txt:
+        # aday-130: kilit + yerel-yetersiz → şeffaf-onay (iptal → yerel-
+        # ekstraktif yanıt; sessiz-gönderim YOK). Boş-pdf/librarian-fetched
+        # metni de belge-içeriktir; ctx.pdf_txt doluyken kapı uygulanır.
+        if _yalniz_yerel_aktif() and ctx.pdf_txt:
+            _yerel_kaynak = ctx.librarian_fetched_text or ctx.pdf_txt
             yerel = _yerel_senaryo_yaniti(ctx.user_text, ctx.pdf_txt)
             if yerel is not None:
                 log.info("Yerel-senaryo yanıtı (%s): ağ-isteği gönderilmedi; "
@@ -19594,6 +19801,23 @@ class App(ctk.CTk):
                     target_path=ctx.active_at_send, record_user=False,
                     metin=yerel[0])
                 return
+            # Yerel yetersiz: sağlayıcı-anahtarı kuruluysa şeffaf-onay sor.
+            # Anahtarsız/istisnalı akışta kapı-olmayan eski davranışa düşülür
+            # (mevcut KVKK-kapısı ağ-katmanında ayrıca çalışır).
+            if ctx.api_key and not _yalniz_yerel_istisnasi_var(
+                    ctx.provider, ctx.active_at_send):
+                _n_par = ctx.pdf_txt.count("\n\n") + 1
+                log.info("aday-130: yalnız-yerel kilit — şeffaf-onay isteniyor "
+                         "(sağlayıcı=%s, paragraf~%d)", ctx.provider, _n_par)
+                if not _yalniz_yerel_kilidi(ctx.provider, ctx.active_at_send,
+                                             _n_par):
+                    log.info("aday-130: yalnız-yerel iptali — çevrimdışı ekstraktif yanıt")
+                    iscten_after(self, 0, self._clear_failed_stream, ctx)
+                    self._deliver_offline_answer(
+                        ctx.user_text, ctx.pdf_txt, ctx.pages,
+                        reason='Yalnız-yerel: gönderim iptal edildi',
+                        target_path=ctx.active_at_send, record_user=False)
+                    return
 
         try:
             engine = ChatEngine(ctx.provider, ctx.api_key, ctx.model)
@@ -20161,6 +20385,36 @@ class App(ctk.CTk):
 
         try:
             identity_notice = ""
+            # aday-130: kilit + yerel-yetersiz → şeffaf-onay (iptalde ağ-YOK).
+            # Yerel-senaryo eşleşmesi akışta YOK (yalnız streaming-hook'ta);
+            # bu dalda eşleşse bile kapı sonrası devam ağa gider — eşleşen
+            # soru bir kez daha sorulup yerel yanıt verilir.
+            if _yalniz_yerel_aktif() and pdf_txt and api_key and not _yalniz_yerel_istisnasi_var(provider, target_path):
+                _yerel = _yerel_senaryo_yaniti(user_text, pdf_txt)
+                if _yerel is not None:
+                    log.info("Yerel-senaryo yanıtı (%s): ağ-isteği gönderilmedi; %s kontrol", _yerel[1], _yerel[2])
+                    def _yerel_temizle():
+                        if not self._shutting_down:
+                            self.msg_area.remove_widget(typing_widget)
+                    iscten_after(self, 0, _yerel_temizle)
+                    self._deliver_offline_answer(
+                        user_text, pdf_txt, pages,
+                        reason=f'Yerel senaryo: {_yerel[1]}',
+                        target_path=target_path, record_user=False, metin=_yerel[0])
+                    return
+                _n_par = pdf_txt.count("\n\n") + 1
+                log.info("aday-130: yalnız-yerel kilit — şeffaf-onay isteniyor (sağlayıcı=%s, paragraf~%d)", provider, _n_par)
+                if not _yalniz_yerel_kilidi(provider, target_path, _n_par):
+                    log.info("aday-130: yalnız-yerel iptali — çevrimdışı ekstraktif yanıt")
+                    def _iptal_temizle():
+                        if not self._shutting_down:
+                            self.msg_area.remove_widget(typing_widget)
+                    iscten_after(self, 0, _iptal_temizle)
+                    self._deliver_offline_answer(
+                        user_text, pdf_txt, pages,
+                        reason='Yalnız-yerel: gönderim iptal edildi',
+                        target_path=target_path, record_user=False)
+                    return
             engine_start = time.time()
             engine = ChatEngine(provider, api_key, model)
             engine_init_time = (time.time() - engine_start) * 1000
