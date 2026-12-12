@@ -2,7 +2,7 @@
 import os
 import tkinter as tk
 import pytest
-import fitz
+import pymupdf as fitz  # fikstür-yazımı: gerçek pymupdf (PDFium shim'i yazamaz)
 import customtkinter as ctk
 import merged_auxiliary_modules as aux
 import pdf_chat_app_v44 as app

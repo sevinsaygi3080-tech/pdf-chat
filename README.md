@@ -1056,6 +1056,10 @@ zaten ortak `fitz` katmanını kullanıyordu; eksik tek parça
 mesaj artık motor-nötr: "PDF motoru bulunamadı. pip install pypdfium2".
 Canlı koşum: venv'de pypdfium2 ile open/get_pixmap/search/get_text(words)
 + get_area doğrulandı. Testler: tests/test_pdfium_viewer_branch.py.
+GUI uçtan uca: PdfVisualViewer GUI testleri (aday88/90p/tkinterweb,
+16 passed) `PDFCHAT_PDF_ENGINE=pypdfium2` altında pencerede geçti.
+Fikstürler PDF'i her motorda gece yazmak için gerçek pymupdf kullanır
+(shim yazamaz) — test yalnız yazımı değil, görüntüleyici yolunu sınar.
 
 ## aday-86c sarı bayrak — UI göstergesi (2026-12-12)
 
