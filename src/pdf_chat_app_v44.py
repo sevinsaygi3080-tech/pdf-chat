@@ -22348,11 +22348,14 @@ class App(ctk.CTk):
     @staticmethod
     def _list_session_files_by_mtime() -> list[str]:
         """SESSION_DIR'deki .toml/.toml.gz dosyalarını mtime'a göre azalan sırada döndür."""
-        all_files = [
-            f
-            for f in os.listdir(CONFIG.SESSION_DIR)
-            if (f.endswith(".toml") or f.endswith(".toml.gz")) and not f.endswith(".corrupt")
-        ]
+        try:
+            all_files = [
+                f
+                for f in os.listdir(CONFIG.SESSION_DIR)
+                if (f.endswith(".toml") or f.endswith(".toml.gz")) and not f.endswith(".corrupt")
+            ]
+        except FileNotFoundError:  # aday-142: klasör yoksa boş liste
+            return []
         return sorted(
             all_files,
             key=lambda f: (Path(CONFIG.SESSION_DIR) / f).stat().st_mtime,
@@ -22660,9 +22663,15 @@ class App(ctk.CTk):
             current_session_base = self.session_id
 
             # FIX G: sadece .toml ve .toml.gz, .corrupt'ları temizleme listesine alma
+            # aday-142: klasör yoksa (testte monkeypatch sonrası / ilk açılış) boş say;
+            # aksi halde iki saniyelik zamanlayıcı tam yığın izi loglar, temizlik yine de yok.
+            try:
+                _tumu = os.listdir(CONFIG.SESSION_DIR)
+            except FileNotFoundError:
+                _tumu = []
             files = sorted(
                 f
-                for f in os.listdir(CONFIG.SESSION_DIR)
+                for f in _tumu
                 if (f.endswith(".toml") or f.endswith(".toml.gz"))
                 and not f.endswith(".corrupt")
                 and not f.startswith(current_session_base)
@@ -23551,7 +23560,11 @@ class App(ctk.CTk):
     def _delete_legacy_sessions(current_session_base: str) -> int:
         """Eski .toml/.toml.gz oturum dosyalarını siler (aktif oturumu korur)."""
         deleted = 0
-        for f in os.listdir(CONFIG.SESSION_DIR):
+        try:
+            _tumu = os.listdir(CONFIG.SESSION_DIR)
+        except FileNotFoundError:  # aday-142: klasör yoksa silinecek yok
+            return 0
+        for f in _tumu:
             if f.startswith(current_session_base):
                 continue
             if f.endswith(".toml") or f.endswith(".toml.gz"):

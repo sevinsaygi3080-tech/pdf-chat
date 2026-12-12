@@ -146,3 +146,18 @@ def test_aday141_yikilan_kok_kopruyu_birakir(monkeypatch, tmp_path):
     assert app._YALNIZ_YEREL_OTURUM_ISTISNASI is None
     with app._DOCUMENT_CHAT_CONSENTS_LOCK:
         assert app._DOCUMENT_CHAT_CONSENTS == set()
+
+
+def test_aday142_sessions_klasoru_yoksa_istisna_yok(monkeypatch, tmp_path):
+    """aday-142: SESSION_DIR yoksa (testte DATA_DIR monkeypatch'i sonrası
+    mkdir atlanmış) temizlik/liste/silme yolları istisna fırlatmaz — boş sayar."""
+    monkeypatch.setattr(app, "DATA_DIR", str(tmp_path / "yok-user"), raising=False)
+    assert not (tmp_path / "yok-user" / "sessions").exists()
+
+    class _Stub:
+        session_id = "oturum-1"
+
+    s = _Stub()
+    app.App._cleanup_old_sessions(s, 50)          # istisnasız (önceden FileNotFoundError logu)
+    assert app.App._list_session_files_by_mtime() == []
+    assert app.App._delete_legacy_sessions("oturum-1") == 0
