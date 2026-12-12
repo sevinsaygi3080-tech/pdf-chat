@@ -98,6 +98,19 @@ def test_asama2_docstring_gercekler():
     assert "~0.6 s" in APP and "33×-kazanç" in APP
 
 
+def test_semantik_birakma_adayi_kapandi():
+    # Aşama-5 hükmü: kazanç ~4-5 MB/belge, restore soğuk-ilk ~3 s ve düşük-RAM
+    # tetikleyicisiyle çelişir — aday kapatıldı. Kapatmanın kodu: bırakıcı
+    # yalnız BM25 indeksini/pop anahtarlarını temizler; semantic_index'e
+    # dokunmaz (blok() burada gövdeyi yanlış-yakalar — aşağıda düz metin-pin).
+    assert 'kayit.pop("semantic_index", None)' not in APP
+    assert 'rec.pop("semantic_index"' not in APP
+    assert "Açık-aday: semantik-bırakma" not in APP
+    assert "Açık-aday: semantik-bırakma" not in (KOK / "README.md").read_text(encoding="utf-8")
+    duz = " ".join((KOK / "README.md").read_text(encoding="utf-8").split())
+    assert "Semantik-bırakma adayı Aşama-5 ölçümüyle DÜŞÜK-DEĞERLİ bulundu ve KAPATILDI" in duz
+
+
 def test_asama3_imza_kapisi_ve_loud():
     # imza-kapısı: in-memory-index'ten pipeline imzası + disk-dict eşleşmesi
     g = blok(APP, "def _bm25_disk_identity_ok")

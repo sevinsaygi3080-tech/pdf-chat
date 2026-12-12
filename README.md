@@ -57,7 +57,9 @@ Bırakma artık disk-cache'in pipeline-imzasını bellekteki-indeksle-karşıla�
 (bozuk/eski-cache → ERTELE; ~20 s-rebuild-koruması); `_deserialize_index`
 tüm-None-nedenlerini loglar; `bm25_bench.py --disk` restore-kanıtını betikten
 üretir; GUI-grup xvfb-koşumu kabul-listesinde. Genel-in-flight-guard
-kapatıldı (Aşama-4 envanteri: yarış-yok). Açık-aday: semantik-bırakma.
+kapatıldı (Aşama-4 envanteri: yarış-yok). Semantik-bırakma adayı Aşama-5
+ölçümüyle DÜŞÜK-DEĞERLİ bulundu ve KAPATILDI (kod değişikliği yok; bkz.
+aday-120b belgesi Aşama-5).
 
 ## aday-120b — pasif-indeks-bırakma (Aşama-1 ölçüm + Aşama-2 yama-B, 2026-11-19)
 

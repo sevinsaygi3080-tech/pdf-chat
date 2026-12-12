@@ -1,6 +1,6 @@
 # aday-120b — Pasif belge-indeks bırakması: TASARIM BELGESİ (yama-değil)
 
-Durum: Aşama-1..4 UYGULANDI + Aşama-5 semantik-ölçüm TAMAMLANDI (2026-11-19). Aşama-5 HÜKMÜ: semantik-bırakma adayı DÜŞÜK-DEĞERLİ — kapatma-önerisi (ölçüm-kanıtı Aşama-5'te; final karar kullanıcıda). Genel-in-flight-guard: KAPATILDI (envanter — Aşama-4).
+Durum: Aşama-1..4 UYGULANDI + Aşama-5 semantik-ölçüm TAMAMLANDI (2026-11-19). Aşama-5 HÜKMÜ: semantik-bırakma adayı DÜŞÜK-DEĞERLİ — KAPATILDI (2026-12-12; final karar kullanıcı: mevcut-120b belgesi-Aşama-5-hükmüne-uygun, kod-değişikliği-yok). Genel-in-flight-guard: KAPATILDI (envanter — Aşama-4).
 Uygulama-aşaması ayrı-onay isteyecek. Kaynak: harici bellek-analizi
 (aday-120a ile aynı raporun "Hâlâ RAM tüketen → 1. pasif-indeks" maddesi).
 
@@ -166,8 +166,9 @@ inceleyicinin-seti karışık-yaşlı — A2-zip + A1-doc + pre-120a-merged) →
 5. **GUI-grup-koşumu:** xvfb_tum.sh ritüeli (Xvfb :99, 10'arlık-grup,
    zaman-aşımında-teker-teke) — Aşama-2'de-eksikti (GERÇEK-bulgu); bu-turda-
    koşuldu (sonuç dis-raporda).
-6. **Açık-adaylar (bilinçli):** semantik-indeks-bırakma. (Genel-in-flight-
-   guard Aşama-4'te envanterle-KAPATILDI.) Harici-diff'in warmup-hunk'ı
+6. **Kapatılan-aday:** semantik-indeks-bırakma — Aşama-5 hükmüyle-KAPATILDI
+   (2026-12-12; aşağıdaki-Aşama-5). Genel-in-flight-
+   guard Aşama-4'te envanterle-KAPATILDI. Harici-diff'in warmup-hunk'ı
    ATLANDI — 120a'dan-beri-zaten-mevcut (merged:5189; bayat-pre-120a-
    kopyaya-bakıldığı-için-kaçmış).
 
@@ -190,7 +191,7 @@ envanteri + bağımsız-doğrulama-uyumlu). Gerçek-alan-erişimli-fonksiyon:
   `_set_active_pdf` ("bm25_index": None-dict-literal).
 - **çeviri/embedding/OCR-işçileri:** 15-listede-yok → bm25_index'e-DOKUNMAZ.
 → BM25-tarafında-korunacak-yarış-yok; genel-guard-yazmaya-gerek-yok.
-`_semantic_build_token`-temizlenmez-bulgusu semantik-adayına-devirli.
+`_semantic_build_token`-temizlenmez-bulgusu semantik-adayı-kapatıldı (Aşama-5).
 
 **Bench-kanıt-durumu:** scripts/bm25_bench.py (--disk; finally-restore;
 yol-adayları; tp.close; lemma-global-dersi) Aşama-3-turnünde-GERÇEK-KOŞULDU
@@ -202,12 +203,8 @@ Güncel-bench-kullanıcıya-sunuldu. API-uyumu-teyit: `_INDEX_CACHE_DIR=""`
 (1397); BM25PageIndex-koşullu-modül-tanımı (10591-alias/10595-fallback);
 lemma/save/load-mevcut.
 
-**Kalan-tek-açık-aday:** semantik-indeks-bırakma (bilinçli-erteleme) —
-önerilen-adım-sırası: (1) semantic_index-okuyan/yazan-envanter (Aşama-4-
-yöntemiyle); (2) `_semantic_build_token`-temizleme-örüntüsü (BM25-flag-
-örüntüsünün-eşi); (3) disk-v5-imza-kapısı-eşdeğeri (model-kimliği-uyumsuzluk-
-LOUD); (4) ölçüm: semantic-embeddings-RAM-büyüklüğü + bırakma-kazancı
-(ölçümsüz-yama-yok); (5) onay → yama.
+**Kapatılan-aday (Aşama-5):** semantik-indeks-bırakma — ölçüm-sırası-uygulandı
+ve-hüküm-DÜŞÜK-DEĞERLİ-oldu; aday-kapatıldı (aşağıdaki-Aşama-5).
 
 
 ## Aşama-5 — semantik-bırakma ölçümü ve HÜKÜM (2026-11-19)
@@ -238,7 +235,7 @@ hiç-temizlenmiyor (BM25-flag-eşi-yok) — yalnız-publish-guard'da-anlam taş�
    metadata → **≈ 4-5 MB/belge-marginal** (chunks-BM25-le-paylaşımlı, aday-42).
 4. RAM-bırakma-simülasyonu: idx-del → VmRSS 268.6→233.9 (çocuk+trim-iadesi).
 
-**HÜKÜM — semantik-bırakma adayı DÜŞÜK-DEĞERLİ (kapatma-önerisi):**
+**HÜKÜM — semantik-bırakma adayı DÜŞÜK-DEĞERLİ (KAPATILDI, 2026-12-12):**
 - Kazanç ≈ 4-5 MB/belge (model-RAM-120a'da-çözülmüş) vs BM25-adayının
   33×-kazanç-motivasyonu-yanında-peşin-küçük.
 - Restore-soğuk-ilk ≈ 3 s + **düşük-RAM-tetikleyicisiyle-ÇELİŞKİ**: bırakmanın
@@ -246,7 +243,7 @@ hiç-temizlenmiyor (BM25-flag-eşi-yok) — yalnız-publish-guard'da-anlam taş�
   sıcak-oturumda-bile-oturum-şart (3×OOM-bu-maliyeti-sandbox'ta-kanıtladı).
 - Karmaşıklık: oturum-kimliği-uyum-şartı + rebuild-dalı + keepalive/scheduler
   entegrasyonu — BM25-yamasından-istisnai-kapsamlı.
-- **Öneri:** aday KAPATILSIN; belge-bu-hükümle-kapanır. İstisna: kullanıcı
+- **Karar:** aday KAPATILDI; belge-bu-hükümle-kapanır. İstisna: kullanıcı
   "kullanıcı-makinesinde-tam-build-ölçümü (gerçek-re-embed-ms + gerçek-RAM)"
   isterse ayrı-ölçüm-turu (ölçümsüz-yama-yok kuralı-yine-geçerli) — yama-
   kararı-o-ölçüm-sonrasında.
