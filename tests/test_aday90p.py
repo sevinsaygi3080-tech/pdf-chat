@@ -47,7 +47,7 @@ def test_90p_pinleri():
 def viewer_gui(tmp_path, monkeypatch):
     import customtkinter as ctk
     import pdf_chat_app_v44 as app
-    import pymupdf as fitz  # fikstür-yazımı: gerçek pymupdf (shim yazamaz)
+    fitz = pytest.importorskip("pymupdf", reason="fikstür: pymupdf gerekli (shim yazamaz)")
     yolu = tmp_path / "belge90p.pdf"
     with fitz.open() as doc:
         sayfa = doc.new_page()

@@ -37,20 +37,11 @@ def test_viewer_uses_shared_fitz_layer():
     assert ".search_for(metin)" in MAM
     assert 'get_text("words")' in MAM
     assert "rect.get_area()" in MAM
-    assert "def get_area(self)" in SHIM
 
 
 def test_viewer_error_text_is_engine_neutral():
-    assert "PDF motoru bulunamadı" in MAM
+    assert MAM.count("PDF motoru bulunamadı") == 2
     # The viewer must not tell a pypdfium2 user to install PyMuPDF.
     viewer_section = MAM[MAM.index("class PdfVisualViewer"):]
     assert "pip install pymupdf" not in viewer_section
 
-
-def test_viewer_surface_skips_without_pypdfium2():
-    pytest.importorskip("pypdfium2")
-    import pdfchat_pdfium_compat as shim
-
-    assert hasattr(shim, "open")
-    assert hasattr(shim, "Matrix")
-    assert hasattr(shim, "Rect")

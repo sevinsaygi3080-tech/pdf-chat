@@ -202,7 +202,7 @@ class Rect:
 
     def get_area(self) -> float:
         """pymupdf-parite: alan (PdfVisualViewer seçim-testi kullanır)."""
-        return max(0.0, self.width) * max(0.0, self.height)
+        return self.width * self.height
 
     def __repr__(self) -> str:
         return "Rect" + repr((self.x0, self.y0, self.x1, self.y1))
