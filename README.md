@@ -79,6 +79,9 @@ olup Nuitka+MSVC Codespaces'te yoktur.
 
 ## Aday-geliştirme kayıtları (arşiv; en yeni ilk)
 
+## aday-140 (2026-12-12): birlikte-koşum aday-92 kırmızıları + aday-91 pypdf toplama hatası
+Kök neden: App penceresinin destroy() yolu, global _DIS_AKTARIM_ONAYI ve _YALNIZ_YEREL_ONAYI köprülerini bırakmıyordu; yıkılan kökün bound-method kalıntıları sonraki testlerin aday-92 kapısında ölü pencereye gitti. destroy() artık yalnız kendi köprüsünü bırakır. aday-91 için pypdf ve pypdfium2 bu makinede eksikti; requirements.txt pinleriyle kuruldu, kod kusursuzdu.
+
 ## aday-139 (2026-12-12): uzak kopyayla uzlaşma
 Uzak 4 commit birleştirildi. Uzak özet: belgeli KVKK onayı (sohbet/belge), markdown dışa aktarım, gizlilik durumu etiketi, açılışta PDF listesi düzeltmesi, CI ve sade README + docs/KULLANIM.md. Yerel zincir işleri korundu: sağlayıcı zinciri belgeli gizlilik bağlamını her halkada taşır; akış düşüşü belge bağlamı içinde çalışır. LICENSE yerel imzayla kaldı. MIN_SIZE 680: uzak gizlilik kontrolleri alt-şeridi büyüttü.
 
