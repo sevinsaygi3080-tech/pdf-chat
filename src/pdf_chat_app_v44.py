@@ -6682,6 +6682,51 @@ def call_api(
     raise RuntimeError(f"Bilinmeyen provider: {provider}")
 
 
+def _call_api_chained(provider: str, api_key: str, model: str,
+                      messages: list[dict[str, str]], system: str,
+                      max_completion: int | None = None,
+                      on_retry: Callable | None = None,
+                      cancelled=None) -> str:
+    """aday-135: normal sohbette de ücretsiz-önce zincir (akışsız tek-POST).
+
+    İlk sağlayıcı kullanıcının seçimi; sonra `_provider_chain_sirasi`.
+    Yedek kendi ilk modeli ve kendi anahtarıyla `call_api` üzerinden çağrılır
+    (her çağrı tek POST; retry yok). Yalnız geçici hata sıradakine geçirir
+    (`_gecici_saglayici_hatasi`); kalıcı hata, KVKK-reddi ve iptal zinciri
+    durdurur. Hiçbir halka anahtarlı değilse ilk hata yeniden atılır.
+    Akışlı yol (`call_*_streaming`) bunu KULLANMAZ; burası yalnız akışsız
+    normal sohbet yoludur.
+    """
+    son_hata: Exception | None = None
+    for sira_no, saglayici in enumerate(_provider_chain_sirasi(provider)):
+        if cancelled is not None and cancelled():
+            raise RuntimeError("İptal edildi")
+        if sira_no == 0:
+            anahtar, model_ad = api_key, model
+        else:
+            try:
+                ayar = load_settings()
+            except Exception:
+                ayar = {}
+            anahtar = _load_api_key_secure(saglayici, ayar)
+            model_ad = PROVIDERS[saglayici]["models"][0]
+            if not (anahtar or "").strip():
+                continue
+        try:
+            return call_api(saglayici, anahtar, model_ad, messages, system,
+                            max_completion, on_retry=on_retry)
+        except Exception as exc:
+            if not _gecici_saglayici_hatasi(exc):
+                raise
+            son_hata = exc
+            kod = getattr(exc, "status_code", None)
+            log.info("aday-135 zincir: %s geçici hata (%s) — sıradaki deneniyor", saglayici, kod)
+            continue
+    if son_hata is not None:
+        raise son_hata
+    raise RuntimeError("Zincirde anahtarlı sağlayıcı yok; istek gönderilmedi.")
+
+
 class SummaryResponseIncomplete(RuntimeError):
     summary_incomplete = True
 
@@ -7018,6 +7063,15 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
     finally: response.close()
 
 
+def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
+    """aday-135: zincir geçişi için tek kural — yalnız geçici hata sıradakine geçirir."""
+    if isinstance(exc, RetryableAPIError):
+        return True
+    metin_h = str(exc)
+    return metin_h.startswith("Sağlayıcı HTTP ") and metin_h.rsplit(" ", 1)[-1] in (
+        "429", "500", "502", "503", "504")
+
+
 def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
     """Ücretsiz-önce zincir: ilk sağlayıcı + ayar/env sırası, tekrarsız.
 
@@ -7074,25 +7128,15 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
                 saglayici, anahtar, model_ad, message, system, cancelled,
                 max_tokens=max_tokens, context_limit=context_limit,
                 usage_collector=usage_collector)
-        except RetryableAPIError as exc:
+        except Exception as exc:
+            if not _gecici_saglayici_hatasi(exc):
+                raise
             son_hata = exc
             kod = getattr(exc, "status_code", None)
             log.info("aday-131 zincir: %s geçici hata (%s) — sıradaki deneniyor", saglayici, kod)
             if on_provider_change is not None:
                 on_provider_change(saglayici)
             continue
-        except Exception as exc:
-            # 5xx/429 burada 'Sağlayıcı HTTP <kod>' RuntimeError olarak
-            # yüzeye çıkar. Yalnız 429/5xx geçici sayılır; 401/403/404 kalıcı.
-            metin_h = str(exc)
-            if metin_h.startswith("Sağlayıcı HTTP ") and metin_h.rsplit(" ", 1)[-1] in (
-                    "429", "500", "502", "503", "504"):
-                son_hata = exc
-                log.info("aday-131 zincir: %s geçici HTTP hatası — sıradaki deneniyor", saglayici)
-                if on_provider_change is not None:
-                    on_provider_change(saglayici)
-                continue
-            raise
         return metin, neden, saglayici
     if son_hata is not None:
         raise son_hata
@@ -10065,9 +10109,12 @@ Kurallar:
         if before_request is not None or before_indexes_request is not None:
             _QA_REQUEST_GUARD_LOCAL.active = run_before_request
         try:
-            reply = call_api(
-                self.provider, self.api_key, self.model, hist, system, max_comp, on_retry=on_retry
-            )
+            # aday-135: akışsız normal sohbet ücretsiz-önce zincirine bağlıdır.
+            # İptal: normal worker'da Dur düğmesi yalnız akışlı yolda var;
+            # akışsız yolda iptal sinyali yok — zincir yalnız başlangıçta sorar.
+            reply = _call_api_chained(
+                self.provider, self.api_key, self.model, hist, system, max_comp,
+                on_retry=on_retry)
         finally:
             _QA_SCOPE_LOCAL.active = None
             _QA_REQUEST_GUARD_LOCAL.active = previous_guard
@@ -10256,9 +10303,10 @@ Kurallar:
         if before_request is not None:
             _QA_REQUEST_GUARD_LOCAL.active = before_request
         try:
-            reply = call_api(
-                self.provider, self.api_key, self.model, hist, system, max_comp, on_retry=on_retry
-            )
+            # aday-135: çapraz-belge sohbeti de akışsız tek-POST zincirinden geçer.
+            reply = _call_api_chained(
+                self.provider, self.api_key, self.model, hist, system, max_comp,
+                on_retry=on_retry)
         finally:
             _QA_REQUEST_GUARD_LOCAL.active = previous_guard
         _sources, _confidence, clean = self.parse_metadata(reply)

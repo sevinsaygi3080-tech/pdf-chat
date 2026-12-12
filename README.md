@@ -1134,6 +1134,15 @@ her bulgu = derleme-zamanı hazırlık hatası; çözüm vendor/include-package-
 Not: kural yeni kod getirmez; mevcut tasarımı (aday-96 model-check + vendor-
 zeyrek + data-klasörü) ilkeleştirir ve gelecek bağımlılıklara pin olur.
 
+## aday-135 (2026-12-12): Akışsız normal sohbete ücretsiz-önce zincir
+`_call_api_chained` (akışsız `call_api` üstünde): `send_message` +
+`send_message_multi` zincirden geçer — yalnız geçici hata
+(`RetryableAPIError`, HTTP 429/500/502/503/504) sıradakine geçirir; kalıcı
+hata, KVKK-reddi ve iptal zinciri durdurur. Akışlı yol (token akışı)
+değişmez; geçiş kuralı `_gecici_saglayici_hatasi` tek yardımcısında toplandı
+(adayı-131 zinciri de bunu kullanır). Bağlam bütçesi yedeğe geçince yeniden
+hesaplanmaz (aday-131 ile aynı sadelik). Pinler: `tests/test_aday135.py`.
+
 ## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
 Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);
 sohbet modelleri yanıt verir (`nvidia/nemotron-3.5-bolt-e4b`,
