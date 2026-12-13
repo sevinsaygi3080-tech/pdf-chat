@@ -2982,15 +2982,14 @@ class SystemDataPreloader:
             self._run_model_check("FastEmbed ONNX", lambda: ensure_fastembed(download))
 
     def _check_tiktoken_blob(self) -> None:
-        """tiktoken cl100k blob'u: gömülü kopya yoksa pinli kaynak + ayna.
+        """tiktoken cl100k blob'u: açılışta yalnız bakar, ağa çıkmaz.
 
-        Docker/AppImage'de blob gömülüdür ('kopyalandı'/'yüklü'); sade venv
-        kurulumlarında eksikse PDFCHAT_AUTO_DOWNLOAD ile pinli zincirden
-        indirilir (openaipublic → Drive aynası; SHA-256 pinli).
+        Docker/AppImage'de blob gömülüdür ('kopyalandı'/'yüklü'). Sade kurulumda
+        eksikse açılış beklemez; indirme yalnız istekle olur (sağlık penceresi
+        Onar veya ./pdf-chat.sh --models, pinli kaynak + ayna).
         """
         from pdfchat_models import ensure_tiktoken_blob
-        download = _env_bool("PDFCHAT_AUTO_DOWNLOAD")  # aday-119: ConfigManager-uzlaşımlı boole
-        self._run_model_check("tiktoken blob", lambda: ensure_tiktoken_blob(download))
+        self._run_model_check("tiktoken blob", lambda: ensure_tiktoken_blob(False))
 
     def _check_gguf_model(self) -> None:
         """GGUF model dosyası kontrolü (indirme yok, sadece bildirim).
