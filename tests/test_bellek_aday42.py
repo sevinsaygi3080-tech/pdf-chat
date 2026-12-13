@@ -57,6 +57,7 @@ def test_dizgi_paylas_bos_ve_tipler_guvenli():
 
 
 def test_dizgi_paylas_gercek_bm25_parcalari_ile():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     lemma = app.TurkishLemmatizer()
     assert lemma._ensure_loaded()
     idx = app.BM25PageIndex(lemma)

@@ -61,6 +61,7 @@ def test_fake_or_wrong_page_metadata_is_never_attached():
 
 
 def test_metadata_survives_bm25_cache_roundtrip(monkeypatch,tmp_path):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     stem=app.TurkishLemmatizer();assert stem._ensure_loaded()
     index=app.BM25PageIndex(stem);text,_=structured_document();index.build(text)
     assert len(index._chunks)==len(index._page_map)==len(index._chunk_metadata)
@@ -98,6 +99,7 @@ def test_metadata_cache_validation_rejects_missing_or_bad_values():
 
 
 def test_bm25_search_uses_heading_and_table_metadata():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     text,header=structured_document()
     class Stem:
         is_active=False

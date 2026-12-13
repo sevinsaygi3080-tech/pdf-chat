@@ -78,6 +78,7 @@ def test_pdf_chosen_via_multiformat_loader_keeps_actual_page_numbers(tmp_path, m
     monkeypatch.setattr(app, '_needs_page_ocr', lambda *args: False)
     class Window:
         _prepare_structured_pdf_text = staticmethod(app.App._prepare_structured_pdf_text)
+        _refine_pdf_text_background = app.App._refine_pdf_text_background
         _loading_cancelled = False
         _show_prog_indeterminate = None
         _hide_prog = None
@@ -161,6 +162,7 @@ def test_semantic_empty_index_is_not_marked_ready(monkeypatch):
 
 
 def test_bm25_build_memoizes_each_repeated_word_without_changing_tokens():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     class Lemmatizer:
         def __init__(self): self.calls = []
         def get_stem(self, word): self.calls.append(word); return word
@@ -557,6 +559,7 @@ def test_pdf_load_records_only_in_memory_verified_identity(tmp_path,monkeypatch)
         def _check_pdf_size_or_warn(self,path):return True
         def _check_pdf_pages_or_warn(self,path,pages):return True
         def _prepare_structured_pdf_text(self,path,text,pages,ocr):return text
+        _refine_pdf_text_background = app.App._refine_pdf_text_background
         def _copy_pdf_to_user_dir(self,path):return str(copied)
     window=Window();app.App._process_single_pdf(window,str(source))
     assert len(window.ready)==1 and window.ready[0][0]==str(copied)
