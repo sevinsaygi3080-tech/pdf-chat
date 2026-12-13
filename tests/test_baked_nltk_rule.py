@@ -33,6 +33,10 @@ def fake_bundled(tmp_path: Path) -> Path:
     stop = bundled / 'corpora' / 'stopwords'
     stop.mkdir(parents=True)
     (stop / 'turkish').write_text('ve\nile\n', encoding='utf-8')
+    # Gömülü ağaç imajda 755/644'tür (root kurulumu). Umask 0002 ile 775/664
+    # olursa NLTK onu da reddeder; test o durumu değil imajı taklit eder.
+    for yol in [bundled, *bundled.rglob('*')]:
+        yol.chmod(0o755 if yol.is_dir() else 0o644)
     return bundled
 
 

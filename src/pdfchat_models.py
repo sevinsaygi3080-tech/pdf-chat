@@ -357,6 +357,9 @@ def ensure_nltk_resource(package: str, resource: str, download: bool = True) -> 
             copied = _copy_bundled_nltk_package(bundled, dest, package)
         except OSError:
             copied = False
+        if copied:
+            # Kopya izinleri kaynaktan devralır (775/664 olabilir); NLTK reddeder.
+            dest = prepare_nltk_data_dir(package)
         try:
             nltk.data.find(resource, paths=[root])
             return 'kopyalandı'
@@ -374,10 +377,12 @@ def ensure_nltk_resource(package: str, resource: str, download: bool = True) -> 
     # Pinli birincil + Drive aynası zinciri önce denenir; nltk.download
     # (pinsiz sunucu) yalnız bu başarısızsa son çare olarak kalır.
     if _nltk_aynadan_kopyala(package, dest):
+        prepare_nltk_data_dir(package)  # zip izinleri grup-yazılabilir olabilir
         nltk.data.find(resource, paths=[root])
         return 'indirildi'
     if not nltk.download(package, download_dir=root, quiet=True, raise_on_error=True):
         raise RuntimeError(f'NLTK {package} indirmesi başarısız')
+    prepare_nltk_data_dir(package)  # nltk.download yeni klasörleri umask ile açar
     nltk.data.find(resource, paths=[root])
     return 'indirildi'
 

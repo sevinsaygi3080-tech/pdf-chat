@@ -2260,6 +2260,9 @@ SYSTEM_CONFIG_FILE = str(Path(_SYSTEM_CONFIG_DIR) / 'config.toml')
 # Ortam değişkenlerini sistem dizinlerine yönlendir
 os.environ["NLTK_DATA"] = os.environ.get("NLTK_DATA", _SYSTEM_NLTK_DIR)
 os.environ["FASTEMBED_CACHE_DIR"] = os.environ.get("FASTEMBED_CACHE_DIR", _SYSTEM_FASTEMBED_DIR)
+# aday-165: modüller aynı sistem dizinini görsün. Yoksa pdfchat_models bu
+# klasörü kendi yönetmediği sanıp NLTK izin onarımını atlar.
+os.environ.setdefault("PDFCHAT_SYSTEM_DIR", _SYSTEM_DATA_DIR)
 
 # İşlik: data taşıyabilirliği — imaj/AppImage içindeki tiktoken blob'u
 # kullanıcı verisine bir kez kopyalanır ve önbellek oradan kullanılır;
