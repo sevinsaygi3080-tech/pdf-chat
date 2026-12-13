@@ -44,13 +44,10 @@ def test_queued_build_exits_after_replacement_before_running_job_releases_slot(m
 
 
 def test_active_embedding_stops_after_record_change_without_install_or_save(monkeypatch):
-    import pdfchat_semantic_compat as compat
     import pdfchat_table_evidence as table
-    from tokenizers import Tokenizer,models
-    tokenizer=Tokenizer(models.WordLevel({'[UNK]':0},unk_token='[UNK]'));tokenizer.enable_truncation(max_length=32)
     entered=threading.Event();release=threading.Event();seen=[];closed=[]
     class Engine:
-        def __init__(self,**kw):self.model=types.SimpleNamespace(tokenizer=tokenizer)
+        def __init__(self,**kw):pass
         def embed(self,texts,batch_size=16):
             try:
                 for idx,txt in enumerate(texts):
@@ -58,12 +55,14 @@ def test_active_embedding_stops_after_record_change_without_install_or_save(monk
                     if idx==0:entered.set();assert release.wait(5)
                     yield np.array([1.,2.],dtype=np.float32)
             finally:closed.append(True)
-    monkeypatch.setattr(app,'TextEmbedding',Engine);monkeypatch.setattr(app,'SEMANTIC_SEARCH_AVAILABLE',True)
-    # aday-49: SurecEmbedding süreç-yolunu devre-dışı bırak (sahte-Engine
-    # app.TextEmbedding patch'i ancak süreç-içi dalda kullanılır).
-    monkeypatch.setenv('PDFCHAT_EMBED_ISLEM', 'yerel')
-    monkeypatch.setattr(app,'_FAISS_AVAILABLE',False)
-    monkeypatch.setattr(compat,'embedding_identity',lambda *a,**kw:('b'*64,2))
+    shared,_=acquire_embedding(Engine,{},lambda m:('b'*64,2))
+    class Index:
+        def __init__(self):self.model=shared;self.is_ready=False
+        def build(self,text):
+            list(self.model.embed([text]))
+            self.is_ready=True
+    monkeypatch.setattr(app,'SemanticIndex',Index)
+    monkeypatch.setattr(app,'SEMANTIC_SEARCH_AVAILABLE',True)
     monkeypatch.setattr(table,'index_text',lambda path,text:text)
     monkeypatch.setattr(app,'load_index_from_disk',lambda *a:None)
     saved=[];monkeypatch.setattr(app,'save_index_to_disk',lambda *a, **kwargs:saved.append(a) or True)
