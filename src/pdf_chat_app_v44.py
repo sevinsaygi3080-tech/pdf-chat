@@ -550,7 +550,7 @@ def _build_commit() -> str:
     try:
         import subprocess as _sp
         r = _sp.run(
-            ["git", "-C", str(kok), "rev-parse", "--short=7", "HEAD"],
+            [shutil.which("git") or "git", "-C", str(kok), "rev-parse", "--short=7", "HEAD"],
             capture_output=True, text=True, timeout=5,
         )
         ham = r.stdout.strip().lower()
@@ -603,6 +603,28 @@ def _kisa_veri_yolu(yol: str | Path) -> str:
     if len(metin) > 48:
         metin = '…' + metin[-47:]
     return metin
+
+
+def _veri_yolu_ipucu_goster(pencere, etiket) -> None:
+    """Veri yolu etiketine fare gelince tam yolu pencere başlığına yaz."""
+    if etiket is None:
+        return
+    try:
+        metin = etiket.cget("text")
+    except Exception:
+        return
+    if not metin:
+        return
+    pencere._veri_yolu_ipucu_onceki = pencere.title()
+    pencere.title(str(DATA_DIR))
+
+
+def _veri_yolu_ipucu_gizle(pencere) -> None:
+    """Fare etikettten çekilince pencere başlığını geri al."""
+    onceki = getattr(pencere, "_veri_yolu_ipucu_onceki", None)
+    if onceki is not None:
+        pencere.title(onceki)
+        pencere._veri_yolu_ipucu_onceki = None
 
 
 def _ayar_oku(yol: Path) -> dict[str, Any]:
@@ -2388,7 +2410,6 @@ class ConfigManager:
         "general.compression": True,
 
         # ── Gizlilik ──
-        "gizlilik.yalniz_yerel": True,
         "gizlilik.izinli_belge_saglayici_hashleri": [],
     }
 
@@ -16087,7 +16108,7 @@ class App(ctk.CTk):
                 for provider, _bilgi, anahtar, _kaynak in satirlar:
                     try:
                         kind, msg = _anahtar_kontrolu(provider, anahtar)
-                    except Exception as exc:
+                    except Exception:
                         log.warning("Anahtar denetimi hatası: %s", provider, exc_info=True)
                         kind, msg = "warn", "⚠ Doğrulama yapılamadı"
                     olaylar.put(("satir", (provider, kind, msg)))

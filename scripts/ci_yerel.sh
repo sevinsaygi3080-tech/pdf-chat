@@ -20,13 +20,13 @@ if [ -z "${PDFCHAT_PYTHON:-}" ]; then
   if [ ! -x ".venv/bin/python" ]; then
     python3 -m venv --system-site-packages .venv
   fi
-  PDFCHAT_PYTHON=".venv/bin/python"
-  mapfile -t _bm25_pins < <(grep -E '^(bm25s|rank-bm25)[[:space:]]' requirements.txt)
+  PDFCHAT_PYTHON="$(pwd)/.venv/bin/python"
+  mapfile -t _bm25_pins < <(grep -E '^(bm25s|rank-bm25)[[:space:]]*[<>=!~]' requirements.txt)
   if [ "${#_bm25_pins[@]}" -ne 2 ]; then
     echo "bm25 pinleri requirements.txt'te bulunamadı" >&2
     exit 1
   fi
-  "$PDFCHAT_PYTHON" -m pip install -q "${_bm25_pins[@]}"
+  "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed "${_bm25_pins[@]}"
 fi
 
 if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
@@ -34,9 +34,7 @@ if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
   echo "  $PDFCHAT_PYTHON -m pip install -r requirements.txt" >&2
   exit 1
 fi
-if ! "$PDFCHAT_PYTHON" -m ruff --version >/dev/null 2>&1; then
-  "$PDFCHAT_PYTHON" -m pip install -q ruff
-fi
+"$PDFCHAT_PYTHON" -m pip install -q --ignore-installed ruff
 
 # Küçük-tmpfs ortamları (sandbox): PDFCHAT_CI_BASETEMP=/disk/yol ile basetemp taşı
 BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d /tmp/pdfchat-ci-XXXXXX)}"
