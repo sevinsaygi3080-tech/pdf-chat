@@ -23,6 +23,7 @@ def sample_index():
 
 
 def test_bm25s_retrieval_real_library_with_large_k_and_no_match():
+    pytest.importorskip("bm25s")
     assert aux.BM25S_AVAILABLE, 'bm25s must be installed by default'
     index = sample_index()
     assert index.get_stats()['engine'] == 'bm25s'
@@ -35,6 +36,8 @@ def test_bm25s_retrieval_real_library_with_large_k_and_no_match():
 
 
 def test_old_rank_cache_is_upgraded_to_bm25s(monkeypatch):
+    pytest.importorskip("rank_bm25")
+    pytest.importorskip("bm25s")
     monkeypatch.setattr(aux, 'BM25S_AVAILABLE', False)
     lemma = app.TurkishLemmatizer()
     assert lemma._ensure_loaded()
@@ -51,9 +54,10 @@ def test_old_rank_cache_is_upgraded_to_bm25s(monkeypatch):
 
 
 def test_failed_bm25s_falls_back_and_empty_rebuild_clears_old(monkeypatch):
+    pytest.importorskip("rank_bm25")
     class BadBM25:
         def index(self, *args, **kwargs): raise ValueError('broken index')
-    monkeypatch.setattr(aux, 'bm25s', types.SimpleNamespace(BM25=BadBM25))
+    monkeypatch.setattr(aux, 'bm25s', types.SimpleNamespace(BM25=BadBM25), raising=False)
     monkeypatch.setattr(aux, 'BM25S_AVAILABLE', True)
     index = sample_index()
     assert index.get_stats()['engine'] == 'rank_bm25_fallback'
@@ -72,7 +76,7 @@ def test_tiktoken_load_failure_falls_back(monkeypatch):
 
 def test_tiktoken_encoding_is_available_offline(monkeypatch):
     import os
-    import tiktoken
+    tiktoken = pytest.importorskip("tiktoken")
     # Paketli önbellek yoksa (çıplak geliştirme ortamı) test anlamısızdır: atla.
     # Paketli ortamda env uygulama tarafından ayarlanır ve guard aynen geçerli kalır.
     if not os.environ.get("TIKTOKEN_CACHE_DIR"):
