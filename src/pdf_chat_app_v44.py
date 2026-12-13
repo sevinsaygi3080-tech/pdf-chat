@@ -7857,7 +7857,8 @@ def _zincir_gosterim_metni(ilk_saglayici: str, ayar: dict | None = None) -> str:
 
 def _call_economic_summary_chained(provider: str, key: str, model: str, message: str, system: str, cancelled,
                                    max_tokens: int = 1200, context_limit: int | None = None,
-                                   usage_collector=None, *, on_provider_change=None, once_fn=None) -> tuple[str, str | None, str]:
+                                   usage_collector=None, *, on_provider_change=None, once_fn=None,
+                                   privacy_documents=None, chat_id=None) -> tuple[str, str | None, str]:
     """aday-131: ücretsiz-önce zincir — sıradaki sağlayıcıyı dener.
 
     Geçiş kuralı: yalnız geçici hata (RetryableAPIError / 5xx / 429 /
@@ -7875,7 +7876,10 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
             raise RuntimeError("İptal edildi")
         try:
             metin, neden = once_fn(
-                saglayici, anahtar, model_ad, message, system, cancelled)
+                saglayici, anahtar, model_ad, message, system, cancelled,
+                max_tokens=max_tokens, context_limit=context_limit,
+                usage_collector=usage_collector,
+                privacy_documents=privacy_documents, chat_id=chat_id)
             _bos = not isinstance(metin, str) or not metin.strip()
             _length = isinstance(neden, str) and neden.lower() in ("length", "max_tokens")
             if _bos and not _length:
@@ -9125,17 +9129,11 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
     # aday-131: tek-istek yolu geçici hatada zincirle sıradaki sağlayıcıyı
     # dener (geçmiş yok, tek sayfa). Kalıcı hata zinciri durdurur.
     # privacy_documents/chat_id: zincir her halkada aynı belge bağlamını taşır.
-    def _tek_istek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
-        return _call_economic_summary_once(
-            _sag, _anahtar, _model, question, system, cancelled,
-            max_tokens=output_tokens, context_limit=cap,
-            privacy_documents=((before_digest, Path(path).name),),
-            chat_id=path)
     reply, reason, _vap = _call_economic_summary_chained(
         provider, api_key, model, question, system, cancelled,
         max_tokens=output_tokens, context_limit=cap,
         on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
-        once_fn=_tek_istek)
+        privacy_documents=((before_digest, Path(path).name),), chat_id=path)
     if _vap != provider:
         progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     sources, confidence, clean = engine.parse_metadata(reply)
@@ -9285,15 +9283,10 @@ def _answer_ocr_index_question(api_key: str, question: str, pdf_text: str, pdf_n
         return "Yüklü PDF kaydı değişti; belgeyi yeniden açın. Çevrimiçi istek yapılmadı.", [], "", False
     if cancelled():return "İşlem iptal edildi; çevrimiçi istek yapılmadı.", [], "", False
     usage=[]
-    def _dizin_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
-        return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled,
-                                           max_tokens=output_tokens, context_limit=cap, usage_collector=usage,
-                                           privacy_documents=((ranked.pdf_hash, Path(path).name),),
-                                           chat_id=path)
     reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
         max_tokens=output_tokens,context_limit=cap,usage_collector=usage,
         on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
-        once_fn=_dizin_tek)
+        privacy_documents=((ranked.pdf_hash, Path(path).name),),chat_id=path)
     if _vap != provider:
         progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     if cancelled():
@@ -9626,13 +9619,11 @@ def _answer_ocr_index_pages_question(api_key: str, question: str, first: int, la
         if expected_fingerprint is not None:
             reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,**request_options)
         else:
-            def _aralik_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
-                return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled, **request_options)
             reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
                 max_tokens=request_options['max_tokens'],context_limit=request_options['context_limit'],
                 usage_collector=request_options['usage_collector'],
-                on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
-                once_fn=_aralik_tek)
+                privacy_documents=request_options['privacy_documents'],chat_id=request_options['chat_id'],
+                on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"))
             if _vap != provider:
                 progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     except VerifiedPlanPreflightError as exc:
@@ -20026,17 +20017,12 @@ class App(ctk.CTk):
                     for attempt, token_limit in enumerate((max_tokens, 2000)):
                         if cancelled(): raise RuntimeError("İptal")
                         calls[0]+=1
-                        def _ozet_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
-                            return _call_economic_summary_once(
-                                _sag, _anahtar, _model, prompt, system, cancelled,
-                                max_tokens=token_limit, context_limit=cap, usage_collector=usage,
-                                privacy_documents=((_privacy_document_id(target_path, pdf_text), Path(target_path).name),),
-                                chat_id=target_path)
                         answer, reason, _vap = _call_economic_summary_chained(
                             provider, api_key, model, prompt, system, cancelled,
                             max_tokens=token_limit, context_limit=cap, usage_collector=usage,
                             on_provider_change=lambda eski: results.put(("progress", f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor")),
-                            once_fn=_ozet_tek)
+                            privacy_documents=((_privacy_document_id(target_path, pdf_text), Path(target_path).name),),
+                            chat_id=target_path)
                         if _vap != provider: results.put(("progress", f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi"))
                         normalized=reason.lower() if isinstance(reason,str) else ""
                         if not normalized:
