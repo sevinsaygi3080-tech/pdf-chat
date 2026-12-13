@@ -14,6 +14,7 @@ def real_index():
 
 
 def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
     assert data['_ver']==5 and len(data['_bm25_pipeline_signature'])==64
     restored=app._deserialize_index(data,'bm25',lemma)
@@ -24,6 +25,7 @@ def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt():
 
 
 def test_changed_suffix_rules_make_preexisting_cache_incompatible(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
     monkeypatch.setattr(app,'TURKISH_SUFFIXES',app.TURKISH_SUFFIXES+['yepyeni_test_eki'])
     assert app._deserialize_index(data,'bm25',lemma) is None
@@ -31,6 +33,7 @@ def test_changed_suffix_rules_make_preexisting_cache_incompatible(monkeypatch):
 
 
 def test_changed_bm25_tokenizer_rejects_existing_cache(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
     def different(self,text,memo=None):return ['different']
     monkeypatch.setattr(type(idx),'_tokenize',different)
@@ -39,6 +42,7 @@ def test_changed_bm25_tokenizer_rejects_existing_cache(monkeypatch):
 
 
 def test_unknown_analyzer_can_search_but_is_not_persisted():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     class External:
         def analyze(self,text):return [[types.SimpleNamespace(lemma='kitap',formatted='')]]
     lemma=app.TurkishLemmatizer();lemma._analyzer=External();lemma._available=True
@@ -62,6 +66,7 @@ def test_changed_identity_during_build_is_not_installed_or_saved(monkeypatch):
 
 
 def test_dictionary_file_identity_change_rejects_existing_cache(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_semantic_compat as compat
     idx,lemma=real_index();data=app._serialize_index(idx,'bm25');original=compat._stable_file_hash
     def different(path):
@@ -73,6 +78,7 @@ def test_dictionary_file_identity_change_rejects_existing_cache(monkeypatch):
 
 
 def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import zeyrek_combined as z
     idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
     item=next(x for x in lemma._analyzer.lexicon.item_set if z.RootAttribute.Dummy not in x.attributes)
@@ -84,6 +90,7 @@ def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged():
 
 
 def test_unverifiable_identity_allows_normal_in_memory_but_not_disk(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_bm25_compat as compat
     idx,lemma=real_index()
     monkeypatch.setattr(compat,'pipeline_signature',lambda *a:None)
@@ -113,6 +120,7 @@ def test_changed_active_analyzer_during_build_rejected_even_if_identity_unknown(
 
 
 def test_native_suffix_fallback_roundtrip_remains_usable(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     monkeypatch.setattr(app,'ZEYREK_AVAILABLE',False)
     lemma=app.TurkishLemmatizer();assert not lemma._ensure_loaded()
     idx=app.BM25PageIndex(lemma);idx.build(TEXT);assert idx.is_ready
@@ -123,6 +131,7 @@ def test_native_suffix_fallback_roundtrip_remains_usable(monkeypatch):
 
 
 def test_main_entrypoint_uses_same_module_without_second_app_import():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import os,subprocess,sys,textwrap
     code=textwrap.dedent('''
         import ast,sys,types
