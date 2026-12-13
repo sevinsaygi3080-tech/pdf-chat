@@ -532,6 +532,42 @@ def _get_app_data_dir() -> str:
 DATA_DIR = _get_app_data_dir()
 
 
+def _build_commit() -> str:
+    """Kısa derleme commit'i: ortam > BUILD-COMMIT dosyası > git > 'bilinmiyor'."""
+    desen = re.compile(r"^[0-9a-f]{7,40}$")
+    ham = os.environ.get("PDFCHAT_BUILD_COMMIT", "").strip().lower()
+    if desen.match(ham):
+        return ham
+    kok = pathlib.Path(__file__).resolve().parent
+    for dizin in (kok, kok.parent):
+        try:
+            dosya = dizin / "BUILD-COMMIT"
+            if dosya.is_file():
+                ham = dosya.read_text(encoding="utf-8", errors="replace").strip().lower()
+                if desen.match(ham):
+                    return ham
+        except OSError:
+            pass  # okunamayan aday dosya: sıradaki kaynağa geçilir
+    try:
+        import subprocess as _sp
+        r = _sp.run(
+            ["git", "-C", str(kok), "rev-parse", "--short=7", "HEAD"],
+            capture_output=True, text=True, timeout=5,
+        )
+        ham = r.stdout.strip().lower()
+        if r.returncode == 0 and desen.match(ham):
+            return ham
+    except Exception:
+        pass  # git yok/izin yok/çok yavaş: sürüm bilgisi commit'siz kalır
+    return "bilinmiyor"
+
+
+def surum_metni() -> str:
+    """Hakkında ve --version için tek satır: '3.12.0 (19b6d6d)'."""
+    commit = _build_commit()
+    return f"{APP_VERSION} ({commit})" if commit != "bilinmiyor" else APP_VERSION
+
+
 # aday-153: etkin kök import anında sabitlenir (DATA_DIR). Eski köklerdeki
 # yalnız-eksik veri açılışta tek kez sorulur; hiçbir var olan dosya ezilmez
 # ve düz-metin anahtar yalnız keyring'e taşınır (hedef ayara asla düz metin).
@@ -14055,12 +14091,15 @@ class App(ctk.CTk):
             logo, text="PDF Chat", font=ctk.CTkFont("Helvetica", 19, "bold"), text_color=C["text"]
         ).grid(row=0, column=1, sticky="w")
 
-        ctk.CTkLabel(
+        # aday-162: sürüm satırı commit'i de gösterir; tıklayınca Hakkında açılır.
+        self.surum_lbl = ctk.CTkLabel(
             logo,
-            text=f"Groq  ·  Ollama Cloud  ·  v{APP_VERSION}",
+            text=f"Groq  ·  Ollama Cloud  ·  v{surum_metni()}",
             font=ctk.CTkFont(size=10),
             text_color=C["dim"],
-        ).grid(row=1, column=1, sticky="w")
+        )
+        self.surum_lbl.grid(row=1, column=1, sticky="w")
+        self.surum_lbl.bind("<Button-1>", lambda _e: self._hakkinda_penceresi())
 
         _UI.sep(sb, r)
         r += 1
@@ -15707,6 +15746,39 @@ class App(ctk.CTk):
                         or os.environ.get("GROQ_API_KEY"))
         except Exception:
             return bool(os.environ.get("GROQ_API_KEY"))
+
+    def _hakkinda_penceresi(self) -> None:
+        """Hakkında: sürüm, kısa commit, Python ve veri klasörü (ağ yok)."""
+        win = ctk.CTkToplevel(self)
+        win.title("Hakkında")
+        win.geometry("560x250")
+        win.configure(fg_color=C["surface"])
+        win.after(150, lambda: self._safe_grab(win))
+        ctk.CTkLabel(win, text="PDF Chat", anchor="w",
+                     font=ctk.CTkFont("Helvetica", 20, "bold"),
+                     text_color=C["text"]).pack(fill="x", padx=18, pady=(18, 2))
+        ctk.CTkLabel(win, text=f"Sürüm {surum_metni()}", anchor="w",
+                     font=ctk.CTkFont(size=12),
+                     text_color=C["dim"]).pack(fill="x", padx=18)
+        kutu = ctk.CTkFrame(win, fg_color="transparent")
+        kutu.pack(fill="x", padx=18, pady=(12, 0))
+        kutu.grid_columnconfigure(1, weight=1)
+        satirlar = (
+            ("Derleme", _build_commit()),
+            ("Python", sys.version.split()[0]),
+            ("Veri klasörü", DATA_DIR),
+        )
+        for i, (ad, deger) in enumerate(satirlar):
+            ctk.CTkLabel(kutu, text=ad, anchor="w", width=110,
+                         font=ctk.CTkFont(size=11, weight="bold"),
+                         text_color=C["dim"]).grid(row=i, column=0, sticky="w")
+            ctk.CTkLabel(kutu, text=deger, anchor="w", justify="left", wraplength=380,
+                         font=ctk.CTkFont(size=11),
+                         text_color=C["text"]).grid(row=i, column=1, sticky="w")
+        ctk.CTkButton(win, text="Kapat", width=70, height=28,
+                      fg_color="transparent", hover_color=C["surface3"],
+                      text_color=C["muted"], command=win.destroy
+                      ).pack(side="bottom", anchor="e", padx=14, pady=12)
 
     def _saglik_penceresi(self) -> None:
         """Sistem sağlığı paneli: bileşen durumları tek tabloda + 'Onar' (2026-11-09 C).
@@ -27325,6 +27397,10 @@ def _run_startup_regression_guards() -> list[str]:
 
 
 def main() -> None:
+    # aday-162: --version GUI açmadan sürüm + kısa commit yazdırır.
+    if "--version" in sys.argv[1:]:
+        print(f"PDF Chat {surum_metni()}")
+        return
     log.info("=" * 60)
     log.info("PDF Chat v%s başlatılıyor...", APP_VERSION)
     log.info("Python: %s", sys.version.split()[0])

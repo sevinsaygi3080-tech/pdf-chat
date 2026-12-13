@@ -110,6 +110,10 @@ fi
 exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdf_chat_app_v44.py" "$@"
 RUN
 chmod +x "$app/AppRun"
+# aday-162: Hakkında/--version icin kisa commit (AppImage icinde .git yok).
+if [[ -n "${PDFCHAT_BUILD_COMMIT:-}" ]]; then
+  printf '%s\n' "$PDFCHAT_BUILD_COMMIT" > "$app/usr/src/BUILD-COMMIT"
+fi
 cat > "$app/pdf-chat.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=PDF Chat

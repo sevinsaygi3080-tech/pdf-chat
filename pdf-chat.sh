@@ -360,6 +360,7 @@ appimage() {
   echo '══ AppImage Docker içinde üretiliyor ve test ediliyor ══'
   "${DOCKER[@]}" run --rm --init --user "$(id -u):$(id -g)" \
     -e "APP_VERSION=$VERSION" \
+    -e "PDFCHAT_BUILD_COMMIT=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)" \
     -v "$ROOT/src:/app/src:ro" -v "$ROOT/scripts:/app/scripts:ro" \
     -v "$DATA_ROOT:/data" -v "$ROOT/dist:/output" "$IMAGE" bash /app/scripts/appdir_builder.sh
   echo "Çıktı: $ROOT/dist/pdf-chat-$VERSION-x86_64.AppImage"
@@ -399,6 +400,7 @@ run_gui() {
   "${DOCKER[@]}" run --rm --hostname "$(hostname)" --user "$(id -u):$(id -g)" \
     --workdir /documents \
     -e DISPLAY -e XAUTHORITY=/tmp/pdfchat-xauth -e "PDFCHAT_AUTO_DOWNLOAD=${PDFCHAT_AUTO_DOWNLOAD:-1}" \
+    -e "PDFCHAT_BUILD_COMMIT=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)" \
     -e "PDFCHAT_GROQ_TPM_LIMIT=${PDFCHAT_GROQ_TPM_LIMIT:-8000}" \
     -e "HF_HUB_DISABLE_XET=${HF_HUB_DISABLE_XET:-1}" \
     -e OLLAMA_API_KEY -e PDFCHAT_OLLAMA_BASE_URL -e GROQ_API_KEY -e COHERE_API_KEY \
