@@ -1,5 +1,7 @@
 import threading
 from pathlib import Path
+
+import pytest
 import merged_auxiliary_modules as aux
 import pdf_chat_app_v44 as app
 import zeyrek_combined as z
@@ -45,6 +47,7 @@ def test_turkish_case_in_bm25_tokenizer():
 
 
 def test_bm25_cache_roundtrip_and_old_cache_invalidation():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     lemmatizer = app.TurkishLemmatizer()
     assert lemmatizer._ensure_loaded()
     index = aux.BM25PageIndexFast(lemmatizer)
@@ -74,6 +77,7 @@ def test_unknown_foreign_words_keep_original_lemmas_instead_of_unk():
 
 
 def test_unknown_names_do_not_collapse_in_real_bm25_index():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     lemmatizer = app.TurkishLemmatizer()
     assert lemmatizer._ensure_loaded()
     index = aux.BM25PageIndexFast(lemmatizer)
