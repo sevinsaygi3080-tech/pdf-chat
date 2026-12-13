@@ -459,15 +459,6 @@ def resolve_spacy_model() -> tuple[Path | None, str]:
             return source, 'yerleşik'
 
 
-def _spacy_kurulu_adlar() -> list[str]:
-    """pip ile kurulu spaCy model adları; liste alınamazsa boş."""
-    try:
-        from spacy.util import get_installed_models
-        return list(get_installed_models())
-    except Exception:
-        return []
-
-
 def ensure_spacy() -> str:
     try:
         import spacy
@@ -479,7 +470,12 @@ def ensure_spacy() -> str:
         nlp = spacy.load(str(model_dir))
         if list(nlp('Bu bir deneme.').sents):
             return status
-    if 'xx_sent_ud_sm' not in _spacy_kurulu_adlar():
+    try:
+        from spacy.util import get_installed_models
+        kurulu = list(get_installed_models())
+    except Exception:
+        kurulu = []
+    if 'xx_sent_ud_sm' not in kurulu:
         return 'yok (bu çalıştırmada xx_sent_ud_sm modeli yok; cümle bölme regex ile)'
     nlp = spacy.load('xx_sent_ud_sm')
     if not list(nlp('Bu bir deneme.').sents):
