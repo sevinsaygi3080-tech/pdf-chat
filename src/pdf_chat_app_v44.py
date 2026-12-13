@@ -4840,17 +4840,14 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
                 if not isinstance(payload, dict) or not isinstance(payload.get("totals"), dict) or "error" in payload:
                     return "warn", "⚠ Doğrulama yanıtı anlaşılmadı"
                 return "ok", "✓ Ollama anahtarı doğrulandı"
-            if code == 401:
-                return "err", "✗ Ollama anahtarı geçersiz (401)"
-            if code == 402:
-                # Aday 18: anonim istek 401 verir (denendi); 402 yalnız GEÇERLİ
-                # anahtarla kredi/abonelik eksikken döner — yanıltıcı genel
-                # "Doğrulama yapılamadı" yerine net yönlendirme.
-                return "err", "✗ Anahtar geçerli ancak kullanım kredisi/abonelik gerekli (402) — ollama.com/plans"
-            if code == 403:
-                return "warn", "⚠ Doğrulama erişimi reddedildi (403)"
-            if code == 429:
-                return "warn", "⚠ Doğrulama sınırı; daha sonra tekrar deneyin"
+            # aday-164: 401/402/403/429 metni tek yerde (_anahtar_durum_metni);
+            # Ollama yalnız 402'ye kredi sayfası ipucunu ekler. Aday 18:
+            # 402 yalnız GEÇERLİ anahtarla kredi eksikken döner.
+            ortak = _anahtar_durum_metni("Ollama", code)
+            if ortak is not None:
+                if code == 402:
+                    return ortak[0], ortak[1] + " — ollama.com/plans"
+                return ortak
             return "warn", f"⚠ Doğrulama yapılamadı (HTTP {code})"
         finally:
             response.close()
