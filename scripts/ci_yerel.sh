@@ -14,9 +14,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Temiz-ağaç koşumu: .venv yoksa kur; requirements.txt'teki bm25 pinlerini
+# testlerden önce .venv'e kur ki bm25-korumalı testler atlanmasın, koşsun.
 if [ -z "${PDFCHAT_PYTHON:-}" ]; then
-  if [ -x ".venv/bin/python" ]; then PDFCHAT_PYTHON=".venv/bin/python"
-  else PDFCHAT_PYTHON="python3"; fi
+  if [ ! -x ".venv/bin/python" ]; then
+    python3 -m venv --system-site-packages .venv
+  fi
+  PDFCHAT_PYTHON=".venv/bin/python"
+  mapfile -t _bm25_pins < <(grep -E '^(bm25s|rank-bm25)[[:space:]]' requirements.txt)
+  if [ "${#_bm25_pins[@]}" -ne 2 ]; then
+    echo "bm25 pinleri requirements.txt'te bulunamadı" >&2
+    exit 1
+  fi
+  "$PDFCHAT_PYTHON" -m pip install -q "${_bm25_pins[@]}"
 fi
 
 if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
