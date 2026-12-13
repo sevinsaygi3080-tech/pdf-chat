@@ -8,8 +8,6 @@ Ollama yalniz 402'ye kredi sayfasi ipucunu ekler. Davranis ayni kalir.
 
 import inspect
 
-import pytest
-
 import pdf_chat_app_v44 as a
 
 

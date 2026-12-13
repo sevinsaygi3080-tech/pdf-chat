@@ -9,12 +9,9 @@ DATA_DIR/logs/api_responses altina TOML olarak yazar. Kanit:
   5) PDFCHAT_API_LOG kapaliyken hicbir dosya olusmaz.
 """
 
-import os
 import socket
 import stat
 import tomllib
-
-import pytest
 
 import pdf_chat_app_v44 as v44
 
@@ -67,11 +64,13 @@ def test_163_dosya_ve_klasor_izni_sahibe_ozel(monkeypatch, tmp_path):
 
 def test_163_veri_klasoru_disina_yazmaz(monkeypatch, tmp_path):
     _hazirla(monkeypatch, tmp_path)
-    disari = tmp_path.parent / "aday163-disari.toml"
-    v44._api_log_yaz(str(disari), {"provider": "groq"})
-    assert not disari.exists()
-    # Veri klasoru disinda hicbir dosya olusmadi.
-    assert not (tmp_path / "logs").exists() or not _kayitlar(tmp_path)
+    disari = tmp_path.parent / "aday163-disari"
+    disari.mkdir()
+    (tmp_path / "logs").mkdir()
+    # Kayit klasoru disariya baglanirsa yazim yapilmaz.
+    (tmp_path / "logs" / "api_responses").symlink_to(disari, target_is_directory=True)
+    v44._log_cohere_api_response("command-r", "cohere yaniti")
+    assert list(disari.glob("*.toml")) == []
 
 
 def test_163_bayrak_kapaliyken_dosya_yok(monkeypatch, tmp_path):
@@ -92,7 +91,7 @@ def test_163_yazim_agi_kullanmaz(monkeypatch, tmp_path):
     assert len(_kayitlar(tmp_path)) == 1
 
 
-def test_163_eski_yol_korumus_parcalar(monkeypatch, tmp_path):
+def test_163_eski_yol_korumus_parcalar():
     """Uc cagri da ortak yaziciyi kullanir; ayri kopya kalmadi."""
     import inspect
     for fn in (v44._log_groq_api_response, v44._log_ollama_api_response,

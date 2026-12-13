@@ -539,15 +539,13 @@ def _build_commit() -> str:
     if desen.match(ham):
         return ham
     kok = pathlib.Path(__file__).resolve().parent
-    for dizin in (kok, kok.parent):
-        try:
-            dosya = dizin / "BUILD-COMMIT"
-            if dosya.is_file():
-                ham = dosya.read_text(encoding="utf-8", errors="replace").strip().lower()
-                if desen.match(ham):
-                    return ham
-        except OSError:
-            pass  # okunamayan aday dosya: sıradaki kaynağa geçilir
+    try:
+        ham = (kok / "BUILD-COMMIT").read_text(
+            encoding="utf-8", errors="replace").strip().lower()
+        if desen.match(ham):
+            return ham
+    except OSError:
+        pass  # dosya yok/okunamaz: git'e düşülür
     try:
         import subprocess as _sp
         r = _sp.run(
@@ -5498,22 +5496,22 @@ def _post_groq_chat(
         raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
 
 
-def _api_log_yaz(hedef: str, veri: dict) -> None:
+def _api_log_yaz(provider: str, veri: dict) -> None:
     """Ağ günlüğü kaydını yalnız DATA_DIR/logs/api_responses altına yazar.
 
-    aday-163: kayıt yerelden çıkmaz. Yol o klasörün dışındaysa hiçbir şey
-    yazılmaz; klasör 0700, dosya 0600 olur (başka yerel kullanıcı okuyamaz).
-    Ağa çıkmaz: yalnız dosya işlemi yapar.
+    aday-163: kayıt yerelden çıkmaz. Klasör 0700, dosya 0600 olur (başka
+    yerel kullanıcı okuyamaz); ağa çıkmaz. Klasör veri kökünün dışına
+    (ör. sembolik bağ) çıkıyorsa hiçbir şey yazılmaz.
     """
     if tomli_w is None:
         return
     kok = (Path(DATA_DIR) / 'logs' / 'api_responses').resolve()
-    hedef_yol = Path(hedef).resolve()
-    if kok not in hedef_yol.parents:
-        log.warning("Ağ günlüğü yolu veri klasörü dışında; yazılmadı")
+    if Path(DATA_DIR).resolve() not in kok.parents:
+        log.warning("Ağ günlüğü klasörü veri kökü dışında; yazılmadı")
         return
     kok.mkdir(mode=0o700, parents=True, exist_ok=True)
-    _fd = os.open(hedef_yol, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    hedef = kok / f"{provider}_{datetime.now():%Y%m%d_%H%M%S_%f}.toml"
+    _fd = os.open(hedef, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(_fd, "wb") as f:
         tomli_w.dump(veri, f)
 
@@ -5523,9 +5521,6 @@ def _log_groq_api_response(model: str, data: dict, usage: dict) -> None:
     if os.environ.get("PDFCHAT_API_LOG", "0") != "1":
         return
     try:
-        api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        api_log_file = str(Path(api_log_dir) / f'groq_{timestamp}.toml')
         content = data["choices"][0]["message"]["content"]
         api_data = {
             "provider": "groq",
@@ -5538,7 +5533,7 @@ def _log_groq_api_response(model: str, data: dict, usage: dict) -> None:
             "completion_tokens": usage.get("completion_tokens", 0),
             "total_tokens": usage.get("total_tokens", 0),
         }
-        _api_log_yaz(api_log_file, api_data)
+        _api_log_yaz("groq", api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 
@@ -6605,9 +6600,6 @@ def _log_ollama_api_response(model: str, endpoint_url: str, result: str) -> None
     if os.environ.get("PDFCHAT_API_LOG", "0") != "1":
         return
     try:
-        api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        api_log_file = str(Path(api_log_dir) / f'ollama_{timestamp}.toml')
         api_data = {
             "provider": "ollama",
             "model": model,
@@ -6616,7 +6608,7 @@ def _log_ollama_api_response(model: str, endpoint_url: str, result: str) -> None
             "response_preview": result[:200],
             "response_chars": len(result),
         }
-        _api_log_yaz(api_log_file, api_data)
+        _api_log_yaz("ollama", api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 
@@ -7079,9 +7071,6 @@ def _log_cohere_api_response(model: str, result: str) -> None:
     if os.environ.get("PDFCHAT_API_LOG", "0") != "1":
         return
     try:
-        api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        api_log_file = str(Path(api_log_dir) / f'cohere_{timestamp}.toml')
         api_data = {
             "provider": "cohere",
             "model": model,
@@ -7089,7 +7078,7 @@ def _log_cohere_api_response(model: str, result: str) -> None:
             "response_preview": result[:200],
             "response_chars": len(result),
         }
-        _api_log_yaz(api_log_file, api_data)
+        _api_log_yaz("cohere", api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 

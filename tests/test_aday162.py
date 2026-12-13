@@ -9,9 +9,8 @@ gecerli degilse 'bilinmiyor' doner. surum_metni() bunu tek satira koyar.
 import inspect
 import sys
 
-import pytest
-
 import customtkinter as ctk
+import pytest
 
 import pdf_chat_app_v44 as v44
 from test_kutuphane import GUI, _kur
