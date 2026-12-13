@@ -105,6 +105,22 @@ def test_ozet_bos_yanit_siradaki_saglayiciya_gecer(zincir_ortam):
     assert (metin, sag) == ("Ankara", "ollama")
 
 
+def test_ozet_zincir_belge_baglamini_her_halkaya_tasir(zincir_ortam):
+    cagrilar = []
+
+    def fake_once(provider, key, model, message, system, cancelled, **kw):
+        cagrilar.append((provider, kw.get("privacy_documents"), kw.get("chat_id")))
+        return ("   ", "stop") if provider == "groq" else ("Ankara", "stop")
+
+    belgeler = (("ozet-hash", "ad.pdf"),)
+    chat_id = "/veri/ad.pdf"
+    metin, neden, sag = app._call_economic_summary_chained(
+        "groq", "k", "m", "soru", "sistem", lambda: False,
+        once_fn=fake_once, privacy_documents=belgeler, chat_id=chat_id)
+    assert (metin, sag) == ("Ankara", "ollama")
+    assert cagrilar == [("groq", belgeler, chat_id), ("ollama", belgeler, chat_id)]
+
+
 def test_kalici_hata_yine_zinciri_durdurur(monkeypatch, zincir_ortam):
     cagrilar = _sahte_call_api(monkeypatch, {
         "groq": RuntimeError("Sağlayıcı HTTP 401"),
