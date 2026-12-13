@@ -9026,6 +9026,7 @@ def _scope_notice(pdf_text: str, page_count: int, partial: bool) -> str:
 def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
                          pdf_name: str, pages: int, model: str, provider: str,
                          path: str, custom_prompt: str = "", cancelled=lambda: False,
+                         progress=lambda _: None,
                          loaded_pdf_sha256: str | None = None, snapshot_current=lambda: True):
     """Explicit OCR Q&A: one page, no history, at most one provider request."""
     from pdfchat_ocr_compare import compare_page
@@ -20292,6 +20293,7 @@ class App(ctk.CTk):
                 results.put(_answer_ocr_question(api_key, question, page, pdf_text, pdf_name, pages,
                                                  model, provider, target_path, custom,
                                                  cancelled=lambda: self._shutting_down,
+                                                 progress=lambda msg: results.put(("progress", msg)),
                                                  loaded_pdf_sha256=digest, snapshot_current=snapshot_current))
             except Exception as exc:
                 # Never log request contents or credentials on an API error.
@@ -20301,7 +20303,11 @@ class App(ctk.CTk):
             if self._shutting_down:
                 lock_mgr.release("send"); return
             try:
-                text, sources, confidence, online = results.get_nowait()
+                payload = results.get_nowait()
+                while isinstance(payload, tuple) and len(payload) == 2 and payload[0] == "progress":
+                    self._set_status("info", payload[1])
+                    payload = results.get_nowait()
+                text, sources, confidence, online = payload
             except queue.Empty:
                 try:self.after(50, finish)
                 except (RuntimeError, tk.TclError):lock_mgr.release("send")

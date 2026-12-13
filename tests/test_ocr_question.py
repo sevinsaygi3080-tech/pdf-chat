@@ -100,6 +100,18 @@ def test_http_failure_is_not_retried(tmp_path,monkeypatch):
     assert calls==[1]
 
 
+def test_provider_change_progress_callback_runs(tmp_path,monkeypatch):
+    # Regresyon: _answer_ocr_question'da tanımsız `progress` adı NameError veriyordu.
+    path=create_pdf(tmp_path);seen=[];progress=[]
+    monkeypatch.setattr(ocr,'compare_page',lambda p,ps,n:(ocr.Comparison(n,ps[n-1],'OCR metni',1,1,0),''))
+    def chained(*args,**kwargs):
+        seen.append(kwargs['on_provider_change']);kwargs['on_provider_change']('ollama')
+        return 'Yanıt.\nKAYNAKLAR: Sayfa 1','stop','ollama'
+    monkeypatch.setattr(app,'_call_economic_summary_chained',chained)
+    out,src,_,online=app._answer_ocr_question('mock','Soru',1,'--- Sayfa 1 ---\nHAM','x.pdf',1,'m','ollama',path,progress=progress.append)
+    assert online and src==[1] and len(seen)==1 and progress==['Sağlayıcı ollama geçici hatada; sıradaki deneniyor']
+
+
 @pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='X11 gerekli')
 def test_real_gui_routes_ocr_question_online_once_and_keeps_previous_history_local(tmp_path,monkeypatch):
     from test_local_actions import setup_app,wait_for
