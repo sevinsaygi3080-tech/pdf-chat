@@ -344,11 +344,18 @@ def ensure_nltk_resource(package: str, resource: str, download: bool = True) -> 
     root = str(dest)
     if root not in nltk.data.path:
         nltk.data.path.insert(0, root)
-    try:
-        nltk.data.find(resource, paths=[root])
+
+    def var(yol: str) -> bool:
+        """Aramadan önce izinleri onarır: kopya ve indirme 775/664 açabilir."""
+        prepare_nltk_data_dir(package)
+        try:
+            nltk.data.find(resource, paths=[yol])
+            return True
+        except LookupError:
+            return False
+
+    if var(root):
         return 'yüklü'
-    except LookupError:
-        pass
     bundled = bundled_nltk_root()
     if bundled is not None:
         # Gömülü kopyadan bir kez kopyala (ağ kullanılmaz). Kopyalama
@@ -357,34 +364,23 @@ def ensure_nltk_resource(package: str, resource: str, download: bool = True) -> 
             copied = _copy_bundled_nltk_package(bundled, dest, package)
         except OSError:
             copied = False
-        if copied:
-            # Kopya izinleri kaynaktan devralır (775/664 olabilir); NLTK reddeder.
-            dest = prepare_nltk_data_dir(package)
-        try:
-            nltk.data.find(resource, paths=[root])
+        if var(root):
             return 'kopyalandı'
-        except LookupError:
-            if not copied:
-                if str(bundled) not in nltk.data.path:
-                    nltk.data.path.insert(0, str(bundled))
-                try:
-                    nltk.data.find(resource, paths=[str(bundled)])
-                    return 'yerleşik'
-                except LookupError:
-                    pass
+        if not copied:
+            if str(bundled) not in nltk.data.path:
+                nltk.data.path.insert(0, str(bundled))
+            if var(str(bundled)):
+                return 'yerleşik'
     if not download:
         raise RuntimeError(f'NLTK {package} bulunamadı')
     # Pinli birincil + Drive aynası zinciri önce denenir; nltk.download
     # (pinsiz sunucu) yalnız bu başarısızsa son çare olarak kalır.
-    if _nltk_aynadan_kopyala(package, dest):
-        prepare_nltk_data_dir(package)  # zip izinleri grup-yazılabilir olabilir
+    if _nltk_aynadan_kopyala(package, dest) or nltk.download(
+            package, download_dir=root, quiet=True, raise_on_error=True):
+        prepare_nltk_data_dir(package)  # indirme yeni klasörleri umask ile açar
         nltk.data.find(resource, paths=[root])
         return 'indirildi'
-    if not nltk.download(package, download_dir=root, quiet=True, raise_on_error=True):
-        raise RuntimeError(f'NLTK {package} indirmesi başarısız')
-    prepare_nltk_data_dir(package)  # nltk.download yeni klasörleri umask ile açar
-    nltk.data.find(resource, paths=[root])
-    return 'indirildi'
+    raise RuntimeError(f'NLTK {package} indirmesi başarısız')
 
 
 def ensure_nltk(download: bool = True) -> str:

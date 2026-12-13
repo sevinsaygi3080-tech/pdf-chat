@@ -1,14 +1,12 @@
-"""aday-165: NLTK izin onarımı doğru klasörü onarır.
+"""aday-165: uygulama PDFCHAT_SYSTEM_DIR değişkenini kendisi kurar.
 
-Uygulama sistem dizinini DATA_DIR'den türetiyordu ama PDFCHAT_SYSTEM_DIR
-değişkenini yazmıyordu. pdfchat_models bu yüzden klasörü "yönetmiyoruz"
-sayıp grup-yazma bitini kaldırmıyordu; NLTK 3.10+ 775 klasörü reddediyor.
-Test gerçek yolu koşar: alt süreçte uygulamayı içe aktarır, sonra
-prepare_nltk_data_dir çağırır.
+Uygulama sistem dizinini DATA_DIR'den türetiyordu ama değişkeni yazmıyordu.
+pdfchat_models klasörü bu yüzden "bizim değil" sanıp NLTK izin onarımını
+atlıyordu. conftest değişkeni ayarladığı için gerçek durum yalnız alt
+süreçte görünür. İzin onarımının kendisi test_nltk_permissions.py'de.
 """
 
 import os
-import stat
 import subprocess
 import sys
 import textwrap
@@ -17,27 +15,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_165_sistem_dizini_ortama_yazilir_ve_izin_onarilir(tmp_path):
-    veri = tmp_path / "data" / "user"
-    sistem = tmp_path / "data" / "system"
-    kok = sistem / "nltk_data"
-    (kok / "tokenizers" / "punkt_tab" / "turkish").mkdir(parents=True)
-    for yol in (kok, kok / "tokenizers", kok / "tokenizers" / "punkt_tab"):
-        yol.chmod(0o775)
-
-    # conftest bu değişkeni ayarlar; gerçek masaüstü çalışmasını taklit et.
+def test_165_uygulama_sistem_dizinini_ortama_yazar(tmp_path):
     ortam = {k: v for k, v in os.environ.items()
              if k not in ("PDFCHAT_SYSTEM_DIR", "NLTK_DATA")}
-    ortam["PDFCHAT_DATA_DIR"] = str(veri)
+    ortam["PDFCHAT_DATA_DIR"] = str(tmp_path / "data" / "user")
     ortam["PDFCHAT_AUTO_DOWNLOAD"] = "0"
 
     kod = textwrap.dedent(
         """
         import os
         import pdf_chat_app_v44  # noqa: F401  (ortam değişkenlerini kurar)
-        import pdfchat_models as m
-        m.prepare_nltk_data_dir("punkt_tab")
-        print(os.environ["PDFCHAT_SYSTEM_DIR"])
+        from pdfchat_models import system_dir
+        print("SYS=" + os.environ["PDFCHAT_SYSTEM_DIR"])
+        print("GOR=" + str(system_dir()))
         """
     )
     sonuc = subprocess.run(
@@ -45,6 +35,10 @@ def test_165_sistem_dizini_ortama_yazilir_ve_izin_onarilir(tmp_path):
         capture_output=True, text=True, timeout=300,
     )
     assert sonuc.returncode == 0, sonuc.stderr[-2000:]
-    assert sonuc.stdout.strip() == str(sistem)
-    # Grup yazma biti kalktı: NLTK artık klasörü güvenilir sayar.
-    assert stat.S_IMODE(kok.stat().st_mode) == 0o755
+
+    # Günlük satırları da stdout'a düşebilir; yalnız işaretli satırlar okunur.
+    deger = dict(s.split("=", 1) for s in sonuc.stdout.splitlines() if s.startswith(("SYS=", "GOR=")))
+    yazilan, gorulen = deger["SYS"], deger["GOR"]
+    assert yazilan == str(tmp_path / "data" / "system")
+    # pdfchat_models de aynı klasörü görür; onarım artık atlanmaz.
+    assert gorulen == yazilan
