@@ -7552,8 +7552,6 @@ def _dis_aktarim_onayi_iste(
     chat_id = chat_id or getattr(_DOCUMENT_SEND_CONTEXT, "chat_id", None)
     if saglayici == "ollama" and _ollama_yerel_mi():
         return True
-    if _test_ortami():
-        return True
 
     if documents:
         if any(not isinstance(doc_id, str) or not doc_id

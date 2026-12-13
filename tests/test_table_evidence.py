@@ -102,7 +102,7 @@ def test_parallel_index_builds_share_one_scan_and_fallback(tmp_path, monkeypatch
 def test_malformed_cells_and_false_headers_fail_closed(tmp_path):
     path=str(tmp_path/'grid.pdf');create_grid(path)
     with fitz.open(path) as d:
-        p=d[0]; t=p.find_tables().tables[0]
+        p=d[0]; t=te.find_line_tables(p).tables[0]
         assert te._candidate_table(p,t,fitz)
         rows=t.rows
         rows[1].cells[1]=None
