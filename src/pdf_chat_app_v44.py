@@ -665,7 +665,7 @@ def _eski_veriyi_bir_kokten_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
             try:
                 os.unlink(gecici)
             except OSError:
-                pass
+                pass  # aday-161: gecici dosya zaten silinmis olabilir
     log.info(
         'aday-153: %s kökünden kopyalandı pdf=%d anahtar=%s',
         eski, len(rapor['pdf']), ', '.join(rapor['anahtar']) or '-')
@@ -3833,7 +3833,7 @@ def _keyring_durumu() -> tuple[bool, str]:
         try:
             keyring.delete_password("pdfchat", "_aday159_sonde")
         except Exception:
-            pass
+            pass  # aday-161: sondaj anahtari zaten yoksa silme hatasi zararsiz
         if ok_deger == "x":
             return True, ""
         return False, "Keyring kilitli veya bos; anahtarlar guvenli depoda saklanamaz."
@@ -4892,7 +4892,7 @@ def _anahtar_ozeti(provider: str, settings_dict: dict[str, Any]) -> tuple[str, i
         if keyring.get_password("pdfchat", field):
             return "keyring", len(key)
     except Exception:
-        pass
+        pass  # aday-161: keyring okunamadi; ortam degiskeni yoluna dusulur
     return "ortam değişkeni", len(key)
 
 
@@ -7564,7 +7564,7 @@ def _dis_aktarim_onayi_iste(
         if bool(load_settings().get(DIS_AKTARIM_ONAYI_AYAR)):
             return True
     except Exception:
-        pass
+        pass  # aday-161: temizlik en-iyi-caba; hata yutulur
     if _test_ortami() or _DIS_AKTARIM_ONAYI is None:
         return True
     tamam = bool(_DIS_AKTARIM_ONAYI(saglayici))
@@ -15911,7 +15911,7 @@ class App(ctk.CTk):
         try:
             win.after(150, lambda: self._safe_grab(win))
         except Exception:
-            pass
+            pass  # aday-161: pencere kapanmissa odak alma zararsiz
         win._doktor_satirlar = {}
         win._doktor_calisiyor = False
         win._doktor_bitti = 0
@@ -15992,11 +15992,11 @@ class App(ctk.CTk):
                         denetle_btn.configure(state="normal")
                         durum_lbl.configure(text=veri, text_color=C["dim"])
             except queue.Empty:
-                pass
+                pass  # aday-161: satir kapanmissa metin yazma zararsiz
             try:
                 win.after(150, _pomba)
             except (RuntimeError, tk.TclError):
-                pass
+                pass  # aday-161: pencere kapanmissa pompa durur
 
         def _denetle() -> None:
             if win._doktor_calisiyor:
@@ -17064,7 +17064,7 @@ class App(ctk.CTk):
                 if not _kr_ok:
                     self.key_status_lbl.configure(text=_kr_metin, text_color=C["warn"])
             except Exception:
-                pass
+                pass  # aday-161: uyari yazilamazsa saglayici metni bozulmaz
         # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir
         if hasattr(self, "provider_chain_lbl"):
             try:

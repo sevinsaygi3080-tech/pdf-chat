@@ -94,13 +94,24 @@ class SurecEmbedding:
         self._temizle_surec()
         self._surec = subprocess.Popen(
             self._komut, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=None, cwd=str(Path(__file__).resolve().parent))
+            stderr=None, cwd=str(Path(__file__).resolve().parent),
+            env=self._cocuk_ortami())
         self._ham_tampon = bytearray()  # aday-75: taze boru → taze tampon
         self._el_sikisi()
         bilgi = self._oku()
         if bilgi is None or not isinstance(bilgi, dict) or not bilgi.get("ok"):
+            # aday-161: çocuk kendi hatasını JSON'la bildirir; eskiden
+            # atılıyordu ve geriye yalnız "el sıkışması başarısız" kalıyordu.
+            detay = str((bilgi or {}).get("hata") or "").strip() if isinstance(bilgi, dict) else ""
+            # Çocuk sessizce öldüyse çıkış kodu izi verir (-11 = yerel çökme).
+            kod = self._surec.poll() if self._surec is not None else None
             self._temizle_surec()
-            raise SurecMusteriHatasi("embedding süreci el sıkışması başarısız")
+            if detay:
+                log.warning("Embedding süreci el sıkışması başarısız: %s", detay)
+                raise SurecMusteriHatasi(f"embedding süreci el sıkışması başarısız: {detay}")
+            log.warning("Embedding süreci el sıkışması başarısız: yanıt yok (çıkış kodu %s)", kod)
+            raise SurecMusteriHatasi(
+                f"embedding süreci el sıkışması başarısız: yanıt yok (çıkış kodu {kod})")
         tokenizer_str = bilgi.get("tokenizer")
         tokenizer = None
         if tokenizer_str:
@@ -112,6 +123,18 @@ class SurecEmbedding:
             tokenizer=tokenizer,
         )
         log.info("Embedding süreci hazır (pid=%s)", self._surec.pid)
+
+    def _cocuk_ortami(self) -> dict:
+        """aday-161: çocuğa çökme-iz dosyası yolu ver (yoksa stderr)."""
+        ortam = dict(os.environ)
+        try:
+            from pdf_chat_app_v44 import DATA_DIR  # tembel: ana süreçte tanımlı
+            iz = Path(str(DATA_DIR)) / "logs" / "embed-crash.log"
+            if iz.parent.is_dir():
+                ortam.setdefault("PDFCHAT_EMBED_CRASH_LOG", str(iz))
+        except Exception:
+            pass  # aday-161: ana modul yoksa iz yolu verilmez; cocuk stderr kullanir
+        return ortam
 
     def _el_sikisi(self) -> None:
         self._yaz({"op": "hello"})
@@ -381,6 +404,15 @@ class SurecEmbedding:
 def kos(threads: int | None = None) -> None:
     """Çocuk-süreç gövdesi: JSON-istek döngüsü (stdout = protokol kanalı)."""
     sys.stdout = sys.stderr  # kütüphane çıktıları protokolü bozmasın
+    # aday-161: yerel (native) çökme Python-log'una düşmez; iz bırak.
+    # Dosya yolu ana süreçten gelir; yoksa stderr'e yazılır.
+    try:
+        import faulthandler
+        _iz_yolu = os.environ.get("PDFCHAT_EMBED_CRASH_LOG", "").strip()
+        _iz_dosya = open(_iz_yolu, "a", encoding="utf-8") if _iz_yolu else sys.stderr
+        faulthandler.enable(file=_iz_dosya, all_threads=True)
+    except (OSError, ValueError):
+        pass  # aday-161: iz yazilamazsa cocuk yine calisir (iz istege bagli)
     model = None
 
     def _model():
