@@ -107,10 +107,14 @@ def _text_open_kalinti(dosya):
             pass
         elif isinstance(f, ast.Attribute) and f.attr == "open":
             sahiplen = f.value
+            if isinstance(sahiplen, ast.Name) and sahiplen.id == "os":
+                continue  # os.open dosya-tanıtıcısı verir; text/binary kararı fdopen modundadır
             if isinstance(sahiplen, ast.Name) and sahiplen.id in (
                     "fitz", "_fitz", "pymupdf", "pdfplumber", "webbrowser",
                     "Image"):  # aday-88a: PIL.Image.open binary-görüntü yükler (text-open değil)
                 continue
+        elif isinstance(f, ast.Attribute) and f.attr == "fdopen" and isinstance(f.value, ast.Name) and f.value.id == "os":
+            pass  # mod ikinci argümandır; aşağıda 'b' yoksa ve encoding yoksa işaretlenir
         else:
             continue
         kelimeler = {k.arg for k in dugum.keywords if k.arg}
