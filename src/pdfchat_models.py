@@ -471,8 +471,7 @@ def ensure_spacy() -> str:
         if list(nlp('Bu bir deneme.').sents):
             return status
     try:
-        from spacy.util import get_installed_models
-        kurulu = list(get_installed_models())
+        kurulu = list(spacy.util.get_installed_models())
     except Exception:
         kurulu = []
     if 'xx_sent_ud_sm' not in kurulu:
