@@ -5501,13 +5501,32 @@ def _post_groq_chat(
         raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
 
 
+def _api_log_yaz(hedef: str, veri: dict) -> None:
+    """Ağ günlüğü kaydını yalnız DATA_DIR/logs/api_responses altına yazar.
+
+    aday-163: kayıt yerelden çıkmaz. Yol o klasörün dışındaysa hiçbir şey
+    yazılmaz; klasör 0700, dosya 0600 olur (başka yerel kullanıcı okuyamaz).
+    Ağa çıkmaz: yalnız dosya işlemi yapar.
+    """
+    if tomli_w is None:
+        return
+    kok = (Path(DATA_DIR) / 'logs' / 'api_responses').resolve()
+    hedef_yol = Path(hedef).resolve()
+    if kok not in hedef_yol.parents:
+        log.warning("Ağ günlüğü yolu veri klasörü dışında; yazılmadı")
+        return
+    kok.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _fd = os.open(hedef_yol, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(_fd, "wb") as f:
+        tomli_w.dump(veri, f)
+
+
 def _log_groq_api_response(model: str, data: dict, usage: dict) -> None:
     """PDFCHAT_API_LOG açıksa Groq yanıt metadata'sını TOML olarak yaz."""
     if os.environ.get("PDFCHAT_API_LOG", "0") != "1":
         return
     try:
         api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        os.makedirs(api_log_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         api_log_file = str(Path(api_log_dir) / f'groq_{timestamp}.toml')
         content = data["choices"][0]["message"]["content"]
@@ -5522,9 +5541,7 @@ def _log_groq_api_response(model: str, data: dict, usage: dict) -> None:
             "completion_tokens": usage.get("completion_tokens", 0),
             "total_tokens": usage.get("total_tokens", 0),
         }
-        if tomli_w is not None:
-            with open(api_log_file, "wb") as f:
-                tomli_w.dump(api_data, f)
+        _api_log_yaz(api_log_file, api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 
@@ -6592,7 +6609,6 @@ def _log_ollama_api_response(model: str, endpoint_url: str, result: str) -> None
         return
     try:
         api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        os.makedirs(api_log_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         api_log_file = str(Path(api_log_dir) / f'ollama_{timestamp}.toml')
         api_data = {
@@ -6603,9 +6619,7 @@ def _log_ollama_api_response(model: str, endpoint_url: str, result: str) -> None
             "response_preview": result[:200],
             "response_chars": len(result),
         }
-        if tomli_w is not None:
-            with open(api_log_file, "wb") as f:
-                tomli_w.dump(api_data, f)
+        _api_log_yaz(api_log_file, api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 
@@ -7069,7 +7083,6 @@ def _log_cohere_api_response(model: str, result: str) -> None:
         return
     try:
         api_log_dir = str(Path(DATA_DIR) / 'logs' / 'api_responses')
-        os.makedirs(api_log_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         api_log_file = str(Path(api_log_dir) / f'cohere_{timestamp}.toml')
         api_data = {
@@ -7079,9 +7092,7 @@ def _log_cohere_api_response(model: str, result: str) -> None:
             "response_preview": result[:200],
             "response_chars": len(result),
         }
-        if tomli_w is not None:
-            with open(api_log_file, "wb") as f:
-                tomli_w.dump(api_data, f)
+        _api_log_yaz(api_log_file, api_data)
     except (OSError, requests.RequestException, AttributeError) as e:
         ExceptionManager.handle(e, "Ağ işlemi", notify_user=True)
 
