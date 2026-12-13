@@ -69,6 +69,8 @@ def test_truncation_and_incomplete_reply_are_reported(tmp_path,monkeypatch):
 @pytest.mark.parametrize('provider,model',[('groq','m'),('ollama','m'),('cohere','m')])
 def test_actual_provider_adapter_makes_single_http_call(tmp_path,monkeypatch,provider,model):
     path=create_pdf(tmp_path);calls=[]
+    # Belge-metni kapısı testte kapalı: görünür onay-hook'u allow_chat döndürür.
+    monkeypatch.setattr(app,'_DIS_AKTARIM_ONAYI',lambda *a,**k:'allow_chat')
     monkeypatch.setattr(ocr,'compare_page',lambda p,ps,n:(ocr.Comparison(n,ps[n-1],'OCR metni. Sayı 7.',1,1,0),''))
     monkeypatch.setattr(app,'_enforce_rate_limit',lambda p:None)
     class Response:
@@ -89,6 +91,7 @@ def test_actual_provider_adapter_makes_single_http_call(tmp_path,monkeypatch,pro
 
 def test_http_failure_is_not_retried(tmp_path,monkeypatch):
     path=create_pdf(tmp_path);calls=[]
+    monkeypatch.setattr(app,'_DIS_AKTARIM_ONAYI',lambda *a,**k:'allow_chat')
     monkeypatch.setattr(ocr,'compare_page',lambda p,ps,n:(ocr.Comparison(n,ps[n-1],'OCR metni',1,1,0),''))
     monkeypatch.setattr(app,'_enforce_rate_limit',lambda p:None)
     class Resp:

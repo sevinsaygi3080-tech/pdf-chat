@@ -9132,7 +9132,7 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
         provider, api_key, model, question, system, cancelled,
         max_tokens=output_tokens, context_limit=cap,
         on_provider_change=lambda eski: progress(f"Sağlayıcı {eski} geçici hatada; sıradaki deneniyor"),
-        privacy_documents=((before_digest, Path(path).name),), chat_id=path)
+        privacy_documents=((before_digest.hex(), Path(path).name),), chat_id=path)
     if _vap != provider:
         progress(f"Zincir: yanıt {PROVIDERS.get(_vap, {}).get('label', _vap)} sağlayıcısından geldi")
     sources, confidence, clean = engine.parse_metadata(reply)
