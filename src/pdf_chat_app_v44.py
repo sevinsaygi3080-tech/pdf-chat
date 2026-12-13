@@ -7870,24 +7870,12 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
     """
     once_fn = once_fn or _call_economic_summary_once
     son_hata = None
-    _uc_argli = False
-    try:
-        import inspect
-        _uc_argli = (
-            len([par for par in inspect.signature(once_fn).parameters.values()
-                 if par.kind in (par.POSITIONAL_ONLY, par.POSITIONAL_OR_KEYWORD)]) == 3
-            and once_fn is not _call_economic_summary_once)
-    except (TypeError, ValueError):
-        pass
     for saglayici, anahtar, model_ad in _zincir_halkalari(provider, key, model):
         if cancelled():
             raise RuntimeError("İptal edildi")
         try:
-            if _uc_argli:
-                metin, neden = once_fn(saglayici, anahtar, model_ad)
-            else:
-                metin, neden = once_fn(
-                    saglayici, anahtar, model_ad, message, system, cancelled)
+            metin, neden = once_fn(
+                saglayici, anahtar, model_ad, message, system, cancelled)
             _bos = not isinstance(metin, str) or not metin.strip()
             _length = isinstance(neden, str) and neden.lower() in ("length", "max_tokens")
             if _bos and not _length:
@@ -9137,7 +9125,7 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
     # aday-131: tek-istek yolu geçici hatada zincirle sıradaki sağlayıcıyı
     # dener (geçmiş yok, tek sayfa). Kalıcı hata zinciri durdurur.
     # privacy_documents/chat_id: zincir her halkada aynı belge bağlamını taşır.
-    def _tek_istek(_sag, _anahtar, _model):
+    def _tek_istek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
         return _call_economic_summary_once(
             _sag, _anahtar, _model, question, system, cancelled,
             max_tokens=output_tokens, context_limit=cap,
@@ -9297,7 +9285,7 @@ def _answer_ocr_index_question(api_key: str, question: str, pdf_text: str, pdf_n
         return "Yüklü PDF kaydı değişti; belgeyi yeniden açın. Çevrimiçi istek yapılmadı.", [], "", False
     if cancelled():return "İşlem iptal edildi; çevrimiçi istek yapılmadı.", [], "", False
     usage=[]
-    def _dizin_tek(_sag, _anahtar, _model):
+    def _dizin_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
         return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled,
                                            max_tokens=output_tokens, context_limit=cap, usage_collector=usage,
                                            privacy_documents=((ranked.pdf_hash, Path(path).name),),
@@ -9638,7 +9626,7 @@ def _answer_ocr_index_pages_question(api_key: str, question: str, first: int, la
         if expected_fingerprint is not None:
             reply,reason=_call_economic_summary_once(provider,api_key,model,question,system,cancelled,**request_options)
         else:
-            def _aralik_tek(_sag, _anahtar, _model):
+            def _aralik_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
                 return _call_economic_summary_once(_sag, _anahtar, _model, question, system, cancelled, **request_options)
             reply,reason,_vap=_call_economic_summary_chained(provider,api_key,model,question,system,cancelled,
                 max_tokens=request_options['max_tokens'],context_limit=request_options['context_limit'],
@@ -20038,7 +20026,7 @@ class App(ctk.CTk):
                     for attempt, token_limit in enumerate((max_tokens, 2000)):
                         if cancelled(): raise RuntimeError("İptal")
                         calls[0]+=1
-                        def _ozet_tek(_sag, _anahtar, _model):
+                        def _ozet_tek(_sag, _anahtar, _model, _mesaj, _sistem, _iptal):
                             return _call_economic_summary_once(
                                 _sag, _anahtar, _model, prompt, system, cancelled,
                                 max_tokens=token_limit, context_limit=cap, usage_collector=usage,
