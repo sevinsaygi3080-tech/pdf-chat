@@ -4093,16 +4093,6 @@ _HF_TOKENIZER: Any = None
 _HF_TOKENIZER_CHECKED = False
 
 
-def _tiktoken_blob_var() -> bool:
-    """cl100k_base blob'u diskte mi? Yoksa tiktoken ağdan indirmeye çalışır."""
-    try:
-        from pdfchat_models import TIKTOKEN_BLOB, tiktoken_cache_dir
-        cache = os.environ.get("TIKTOKEN_CACHE_DIR") or str(tiktoken_cache_dir())
-        return (Path(cache) / TIKTOKEN_BLOB).is_file()
-    except Exception:
-        return False
-
-
 def _get_hf_tokenizer() -> Any | None:
     """HuggingFace tokenizers / tiktoken yüklemeyi dene. Kurulu değilse None."""
     global _HF_TOKENIZER, _HF_TOKENIZER_CHECKED
@@ -4111,9 +4101,10 @@ def _get_hf_tokenizer() -> Any | None:
     _HF_TOKENIZER_CHECKED = True
     try:
         import tiktoken
-        # aday-168: açılış çevrimdışı kalsın. Blob önbellekte yoksa
-        # get_encoding ağdan indirmeye çalışır ve ilk sayımı bloklar.
-        if not _tiktoken_blob_var():
+        # aday-168: blob önbellekte yoksa get_encoding ağdan indirir; yaklaşık sayıma düş.
+        from pdfchat_models import TIKTOKEN_BLOB, tiktoken_cache_dir
+        cache = os.environ.get("TIKTOKEN_CACHE_DIR") or str(tiktoken_cache_dir())
+        if not (Path(cache) / TIKTOKEN_BLOB).is_file():
             log.info("tiktoken blob önbellekte yok; ağa çıkmadan yaklaşık token sayımı")
             return None
         enc = tiktoken.get_encoding("cl100k_base")
