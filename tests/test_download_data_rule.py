@@ -68,7 +68,20 @@ def test_requests_get_yalniz_bilinen_noktalarda():
     """Yeni bir çalışma-anı indirme noktası eklenirse test uyarır; data
     kuralına girmesi için pdfchat_models altındaki desenlerden biri izlenmeli."""
     app = _oku('pdf_chat_app_v44.py')
-    assert app.count('requests.get(') == 3  # ollama kullanımı, API anahtar denetimi, URL-PDF
+    # 5 nokta, hepsi kullanıcı istekli ve veri klasörüne çalışma-anı verisi
+    # indirmez (aday-168):
+    #   1 Ollama Cloud kullanım ucu (anahtar denetimi; PDF/sohbet gitmez)
+    #   2 Groq + Cohere /v1/models (anahtar denetimi)
+    #   3 OpenRouter /api/v1/auth/key (anahtar denetimi)
+    #   4 NVIDIA /v1/models kataloğu (anahtar denetiminin ön adımı, anahtarsız)
+    #   5 kullanıcının başlattığı URL→PDF indirmesi (sekme-sekme hedef denetimi)
+    assert app.count('requests.get(') == 5
+    for nokta in ('/api/usage?range=24h',
+                  'https://api.groq.com/openai/v1/models',
+                  'https://api.cohere.com/v1/models',
+                  'https://openrouter.ai/api/v1/auth/key',
+                  'https://integrate.api.nvidia.com/v1/models'):
+        assert nokta in app, f'requests.get noktası eksik: {nokta}'
     # İşlik: çevrimdışı çeviri — indirme noktası pdfchat_ayna'ya taşındı
     # (birincil argos-net + Drive aynası; ikisi de SHA-256 pinli).
     ceviri = _oku('pdfchat_translate.py')
