@@ -33,6 +33,7 @@ def test_content_roots_not_discarded(index,word,root):
 
 @pytest.mark.parametrize('engine',['fast','rank'])
 def test_queries_retrieve_content_not_function_word(engine,lemma,fallback_class):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     cls=aux.BM25PageIndexFast if engine=='fast' else fallback_class
     index=cls(lemma)
     index.build('--- Sayfa 1 ---\nKitabın içindeki içerik ve iç bölümler incelenmiştir.\f'
@@ -52,6 +53,7 @@ def test_custom_lemma_works_without_extra_methods(fallback_class):
 
 
 def test_surface_stop_config_is_in_cache_identity(lemma,monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     from pdfchat_bm25_compat import pipeline_signature
     idx=app.BM25PageIndex(lemma)
     idx.build('--- Sayfa 1 ---\nİç bölümler ve deniz hakkında uzun açıklamalar.\f'

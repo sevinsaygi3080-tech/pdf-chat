@@ -50,6 +50,7 @@ def test_no_general_stem_change(lemma):
 
 @pytest.mark.parametrize('engine',['fast','rank'])
 def test_document_and_query_use_same_lemma(engine,lemma,fallback_class,monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     if engine=='fast':
         cls=aux.BM25PageIndexFast
     else:

@@ -37,6 +37,7 @@ def test_other_content_is_retained(index,word,root):
 
 @pytest.mark.parametrize('engine',['fast','rank'])
 def test_director_inflections_retrieve_same_document(engine,lemma,fallback_class):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     cls=aux.BM25PageIndexFast if engine=='fast' else fallback_class
     idx=cls(lemma)
     idx.build('--- Sayfa 1 ---\nOkul müdürleri ve müdürler toplantı yaptı.\f'
@@ -57,6 +58,7 @@ def test_generic_lemma_remains_usable(fallback_class):
 
 
 def test_question_root_change_invalidates_persisted_bm25(lemma,monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     from pdfchat_bm25_compat import pipeline_signature
     idx=app.BM25PageIndex(lemma)
     idx.build('--- Sayfa 1 ---\nMüdürler okul toplantısında konuştu.\f'
