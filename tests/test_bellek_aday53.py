@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # ─────────────── G1: indeks-önbelleği kısıtlı unpickle ───────────────
 
 def test_g1_izinli_veri_dogrudan_yuklenir(monkeypatch):
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     monkeypatch.setattr(app, 'ZEYREK_AVAILABLE', False)
     lemma = app.TurkishLemmatizer()
     assert not lemma._ensure_loaded()

@@ -24,6 +24,7 @@ def test_local_selection_balances_sources_and_is_bounded():
 
 
 def test_real_bm25_index_can_be_used_and_no_index_fallback():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     pages=['Deniz canlılarının yaşam ortamı hakkında ayrıntılı bilgiler burada bulunmaktadır.',
            'Kira sözleşmesinin feshi ve süresi hakkında ayrıntılı bilgiler burada bulunmaktadır.']
     index=app.BM25PageIndex(app._lemmatizer)

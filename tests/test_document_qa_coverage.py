@@ -25,6 +25,7 @@ def test_long_single_sentence_is_split_and_tail_indexed_on_actual_page(splitter)
 
 
 def test_real_bm25_searches_end_of_long_page():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx=app.BM25PageIndex(types.SimpleNamespace(get_stem=lambda word:word.lower()))
     text='--- Sayfa 1 ---\n' + ('ortak sözcük ' * 500) + ' kuantumdenizciligi' + '\f--- Sayfa 2 ---\n' + ('başka içerik ' * 100)
     idx.build(text)
