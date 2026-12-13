@@ -1,0 +1,141 @@
+"""aday-160: AppImage duman testi betigi (en sade bicim).
+
+Kapsam yalniz betigin kendi mantigi: yol bulma, eksik dosya kodu,
+.sha256 saglamasi, komut secimi (xvfb/atla) ve cikis kodu. Gercek
+AppImage derlemesi YAPILMAZ; alt surec sahte fonksiyonla temsil edilir.
+"""
+
+import hashlib
+import importlib.util
+import subprocess
+from pathlib import Path
+
+import pytest
+
+KOK = Path(__file__).resolve().parents[1]
+BETIK = KOK / "scripts" / "appimage_duman.py"
+
+
+def _yukle():
+    spec = importlib.util.spec_from_file_location("appimage_duman", BETIK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+@pytest.fixture()
+def mod():
+    return _yukle()
+
+
+def _sahte_appimage(tmp_path, icerik=b"paket", sidecar=True, dogru=True):
+    p = tmp_path / "pdf-chat-9.9.9-x86_64.AppImage"
+    p.write_bytes(icerik)
+    p.chmod(0o755)
+    if sidecar:
+        ozet = hashlib.sha256(icerik if dogru else b"baska").hexdigest()
+        (tmp_path / (p.name + ".sha256")).write_text(f"{ozet}  {p.name}\n",
+                                                     encoding="utf-8")
+    return p
+
+
+def test_160_dosya_yok_kodu_2(mod, tmp_path):
+    assert mod.main([str(tmp_path / "yok.AppImage")]) == 2
+
+
+def test_160_dosya_yok_atla_kodu_0(mod, tmp_path):
+    assert mod.main([str(tmp_path / "yok.AppImage"), "--skip-if-missing"]) == 0
+
+
+def test_160_sha_uydurmuyorsa_kalir(mod, tmp_path, monkeypatch):
+    p = _sahte_appimage(tmp_path, dogru=False)
+    cagrildi = []
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: cagrildi.append(a) or True)
+    assert mod.main([str(p)]) == 1
+    assert cagrildi == []          # bozuk paket kosulmaz
+
+
+def test_160_self_test_ve_gui_kosar(mod, tmp_path, monkeypatch):
+    p = _sahte_appimage(tmp_path)
+    komutlar = []
+
+    def _kos(cmd, env, timeout, ad):
+        komutlar.append((ad, cmd, env))
+        return True
+
+    monkeypatch.setattr(mod, "_kos", _kos)
+    monkeypatch.setenv("DISPLAY", ":99")
+    assert mod.main([str(p), "--gui", "required"]) == 0
+    adlar = [a for a, _c, _e in komutlar]
+    assert adlar == ["self-test", "gui-self-test"]
+    ilk = komutlar[0][1]
+    assert ilk[0] == str(p) and ilk[1] == "--self-test"
+    # gecici veri klasorleri ortamda; gercek ev dizini kullanilmaz
+    env = komutlar[0][2]
+    assert env["APPIMAGE_EXTRACT_AND_RUN"] == "1"
+    assert "pdfchat-duman-" in env["PDFCHAT_DATA_DIR"]
+
+
+def test_160_gui_skip_ve_xvfb(mod, tmp_path, monkeypatch):
+    p = _sahte_appimage(tmp_path)
+    komutlar = []
+    monkeypatch.setattr(mod, "_kos",
+                        lambda cmd, env, timeout, ad: komutlar.append(ad) or True)
+    monkeypatch.delenv("DISPLAY", raising=False)
+    assert mod.main([str(p), "--gui", "skip"]) == 0
+    assert komutlar == ["self-test"]
+
+    komutlar.clear()
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "/usr/bin/xvfb-run")
+    assert mod.main([str(p), "--gui", "required"]) == 0
+    assert komutlar == ["self-test", "gui-self-test"]
+
+
+def test_160_gui_yoksa_required_kalir(mod, tmp_path, monkeypatch):
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: True)
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: None)
+    assert mod.main([str(p), "--gui", "required"]) == 1
+    assert mod.main([str(p), "--gui", "auto"]) == 0
+
+
+def test_160_temp_dir_ve_tmpdir_ayni(mod, tmp_path, monkeypatch):
+    """Acma alani --temp-dir altinda; alt surec TMPDIR'i de orayi gosterir."""
+    p = _sahte_appimage(tmp_path)
+    istenen = tmp_path / "calisma"
+    istenen.mkdir()
+    gorulen = {}
+
+    def _kos(cmd, env, timeout, ad):
+        gorulen["env"] = env
+        gorulen["kok"] = str(Path(env["TMPDIR"]).parent)
+        return True
+
+    monkeypatch.setattr(mod, "_kos", _kos)
+    monkeypatch.setenv("DISPLAY", ":99")
+    assert mod.main([str(p), "--temp-dir", str(istenen)]) == 0
+    assert gorulen["kok"] == str(istenen)
+    assert gorulen["env"]["TMPDIR"].startswith(str(istenen))
+    assert gorulen["env"]["PDFCHAT_DATA_DIR"].startswith(str(istenen))
+
+
+def test_160_kos_hata_kodu_uzun_cikti_kesilmez(mod, tmp_path):
+    """_kos: sifir-disi cikis False doner; timeout False doner."""
+    import sys
+    r = mod._kos([sys.executable, "-c", "raise SystemExit(3)"], {}, 60, "deneme")
+    assert r is False
+    r2 = mod._kos([sys.executable, "-c", "import time; time.sleep(3)"],
+                  {}, 1, "yavas")
+    assert r2 is False
+
+
+def test_160_ci_yerel_betigi_adimi_cagirir():
+    ci = (KOK / "scripts" / "ci_yerel.sh").read_text(encoding="utf-8")
+    assert "scripts/appimage_duman.py --skip-if-missing" in ci
+
+
+def test_160_betik_derleme_yapmaz():
+    kaynak = BETIK.read_text(encoding="utf-8")
+    for yasak in ("appdir_builder", "docker build", "appimagetool"):
+        assert yasak not in kaynak

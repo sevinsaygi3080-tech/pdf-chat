@@ -57,4 +57,9 @@ else
   echo "── [4/4] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
 fi
 
+# aday-160: derlenmiş AppImage varsa kendi-denemelerini koş (derleme yok).
+# dist/ boşsa adım sessizce atlanır; bozuk paket burada yakalanır.
+echo "── AppImage dumanı"
+"$PDFCHAT_PYTHON" scripts/appimage_duman.py --skip-if-missing --gui auto
+
 echo "CI-YEREL: YEŞİL"
