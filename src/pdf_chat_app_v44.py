@@ -5523,8 +5523,8 @@ def _api_log_yaz(provider: str, veri: dict) -> None:
         return
     kok.mkdir(mode=0o700, parents=True, exist_ok=True)
     hedef = kok / f"{provider}_{datetime.now():%Y%m%d_%H%M%S_%f}.toml"
-    _fd = os.open(hedef, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(_fd, "wb") as f:
+    with open(hedef, "wb") as f:
+        os.chmod(hedef, 0o600)
         tomli_w.dump(veri, f)
 
 

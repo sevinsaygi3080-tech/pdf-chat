@@ -56,7 +56,9 @@ def test_config_get_tipi_ve_save_finally():
 
 
 def test_auto_download_hizali():
-    assert APP.count('_env_bool("PDFCHAT_AUTO_DOWNLOAD")') == 3
+    # aday-167: tiktoken açılış-yolu indirme-parametresini kaldırdı (yalnız
+    # durum raporu; indirme Onar/--models altında) — site sayısı 3→2.
+    assert APP.count('_env_bool("PDFCHAT_AUTO_DOWNLOAD")') == 2
     assert 'os.environ.get("PDFCHAT_AUTO_DOWNLOAD", "1") != "0"' not in APP
     # helper ConfigManager-uzlaşımlı değer-kümesi
     h = blok("def _env_bool")
