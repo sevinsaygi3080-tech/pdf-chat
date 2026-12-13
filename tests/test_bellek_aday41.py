@@ -50,6 +50,7 @@ METIN = ("--- Sayfa 1 ---\nKitaplar ve kitapların dünyası hakkında yazılar.
 # ── _pages birleşim-önbelleği: BM25PageIndexFast (canlı sınıf) ────────
 
 def test_pages_onbellek_bm25_icerik_eski_algoritmayla_birebir():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx = _bm25_kur(METIN)
     beklenen = _eski_pages_algoritmasi(idx._chunks, idx._page_map, idx._chunk_metadata)
     assert idx._pages == beklenen
@@ -57,6 +58,7 @@ def test_pages_onbellek_bm25_icerik_eski_algoritmayla_birebir():
 
 
 def test_pages_onbellek_bm25_donus_kopyadir():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx = _bm25_kur(METIN)
     pages = idx._pages
     pages[0] = "BOZULDU"
@@ -65,6 +67,7 @@ def test_pages_onbellek_bm25_donus_kopyadir():
 
 
 def test_pages_onbellek_bm25_build_onbelleği_düşürür():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx = _bm25_kur(METIN)
     ilk = idx._pages
     assert len(ilk) >= 3
@@ -78,6 +81,7 @@ def test_pages_onbellek_bm25_build_onbelleği_düşürür():
 
 
 def test_pages_onbellek_bm25_table_candidate_sayfaya_karışmaz():
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     idx = _bm25_kur(METIN)
     # İlk chunk'a table_candidate işareti koy: sayfa-1 metninden düşmeli
     idx._chunk_metadata[0] = dict(idx._chunk_metadata[0])
