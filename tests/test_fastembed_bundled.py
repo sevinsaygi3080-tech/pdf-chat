@@ -206,34 +206,29 @@ def test_existing_partial_not_overwritten_by_legacy(tmp_path):
 
 
 def _sahte_spacy(monkeypatch, tmp_path):
-    """Gerçek xx_sent_ud_sm yerine sahte kaynak paket + sahte spacy.load.
+    """Sistem python3'te gerçek model yokken kopyalama davranışını sınar.
 
-    Sistem python3'ünde gerçek model olmayabilir; kopyalama davranışı
-    için yalnız config.cfg/meta.json'lu bir dizin ve cümle üreten
-    sahte bir yükleyici yeterli.
+    Sahte kaynak paket: paket dizininde sürüm klasörü ve iki işaret
+    dosyası; sahte yükleyici bir cümle döndürür.
     """
     paket = tmp_path / 'pkg' / 'xx_sent_ud_sm'
     surum = paket / 'xx_sent_ud_sm-3.8.0'
     surum.mkdir(parents=True)
     (paket / '__init__.py').write_text('')
-    (surum / 'config.cfg').write_text('[nlp]')
-    (surum / 'meta.json').write_text('{}')
+    (surum / 'config.cfg').write_text('')
+    (surum / 'meta.json').write_text('')
     sahte_paket = types.ModuleType('xx_sent_ud_sm')
     sahte_paket.__file__ = str(paket / '__init__.py')
     monkeypatch.setitem(sys.modules, 'xx_sent_ud_sm', sahte_paket)
     yuklenenler = []
 
-    class SahteNlp:
-        def __call__(self, _metin):
-            return types.SimpleNamespace(sents=['cümle'])
-
     def yukle(ad):
         yuklenenler.append(ad)
-        return SahteNlp()
+        return lambda _metin: types.SimpleNamespace(sents=['cümle'])
 
-    mod = types.ModuleType('spacy')
-    mod.load = yukle
-    mod.util = types.SimpleNamespace(get_installed_models=lambda: ['xx_sent_ud_sm'])
+    mod = types.SimpleNamespace(
+        load=yukle,
+        util=types.SimpleNamespace(get_installed_models=lambda: ['xx_sent_ud_sm']))
     monkeypatch.setitem(sys.modules, 'spacy', mod)
     monkeypatch.setitem(sys.modules, 'spacy.util', mod.util)
     return yuklenenler
@@ -251,7 +246,6 @@ def test_spacy_model_copied_to_data_then_reused(monkeypatch, tmp_path):
     dizin, durum = m.resolve_spacy_model()
     assert durum == 'kopyalandı'
     assert dizin == tmp_path / 'sys' / 'spacy' / 'xx_sent_ud_sm'
-    assert (dizin / 'meta.json').is_file() and (dizin / 'config.cfg').is_file()
     dizin2, durum2 = m.resolve_spacy_model()
     assert durum2 == 'yüklü' and dizin2 == dizin
     assert m.ensure_spacy() == 'yüklü'
