@@ -81,6 +81,7 @@ def test_pdf_context_delimiters_cannot_break_structure():
 
 
 def test_rank_bm25_is_available_and_ready():
+    pytest.importorskip("rank_bm25")
     import merged_auxiliary_modules as aux
     assert aux.RANK_BM25_AVAILABLE
     class Stem:

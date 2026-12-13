@@ -21,6 +21,7 @@ class Echo:
 
 
 def rank_index(monkeypatch):
+    pytest.importorskip("rank_bm25")
     monkeypatch.setattr(aux, 'BM25S_AVAILABLE', False)
     return aux.BM25PageIndexFast(Echo())
 
@@ -52,6 +53,7 @@ def test_unknown_query_token_keeps_known_matches(monkeypatch):
 
 
 def test_rank_fallback_cache_round_trip_keeps_scores(monkeypatch):
+    pytest.importorskip("rank_bm25")
     lemma = app.TurkishLemmatizer()
     assert lemma._ensure_loaded()
     monkeypatch.setattr(aux, 'BM25S_AVAILABLE', False)
@@ -69,6 +71,8 @@ def test_rank_fallback_cache_round_trip_keeps_scores(monkeypatch):
 
 
 def test_fallback_matches_bm25s_chunk_set_and_scores(monkeypatch):
+    pytest.importorskip("bm25s")
+    pytest.importorskip("rank_bm25")
     lemma = app.TurkishLemmatizer()
     assert lemma._ensure_loaded()
     text = ('deniz kıyısı uzundur.\n' * 8 + '\f' +
