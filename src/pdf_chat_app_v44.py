@@ -15754,7 +15754,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(win, text="PDF Chat", anchor="w",
                      font=ctk.CTkFont("Helvetica", 20, "bold"),
                      text_color=C["text"]).pack(fill="x", padx=18, pady=(18, 2))
-        ctk.CTkLabel(win, text=f"Sürüm {surum_metni()}", anchor="w",
+        ctk.CTkLabel(win, text=f"Sürüm {APP_VERSION}", anchor="w",
                      font=ctk.CTkFont(size=12),
                      text_color=C["dim"]).pack(fill="x", padx=18)
         kutu = ctk.CTkFrame(win, fg_color="transparent")

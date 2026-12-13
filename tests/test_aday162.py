@@ -90,7 +90,9 @@ def test_162_hakkinda_penceresi_surum_ve_commit_gosterir(unwrap, monkeypatch):
         if isinstance(w, ctk.CTkToplevel) and str(w.title()) == "Hakkında"
     )
     metin = "\n".join(_tum_metinler(win))
-    assert f"Sürüm {v44.APP_VERSION} (abc1234)" in metin
+    # Commit tek yerde: 'Derleme' satirinda (sürüm satirinda tekrarlanmaz).
+    assert f"Sürüm {v44.APP_VERSION}" in metin
+    assert "abc1234" in metin
     assert "Derleme" in metin and "Python" in metin and "Veri klasörü" in metin
 
 
