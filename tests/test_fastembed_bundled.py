@@ -205,14 +205,47 @@ def test_existing_partial_not_overwritten_by_legacy(tmp_path):
     assert (new/'x.part').read_bytes()==b'ours'
 
 
+def _sahte_spacy(monkeypatch, tmp_path):
+    """Gerçek xx_sent_ud_sm yerine sahte kaynak paket + sahte spacy.load.
+
+    Sistem python3'ünde gerçek model olmayabilir; kopyalama davranışı
+    için yalnız config.cfg/meta.json'lu bir dizin ve cümle üreten
+    sahte bir yükleyici yeterli.
+    """
+    paket = tmp_path / 'pkg' / 'xx_sent_ud_sm'
+    surum = paket / 'xx_sent_ud_sm-3.8.0'
+    surum.mkdir(parents=True)
+    (paket / '__init__.py').write_text('')
+    (surum / 'config.cfg').write_text('[nlp]')
+    (surum / 'meta.json').write_text('{}')
+    sahte_paket = types.ModuleType('xx_sent_ud_sm')
+    sahte_paket.__file__ = str(paket / '__init__.py')
+    monkeypatch.setitem(sys.modules, 'xx_sent_ud_sm', sahte_paket)
+    yuklenenler = []
+
+    class SahteNlp:
+        def __call__(self, _metin):
+            return types.SimpleNamespace(sents=['cümle'])
+
+    def yukle(ad):
+        yuklenenler.append(ad)
+        return SahteNlp()
+
+    mod = types.ModuleType('spacy')
+    mod.load = yukle
+    mod.util = types.SimpleNamespace(get_installed_models=lambda: ['xx_sent_ud_sm'])
+    monkeypatch.setitem(sys.modules, 'spacy', mod)
+    monkeypatch.setitem(sys.modules, 'spacy.util', mod.util)
+    return yuklenenler
+
+
 def test_spacy_model_copied_to_data_then_reused(monkeypatch, tmp_path):
-    """data taşıyabilirliği: spaCy modeli site-packages'tan veriye kopyalanır.
+    """data taşınabilirliği: spaCy modeli site-packages'tan veriye kopyalanır.
 
     data/system/spacy/xx_sent_ud_sm kalıcıdır; ikinci çağrı 'yüklü' der ve
-    gerçek model o kopyadan yüklenip cümle üretir (AppImage duman testiyle
-    aynı doğrulama, artık data üzerinde).
+    model o kopyadan yüklenip cümle üretir.
     """
-    import spacy
+    yuklenenler = _sahte_spacy(monkeypatch, tmp_path)
 
     monkeypatch.setenv('PDFCHAT_SYSTEM_DIR', str(tmp_path / 'sys'))
     dizin, durum = m.resolve_spacy_model()
@@ -221,13 +254,15 @@ def test_spacy_model_copied_to_data_then_reused(monkeypatch, tmp_path):
     assert (dizin / 'meta.json').is_file() and (dizin / 'config.cfg').is_file()
     dizin2, durum2 = m.resolve_spacy_model()
     assert durum2 == 'yüklü' and dizin2 == dizin
-    nlp = spacy.load(str(dizin))
-    assert list(nlp('Bu bir deneme.').sents)
+    assert m.ensure_spacy() == 'yüklü'
+    assert yuklenenler == [str(dizin)]
 
 
 def test_ensure_spacy_uses_data_copy(monkeypatch, tmp_path):
+    _sahte_spacy(monkeypatch, tmp_path)
     monkeypatch.setenv('PDFCHAT_SYSTEM_DIR', str(tmp_path / 'sys'))
-    assert m.ensure_spacy() in ('kopyalandı', 'yüklü')
+    assert m.ensure_spacy() == 'kopyalandı'
+    assert m.ensure_spacy() == 'yüklü'
 
 
 def test_tiktoken_blob_copied_to_data_and_env_repointed(monkeypatch, tmp_path):
