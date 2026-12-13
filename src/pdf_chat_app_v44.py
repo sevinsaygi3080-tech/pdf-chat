@@ -2922,13 +2922,16 @@ class SystemDataPreloader:
         self._check_translate_packages()
 
         # Özet log
+        # 'yok (...)' bu çalıştırmada o paketin hiç olmadığını söyler (yedeğe
+        # düşülür); eksik sayılmaz.
         required = {k: v for k, v in self.results.items()
-                    if k not in ("GGUF model", "Çeviri paketleri (Argos)", "tiktoken blob")}
+                    if k not in ("GGUF model", "Çeviri paketleri (Argos)", "tiktoken blob")
+                    and not v.startswith("yok")}
         ok_count = sum(1 for v in required.values() if v.startswith(("yüklü", "indirildi", "kopyalandı", "yerleşik")))
         log.info("Sistem veri paketleri: %s/%s hazır (GGUF ve çeviri paketleri isteğe bağlı)",
                  ok_count, len(required))
         for pkg, status in self.results.items():
-            icon = "✓" if status.startswith(("yüklü", "indirildi", "kopyalandı", "yerleşik")) else ("ℹ" if pkg == "GGUF model" or pkg.startswith("Çeviri paketleri") or pkg.startswith("tiktoken") or status.startswith("atlanıyor") else "⚠")
+            icon = "✓" if status.startswith(("yüklü", "indirildi", "kopyalandı", "yerleşik")) else ("ℹ" if pkg == "GGUF model" or pkg.startswith(("Çeviri paketleri", "tiktoken")) or status.startswith(("atlanıyor", "yok")) else "⚠")
             log.info("  %s %s: %s", icon, pkg, status)
 
         return self.results

@@ -119,7 +119,12 @@ def test_fastembed_empty_vector_is_not_success(monkeypatch, tmp_path):
 def test_spacy_model_is_loaded_not_just_meta_file(monkeypatch):
     def fail(name):
         raise OSError('model is broken')
-    monkeypatch.setitem(sys.modules, 'spacy', types.SimpleNamespace(load=fail))
+    mod = types.ModuleType('spacy')
+    mod.load = fail
+    # Model kurulu görünür: bozuk model 'yok' sayılmamalı, hata yükselmeli.
+    mod.util = types.SimpleNamespace(get_installed_models=lambda: ['xx_sent_ud_sm'])
+    monkeypatch.setitem(sys.modules, 'spacy', mod)
+    monkeypatch.setitem(sys.modules, 'spacy.util', mod.util)
     with pytest.raises(OSError):
         m.ensure_spacy()
 

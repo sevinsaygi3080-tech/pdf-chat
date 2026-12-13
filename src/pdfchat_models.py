@@ -459,14 +459,28 @@ def resolve_spacy_model() -> tuple[Path | None, str]:
             return source, 'yerleşik'
 
 
+def _spacy_kurulu_adlar() -> list[str]:
+    """pip ile kurulu spaCy model adları; liste alınamazsa boş."""
+    try:
+        from spacy.util import get_installed_models
+        return list(get_installed_models())
+    except Exception:
+        return []
+
+
 def ensure_spacy() -> str:
-    import spacy
+    try:
+        import spacy
+    except ImportError:
+        return 'yok (bu çalıştırmada spaCy paketi yok; cümle bölme regex ile)'
     model_dir, status = resolve_spacy_model()
     if model_dir is not None and status in ('yüklü', 'kopyalandı'):
         # Model must actually tokenize a sentence, not merely contain a meta.json.
         nlp = spacy.load(str(model_dir))
         if list(nlp('Bu bir deneme.').sents):
             return status
+    if 'xx_sent_ud_sm' not in _spacy_kurulu_adlar():
+        return 'yok (bu çalıştırmada xx_sent_ud_sm modeli yok; cümle bölme regex ile)'
     nlp = spacy.load('xx_sent_ud_sm')
     if not list(nlp('Bu bir deneme.').sents):
         raise RuntimeError('spaCy modeli cümle üretemedi')
@@ -474,7 +488,10 @@ def ensure_spacy() -> str:
 
 
 def ensure_fastembed(download: bool = True) -> str:
-    from fastembed import TextEmbedding
+    try:
+        from fastembed import TextEmbedding
+    except ImportError:
+        return 'yok (bu çalıştırmada fastembed paketi yok; arama sözcük tabanlı)'
     cache = fastembed_dir()
     cache.mkdir(parents=True, exist_ok=True)
     if os.environ.get('PDFCHAT_BUNDLED_FASTEMBED'):
