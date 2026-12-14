@@ -14,6 +14,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Eşzamanlı-koşum kilidi (flock): iki ci_yerel.sh aynı basetemp + ci-sonuclari
+# dosyalarını paylaşırsa geçici klasörler birbirini siler (2026-12-14 kanıtı).
+# Kilit dosyası ci-sonuclari/ altında (gitignore'lu); süreç ölünce kernel bırakır.
+_CI_KILIT="${PDFCHAT_CI_KILIT:-ci-sonuclari/.kilidi}"
+if command -v flock >/dev/null 2>&1; then
+  mkdir -p "$(dirname "$_CI_KILIT")"
+  exec 9>"$_CI_KILIT"
+  if ! flock -n 9; then
+    echo "HATA: başka bir ci_yerel.sh koşumu sürüyor — ikinci koşum basetemp ve kayıt dosyalarını paylaşamaz." >&2
+    echo "  Önce onun bitmesini bekleyin (kilit: $_CI_KILIT)." >&2
+    exit 1
+  fi
+else
+  echo "UYARI: flock yok — kilit uygulanamadı, eşzamanlı koşum riski sürüyor" >&2
+fi
+
 # Temiz-ağaç koşumu: .venv yoksa kur. Paket kurulumu tek yerde,
 # aşağıdaki venv korumasındadır (bm25 pinleri requirements-dev.txt
 # üzerinden gelir; ayrı bm25 kurulumu yinelenir, koşulmaz).

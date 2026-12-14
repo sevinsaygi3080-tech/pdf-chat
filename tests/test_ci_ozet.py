@@ -66,6 +66,18 @@ def test_varsayilan_yol_ve_ci_ciktisi(mod, tmp_path, monkeypatch):
     assert "scripts/ci_ozet.py" in CI_YEREL
 
 
+def test_ci_yerel_git_kosum_kilidi_var():
+    # Eşzamanlı koşum kilidi (flock -n): ikinci koşum basetemp ve
+    # ci-sonuclari dosyalarını paylaşamaz; mesaj net ve exit 1 olur.
+    satirlar = CI_YEREL.splitlines()
+    kilit = [s for s in satirlar if "flock -n 9" in s]
+    assert len(kilit) == 1
+    idx = satirlar.index(kilit[0])
+    assert "HATA: başka bir ci_yerel.sh" in satirlar[idx + 1]
+    assert satirlar[idx + 3].strip() == "exit 1"
+    assert any("flock yok" in s for s in satirlar), CI_YEREL[:2000]
+
+
 def test_kendini_dene(mod):
     assert mod.main(["ci_ozet.py", "--kendini-dene"]) == 0
 
