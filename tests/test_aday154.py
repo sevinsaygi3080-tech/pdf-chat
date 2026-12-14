@@ -71,6 +71,7 @@ def test_154_kontrol_dallari(monkeypatch):
     assert v44._anahtar_kontrolu("nvidia", "x") == ("err", "✗ nvidia")
 
 
+@GUI
 def test_154_doktor_dugmesi_var(unwrap):
     assert hasattr(unwrap, "key_doctor_btn")
     assert str(unwrap.key_doctor_btn.cget("text")) == "Tümü"
