@@ -56,7 +56,7 @@ def _ornek_pdf(yol: Path) -> None:
     # ASCII-metin: base-14-PDF-fontlarının-Türkçe-glyph-maping'i test-konusu-değil
     # PDFium-only koşumda ``fitz`` shim olur; shim PDF YAZAMAZ. Fikstür gerçek
     # pymupdf ile yazılır (yoksa temiz skip); viewer yolu motorda sınanır.
-    fitz = pytest.importorskip("pymupdf", reason="fikstür: pymupdf gerekli (shim yazamaz)")
+    fitz = pytest.importorskip("pymupdf")
     doc = fitz.open()
     sayfa = doc.new_page(width=420, height=600)
     # satırlar 60-70px aralıklı — PyMuPDF blok-merge'i ayrıştırılsın
@@ -95,7 +95,7 @@ def test_88c_baslik_etiketleri(tmp_path):
 
 
 def test_88c_tek_fontlu_saf_metin_etiket_bombardimani_degil(tmp_path):
-    fitz = pytest.importorskip("pymupdf", reason="fikstür: pymupdf gerekli (shim yazamaz)")
+    fitz = pytest.importorskip("pymupdf")
     yol = tmp_path / "duz.pdf"
     doc = fitz.open()
     sayfa = doc.new_page()

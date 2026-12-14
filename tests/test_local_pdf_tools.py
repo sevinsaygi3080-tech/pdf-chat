@@ -234,8 +234,7 @@ def test_local_help_lists_discoverable_operations():
 
 
 def test_semantic_model_initializes_normally_and_respects_offline_option(monkeypatch):
-    if not app.SEMANTIC_SEARCH_AVAILABLE:
-        pytest.skip('FastEmbed paketi yok')
+    pytest.importorskip('fastembed')
     monkeypatch.setenv('PDFCHAT_LIGHT', '1')
     monkeypatch.setenv('PDFCHAT_AUTO_DOWNLOAD', '0')
     # aday-49: init varsayılan olarak embedding'i AYRI SÜREÇTE kurar; bu test

@@ -193,7 +193,7 @@ def test_embedding_token_split_never_loses_tail_or_exceeds_limit():
 
 
 def test_semantic_build_aggregates_all_tokens_per_original_chunk(monkeypatch):
-    if not app.SEMANTIC_SEARCH_AVAILABLE:pytest.skip('FastEmbed unavailable')
+    pytest.importorskip('fastembed')
     from tokenizers import Tokenizer, models, pre_tokenizers
     import numpy as np
     tokenizer=Tokenizer(models.WordLevel({'[UNK]':0,'anahtar':1},unk_token='[UNK]'))

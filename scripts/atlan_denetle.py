@@ -3,7 +3,6 @@
 
 Kullanım:
     atlan_denetle.py rapor.xml [--beklenen fastembed,bm25s,...] [--buyuk SAYER]
-    atlan_denetle.py --kendini-dene
 
 Çıktı: her atlama nedeni için sayı + örnek test adı. Ana modül adlarından
 biri JUnit'taki atlama mesajlarında geçiyorsa çıkış kodu 1 olur.
@@ -74,42 +73,8 @@ def raporla(sayac, ornekler, anahtarlar, buyuk_esik=200):
     return kirmizi, satirlar
 
 
-def kendimi_dene():
-    """Kendi kendini küçük sahte veriyle sınar."""
-    sahte = [
-        ("could not import 'fastembed': No module named 'fastembed'", "t::a"),
-        ("could not import 'fastembed': No module named 'fastembed'", "t::b"),
-        ("X11 gerekli", "t::c"),
-        ("X11 gerekli", "t::d"),
-        ("X11 gerekli", "t::e"),
-    ]
-    sayac, ornekler = grupla(sahte)
-    kirmizi, satirlar = raporla(sayac, ornekler, ANAHTAR_VARSAYILAN)
-    assert kirmizi, "fastembed grubu kırmızıyı tetiklemeliydi"
-    assert any("toplam 5" in s for s in satirlar)
-    assert any("KIRMIZI" in s for s in satirlar)
-    # Anahtar grup yoksa yeşil olmalı.
-    kirmizi2, _ = raporla(sayac, ornekler, ("yok_boyle_modul",))
-    assert not kirmizi2
-    # Alt dize eşleşmesi kırmızı yapmaz: pymupdf4llm uyumsuzluğu ve
-    # FastEmbed model-yolu atlamaları modül eksikliği değildir.
-    yanlis = [
-        ("could not import 'pymupdf4llm': Requires PyMuPDF VERSION='2.1'", "t::f"),
-        ("FastEmbed modeli bu ortamda çevrimdışı açılamadı", "t::g"),
-        ("Gömülü model yolu yok (PDFCHAT_TEST_FASTEMBED)", "t::h"),
-    ]
-    sayac3, ornekler3 = grupla(yanlis)
-    kirmizi3, satirlar3 = raporla(sayac3, ornekler3, ANAHTAR_VARSAYILAN)
-    assert not kirmizi3, "model/sürüm atlamaları kırmızıyı tetiklememeliydi"
-    assert not any("KIRMIZI" in s for s in satirlar3)
-    print("kendini-dene OK")
-    return 0
-
-
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if "--kendini-dene" in argv:
-        return kendimi_dene()
     if not argv:
         print("kullanım: atlan_denetle.py rapor.xml [--beklenen m1,m2]", file=sys.stderr)
         return 2

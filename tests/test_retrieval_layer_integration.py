@@ -119,8 +119,7 @@ def test_unknown_constraint_is_not_injected():
 
 
 def test_numpy_semantic_fallback_uses_cosine_not_vector_length(monkeypatch):
-    if not app.SEMANTIC_SEARCH_AVAILABLE:
-        pytest.skip('FastEmbed unavailable')
+    pytest.importorskip('fastembed')
     index = app.SemanticIndex.__new__(app.SemanticIndex)
     index.embeddings = np.array([[10., 10.], [1., 0.]])
     index._chunks = ['uzun vektör', 'doğru yön']

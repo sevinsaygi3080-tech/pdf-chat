@@ -13,8 +13,7 @@ pytestmark = pytest.mark.skipif(not os.environ.get('DISPLAY'), reason='X11 ekran
 def pdf_file(tmp_path):
     # Fikstür yazımı gerçek pymupdf ister; modül-seviyesi import PDFium-only
     # kurulumda toplama (collection) hatası verir. Skip burada, temiz.
-    fitz = pytest.importorskip('pymupdf',
-        reason='fikstür yazımı için pymupdf gerekli (PDFium shim yazamaz)')
+    fitz = pytest.importorskip('pymupdf')
     path = tmp_path / 'belge.pdf'
     doc = fitz.open()
     page = doc.new_page()

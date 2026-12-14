@@ -74,7 +74,7 @@ def test_metadata_survives_bm25_cache_roundtrip(monkeypatch,tmp_path):
 
 
 def test_metadata_survives_semantic_cache_roundtrip(monkeypatch):
-    if not app.SEMANTIC_SEARCH_AVAILABLE: pytest.skip('FastEmbed yok')
+    pytest.importorskip('fastembed')
     text,_=structured_document();chunks,pages,metadata=split_document_with_metadata(text)
     index=app.SemanticIndex.__new__(app.SemanticIndex)
     index._chunks=chunks;index._page_map=pages;index._chunk_metadata=metadata

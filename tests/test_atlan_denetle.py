@@ -70,10 +70,6 @@ def test_main_xml_okur_ve_kirmizi_doner(mod, tmp_path):
     assert mod.main([str(yol2), "--beklenen", "bm25s"]) == 0
 
 
-def test_kendini_dene_gecer(mod):
-    assert mod.kendimi_dene() == 0
-
-
 def test_alt_dize_eslesmesi_kirmizi_yapmaz(mod):
     # 'pymupdf4llm' sürüm uyumsuzluğu 'pymupdf' alt dizesini taşır ama
     # pymupdf modülü kurulu; kapı yalnız gerçek import eksiliğinde kırmızı.

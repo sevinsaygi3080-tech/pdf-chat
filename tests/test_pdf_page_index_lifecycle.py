@@ -200,8 +200,7 @@ def test_scanned_detection_accounts_for_blank_pages():
 
 
 def test_semantic_build_preserves_page_ids_and_limits_batch(monkeypatch):
-    if not app.SEMANTIC_SEARCH_AVAILABLE:
-        pytest.skip('FastEmbed unavailable')
+    pytest.importorskip('fastembed')
     import numpy as np
     seen = {}
     class Embedding:
