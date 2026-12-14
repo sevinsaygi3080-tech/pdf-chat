@@ -72,3 +72,25 @@ def test_main_xml_okur_ve_kirmizi_doner(mod, tmp_path):
 
 def test_kendini_dene_gecer(mod):
     assert mod.kendimi_dene() == 0
+
+
+def test_alt_dize_eslesmesi_kirmizi_yapmaz(mod):
+    # 'pymupdf4llm' sürüm uyumsuzluğu 'pymupdf' alt dizesini taşır ama
+    # pymupdf modülü kurulu; kapı yalnız gerçek import eksiliğinde kırmızı.
+    mesaj = ("could not import 'pymupdf4llm': Requires PyMuPDF VERSION='2.1' "
+             "VERSION_TUPLE=(2, 1), but you have pymupdf.__version__='1.28.2'")
+    sayac, ornekler = mod.grupla([(mesaj, "t::a")])
+    kirmizi, satirlar = mod.raporla(sayac, ornekler, ("fastembed", "pymupdf"))
+    assert not kirmizi
+    assert not any("KIRMIZI" in s for s in satirlar)
+
+
+@pytest.mark.parametrize("mesaj", [
+    "FastEmbed modeli bu ortamda çevrimdışı açılamadı",
+    "Gömülü model yolu yok (PDFCHAT_TEST_FASTEMBED)",
+])
+def test_fastembed_model_atlamasi_kirmizi_yapmaz(mod, mesaj):
+    sayac, ornekler = mod.grupla([(mesaj, "t::a")])
+    kirmizi, satirlar = mod.raporla(sayac, ornekler, ("fastembed", "pymupdf"))
+    assert not kirmizi
+    assert not any("KIRMIZI" in s for s in satirlar)

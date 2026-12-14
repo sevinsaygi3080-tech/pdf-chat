@@ -9,11 +9,30 @@ Kullanım:
 biri JUnit'taki atlama mesajlarında geçiyorsa çıkış kodu 1 olur.
 Büyük grup (SAYER üstü) da uyarı olarak basılır ama kapıyı kırmaz.
 """
+import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 
 ANAHTAR_VARSAYILAN = ("fastembed", "bm25s", "rank_bm25", "pypdfium2", "pymupdf")
+
+_IMPORT_IADE = re.compile(r"(?:could not import|no module named) ['\"]([^'\"]+)['\"]", re.I)
+
+
+def _ana_modul_eslesmesi(neden, anahtarlar):
+    """Mesaj gerçek bir modül import eksikliği mi?
+
+    Yalnız ``could not import 'x'`` / ``No module named 'x'`` kalıbı sayılır;
+    modül adı tam ad ya da ``x.`` alt modülü olmalı. Böylece
+    ``pymupdf4llm`` sürüm uyumsuzluğu (``pymupdf`` alt dizesi geçse de)
+    ve FastEmbed model-yolu atlamaları yanlış kırmızı yapmaz.
+    """
+    anahtarlar = {a.lower() for a in anahtarlar}
+    for modul in _IMPORT_IADE.findall(neden or ""):
+        modul_k = modul.lower()
+        if any(modul_k == a or modul_k.startswith(a + ".") for a in anahtarlar):
+            return True
+    return False
 
 
 def _atlamalari_oku(yol):
@@ -43,14 +62,13 @@ def raporla(sayac, ornekler, anahtarlar, buyuk_esik=200):
     """Metni üretir ve (kırmızı_mı, satırlar) döndürür."""
     satirlar = [f"ATLAMALAR: toplam {sum(sayac.values())} test, {len(sayac)} neden grubu"]
     kirmizi = False
-    anahtar_kucuk = [a.lower() for a in anahtarlar]
     for neden, sayi in sayac.most_common():
         satirlar.append(f"  {sayi:5d}  {neden or '(neden yok)'}")
         for ad in ornekler[neden]:
             satirlar.append(f"         örn: {ad}")
         if sayi > buyuk_esik:
             satirlar.append("         NOT: büyük grup — atlanan testler koşu kapsamını küçültür")
-        if any(a in neden.lower() for a in anahtar_kucuk):
+        if _ana_modul_eslesmesi(neden, anahtarlar):
             satirlar.append(f"         KIRMIZI: ana modül atlaması ({neden})")
             kirmizi = True
     return kirmizi, satirlar
@@ -73,6 +91,17 @@ def kendimi_dene():
     # Anahtar grup yoksa yeşil olmalı.
     kirmizi2, _ = raporla(sayac, ornekler, ("yok_boyle_modul",))
     assert not kirmizi2
+    # Alt dize eşleşmesi kırmızı yapmaz: pymupdf4llm uyumsuzluğu ve
+    # FastEmbed model-yolu atlamaları modül eksikliği değildir.
+    yanlis = [
+        ("could not import 'pymupdf4llm': Requires PyMuPDF VERSION='2.1'", "t::f"),
+        ("FastEmbed modeli bu ortamda çevrimdışı açılamadı", "t::g"),
+        ("Gömülü model yolu yok (PDFCHAT_TEST_FASTEMBED)", "t::h"),
+    ]
+    sayac3, ornekler3 = grupla(yanlis)
+    kirmizi3, satirlar3 = raporla(sayac3, ornekler3, ANAHTAR_VARSAYILAN)
+    assert not kirmizi3, "model/sürüm atlamaları kırmızıyı tetiklememeliydi"
+    assert not any("KIRMIZI" in s for s in satirlar3)
     print("kendini-dene OK")
     return 0
 
