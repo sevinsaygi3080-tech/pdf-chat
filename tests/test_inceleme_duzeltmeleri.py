@@ -50,6 +50,9 @@ def test_isci_govdelerinde_dogrudan_after_kalmadi():
 
 
 def test_pompa_kuyrugu_bosaltir_ve_hatada_olmez():
+    # Önce kuyruğu boşalt: paralel koşumda önceki testlerden kalıntı
+    # olay olmamalı; pompa yalnız bu testin 3 olayını işlemeli.
+    a.ui_pompa_adimi()
     sonuc = []
     a.UI_OLAY_KUYRUGU.put(lambda: sonuc.append("bir"))
     def _bozuk():

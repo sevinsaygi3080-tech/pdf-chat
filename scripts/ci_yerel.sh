@@ -36,6 +36,17 @@ if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
 fi
 "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed ruff
 
+# Tam-suite paralel koşar (pytest-xdist, dosya-bazlı dağıtım: aynı dosya
+# tek işçide — sıra/durum korunur); araç yoksa seri koşar, kapı aynı kalır.
+# PDFCHAT_CI_ISCI=auto|N ile işçi sayısı seçilir.
+_CI_PARALEL=""
+if ! "$PDFCHAT_PYTHON" -c "import xdist" >/dev/null 2>&1; then
+  "$PDFCHAT_PYTHON" -m pip install -q "pytest-xdist>=3,<4" >/dev/null 2>&1 || true
+fi
+if "$PDFCHAT_PYTHON" -c "import xdist" >/dev/null 2>&1; then
+  _CI_PARALEL="-n ${PDFCHAT_CI_ISCI:-auto} --dist worksteal"
+fi
+
 # Küçük-tmpfs ortamları (sandbox): PDFCHAT_CI_BASETEMP=/disk/yol ile basetemp taşı
 BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d /tmp/pdfchat-ci-XXXXXX)}"
 mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
@@ -101,7 +112,7 @@ _ci_kos duman \
 
 if [ "${1:-duman}" = "tam" ]; then
   echo "── [4/4] tam-suite (headless; uzun)"
-  _ci_kos tam ../tests --basetemp="$BASTEMP/tam"
+  _ci_kos tam ../tests $_CI_PARALEL --basetemp="$BASTEMP/tam"
 else
   echo "── [4/4] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
 fi
