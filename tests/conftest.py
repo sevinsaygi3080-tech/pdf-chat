@@ -26,15 +26,20 @@ os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_test_data.name) / 'system')
 # Ordinary unit tests never depend on the container's baked model path.
 os.environ.pop('PDFCHAT_BUNDLED_FASTEMBED', None)
 os.environ.pop('PDFCHAT_BUNDLED_NLTK_DATA', None)
-# Gerçek anahtar deposu testlere sızmasın: kullanıcı anahtarları
-# temp HOME'a rağmen OS deposundan okunur (keyring). Tests assume
-# 'no key' in several chain/gosterim cases; on a machine with real
-# keys they then call extra providers or mislabel the source.
-# The fake below is empty. Tests that need a keyring install their
-# own fake via monkeypatch.setitem(sys.modules, 'keyring', ...) and
-# override this one. It also keeps test runs from reading or writing
-# real user secrets.
+# Gerçek anahtarlar testlere sızmasın: temp HOME, OS anahtar deposunu
+# (keyring) ve *_API_KEY ortam değişkenlerini gizlemez. Tests assume
+# 'no key' in several chain/gosterim cases; real keys then call extra
+# providers or mislabel the source. The fake keyring below is empty.
+# Tests that need a keyring install their own fake via
+# monkeypatch.setitem(sys.modules, 'keyring', ...) and override it.
+# Provider env vars are removed here (tests setenv their own when
+# needed); PROVIDERS['default_key'] snapshots them at import, so
+# clearing env before app import also clears those snapshots.
 import types as _types
+
+for _env_key in ('GROQ_API_KEY', 'OLLAMA_API_KEY', 'COHERE_API_KEY',
+                 'OPENROUTER_API_KEY', 'NVIDIA_API_KEY'):
+    os.environ.pop(_env_key, None)
 
 
 def _bos_keyring_get(_svc, _user):
