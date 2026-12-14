@@ -13853,7 +13853,10 @@ class App(ctk.CTk):
         self.bind("<Control-f>", lambda e: self._toggle_search())
 
         self.after(CONFIG.STARTUP_DELAY_MS, self._startup_load)
-        self.after(CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)
+        # Testte zamanlanmaz: temizlik gerçek oturum dosyalarını silebilir;
+        # testler yöntemi doğrudan çağırır. Doğrudan kullanım yolu aynı kalır.
+        if not _test_ortami():
+            self.after(CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)
         self.after(1500, self._schedule_tk_destructor_flush)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
