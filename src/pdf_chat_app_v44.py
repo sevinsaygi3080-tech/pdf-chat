@@ -7516,17 +7516,16 @@ def _test_ortami() -> bool:
     return "PYTEST_CURRENT_TEST" in os.environ
 
 
-def _test_disinda_zamanla(pencere, sure_ms, gorev) -> bool:
-    """Açılış görevini yalnız test dışında zamanlar; zamanlarsa True.
+def _test_disinda_zamanla(pencere, sure_ms, gorev) -> None:
+    """Açılış görevini yalnız test dışında zamanlar.
 
-    Startup sitelerindeki yinelenen guard tek yerde: testte hiç
-    zamanlanmayan işler (ev-silme, indirme, GUI sorusu) buradan geçer.
-    Doğrudan çağrı yolu değişmez; yalnız zamanlama kapanır.
+    Testte hiç zamanlanmayan işler (ev-silme, indirme, GUI sorusu)
+    buradan geçer; doğrudan çağrı yolu değişmez — yalnız zamanlama
+    kapanır. Çağıran dönüş değerine bakmaz.
     """
     if _test_ortami():
-        return False
+        return
     pencere.after(sure_ms, gorev)
-    return True
 
 
 def _yerel_senaryo_yaniti(soru: str, pdf_txt: str) -> tuple[str, str, int] | None:

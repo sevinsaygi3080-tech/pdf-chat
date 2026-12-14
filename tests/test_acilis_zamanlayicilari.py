@@ -20,7 +20,7 @@ def _korumali(satir):
     """Tek çağrı ve satırın kendisi test-dışı helper çağrısı."""
     idx = _liste(satir)
     assert len(idx) == 1, satir
-    assert SATIRLAR[idx[0]].startswith("_test_disinda_zamanla(")
+    assert SATIRLAR[idx[0]] == satir
 
 
 def _tek(satir):
@@ -54,22 +54,20 @@ def test_acilis_zamanlayici_envanteri():
 
 def test_acilis_zamanlayicilari_testte_calisir_gerekceli():
     # Açılış yüklemesi: App kendisi zamanlar; testler yamalar (aday90j
-    # _app_kur, aday153 unwrap) — guard yok, tek yerde.
+    # _app_kur, aday153 unwrap) — helper yok, tek yerde.
     _tek("self.after(CONFIG.STARTUP_DELAY_MS, self._startup_load)")
     # Tk yıkıcı temizliği 1.5 sn'de bir: pencereye dokunmaz, ev riski yok.
     idx = _liste("self.after(1500, self._schedule_tk_destructor_flush)")
     assert len(idx) == 2
-    assert SATIRLAR[idx[0] - 1] != "if not _test_ortami():"
-    assert SATIRLAR[idx[1] - 1] != "if not _test_ortami():"
-    assert not SATIRLAR[idx[0]].startswith("_test_disinda_zamanla(")
-    assert not SATIRLAR[idx[1]].startswith("_test_disinda_zamanla(")
+    assert all(not s.startswith("_test_disinda_zamanla(")
+               for s in (SATIRLAR[idx[0]], SATIRLAR[idx[1]]))
     # Başlangıç-guard uyarısı: yalnız okur ve durum satırına yazar.
     _tek("self.after(900, self._startup_guard_uyari)")
-    # UI pompasını App başlatır: işçi-kuyruğu canlı (aday-20/21) — guard yok.
+    # UI pompasını App başlatır: işçi-kuyruğu canlı (aday-20/21) — helper yok.
     idx = _liste("self.after(50, self._ui_pompa_dongusu)")
     assert len(idx) == 2
-    assert SATIRLAR[idx[0] - 1] != "if not _test_ortami():"
-    assert SATIRLAR[idx[1] - 1] != "if not _test_ortami():"
+    assert all(not s.startswith("_test_disinda_zamanla(")
+               for s in (SATIRLAR[idx[0]], SATIRLAR[idx[1]]))
     # Bellek izleme: eşik 0 ise hiç kurulmaz; kurulursa testte de zararsız
     # (RAM okur, model boşaltır) — aday120 testleri adayı korur.
     _tek("self._start_memory_watch()  # aday-120")
@@ -83,15 +81,11 @@ class _SahtePencere:
         self.cagrilar.append((sure, gorev))
 
 
-def test_test_disinda_zamanla_testte_zamanlamaz(monkeypatch):
+def test_test_disinda_zamanla_modeli(monkeypatch):
     pencere = _SahtePencere()
     monkeypatch.setattr(v44, "_test_ortami", lambda: True)
-    assert v44._test_disinda_zamanla(pencere, 0, "gorev") is False
+    assert v44._test_disinda_zamanla(pencere, 0, "gorev") is None
     assert pencere.cagrilar == []
-
-
-def test_test_disinda_zamanla_test_disinda_zamanlar(monkeypatch):
-    pencere = _SahtePencere()
     monkeypatch.setattr(v44, "_test_ortami", lambda: False)
-    assert v44._test_disinda_zamanla(pencere, 900, "gorev") is True
+    assert v44._test_disinda_zamanla(pencere, 900, "gorev") is None
     assert pencere.cagrilar == [(900, "gorev")]

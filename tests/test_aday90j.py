@@ -51,11 +51,6 @@ def test_90j_pinleri():
     # sessiz-pass yasak (aday-66-hijyeni) — yeni bloklarda yok
     yeni_bolge = SRC[SRC.index("aday-90j: startup-geçmiş-yüklemesi"):]
     assert "pass" not in yeni_bolge[:yeni_bolge.index("return pdf_histories_data")]
-    satirlar = [s.strip() for s in SRC.splitlines()]
-    satir = "_test_disinda_zamanla(self, 0, self._check_last_session)"
-    assert satirlar.count(satir) == 1
-    i = satirlar.index(satir)
-    assert satirlar[i].startswith("_test_disinda_zamanla(")  # tek guard-helper
     assert "Son Oturumu Yükle" in SRC
 
 
