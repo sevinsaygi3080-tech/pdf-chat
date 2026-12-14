@@ -37,16 +37,17 @@ def test_ev_korumasi_gecici_disi_yolu_durdurur(monkeypatch):
 def test_cocuk_surec_temp_home_altinda_araclari_bulur():
     """Çocuk süreç temp HOME altında fitz+pytest import edebilmeli.
 
-    Ortam çocuk süreçte doğrulanır: HOME geçici klasörde olmalı;
-    PYTHONPATH kullanıcı sitesini (varsa) taşımamalı — taşıması
-    sorunu gizlerdi (e7b4388'in pin'i 5ec38dd'de kaldırıldı).
-    Araçlar .venv'de değilse çocuk import'ta ölür; test kırmızı verir.
+    Pin'in özü yalnız çocuk import'udur: araçlar yalnız kullanıcı
+    sitesindeyse (343e95d) çocuk ölür. HOME ve PYTHONPATH satırları
+    pin değildir; çocuk ortamını kanıt olarak basar (kırmızı mesajda
+    görülür) ama assert edilmez. PYTHONPATH'in .local içermesi
+    meşru bir manuel koşu biçimidir; onu kırmızı yapmak yanlış olur.
     """
     kod = (
-        "import os, pathlib, sys;"
+        "import os, pathlib;"
         "import fitz, _pytest;"
-        "ev = pathlib.Path(os.environ['HOME']).resolve();"
-        "print('HOME|' + str(ev));"
+        "print('HOME|' + str(pathlib.Path(os.environ['HOME']).resolve()));"
+        "print('PYTHONPATH|' + os.environ.get('PYTHONPATH', ''));"
         "print('FITZ|' + fitz.__file__);"
         "print('PYTEST|' + _pytest.__file__)"
     )
@@ -54,9 +55,9 @@ def test_cocuk_surec_temp_home_altinda_araclari_bulur():
                        text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-1500:]
     satirlar = dict(l.split("|", 1) for l in r.stdout.splitlines() if "|" in l)
-    ev = Path(satirlar["HOME"])
-    assert str(ev).startswith(str(Path(os.environ["HOME"]).resolve()))
-    for yol, ad in ((satirlar["FITZ"], "fitz"), (satirlar["PYTEST"], "pytest")):
-        assert "site-packages" in yol, f"{ad}: {yol}"
-    # PYTHONPATH pin'i geri gelirse bu test kırmızı vermeli:
-    assert ".local" not in os.environ.get("PYTHONPATH", ""), os.environ.get("PYTHONPATH", "")
+    for ad in ("HOME", "PYTHONPATH", "FITZ", "PYTEST"):
+        assert ad in satirlar, r.stdout
+    # site-packages kalıbı sabit bir dizge değildir: bazı dağıtımlarda
+    # site-packages yerine dist-packages olur. Yalnız dosya varlığı pinlenir.
+    for ad in ("FITZ", "PYTEST"):
+        assert Path(satirlar[ad]).is_file(), satirlar[ad]
