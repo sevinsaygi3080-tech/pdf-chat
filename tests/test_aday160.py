@@ -204,7 +204,7 @@ def test_160_betik_derleme_yapmaz():
         assert yasak not in kaynak
 
 
-def _sahte_git(mod, tmp_path, kodlar):
+def _sahte_git(mod, tmp_path, kodlar, src_degisimi=""):
     """subprocess.run sahte: merge-base kodlari sirasiyla; digerleri 0."""
     sira = iter(kodlar)
 
@@ -216,6 +216,8 @@ def _sahte_git(mod, tmp_path, kodlar):
     def _run(cmd, **kw):
         if "merge-base" in cmd:
             return _R(next(sira))
+        if "log" in cmd and kw.get("text"):
+            return _R(0, src_degisimi)
         return _R(0, "41ddf08\n")
 
     return _run
@@ -247,9 +249,21 @@ def test_160_git_hata_bayat(mod, tmp_path, monkeypatch):
 
 
 def test_160_atas_damga_taze(mod, tmp_path, monkeypatch):
-    """HEAD, damganin torunu ise (exit 0) paket tazedir."""
+    """HEAD, damganin torunu ve sonrasi src/ degisimi yoksa tazedir."""
     p = _sahte_appimage(tmp_path)
     monkeypatch.setattr(mod, "_build_commit_pakette", lambda a: "abc1234")
     monkeypatch.setattr(mod.shutil, "which", lambda ad: "git")
-    monkeypatch.setattr(mod.subprocess, "run", _sahte_git(mod, tmp_path, [0]))
+    monkeypatch.setattr(mod.subprocess, "run", _sahte_git(mod, tmp_path, [0], src_degisimi=""))
     assert mod._bayat_mi(p, tmp_path) is None
+
+
+def test_160_damga_sonrasi_src_bayat(mod, tmp_path, monkeypatch):
+    """Damga atasi olsa da sonrasi src/ degisimi paketi bayat yapar."""
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_build_commit_pakette", lambda a: "abc1234")
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "git")
+    monkeypatch.setattr(mod.subprocess, "run",
+                         _sahte_git(mod, tmp_path, [0], src_degisimi="f83a936\n698bbd3\n"))
+    aciklama = mod._bayat_mi(p, tmp_path)
+    assert aciklama is not None
+    assert "abc1234" in aciklama and "src/" in aciklama and "2 commit" in aciklama

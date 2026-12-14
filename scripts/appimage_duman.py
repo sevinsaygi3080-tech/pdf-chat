@@ -16,7 +16,9 @@ Cikis kodu: 0 = gecti, 1 = basarisizlik, 2 = dosya yok.
 
 Bayat paket (aday-160 koruma): paket icindeki BUILD-COMMIT gecerli
 HEAD'in atasi degilse (veya paket src/'den eskiyse) duman baslamadan
-kirmizi doner; boylece eski pakete yesil verilmez.
+kirmizi doner; boylece eski pakete yesil verilmez. Damga atasi olsa da
+damga sonrasi src/ degisimi varsa paket bayattir: AppImage src/'yi
+icine gomger, eski gomulu kod taze sayilmaz.
 """
 from __future__ import annotations
 
@@ -89,7 +91,9 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
     """Paket bayatsa aciklama doner, taze ise None doner.
 
     1) BUILD-COMMIT varsa: gecerli HEAD o commit'in torunu olmali
-       (icermiyorsa paket eskidir). Commit git gecmisinde yoksa
+       (icermiyorsa paket eskidir) VE damga sonrasi src/ degisimi
+       olmamali (AppImage src/'yi gomger; damga atasi olmasi gomulu
+       kodun taze oldugunu kanitlamaz). Commit git gecmisinde yoksa
        (exit 128: bilinmeyen damga) da bayat sayilir: yargi
        verilemeyen damga tazelik kaniti sayilmaz.
     2) BUILD-COMMIT yoksa: paket, git'teki son src/ degisikliginden
@@ -103,6 +107,15 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
                 [git, "-C", str(kok), "merge-base", "--is-ancestor", bc, "HEAD"],
                 capture_output=True, timeout=30)
             if r.returncode == 0:
+                degisiklik = subprocess.run(
+                    [git, "-C", str(kok), "log", "--format=%h", f"{bc}..HEAD", "--", "src/"],
+                    capture_output=True, text=True, timeout=30)
+                if degisiklik.returncode == 0 and degisiklik.stdout.strip():
+                    ilk = degisiklik.stdout.strip().splitlines()[-1]
+                    adet = len(degisiklik.stdout.strip().splitlines())
+                    return (f"BUILD-COMMIT {bc} sonrasi src/ degisimi var "
+                            f"({adet} commit, ilk: {ilk}); gomulu kod bayat. "
+                            f"'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
                 return None
             baslik = subprocess.run(
                 [git, "-C", str(kok), "rev-parse", "--short=8", "HEAD"],
