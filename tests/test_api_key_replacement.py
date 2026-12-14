@@ -6,6 +6,16 @@ import pytest
 import pdf_chat_app_v44 as app
 
 
+@pytest.fixture(autouse=True)
+def _dis_aktarim_izinli(monkeypatch):
+    # Bu dosya sağlayıcı çağrısını taklit eder; belge gönderimi onaylı sayılır.
+    # Onay penceresi gerçek ekranda açılınca test sonsuza kadar bekliyordu.
+    # App.__init__ köprüyü kendi yöntemine bağlar; bu yüzden yöntem de yamanır.
+    monkeypatch.setattr(app, "_DIS_AKTARIM_ONAYI", lambda *a, **k: "allow_chat")
+    monkeypatch.setattr(app.App, "_kvkk_dis_aktarim_onayi",
+                        lambda *a, **k: "allow_chat")
+
+
 @pytest.fixture
 def fake_keyring(monkeypatch):
     state = {'values': {}, 'write_fails': False, 'read_fails': False, 'delete_fails': False}
