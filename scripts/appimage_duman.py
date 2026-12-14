@@ -4,8 +4,9 @@
 Var olan bir AppImage'i acar ve yerlesik kendi-denemelerini kosar:
   1) dosya var mi + yanindaki .sha256 saglam mi (varsa)
   2) --self-test        (APPIMAGE_EXTRACT_AND_RUN; gecici veri klasorleri)
-  3) --gui-self-test    (DISPLAY varsa dogrudan, yoksa xvfb-run; --gui ile
-                         required|auto|skip secilebilir, varsayilan auto)
+  3) --gui-self-test    (xvfb-run varsa HER ZAMAN sanal ekranda; yoksa DISPLAY
+                         ile dogrudan; --gui ile required|auto|skip secilebilir,
+                         varsayilan auto)
 
 Derleme YAPMAZ. Kullanim:
   python3 scripts/appimage_duman.py [AppImage-yolu] [--gui required|auto|skip]
@@ -22,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -82,6 +84,20 @@ def _kos(cmd: list[str], env: dict, timeout: int, ad: str) -> bool:
     return True
 
 
+def _temizle(kok: Path, deneme: int = 5) -> None:
+    """Gecici klasoru sil. Grafik-yigini (Mesa) surec kapandiktan sonra da
+    yazar; bu yuzden silmeyi birkac kez dene (2026-12-14 kosum bulgusu)."""
+    for i in range(deneme):
+        if not kok.exists():
+            return
+        shutil.rmtree(kok, ignore_errors=True)
+        if not kok.exists():
+            return
+        time.sleep(0.4 * (i + 1))
+    if kok.exists():
+        print(f"UYARI: gecici klasor silinemedi: {kok}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="AppImage duman testi (aday-160)")
     ap.add_argument("yol", nargs="?", help="AppImage yolu (yoksa dist/ taranir)")
@@ -117,7 +133,9 @@ def main(argv: list[str] | None = None) -> int:
     # AppImage acma alani buyuk; /tmp kucuk tmpfs ise ana diske tasi.
     kok = Path(a.temp_dir) if a.temp_dir else _en_genis_bos(
         [Path(tempfile.gettempdir()), appimage.resolve().parent])
-    with tempfile.TemporaryDirectory(prefix="pdfchat-duman-", dir=str(kok)) as tmp:
+    # ignore_cleanup_errors: gecikmeli yazim silmeyi bozarsa test kalmasin.
+    with tempfile.TemporaryDirectory(prefix="pdfchat-duman-", dir=str(kok),
+                                     ignore_cleanup_errors=True) as tmp:
         print(f"Calisma klasoru: {tmp}")
         env = dict(os.environ)
         env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
@@ -136,21 +154,25 @@ def main(argv: list[str] | None = None) -> int:
 
         if a.gui != "skip":
             komut = [str(appimage), "--gui-self-test"]
+            gui_env = env
             kosulabilir = True
-            if env.get("DISPLAY"):
-                pass
-            elif shutil.which("xvfb-run"):
+            if shutil.which("xvfb-run"):
+                # Yerel-CI kullanicinin masaustunde pencere acmasin: sanal ekran
+                # her zaman tercih edilir, DISPLAY alt surece verilmez
+                # (2026-12-14 kosum bulgusu).
                 komut = ["xvfb-run", "-a"] + komut
-            else:
+                gui_env = {k: v for k, v in env.items() if k != "DISPLAY"}
+            elif not env.get("DISPLAY"):
                 kosulabilir = False
             if kosulabilir:
-                gecen &= _kos(komut, env, a.timeout, "gui-self-test")
+                gecen &= _kos(komut, gui_env, a.timeout, "gui-self-test")
             elif a.gui == "required":
                 print("HATA: gui-self-test icin DISPLAY veya xvfb-run gerekli.",
                       file=sys.stderr)
                 gecen = False
             else:
                 print("ATLANDI: gui-self-test (DISPLAY/xvfb-run yok).")
+    _temizle(Path(tmp))
     print("DUMAN: " + ("GECTI" if gecen else "KALDI"))
     return 0 if gecen else 1
 

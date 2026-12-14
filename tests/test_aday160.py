@@ -65,6 +65,7 @@ def test_160_self_test_ve_gui_kosar(mod, tmp_path, monkeypatch):
 
     monkeypatch.setattr(mod, "_kos", _kos)
     monkeypatch.setenv("DISPLAY", ":99")
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: None)
     assert mod.main([str(p), "--gui", "required"]) == 0
     adlar = [a for a, _c, _e in komutlar]
     assert adlar == ["self-test", "gui-self-test"]
@@ -105,6 +106,26 @@ def test_160_gui_skip_ve_xvfb(mod, tmp_path, monkeypatch):
     assert komutlar == ["self-test", "gui-self-test"]
 
 
+def test_160_gui_gercek_ekrani_kullanmaz(mod, tmp_path, monkeypatch):
+    """xvfb-run varsa GUI sanal ekranda kosar; DISPLAY alt surece gecmez."""
+    p = _sahte_appimage(tmp_path)
+    komutlar = []
+
+    def _kos(cmd, env, timeout, ad):
+        komutlar.append((ad, cmd, env))
+        return True
+
+    monkeypatch.setattr(mod, "_kos", _kos)
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "/usr/bin/xvfb-run")
+    monkeypatch.setenv("DISPLAY", ":0")
+    assert mod.main([str(p), "--gui", "required"]) == 0
+    ad, cmd, env = komutlar[-1]
+    assert ad == "gui-self-test"
+    assert cmd[:2] == ["xvfb-run", "-a"]
+    assert cmd[-1] == "--gui-self-test"
+    assert "DISPLAY" not in env
+
+
 def test_160_gui_yoksa_required_kalir(mod, tmp_path, monkeypatch):
     p = _sahte_appimage(tmp_path)
     monkeypatch.setattr(mod, "_kos", lambda *a, **k: True)
@@ -112,6 +133,16 @@ def test_160_gui_yoksa_required_kalir(mod, tmp_path, monkeypatch):
     monkeypatch.setattr(mod.shutil, "which", lambda ad: None)
     assert mod.main([str(p), "--gui", "required"]) == 1
     assert mod.main([str(p), "--gui", "auto"]) == 0
+
+
+def test_160_temizle_artik_klasoru_siler(mod, tmp_path):
+    """_temizle: var olan agaci siler, yoksa hata vermez (gecikmeli yazim yolu)."""
+    derin = tmp_path / "a" / "b" / "c"
+    derin.mkdir(parents=True)
+    (derin / "dosya").write_text("x", encoding="utf-8")
+    mod._temizle(tmp_path / "a", deneme=1)
+    assert not (tmp_path / "a").exists()
+    mod._temizle(tmp_path / "yok", deneme=1)   # hata vermemeli
 
 
 def test_160_temp_dir_ve_tmpdir_ayni(mod, tmp_path, monkeypatch):
