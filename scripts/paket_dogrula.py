@@ -39,6 +39,7 @@ def dogrula(kok: Path) -> list[str]:
         return ["MANIFEST.sha256 yok — paket eksik/bozuk çıkarılmış olabilir"]
     sorunlar: list[str] = []
     gorulen: set[str] = set()
+    yollar: list[str] = []
     for ham in manifest.read_text(encoding="utf-8").splitlines():
         satir = ham.strip()
         if not satir:
@@ -50,11 +51,17 @@ def dogrula(kok: Path) -> list[str]:
         if yol == "MANIFEST.sha256":
             continue
         gorulen.add(yol)
+        yollar.append(yol)
         hedef = kok / yol
         if not hedef.is_file():
             sorunlar.append(f"EKSİK: {yol}")
         elif _sha256(hedef) != ozet:
             sorunlar.append(f"UYUŞMUYOR: {yol}")
+    if yollar != sorted(yollar):
+        sorunlar.append("SIRASIZ: MANIFEST yolları sıralı değil "
+                        "(scripts/manifest_guncelle.py ile düzeltin)")
+    if len(gorulen) != len(yollar):
+        sorunlar.append("YINELENEN: MANIFEST'te yinelenen yol var")
     for dizin in KAPSAM:
         taban = kok / dizin
         if not taban.is_dir():
