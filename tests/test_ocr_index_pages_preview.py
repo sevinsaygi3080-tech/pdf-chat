@@ -11,6 +11,13 @@ from test_ocr_page_windows import Lemma
 from test_local_actions import GUI,setup_app,wait_for
 
 
+@pytest.fixture(autouse=True)
+def _ocr_dis_aktarim_izinli(monkeypatch):
+    # Bu dosya ağ katmanını taklit eder; belge gönderimi onaylı sayılır
+    # (gerçek ağa çıkılmaz).
+    monkeypatch.setattr(app, "_DIS_AKTARIM_ONAYI", lambda *a, **k: "allow_chat")
+
+
 def raw_preview(out):
     body=out.split('\n```\n',1)[1].split('\n```\n',1)[0]
     assert all(line.startswith('│ ') for line in body.split('\n'))

@@ -13,6 +13,13 @@ from test_ocr_page_windows import Lemma
 from test_local_actions import GUI,setup_app,wait_for
 
 
+@pytest.fixture(autouse=True)
+def _ocr_dis_aktarim_izinli(monkeypatch):
+    # Bu dosya ağ katmanını taklit eder; belge gönderimi onaylı sayılır
+    # (gerçek ağa çıkılmaz).
+    monkeypatch.setattr(app, "_DIS_AKTARIM_ONAYI", lambda *a, **k: "allow_chat")
+
+
 def payload(out):return json.loads(raw_preview(out))
 def idle_history(w,n):return len(w.history)==n and not app.lock_mgr._locks['send'][1].locked()
 

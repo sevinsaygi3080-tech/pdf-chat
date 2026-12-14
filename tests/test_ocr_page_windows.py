@@ -8,6 +8,13 @@ import pdfchat_ocr_page_windows as win
 from test_ocr_index_pages_question import make, ask, structured
 from test_local_actions import GUI,setup_app,wait_for
 
+@pytest.fixture(autouse=True)
+def _ocr_dis_aktarim_izinli(monkeypatch):
+    # Bu dosya ağ katmanını taklit eder; belge gönderimi onaylı sayılır
+    # (gerçek ağa çıkılmaz).
+    monkeypatch.setattr(app, "_DIS_AKTARIM_ONAYI", lambda *a, **k: "allow_chat")
+
+
 class Lemma:
     is_active=True
     def get_stem(self,w):

@@ -12,6 +12,13 @@ from test_ocr_rank import make,Lemma
 from test_local_actions import GUI,setup_app,wait_for
 
 
+@pytest.fixture(autouse=True)
+def _ocr_dis_aktarim_izinli(monkeypatch):
+    # Bu dosya ağ katmanını taklit eder; belge gönderimi onaylı sayılır
+    # (gerçek ağa çıkılmaz).
+    monkeypatch.setattr(app, "_DIS_AKTARIM_ONAYI", lambda *a, **k: "allow_chat")
+
+
 def structured(n):return '\f'.join(f'--- Sayfa {i} ---\nHAM_ORIJINAL_{i}' for i in range(1,n+1))
 
 def call(path,pages,data,question='kadınların çalışması',provider='ollama',lemma=None,**kwargs):
