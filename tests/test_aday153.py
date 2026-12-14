@@ -177,10 +177,6 @@ def test_153_kopya_hedef_anahtarini_ezmez(tmp_path, monkeypatch):
 
 # ── Açılış sorusu tek kez ─────────────────────────────────────────
 
-def test_153_acilis_sorusu_test_ortamininda_zamanlanmaz():
-    """2026-12-14 kilidi: envanter bunu pinler; aday153 testleri doğrudan çağırır."""
-
-
 @GUI
 def test_153_acilis_sorusu_tek_kez_ve_sessiz(unwrap, monkeypatch, tmp_path):
     eski = tmp_path / "eski"

@@ -91,8 +91,6 @@ def test_guard_yuzeyi_pinleri():
     satir = "self.after(900, self._startup_guard_uyari)"
     assert V44SRC.count(satir) == 1
     assert "Başlangıç sağlık-kontrolü" in V44SRC
-    # sistem-ön-yükleyici aday80-pini kaldırıldı; envanter testte-kapalı pinler
-    assert "_STARTUP_GUARD_FAILURES" in V44SRC
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────
