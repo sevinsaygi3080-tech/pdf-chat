@@ -48,19 +48,32 @@ rm -rf src/.ruff_cache tests/.ruff_cache .ruff_cache
 echo "── [2/4] collect-kapısı"
 ( cd src && "$PDFCHAT_PYTHON" -m pytest ../tests --collect-only -q -p no:cacheprovider | tail -1 )
 
+# Kırmızı koşuda yalnız son satır değil, düşen test adları da görünsün.
+_ci_kos() {  # $1 = etiket, kalanı = pytest komutu
+  local etiket="$1"; shift
+  local log="$BASTEMP/$etiket.log"
+  if ! ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest "$@" \
+         -q -p no:cacheprovider ) > "$log" 2>&1; then
+    grep -E '^(FAILED|ERROR)' "$log" | head -20 >&2 || true
+    tail -1 "$log" >&2
+    echo "CI-YEREL: KIRMIZI ($etiket)" >&2
+    exit 1
+  fi
+  tail -1 "$log"
+}
+
 echo "── [3/4] duman-batch (aynı-process kompozisyonu)"
-( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest \
+_ci_kos duman \
     ../tests/test_bellek_aday60.py \
     ../tests/test_diskcache_aday64.py \
     ../tests/test_pdf_page_index_lifecycle.py \
     ../tests/test_inceleme_yamalari.py \
     ../tests/test_core.py \
-    -q --basetemp="$BASTEMP/duman" -p no:cacheprovider | tail -1 )
+    --basetemp="$BASTEMP/duman"
 
 if [ "${1:-duman}" = "tam" ]; then
   echo "── [4/4] tam-suite (headless; uzun)"
-  ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest ../tests \
-      -q --basetemp="$BASTEMP/tam" -p no:cacheprovider | tail -1 )
+  _ci_kos tam ../tests --basetemp="$BASTEMP/tam"
 else
   echo "── [4/4] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
 fi
