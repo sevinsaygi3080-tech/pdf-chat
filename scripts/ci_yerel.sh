@@ -168,3 +168,4 @@ fi
 
 echo "CI-YEREL: YEŞİL"
 echo "CI-YEREL SONUCLAR: $_CI_SONUC_DIR/"
+"$PDFCHAT_PYTHON" scripts/ci_ozet.py "$_CI_OLAYLAR" || true
