@@ -104,7 +104,14 @@ class SurecEmbedding:
             # atılıyordu ve geriye yalnız "el sıkışması başarısız" kalıyordu.
             detay = str((bilgi or {}).get("hata") or "").strip() if isinstance(bilgi, dict) else ""
             # Çocuk sessizce öldüyse çıkış kodu izi verir (-11 = yerel çökme).
+            # EOF, poll anında ölüm henüz işlenmemişse None dönebilir;
+            # kısa bekleme ölümün düşmesini bekler (sinyal kodu görünür olur).
             kod = self._surec.poll() if self._surec is not None else None
+            if kod is None and self._surec is not None:
+                try:
+                    kod = self._surec.wait(timeout=1)
+                except subprocess.TimeoutExpired:
+                    kod = self._surec.poll()
             self._temizle_surec()
             if detay:
                 log.warning("Embedding süreci el sıkışması başarısız: %s", detay)
