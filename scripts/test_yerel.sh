@@ -15,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Pip önbelleği proje içinde (.pip-cache/, gitignore'da).
+# CI ile aynı kural: önbellek yoksa yaratılır, doluysa kullanılır.
 export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PWD/.pip-cache}"
 mkdir -p "$PIP_CACHE_DIR"
 
@@ -34,12 +35,19 @@ if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
   exit 1
 fi
 
-# Argümansız: tests/ tamamı. Paralel (xdist) varsa kullan, yoksa seri.
+# Argümansız: tests/ tamamı. Paralel (xdist) varsayılanı yalnız
+# kullanıcı -n/--dist vermediyse eklenir; kullanıcının seçimi ezilmez.
 if [ "$#" -eq 0 ]; then
   set -- tests/
 fi
 _PARALEL=()
-if "$PDFCHAT_PYTHON" -c "import xdist" >/dev/null 2>&1; then
+_kullanici_paralel=0
+for _a in "$@"; do
+  case "$_a" in
+    -n|--dist|--dist=*) _kullanici_paralel=1 ;;
+  esac
+done
+if [ "$_kullanici_paralel" -eq 0 ] && "$PDFCHAT_PYTHON" -c "import xdist" >/dev/null 2>&1; then
   _PARALEL=(-n auto --dist worksteal)
 fi
 

@@ -27,8 +27,8 @@ if [ "${#MAPFILE[@]}" -eq 0 ]; then
 fi
 
 "$PY" scripts/manifest_guncelle.py "${MAPFILE[@]}"
+git add MANIFEST.sha256
 "$PY" scripts/paket_dogrula.py || {
   echo "githooks/pre-commit: paket doğrulaması KIRMIZI — commit durduruldu." >&2
   exit 1
 }
-git add MANIFEST.sha256
