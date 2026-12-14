@@ -20,6 +20,34 @@ os.environ.pop('PDFCHAT_BUNDLED_FASTEMBED', None)
 os.environ.pop('PDFCHAT_BUNDLED_NLTK_DATA', None)
 
 
+def _gercek_evi_koru():
+    """Her testten önce gerçek evi korur.
+
+    Veri yolu test geçici klasöründe değilse veya gerçek ev içindeyse
+    koşuyu hemen durdurur; böylece testler gerçek oturum dosyalarını
+    yazamaz veya silemez.
+    """
+    gecici = Path(tempfile.gettempdir()).resolve()
+    ev = Path.home().resolve()
+    degerler = ('PDFCHAT_DATA_DIR', 'PDFCHAT_SYSTEM_DIR')
+    for anahtar in degerler:
+        deger = os.environ.get(anahtar, '')
+        if not deger:
+            pytest.fail(f"{anahtar} taniimli degil; testler gecici klasor kullanmali")
+        yol = Path(deger).resolve()
+        if not str(yol).startswith(str(gecici) + os.sep):
+            pytest.fail(f"{anahtar} gecici klasorda degil: {yol}")
+        if yol == ev or str(yol).startswith(str(ev) + os.sep):
+            pytest.fail(f"{anahtar} gercek ev icinde: {yol}")
+
+
+@pytest.fixture(autouse=True)
+def _test_veri_yolu_korumasi():
+    _gercek_evi_koru()
+    yield
+    _gercek_evi_koru()
+
+
 @pytest.fixture(autouse=True)
 def clear_key_check_cache_between_tests():
     # aday-156: önbellek süreç geneli; testler birbirinin kaydını görmesin.
