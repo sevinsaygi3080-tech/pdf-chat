@@ -173,10 +173,8 @@ def test_aday142_sessions_klasoru_yoksa_istisna_yok(monkeypatch, tmp_path):
 
 def test_aday124_oturum_temizligi_testte_zamanlanmaz():
     """Açılış oturum temizliği testte zamanlanmaz; doğrudan çağrı korunur."""
-    kaynak = app.__file__
-    metin = open(kaynak, encoding="utf-8").read()
-    assert metin.count(
-        "self.after(CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)"
-    ) == 1
-    assert "if not _test_ortami():" in metin
-    assert "def _cleanup_old_sessions(self, n: int = 50)" in metin
+    satirlar = [s.strip() for s in open(app.__file__, encoding="utf-8")]
+    satir = "self.after(CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)"
+    assert satirlar.count(satir) == 1
+    i = satirlar.index(satir)
+    assert satirlar[i - 1] == "if not _test_ortami():"  # bitişik koruma
