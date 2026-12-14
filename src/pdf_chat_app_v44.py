@@ -23131,7 +23131,10 @@ class App(ctk.CTk):
 
         # Sağlayıcı/anahtar kontrolü kayıtlı PDF olup olmamasına bağlı değildir.
         # aday-153: eski kök göç sorusu _startup_load sonunda (kuyruğa) bir kez.
-        self.after(900, self._eski_veri_tasima_sor)
+        # Testte zamanlanmaz: gerçek ev köklerinde eksik veri soruyu açarsa
+        # GUI kilitlenir (2026-12-14); aday153 testleri yöntemi doğrudan çağırır.
+        if not _test_ortami():
+            self.after(900, self._eski_veri_tasima_sor)
         self._apply_startup_provider_model()
         if not existing:
             # aday-90j: settings-zinciri-boş — oturum-sorusuna-düşülüyor

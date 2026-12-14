@@ -177,6 +177,13 @@ def test_153_kopya_hedef_anahtarini_ezmez(tmp_path, monkeypatch):
 
 # ── Açılış sorusu tek kez ─────────────────────────────────────────
 
+def test_153_acilis_sorusu_test_ortamininda_zamanlanmaz():
+    """2026-12-14 kilidi: zamanlama testte kapalı; aday153 testleri doğrudan çağırır."""
+    src = pathlib.Path(v44.__file__).read_text(encoding="utf-8")
+    assert "if not _test_ortami():" in src
+    assert src.count("self.after(900, self._eski_veri_tasima_sor)") == 1
+
+
 @GUI
 def test_153_acilis_sorusu_tek_kez_ve_sessiz(unwrap, monkeypatch, tmp_path):
     eski = tmp_path / "eski"
