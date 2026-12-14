@@ -21,6 +21,12 @@ _test_data = tempfile.TemporaryDirectory(prefix='pdfchat-tests-')
 # Test araçları .venv'de olmalı (ci_yerel.sh requirements-dev.txt kurar);
 # kullanıcı sitesine (~/.local) PYTHONPATH sabitleme artık gerekmez.
 os.environ['HOME'] = _test_data.name
+# XDG_* doğrudan okunur; üst süreç gerçek eve şartlanmışsa testler
+# yine oraya yazabilir. Silme yerine geçici klasöre al: kod yolları
+# expanduser() ile HOME altına düşer, testler gerekirse kendi setenv'i
+# ile üstüne yazabilir (bkz. test_data_layout_migration).
+os.environ['XDG_CONFIG_HOME'] = str(Path(_test_data.name) / 'xdg-config')
+os.environ['XDG_DATA_HOME'] = str(Path(_test_data.name) / 'xdg-data')
 os.environ['PDFCHAT_DATA_DIR'] = str(Path(_test_data.name) / 'user')
 os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_test_data.name) / 'system')
 # Ordinary unit tests never depend on the container's baked model path.
