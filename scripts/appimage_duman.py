@@ -124,8 +124,14 @@ def main(argv: list[str] | None = None) -> int:
         env["TMPDIR"] = tmp
         env["PDFCHAT_DATA_DIR"] = str(Path(tmp) / "user")
         env["PDFCHAT_SYSTEM_DIR"] = str(Path(tmp) / "system")
-        Path(env["PDFCHAT_DATA_DIR"]).mkdir(parents=True, exist_ok=True)
-        Path(env["PDFCHAT_SYSTEM_DIR"]).mkdir(parents=True, exist_ok=True)
+        # Ev dizini de gecici: gercek "Eski veri klasörü" sorulari acilir ve
+        # kimse yanitlamazsa gui-self-test kilitlenir (2026-12-14 kosum bulgusu).
+        env["HOME"] = str(Path(tmp) / "home")
+        env["XDG_CONFIG_HOME"] = str(Path(tmp) / "home" / ".config")
+        env["XDG_DATA_HOME"] = str(Path(tmp) / "home" / ".local" / "share")
+        for yol in (env["PDFCHAT_DATA_DIR"], env["PDFCHAT_SYSTEM_DIR"],
+                    env["XDG_CONFIG_HOME"], env["XDG_DATA_HOME"]):
+            Path(yol).mkdir(parents=True, exist_ok=True)
         gecen &= _kos([str(appimage), "--self-test"], env, a.timeout, "self-test")
 
         if a.gui != "skip":

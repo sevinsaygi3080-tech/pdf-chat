@@ -76,6 +76,20 @@ def test_160_self_test_ve_gui_kosar(mod, tmp_path, monkeypatch):
     assert "pdfchat-duman-" in env["PDFCHAT_DATA_DIR"]
 
 
+def test_160_ev_dizini_gercek_ev_degil(mod, tmp_path, monkeypatch):
+    """Ev dizini gecici olmali: gercek evdeki eski veri sorusu acilmasin."""
+    p = _sahte_appimage(tmp_path)
+    gorulen = {}
+    monkeypatch.setattr(mod, "_kos",
+                        lambda cmd, env, timeout, ad: gorulen.update(env) or True)
+    monkeypatch.setenv("DISPLAY", ":99")
+    assert mod.main([str(p)]) == 0
+    assert gorulen["HOME"] != str(Path.home())
+    assert gorulen["HOME"].startswith(gorulen["TMPDIR"])
+    assert gorulen["XDG_CONFIG_HOME"].startswith(gorulen["HOME"])
+    assert gorulen["XDG_DATA_HOME"].startswith(gorulen["HOME"])
+
+
 def test_160_gui_skip_ve_xvfb(mod, tmp_path, monkeypatch):
     p = _sahte_appimage(tmp_path)
     komutlar = []
