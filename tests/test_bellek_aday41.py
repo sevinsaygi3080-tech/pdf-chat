@@ -96,6 +96,7 @@ def test_pages_onbellek_bm25_table_candidate_sayfaya_karışmaz():
 # ── _pages birleşim-önbelleği: SemanticIndex ─────────────────────────
 
 def test_pages_onbellek_semantik_icerik_ve_kopya_koruma():
+    pytest.importorskip("fastembed")
     idx = object.__new__(app.SemanticIndex)  # __init__'i atla (model yükleme yok)
     idx._chunks = ["A metni", "B metni", "C satırı"]
     idx._page_map = [0, 0, 1]
@@ -109,6 +110,7 @@ def test_pages_onbellek_semantik_icerik_ve_kopya_koruma():
 
 
 def test_pages_onbellek_semantik_eski_pickle_uyumlulugu():
+    pytest.importorskip("fastembed")
     """_pages_onbellek alanı olmayan örnek (eski pickle) de çalışmalı."""
     idx = object.__new__(app.SemanticIndex)
     idx._chunks = ["tek"]
@@ -120,6 +122,7 @@ def test_pages_onbellek_semantik_eski_pickle_uyumlulugu():
 
 
 def test_pages_onbellek_semantik_bos_page_map_chunks_dondurur():
+    pytest.importorskip("fastembed")
     idx = object.__new__(app.SemanticIndex)
     idx._chunks = ["x", "y"]
     idx._page_map = []
