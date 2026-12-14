@@ -86,6 +86,7 @@ def test_concurrent_acquisition_creates_one_session():
 
 
 def test_indexes_share_session_but_not_vectors_or_document_content(monkeypatch):
+    pytest.importorskip('fastembed')
     import pdf_chat_app_v44 as app
     import pdfchat_semantic_compat as compat
     from tokenizers import Tokenizer,models

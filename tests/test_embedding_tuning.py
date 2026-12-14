@@ -125,6 +125,7 @@ def test_semantic_cache_tarifi_dokunulmaz_kalir():
     SemanticIndex.build kaynağı embedding kimliğine girer; 'batch_size=16'
     sabiti yerinde kalmalı. Batch ayarı SharedEmbedding katmanında uygulanır.
     """
+    pytest.importorskip('fastembed')
     source = inspect.getsource(v44.SemanticIndex.build)
     assert 'batch_size=16' in source
     assert '_embedding_settings' not in source
