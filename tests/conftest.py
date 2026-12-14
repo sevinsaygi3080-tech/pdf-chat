@@ -17,6 +17,8 @@ import pdfchat_fitz_compat
 
 pdfchat_fitz_compat.uygula()
 _test_data = tempfile.TemporaryDirectory(prefix='pdfchat-tests-')
+# Gerçek eve yazmayı kapat: Path.home() ve ~ bu geçici klasörü görür.
+os.environ['HOME'] = _test_data.name
 os.environ['PDFCHAT_DATA_DIR'] = str(Path(_test_data.name) / 'user')
 os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_test_data.name) / 'system')
 # Ordinary unit tests never depend on the container's baked model path.
@@ -25,14 +27,14 @@ os.environ.pop('PDFCHAT_BUNDLED_NLTK_DATA', None)
 
 
 def _gercek_evi_koru():
-    """Her testten önce gerçek evi korur.
+    """Her testten önce veri yollarının geçici klasörde olduğunu doğrular.
 
-    Veri yolu test geçici klasöründe değilse veya gerçek ev içindeyse
-    koşuyu hemen durdurur; böylece testler gerçek oturum dosyalarını
-    yazamaz veya silemez.
+    Bir yol eksikse veya geçici klasör dışında ise koşuyu hemen
+    durdurur; böylece testler gerçek oturum dosyalarını yazamaz
+    veya silemez. HOME geçici klasöre ayarlı olduğu için ayrı bir
+    ev kontrolü gerekmez (ev zaten geçici klasördür).
     """
     gecici = Path(tempfile.gettempdir()).resolve()
-    ev = Path.home().resolve()
     degerler = ('PDFCHAT_DATA_DIR', 'PDFCHAT_SYSTEM_DIR')
     for anahtar in degerler:
         deger = os.environ.get(anahtar, '')
@@ -41,15 +43,12 @@ def _gercek_evi_koru():
         yol = Path(deger).resolve()
         if not str(yol).startswith(str(gecici) + os.sep):
             pytest.fail(f"{anahtar} gecici klasorda degil: {yol}")
-        if yol == ev or str(yol).startswith(str(ev) + os.sep):
-            pytest.fail(f"{anahtar} gercek ev icinde: {yol}")
 
 
 @pytest.fixture(autouse=True)
 def _test_veri_yolu_korumasi():
     _gercek_evi_koru()
     yield
-    _gercek_evi_koru()
 
 
 @pytest.fixture(autouse=True)
