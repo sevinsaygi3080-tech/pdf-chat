@@ -13,9 +13,17 @@ def real_index():
     return idx,lemma
 
 
-def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt():
+@pytest.fixture(scope='module')
+def real():
+    # Zeyrek yüklemesi (~8 sn) ve indeks kurulumu (~5.6 sn) pahalı: modül
+    # içindeki testler aynı lemma/indeksi paylaşır. Durum bozan testler
+    # (yeniden build, özel analyzer) kendi indeksini kurar.
+    return real_index()
+
+
+def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt(real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
-    idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
+    idx,lemma=real;data=app._serialize_index(idx,'bm25')
     assert data['_ver']==5 and len(data['_bm25_pipeline_signature'])==64
     restored=app._deserialize_index(data,'bm25',lemma)
     assert restored and restored._corpus_tokens==idx._corpus_tokens
@@ -24,17 +32,17 @@ def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt():
     assert app._deserialize_index(old,'bm25',lemma) is None
 
 
-def test_changed_suffix_rules_make_preexisting_cache_incompatible(monkeypatch):
+def test_changed_suffix_rules_make_preexisting_cache_incompatible(monkeypatch, real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
-    idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
+    idx,lemma=real;data=app._serialize_index(idx,'bm25')
     monkeypatch.setattr(app,'TURKISH_SUFFIXES',app.TURKISH_SUFFIXES+['yepyeni_test_eki'])
     assert app._deserialize_index(data,'bm25',lemma) is None
     with pytest.raises(ValueError):app._serialize_index(idx,'bm25')
 
 
-def test_changed_bm25_tokenizer_rejects_existing_cache(monkeypatch):
+def test_changed_bm25_tokenizer_rejects_existing_cache(monkeypatch, real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
-    idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
+    idx,lemma=real;data=app._serialize_index(idx,'bm25')
     def different(self,text,memo=None):return ['different']
     monkeypatch.setattr(type(idx),'_tokenize',different)
     assert app._deserialize_index(data,'bm25',lemma) is None
@@ -51,10 +59,10 @@ def test_unknown_analyzer_can_search_but_is_not_persisted():
     with pytest.raises(ValueError):app._serialize_index(idx,'bm25')
 
 
-def test_changed_identity_during_build_is_not_installed_or_saved(monkeypatch):
+def test_changed_identity_during_build_is_not_installed_or_saved(monkeypatch, real):
     import pdfchat_bm25_compat as compat
     import pdfchat_table_evidence as table
-    lemma=app.TurkishLemmatizer();assert lemma._ensure_loaded()
+    _,lemma=real
     monkeypatch.setattr(app,'_lemmatizer',lemma)
     values=iter(['a'*64,'b'*64]);monkeypatch.setattr(compat,'pipeline_signature',lambda *a:next(values))
     monkeypatch.setattr(table,'index_text',lambda path,text:text)
@@ -65,10 +73,10 @@ def test_changed_identity_during_build_is_not_installed_or_saved(monkeypatch):
     assert not record.get('bm25_index') and not saved
 
 
-def test_dictionary_file_identity_change_rejects_existing_cache(monkeypatch):
+def test_dictionary_file_identity_change_rejects_existing_cache(monkeypatch, real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_semantic_compat as compat
-    idx,lemma=real_index();data=app._serialize_index(idx,'bm25');original=compat._stable_file_hash
+    idx,lemma=real;data=app._serialize_index(idx,'bm25');original=compat._stable_file_hash
     def different(path):
         if path.name=='master-dictionary.dict':return b'X'*32
         return original(path)
@@ -77,10 +85,10 @@ def test_dictionary_file_identity_change_rejects_existing_cache(monkeypatch):
     with pytest.raises(ValueError):app._serialize_index(idx,'bm25')
 
 
-def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged():
+def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged(real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import zeyrek_combined as z
-    idx,lemma=real_index();data=app._serialize_index(idx,'bm25')
+    idx,lemma=real;data=app._serialize_index(idx,'bm25')
     item=next(x for x in lemma._analyzer.lexicon.item_set if z.RootAttribute.Dummy not in x.attributes)
     item.attributes.add(z.RootAttribute.Dummy)
     try:
@@ -89,12 +97,12 @@ def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged():
     finally:item.attributes.remove(z.RootAttribute.Dummy)
 
 
-def test_reference_change_alone_changes_pipeline_signature():
+def test_reference_change_alone_changes_pipeline_signature(real):
     # f83a936 önbelleği refs'i anahtarda tutmuyordu: yalnız referans
     # değişirse baytlar eski kalıyor, imza sessizce aynı çıkıyordu.
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_bm25_compat as compat
-    idx,lemma=real_index()
+    idx,lemma=real
     before=compat.pipeline_signature(idx,lemma)
     assert before and len(before)==64
     item=next(x for x in lemma._analyzer.lexicon.item_set
@@ -108,12 +116,12 @@ def test_reference_change_alone_changes_pipeline_signature():
     assert compat.pipeline_signature(idx,lemma)==before
 
 
-def test_unverifiable_identity_allows_normal_in_memory_but_not_disk(monkeypatch):
+def test_unverifiable_identity_allows_normal_in_memory_but_not_disk(monkeypatch, real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_bm25_compat as compat
-    idx,lemma=real_index()
+    _,lemma=real
     monkeypatch.setattr(compat,'pipeline_signature',lambda *a:None)
-    idx.build(TEXT)
+    idx=app.BM25PageIndex(lemma);idx.build(TEXT)
     assert idx.is_ready and not idx._bm25_identity_changed
     assert idx.get_top_pages('kitap',10)
     with pytest.raises(ValueError):app._serialize_index(idx,'bm25')
@@ -149,7 +157,7 @@ def test_native_suffix_fallback_roundtrip_remains_usable(monkeypatch):
     assert restored and restored.is_ready and restored._corpus_tokens==idx._corpus_tokens
 
 
-def test_main_entrypoint_uses_same_module_without_second_app_import():
+def test_main_entrypoint_uses_same_module_without_second_app_import(real):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import os,subprocess,sys,textwrap
     code=textwrap.dedent('''
@@ -174,6 +182,6 @@ def test_main_entrypoint_uses_same_module_without_second_app_import():
         [os.path.dirname(os.path.abspath(app.__file__)),env.get('PYTHONPATH','')]).rstrip(os.pathsep)
     result=subprocess.run([sys.executable,'-c',code,app.__file__],capture_output=True,text=True,env=env,timeout=90)
     assert result.returncode==0,result.stdout+'\n'+result.stderr
-    idx,lemma=real_index()
+    idx,lemma=real
     signature=app._serialize_index(idx,'bm25')['_bm25_pipeline_signature']
     assert 'MAIN_ENTRYPOINT_OK '+signature in result.stdout

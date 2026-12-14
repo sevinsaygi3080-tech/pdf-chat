@@ -52,10 +52,15 @@ def test_unknown_query_token_keeps_known_matches(monkeypatch):
     assert index.get_top_chunks('yalnızbilinmeyenterim') == []
 
 
-def test_rank_fallback_cache_round_trip_keeps_scores(monkeypatch):
+@pytest.fixture(scope='module')
+def lemma():
+    value = app.TurkishLemmatizer()
+    assert value._ensure_loaded()
+    return value
+
+
+def test_rank_fallback_cache_round_trip_keeps_scores(monkeypatch, lemma):
     pytest.importorskip("rank_bm25")
-    lemma = app.TurkishLemmatizer()
-    assert lemma._ensure_loaded()
     monkeypatch.setattr(aux, 'BM25S_AVAILABLE', False)
     index = aux.BM25PageIndexFast(lemma)
     index.build('deniz kıyısı uzundur.\n' * 8 + '\f' +
@@ -70,11 +75,9 @@ def test_rank_fallback_cache_round_trip_keeps_scores(monkeypatch):
     assert restored.get_top_chunks('deniz', top_k=3) == direct
 
 
-def test_fallback_matches_bm25s_chunk_set_and_scores(monkeypatch):
+def test_fallback_matches_bm25s_chunk_set_and_scores(monkeypatch, lemma):
     pytest.importorskip("bm25s")
     pytest.importorskip("rank_bm25")
-    lemma = app.TurkishLemmatizer()
-    assert lemma._ensure_loaded()
     text = ('deniz kıyısı uzundur.\n' * 8 + '\f' +
             'deniz dalgası seslidir.\n' * 8 + '\f' +
             'orman yolu dardır.\n' * 8)
