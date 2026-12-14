@@ -89,7 +89,9 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
     """Paket bayatsa aciklama doner, taze ise None doner.
 
     1) BUILD-COMMIT varsa: gecerli HEAD o commit'in torunu olmali
-       (icermiyorsa paket eskidir).
+       (icermiyorsa paket eskidir). Commit git gecmisinde yoksa
+       (exit 128: bilinmeyen damga) da bayat sayilir: yargi
+       verilemeyen damga tazelik kaniti sayilmaz.
     2) BUILD-COMMIT yoksa: paket, git'teki son src/ degisikliginden
        eski olamaz (mtime karsilastirmasi).
     """
@@ -100,13 +102,22 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
             r = subprocess.run(
                 [git, "-C", str(kok), "merge-base", "--is-ancestor", bc, "HEAD"],
                 capture_output=True, timeout=30)
+            if r.returncode == 0:
+                return None
+            baslik = subprocess.run(
+                [git, "-C", str(kok), "rev-parse", "--short=8", "HEAD"],
+                capture_output=True, text=True, timeout=30).stdout.strip()
             if r.returncode == 1:
                 return (f"BUILD-COMMIT {bc} gecerli HEAD'in atas degil "
-                        f"(HEAD: {subprocess.run([git, '-C', str(kok), 'rev-parse', '--short=8', 'HEAD'], capture_output=True, text=True, timeout=30).stdout.strip()}); "
+                        f"(HEAD: {baslik}); "
                         f"Bayat paket: 'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
+            return (f"BUILD-COMMIT {bc} git gecmisinde bulunamadi "
+                    f"(exit {r.returncode}); tazelik dogrulanamiyor. "
+                    f"Bayat sayildi: 'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
         except (OSError, subprocess.SubprocessError):
-            pass
-        return None
+            return (f"BUILD-COMMIT {bc}: git karsilastirmasi yapilamadi; "
+                    f"tazelik dogrulanamiyor. Bayat sayildi: "
+                    f"'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
     try:
         r = subprocess.run(
             [git, "-C", str(kok), "log", "-1", "--format=%ct", "--", "src/"],

@@ -202,3 +202,54 @@ def test_160_betik_derleme_yapmaz():
     kaynak = BETIK.read_text(encoding="utf-8")
     for yasak in ("appdir_builder", "docker build", "appimagetool"):
         assert yasak not in kaynak
+
+
+def _sahte_git(mod, tmp_path, kodlar):
+    """subprocess.run sahte: merge-base kodlari sirasiyla; digerleri 0."""
+    sira = iter(kodlar)
+
+    class _R:
+        def __init__(self, rc, out=""):
+            self.returncode = rc
+            self.stdout = out
+
+    def _run(cmd, **kw):
+        if "merge-base" in cmd:
+            return _R(next(sira))
+        return _R(0, "41ddf08\n")
+
+    return _run
+
+
+def test_160_bilinmeyen_damga_bayat(mod, tmp_path, monkeypatch):
+    """Bilinmeyen BUILD-COMMIT (exit 128) tazelik kaniti sayilmaz."""
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_build_commit_pakette", lambda a: "deadbeef")
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "git")
+    monkeypatch.setattr(mod.subprocess, "run", _sahte_git(mod, tmp_path, [128]))
+    aciklama = mod._bayat_mi(p, tmp_path)
+    assert aciklama is not None
+    assert "deadbeef" in aciklama and "bulunamadi" in aciklama
+
+
+def test_160_git_hata_bayat(mod, tmp_path, monkeypatch):
+    """git karsilastirmasi yapilamazsa da bayat sayilir (sessiz gecis yok)."""
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_build_commit_pakette", lambda a: "abc1234")
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "git")
+
+    def _patla(cmd, **kw):
+        raise OSError("git yok")
+
+    monkeypatch.setattr(mod.subprocess, "run", _patla)
+    aciklama = mod._bayat_mi(p, tmp_path)
+    assert aciklama is not None and "yapilamadi" in aciklama
+
+
+def test_160_atas_damga_taze(mod, tmp_path, monkeypatch):
+    """HEAD, damganin torunu ise (exit 0) paket tazedir."""
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_build_commit_pakette", lambda a: "abc1234")
+    monkeypatch.setattr(mod.shutil, "which", lambda ad: "git")
+    monkeypatch.setattr(mod.subprocess, "run", _sahte_git(mod, tmp_path, [0]))
+    assert mod._bayat_mi(p, tmp_path) is None
