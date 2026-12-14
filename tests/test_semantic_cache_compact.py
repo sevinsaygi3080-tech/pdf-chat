@@ -21,6 +21,7 @@ def sample():
 
 
 def test_compact_cache_keeps_independent_float32_snapshot_without_duplicated_pages(monkeypatch):
+    pytest.importorskip('fastembed')
     idx=sample();data=app._serialize_index(idx,'semantic')
     assert data['_ver']==3 and '_pages' not in data
     assert isinstance(data['_embeddings'],np.ndarray) and data['_embeddings'].dtype==np.float32
@@ -34,6 +35,7 @@ def test_compact_cache_keeps_independent_float32_snapshot_without_duplicated_pag
 
 
 def test_previously_saved_v3_list_cache_still_loads(monkeypatch):
+    pytest.importorskip('fastembed')
     stub_live_index(monkeypatch);idx=sample();data=app._serialize_index(idx,'semantic')
     data['_embeddings']=idx.embeddings.tolist();data['_pages']=['deniz','orman']
     result=app._deserialize_index(data,'semantic')
@@ -50,6 +52,7 @@ def test_invalid_vectors_are_not_written(tmp_path,monkeypatch,value):
 
 
 def test_float64_noncontiguous_embeddings_are_converted_independently(monkeypatch):
+    pytest.importorskip('fastembed')
     idx=sample();idx.embeddings=np.array([[1.,2.,3.,4.,5.,6.],[7.,8.,9.,10.,11.,12.]],dtype=np.float64)[:,::2]
     data=app._serialize_index(idx,'semantic')
     assert data['_embeddings'].dtype==np.float32 and data['_embeddings'].flags.c_contiguous
@@ -59,6 +62,7 @@ def test_float64_noncontiguous_embeddings_are_converted_independently(monkeypatc
 
 
 def test_storage_avoids_per_float_python_objects():
+    pytest.importorskip('fastembed')
     idx=sample();idx._chunks=['c']*2000;idx._page_map=[0]*2000;idx._chunk_metadata=[{} for _ in idx._chunks]
     idx._cache_dimension=384;idx.embeddings=np.arange(2000*384,dtype=np.float32).reshape(2000,384)
     data=app._serialize_index(idx,'semantic')
