@@ -131,5 +131,8 @@ def test_apprun_yeni_duzeni_kullanir_ve_gecisi_cagirir():
 
 def test_models_yedek_yolu_yeni_duzende():
     models = (ROOT / 'src' / 'pdfchat_models.py').read_text(encoding='utf-8')
-    assert "'.local/share/pdf-chat/data/system'" in models
-    assert "'.local/share/pdf-chat/system'" not in models
+    # Madde-8: sabit ev yedeği yok; zincir PDFCHAT_DATA_DIR'den türer,
+    # XDG kökü ev yedeği olabilir ama tam sabit yol bulunmaz.
+    assert "'.local/share/pdf-chat/data/system'" not in models
+    assert "'.local/share'" in models
+    assert "'pdf-chat/data/system'" in models

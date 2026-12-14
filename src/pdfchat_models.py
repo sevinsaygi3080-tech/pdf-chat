@@ -22,7 +22,17 @@ MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 def system_dir() -> Path:
-    return Path(os.environ.get('PDFCHAT_SYSTEM_DIR') or Path.home() / '.local/share/pdf-chat/data/system')
+    # env → PDFCHAT_DATA_DIR/../system → XDG_DATA_HOME yedeği.
+    # Path.home() yedeği kalmamalı: testler HOME'u geçici klasöre
+    # çevirse de bu yol yalnız gerçek düzenle hizalanır (madde-8).
+    env = os.environ.get('PDFCHAT_SYSTEM_DIR')
+    if env:
+        return Path(env)
+    data = os.environ.get('PDFCHAT_DATA_DIR')
+    if data:
+        return Path(data).expanduser().parent / 'system'
+    xdg = os.environ.get('XDG_DATA_HOME') or str(Path.home() / '.local/share')
+    return Path(xdg).expanduser() / 'pdf-chat/data/system'
 
 
 def nltk_dir() -> Path:

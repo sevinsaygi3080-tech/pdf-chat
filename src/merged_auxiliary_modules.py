@@ -1806,7 +1806,14 @@ def get_reranker_manager() -> RerankerManager | None:
         return _RERANKER_MANAGER if _RERANKER_AVAILABLE else None
     model_dir = getattr(CONFIG, 'RERANKER_MODEL_DIR', '')
     if not model_dir:
-        model_dir = str(Path.home() / '.cache' / 'reranker')
+        # Ev önbelleği değil; sistem dizini (testler evi korur, reranker
+        # dosyası oraya yazılmaz). CONFIG doluysa o dizin aynen kullanılır.
+        _sys = os.environ.get('PDFCHAT_SYSTEM_DIR')
+        if not _sys:
+            _veri = os.environ.get('PDFCHAT_DATA_DIR')
+            _sys = (str(Path(_veri).expanduser().parent / 'system') if _veri
+                    else str(Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share').expanduser() / 'pdf-chat/data/system'))
+        model_dir = str(Path(_sys) / 'reranker')
     model_path = str(Path(model_dir) / 'model.onnx')
     _RERANKER_MANAGER = RerankerManager(model_path=model_path)
     if not getattr(CONFIG, 'RERANKER_ENABLED', False):
@@ -5046,9 +5053,8 @@ class LocalPreprocessor:
         # Fallback: config.toml dosyasını doğrudan oku
         try:
             _system_data_dir = os.environ.get(
-                "PDFCHAT_SYSTEM_DIR",
-                str(Path("~").expanduser() / ".config" / "pdf-chat" / "data" / "system")
-            )
+                "PDFCHAT_SYSTEM_DIR"
+            ) or str(Path(DATA_DIR).parent / 'system')
             config_path = str(Path(_system_data_dir) / 'config' / 'config.toml')
             if Path(config_path).is_file():
                 if _tomllib_mod:
@@ -5285,9 +5291,7 @@ class LocalPreprocessor:
             # Sistem dizini yolunu hesapla (DATA_DIR/../system/spacy/xx_sent_ud_sm)
             _sys_spacy_path = None
             try:
-                _aux_data_dir = os.environ.get("PDFCHAT_DATA_DIR") or str(
-                    Path("~").expanduser() / ".config" / "pdf-chat" / "data" / "user"
-                )
+                _aux_data_dir = os.environ.get("PDFCHAT_DATA_DIR") or DATA_DIR
                 _sys_spacy_path = str(
                     Path(os.environ.get("PDFCHAT_SYSTEM_DIR") or Path(_aux_data_dir).parent / "system")
                     / "spacy" / "xx_sent_ud_sm"
