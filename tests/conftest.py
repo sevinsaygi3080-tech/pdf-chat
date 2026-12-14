@@ -18,6 +18,20 @@ import pdfchat_fitz_compat
 pdfchat_fitz_compat.uygula()
 _test_data = tempfile.TemporaryDirectory(prefix='pdfchat-tests-')
 # Gerçek eve yazmayı kapat: Path.home() ve ~ bu geçici klasörü görür.
+# Önce PYTHONPATH sabitlenir: xdist işçileri ve çocuk süreçler HOME
+# geçici olsa da gerçek kullanıcı sitesini (pytest orası) bulur.
+# (PYTHONUSERBASE işe yaramaz: site modülü venv'de user-site'i kapatır.)
+_kullanici_site = ''
+try:
+    import site as _site
+    _kullanici_site = _site.getusersitepackages()
+except Exception:
+    _kullanici_site = ''
+if _kullanici_site and Path(_kullanici_site).exists():
+    _eski = os.environ.get('PYTHONPATH', '')
+    parcalar = [p for p in _eski.split(os.pathsep) if p]
+    if _kullanici_site not in parcalar:
+        os.environ['PYTHONPATH'] = os.pathsep.join([_kullanici_site] + parcalar)
 os.environ['HOME'] = _test_data.name
 os.environ['PDFCHAT_DATA_DIR'] = str(Path(_test_data.name) / 'user')
 os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_test_data.name) / 'system')
