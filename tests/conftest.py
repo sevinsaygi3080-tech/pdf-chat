@@ -85,9 +85,10 @@ def _gercek_evi_koru():
     veya silemez. HOME geçici klasöre ayarlı olduğu için ayrı bir
     ev kontrolü gerekmez (ev zaten geçici klasördür).
 
-    Ayrıca app.DATA_DIR modul-değeri de denetlenir: bazı testler
-    env'i değil modul-değişkenini yamar. Env-deneyimi tek başına
-    modul-değerini bağlamaz; bu denetim bypass'ı kapatır.
+    Ayrıca app.DATA_DIR ve aux.DATA_DIR modul-değerleri de
+    denetlenir: bazı testler env'i değil modul-değişkenini yamar.
+    Env-deneyimi tek başına modul-değerini bağlamaz; bu denetim
+    bypass'ı kapatır. Yazma noktası bu modul-değerini okur.
     """
     gecici = Path(tempfile.gettempdir()).resolve()
     degerler = ('PDFCHAT_DATA_DIR', 'PDFCHAT_SYSTEM_DIR')
@@ -100,17 +101,27 @@ def _gercek_evi_koru():
             pytest.fail(f"{anahtar} gecici klasorda degil: {yol}")
     # modul-değeri denetimi: yalnız import edilmişse; yoksa atla
     # (bazı testler app'i geç import eder, autouse fixture sırası değişebilir)
-    app_mod = sys.modules.get('pdf_chat_app_v44')
-    if app_mod is not None and hasattr(app_mod, 'DATA_DIR'):
-        deger = str(getattr(app_mod, 'DATA_DIR'))
-        if not _yol_gecici_icinde_mi(deger):
-            pytest.fail(f"app.DATA_DIR gecici klasorda degil: {deger}")
+    for mod_adi in ('pdf_chat_app_v44', 'merged_auxiliary_modules'):
+        mod = sys.modules.get(mod_adi)
+        if mod is not None and hasattr(mod, 'DATA_DIR'):
+            deger = str(getattr(mod, 'DATA_DIR'))
+            if not _yol_gecici_icinde_mi(deger):
+                pytest.fail(f"{mod_adi}.DATA_DIR gecici klasorda degil: {deger}")
 
 
 @pytest.fixture(autouse=True)
-def _test_veri_yolu_korumasi():
+def _test_veri_yolu_korumasi(monkeypatch):
+    # Ön-deneyim: test gövdesinden önce env + modul-değerleri geçici
+    # klasörde olmalı.
     _gercek_evi_koru()
     yield
+    # Son-deneyim: test gövdesi app/aux DATA_DIR'i geçici dışına
+    # yamadıyısa kaynak testte yakala. Bu fixture monkeypatch'e
+    # bağımlı: kapanış sırası yield sonrası önce denetimi, sonra
+    # monkeypatch geri-almasını koşar — yama silinmeden görünür.
+    # Testin kendi monkeypatch'i ile yaptığı yamalar test gövdesinde
+    # geri alınır; kapanışta hâlâ duran tehlikeli yama kırmızı olur.
+    _gercek_evi_koru()
 
 
 @pytest.fixture(autouse=True)

@@ -33,6 +33,13 @@ def test_system_dir_env_onceligi(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert system_dir() == tmp_path / "xdg" / "pdf-chat/data/system"
 
+    # Son-deneyim guard'ı için env'i geri kur (yoksa fixture kapanışta
+    # 'tanımlı değil' ile kırmızı olur — bu testin konusu değil).
+    gui_ici = str(Path.home() / 'user') if False else None
+    import os as _os
+    _os.environ['PDFCHAT_DATA_DIR'] = str(Path(_os.environ.get('HOME', '/tmp')) / 'user')
+    _os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_os.environ.get('HOME', '/tmp')) / 'system')
+
 
 def test_merged_ev_yedekleri_yok():
     assert "Path.home() / '.cache' / 'reranker'" not in MERGED

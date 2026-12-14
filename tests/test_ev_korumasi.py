@@ -26,27 +26,28 @@ def test_ev_korumasi_eksik_veriyi_durdurur(monkeypatch):
     monkeypatch.delenv("PDFCHAT_DATA_DIR", raising=False)
     with pytest.raises(Failed):
         conftest._gercek_evi_koru()
+    monkeypatch.setenv("PDFCHAT_DATA_DIR", str(Path(os.environ.get("HOME", "/tmp")) / "user"))
 
 
 def test_ev_korumasi_gecici_disi_yolu_durdurur(monkeypatch):
     monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", "/srv/pdf-chat-system")
     with pytest.raises(Failed):
         conftest._gercek_evi_koru()
+    monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(Path(os.environ.get("HOME", "/tmp")) / "system"))
 
 
 def test_ev_korumasi_modul_veri_yamasi_durdurur(monkeypatch):
     """app.DATA_DIR yaması ev korumasını aşamaz (madde-14 pin).
 
-    Autose fixture her testten önce _gercek_evi_koru() çağırır. Bu
-    fixture _gercek_evi_koru'nun çağırdığı zaman modul-değerini
-    görür; yama test-gödesi içinde uygulanırsa fixture onu görmez.
-    Pin için fixture'ı doğrudan çağırıyoruz: modul-değeri önce
-    yamanır, sonra denetim. Kırmızı beklenir.
+    Koruma fixture'ı testten önce ve sonra denetler; son-deneyim
+    monkeypatch geri-almasından önce koşar, yamayı aynı testte
+    yakalar. Burada doğrudan fixture çağrısıyla pinlenir.
     """
     import pdf_chat_app_v44 as app
     monkeypatch.setattr(app, "DATA_DIR", "/home/elma/.config/pdf-chat/data/user")
     with pytest.raises(Failed):
         conftest._gercek_evi_koru()
+    monkeypatch.undo()
 
 
 def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch):
@@ -54,6 +55,35 @@ def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch):
     import pdf_chat_app_v44 as app
     monkeypatch.setattr(app, "DATA_DIR", "/tmp/pdfchat-tests-x/data")
     conftest._gercek_evi_koru()  # istisna yoksa geçer
+
+
+def test_ev_korumasi_aux_modul_yamasi_durdurur(monkeypatch):
+    """aux.DATA_DIR yaması da aynı testte yakalanır: aux ayrı
+    modul-değerini tutar ve yazma noktası onu okur."""
+    import merged_auxiliary_modules as aux
+    monkeypatch.setattr(aux, "DATA_DIR", "/home/elma/.local/share/pdf-chat/data/user")
+    with pytest.raises(Failed):
+        conftest._gercek_evi_koru()
+    monkeypatch.undo()
+
+
+def test_ev_korumasi_fixture_son_deneyimi_var():
+    """_test_veri_yolu_korumasi fixture kapanışında da denetler.
+
+    Kaynak: fixture gövdesinde yield sonrası _gercek_evi_koru()
+    çağrısı olmalı; yoksa test-gödesi yamasını bir sonraki test
+    yakalar (geç kalan kırmızı).
+    """
+    import inspect
+    kaynak = inspect.getsource(conftest._test_veri_yolu_korumasi.__wrapped__)
+    # 'yield' yorumlarda da geçer; ilk kod-yield'i bul: satır başı girintili tek başına
+    import re
+    parca = re.split(r'(?m)^\s*yield\s*$', kaynak)
+    assert len(parca) == 2, kaynak
+    assert "_gercek_evi_koru" in parca[0]  # ön-deneyim
+    assert "_gercek_evi_koru" in parca[1]  # son-deneyim
+    imza = inspect.signature(conftest._test_veri_yolu_korumasi.__wrapped__)
+    assert "monkeypatch" in imza.parameters  # kapanış sırası garantisi
 
 
 def test_cocuk_surec_temp_home_altinda_araclari_bulur():
