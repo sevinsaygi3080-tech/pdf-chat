@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# .githooks/pre-commit — MANIFEST tazele + paket doğrula.
+#
+# Etkinleştirmek için bir kez:
+#   git config core.hooksPath .githooks
+#
+# Davranış: sahnelenen (staged) dosyalar için manifest_guncelle.py
+# koşar, MANIFEST.sha256'yı sahneye ekler, sonra paket_dogrula.py
+# ile doğrular. Doğrulama kırmızısı commit'i durdurur.
+# Atlamak için: git commit --no-verify (yalnız bilinçliyse).
+set -euo pipefail
+KOK="$(git rev-parse --show-toplevel)"
+cd "$KOK"
+
+PY=".venv/bin/python"
+[ -x "$PY" ] || PY="python3"
+
+# Sahnelenen dosyalar (yeniden adlandırma/silme dahil)
+MAPFILE=()
+while IFS= read -r -d '' f; do
+  MAPFILE+=("$f")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ "${#MAPFILE[@]}" -eq 0 ]; then
+  echo "githooks/pre-commit: sahnelenen dosya yok, atlandı." >&2
+  exit 0
+fi
+
+"$PY" scripts/manifest_guncelle.py "${MAPFILE[@]}"
+"$PY" scripts/paket_dogrula.py || {
+  echo "githooks/pre-commit: paket doğrulaması KIRMIZI — commit durduruldu." >&2
+  exit 1
+}
+git add MANIFEST.sha256
