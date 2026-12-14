@@ -150,6 +150,9 @@ def test_main_entrypoint_uses_same_module_without_second_app_import():
         print('MAIN_ENTRYPOINT_OK',data['_bm25_pipeline_signature'])
     ''')
     env=os.environ.copy()
+    # Çocuk süreç src'yi görmez (yol yalnız pytest sunucusunda); ver.
+    env['PYTHONPATH']=os.pathsep.join(
+        [os.path.dirname(os.path.abspath(app.__file__)),env.get('PYTHONPATH','')]).rstrip(os.pathsep)
     result=subprocess.run([sys.executable,'-c',code,app.__file__],capture_output=True,text=True,env=env,timeout=90)
     assert result.returncode==0,result.stdout+'\n'+result.stderr
     idx,lemma=real_index()
