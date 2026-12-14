@@ -70,10 +70,9 @@ sys.modules['keyring'] = _types.SimpleNamespace(
 def _yol_gecici_icinde_mi(deger):
     """Yol izinli test klasöründe mi? (symlink sonrası dahil)
 
-    İzinli kökler: sistem geçici klasörü, proje içi CI basetemp
-    (`ci-sonuclari/basetemp-*`, 56b63f1) ve varsa kullanıcının
-    `PDFCHAT_CI_BASETEMP` ile gösterdiği kök. Gerçek ev bu köklerin
-    dışında kaldığı için koruma işlevi sürer.
+    İzinli kökler: sistem geçici klasörü ve CI basetemp kökü
+    (`ci_yerel.sh` `PDFCHAT_CI_BASETEMP` ile export eder). Desen
+    kolu yok: kök yoksa proje içi basetemp de izinli değildir.
     """
     try:
         yol = Path(deger).resolve()
@@ -83,20 +82,10 @@ def _yol_gecici_icinde_mi(deger):
     basetemp_env = os.environ.get('PDFCHAT_CI_BASETEMP', '')
     if basetemp_env:
         try:
-            kokler[0:0] = [Path(basetemp_env).expanduser().resolve()]
-            # basetemp kökü tek başına da izinli sayılır mı? Hayır:
-            # DATA_DIR tam köke eşit olamaz; startswith(os.sep) onu eler.
+            kokler.append(Path(basetemp_env).expanduser().resolve())
         except (OSError, RuntimeError):
             pass
-    for kok in kokler:
-        if str(yol).startswith(str(kok) + os.sep):
-            return True
-    proje_basetemp = (root / 'ci-sonuclari').resolve()
-    try:
-        goreli = yol.relative_to(proje_basetemp)
-    except ValueError:
-        return False
-    return bool(goreli.parts) and goreli.parts[0].startswith('basetemp-')
+    return any(str(yol).startswith(str(kok) + os.sep) for kok in kokler)
 
 
 def _gercek_evi_koru():

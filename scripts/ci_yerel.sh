@@ -93,8 +93,11 @@ fi
 # sistem tarafından temizlenirse xdist işçi klasörleri (popen-gw*)
 # kaybolur ve yüzlerce ayar hatası çıkar (2026-12-14 kanıtı: 973 hata).
 # PDFCHAT_CI_BASETEMP ile yine de başka yere taşınabilir.
+# Kök export edilir: ev koruması (tests/conftest.py) yalnız sistem
+geçici klasörünü ve bu kökü izinli sayar; desen kolu yoktur.
 mkdir -p ci-sonuclari  # basetemp ebeveyni + sonuç klasörü (aşağıda yenilenir)
 BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d "$PWD/ci-sonuclari/basetemp-XXXXXX")}"
+export PDFCHAT_CI_BASETEMP="$BASTEMP"
 mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
 trap 'rm -rf "$BASTEMP"' EXIT
 
