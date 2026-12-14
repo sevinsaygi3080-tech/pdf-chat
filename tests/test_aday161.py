@@ -10,12 +10,33 @@ Gercek model YUKLENMEZ: cocuk yerine kucuk python komutlari kosar.
 """
 
 import json
+import logging
 import os
 import sys
 
 import pytest
 
 import pdfchat_embed_islem as ei
+
+
+@pytest.fixture
+def kayit(monkeypatch):
+    """Uyarı kayıtlarını doğrudan modülün logger'ından toplar.
+
+    'pdfchat' logger'ı köke yayılmaz (propagate=False), bu yüzden caplog
+    sürüme göre kaydı görür ya da görmez.
+    """
+    kayitlar = []
+
+    class _Tut(logging.Handler):
+        def emit(self, record):
+            kayitlar.append(record)
+
+    tut = _Tut()
+    monkeypatch.setattr(ei.log, "level", logging.WARNING)
+    ei.log.addHandler(tut)
+    yield kayitlar
+    ei.log.removeHandler(tut)
 
 
 def _komut(kod: str) -> list[str]:
@@ -32,29 +53,27 @@ def _musteri(kod: str):
     return m
 
 
-def test_161_cocuk_hatasi_istisnaya_girer(caplog):
+def test_161_cocuk_hatasi_istisnaya_girer(kayit):
     kod = ('import json,sys;'
            'sys.stdin.readline();'
            'print(json.dumps({"ok": False, "hata": "RuntimeError: model yok"}));'
            'sys.stdout.flush()')
-    caplog.set_level("WARNING")
     m = _musteri(kod)
     with pytest.raises(ei.SurecMusteriHatasi) as hata:
         m._surec_ac()
     assert "model yok" in str(hata.value)
-    assert any("model yok" in r.getMessage() for r in caplog.records)
+    assert any("model yok" in r.getMessage() for r in kayit)
 
 
-def test_161_sessiz_olum_cikis_koduyla_gorunur(caplog):
+def test_161_sessiz_olum_cikis_koduyla_gorunur(kayit):
     kod = "import sys,os; sys.stdin.readline(); os.kill(os.getpid(), 11)"
-    caplog.set_level("WARNING")
     m = _musteri(kod)
     with pytest.raises(ei.SurecMusteriHatasi) as hata:
         m._surec_ac()
     metin = str(hata.value)
     assert "başarısız" in metin
     assert "-11" in metin          # yerel cokme = sinyal 11
-    assert any("-11" in r.getMessage() or "-11" in str(r.args) for r in caplog.records)
+    assert any("-11" in r.getMessage() or "-11" in str(r.args) for r in kayit)
 
 
 def test_161_cokme_izi_dosyasi_cocuga_gecer(tmp_path, monkeypatch):
