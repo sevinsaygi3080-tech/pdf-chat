@@ -68,3 +68,48 @@ def test_varsayilan_yol_ve_ci_ciktisi(mod, tmp_path, monkeypatch):
 
 def test_kendini_dene(mod):
     assert mod.main(["ci_ozet.py", "--kendini-dene"]) == 0
+
+
+def test_onceki_karsilastirma_sure_ve_durum(mod):
+    onceki = {
+        "ruff": ("2026-12-14 09:00:00", "0", 3),
+        "tam": ("2026-12-14 09:10:00", "0", 400),
+        "duman": ("2026-12-14 09:01:00", "1", 20),
+    }
+    simdi = {
+        "ruff": ("2026-12-14 10:00:00", "1", 3),
+        "tam": ("2026-12-14 10:10:00", "0", 531),
+        "duman": ("2026-12-14 10:01:00", "0", 65),
+    }
+    satirlar = mod.karsilastir(onceki, simdi)
+    assert any(s.startswith("ruff") and "OK->KIRMIZI" in s and "sure ayni" in s for s in satirlar), satirlar
+    assert any(s.startswith("tam") and "OK->OK" in s and "+2dk11s" in s for s in satirlar), satirlar
+    assert any(s.startswith("duman") and "KIRMIZI (1)->OK" in s and "+45s" in s for s in satirlar), satirlar
+
+
+def test_karsilastirma_kayip_ve_ilk_kosu(mod):
+    onceki = {"tam": ("2026-12-14 09:10:00", "0", 400)}
+    simdi = {
+        "tam": ("2026-12-14 10:10:00", "0", 300),
+        "duman": ("2026-12-14 10:01:00", "0", 65),
+    }
+    satirlar = mod.karsilastir(onceki, simdi)
+    assert any(s.startswith("tam") and "-1dk40s" in s for s in satirlar), satirlar
+    assert any("duman" in s and "yeni" in s for s in satirlar), satirlar
+    satirlar2 = mod.karsilastir(simdi, onceki)
+    assert any("duman" in s and "yok" in s for s in satirlar2), satirlar2
+    assert mod.karsilastir({}, simdi)
+
+
+def test_cift_satir_onceki_kosuyu_bozmaz(mod, tmp_path, capsys):
+    yol = _yaz(
+        tmp_path,
+        "2026-12-14 09:00:00\ttam\t0\t300\n"
+        "2026-12-14 09:10:00\ttam\t1\t531\n"
+        "2026-12-14 10:00:00\ttam\t0\t400\n",
+    )
+    assert mod.main(["ci_ozet.py", "--plan", str(yol)]) == 0
+    cikti = capsys.readouterr().out
+    assert "KIRMIZI (1)->OK" in cikti
+    assert "+131" not in cikti
+    assert "-2dk11s" in cikti
