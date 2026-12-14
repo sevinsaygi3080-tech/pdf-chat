@@ -32,6 +32,10 @@ def test_153_toolbar_veri_klasoru_etiketi_var(unwrap):
     metin = unwrap.tb_data_dir.cget("text")
     assert metin.strip() != ""
     assert len(metin) <= 48
+    # Etiket yerleşmiş ve görünür olmalı; üst çubukta 0 genişliğe sıkışmamalı.
+    assert unwrap.tb_data_dir.winfo_manager() != ""
+    assert unwrap.tb_data_dir.winfo_ismapped()
+    assert unwrap.tb_data_dir.winfo_width() > 1
     # Kaynakta etiket ve ipucu bağlı.
     src = pathlib.Path(v44.__file__).read_text(encoding="utf-8")
     assert "self.tb_data_dir" in src

@@ -14125,6 +14125,18 @@ class App(ctk.CTk):
         self.surum_lbl.grid(row=1, column=1, sticky="w")
         self.surum_lbl.bind("<Button-1>", lambda _e: self._hakkinda_penceresi())
 
+        # aday-153: etkin veri klasörü (kısa yol; tam yol fareyle görünür).
+        # Üst çubukta yer kalmadığı için sürüm satırının altında durur.
+        self.tb_data_dir = ctk.CTkLabel(
+            logo, text=_kisa_veri_yolu(DATA_DIR),
+            font=ctk.CTkFont(size=9), text_color=C["dim"]
+        )
+        self.tb_data_dir.grid(row=2, column=1, sticky="w")
+        self.tb_data_dir.bind(
+            "<Enter>", lambda _e: _veri_yolu_ipucu_goster(self, self.tb_data_dir))
+        self.tb_data_dir.bind(
+            "<Leave>", lambda _e: _veri_yolu_ipucu_gizle(self))
+
         _UI.sep(sb, r)
         r += 1
 
@@ -14629,17 +14641,6 @@ class App(ctk.CTk):
             left_frame, text="", font=ctk.CTkFont(size=10), text_color=C["dim"]
         )
         self.tb_save_indicator.pack(side="left", padx=(6, 0))
-
-        # aday-153: etkin veri klasörü (kısa yol; tam yol fareyle görünür)
-        self.tb_data_dir = ctk.CTkLabel(
-            left_frame, text=_kisa_veri_yolu(DATA_DIR),
-            font=ctk.CTkFont(size=9), text_color=C["dim"]
-        )
-        self.tb_data_dir.pack(side="left", padx=(10, 0))
-        self.tb_data_dir.bind(
-            "<Enter>", lambda _e: _veri_yolu_ipucu_goster(self, self.tb_data_dir))
-        self.tb_data_dir.bind(
-            "<Leave>", lambda _e: _veri_yolu_ipucu_gizle(self))
 
         rf = ctk.CTkFrame(tb, fg_color="transparent")
         rf.grid(row=0, column=1, sticky="e", padx=20)
