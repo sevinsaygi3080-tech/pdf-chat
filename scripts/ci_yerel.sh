@@ -14,35 +14,35 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Temiz-ağaç koşumu: .venv yoksa kur; requirements-dev.txt'i kur ki
-# test araçları (pytest/xdist/ruff) ve PyMuPDF .venv içinde olsun.
-# Yoksa araçlar yalnız kullanıcı sitesine (~/.local) düşer; testler
-# HOME'u geçici klasöre çevirince (tests/conftest.py) çocuk süreçler
-# onları bulamaz. --ignore-installed: kullanıcı sitesi görünse bile
-# kurulumu .venv'e ika eder.
+# Temiz-ağaç koşumu: .venv yoksa kur. Paket kurulumu tek yerde,
+# aşağıdaki venv korumasındadır (bm25 pinleri requirements-dev.txt
+# üzerinden gelir; ayrı bm25 kurulumu yinelenir, koşulmaz).
+# --ignore-installed: kullanıcı sitesi görünse bile .venv'e kurar.
 if [ -z "${PDFCHAT_PYTHON:-}" ]; then
   if [ ! -x ".venv/bin/python" ]; then
     python3 -m venv --system-site-packages .venv
   fi
   PDFCHAT_PYTHON="$(pwd)/.venv/bin/python"
-  mapfile -t _bm25_pins < <(grep -E '^(bm25s|rank-bm25)[[:space:]]*[<>=!~]' requirements.txt)
-  if [ "${#_bm25_pins[@]}" -ne 2 ]; then
-    echo "bm25 pinleri requirements.txt'te bulunamadı" >&2
-    exit 1
+fi
+
+# Test araçları (pytest, PyMuPDF) venv içinde olmalı: conftest
+# HOME'u geçici klasöre çevirir, kullanıcı sitesi (~/.local) xdist
+# işçilerinde ve çocuk süreçlerde görünmez. Araçlar venv dışında
+# ise requirements-dev.txt'i venv'e kur (tek kurulum yeri).
+# Venv dışı python'da kurulum denenmez; yalnız uyarı verilir —
+# paralel koşum ve çocuk-süreç testleri orada çalışmayabilir.
+if "$PDFCHAT_PYTHON" -c "import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)" >/dev/null 2>&1; then
+  if ! "$PDFCHAT_PYTHON" -c "import _pytest, pymupdf, pathlib, sys; _p = pathlib.Path(sys.prefix).resolve(); raise SystemExit(0 if pathlib.Path(_pytest.__file__).resolve().is_relative_to(_p) and pathlib.Path(pymupdf.__file__).resolve().is_relative_to(_p) else 1)" >/dev/null 2>&1; then
+    "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed -r requirements-dev.txt
   fi
-  "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed "${_bm25_pins[@]}"
-  "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed -r requirements-dev.txt
+else
+  echo "UYARI: venv dışı python — test araçları kullanıcı sitesindeyse paralel/çocuk-süreç testleri HOME değişince bulunamayabilir" >&2
 fi
 
 if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
   echo "pytest yok — önce bağımlılıkları kurun:" >&2
   echo "  $PDFCHAT_PYTHON -m pip install -r requirements-dev.txt" >&2
   exit 1
-fi
-# pytest .venv'de yoksa requirements-dev.txt'ten kur (kullanıcı sitesine
-# bağımlı kalmamak için); ruff hâlâ ayrıca kurulur.
-if ! "$PDFCHAT_PYTHON" -c "import _pytest, pathlib, sys; raise SystemExit(0 if pathlib.Path(_pytest.__file__).resolve().is_relative_to(pathlib.Path(sys.prefix).resolve()) else 1)" >/dev/null 2>&1; then
-  "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed -r requirements-dev.txt || true
 fi
 "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed ruff
 
