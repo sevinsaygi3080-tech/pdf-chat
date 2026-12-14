@@ -26,6 +26,34 @@ os.environ['PDFCHAT_SYSTEM_DIR'] = str(Path(_test_data.name) / 'system')
 # Ordinary unit tests never depend on the container's baked model path.
 os.environ.pop('PDFCHAT_BUNDLED_FASTEMBED', None)
 os.environ.pop('PDFCHAT_BUNDLED_NLTK_DATA', None)
+# Gerçek anahtar deposu testlere sızmasın: kullanıcı anahtarları
+# temp HOME'a rağmen OS deposundan okunur (keyring). Tests assume
+# 'no key' in several chain/gosterim cases; on a machine with real
+# keys they then call extra providers or mislabel the source.
+# The fake below is empty. Tests that need a keyring install their
+# own fake via monkeypatch.setitem(sys.modules, 'keyring', ...) and
+# override this one. It also keeps test runs from reading or writing
+# real user secrets.
+import types as _types
+
+
+def _bos_keyring_get(_svc, _user):
+    return None
+
+
+def _bos_keyring_put(_svc, _user, _val):
+    return None
+
+
+def _bos_keyring_del(_svc, _user):
+    return None
+
+
+sys.modules['keyring'] = _types.SimpleNamespace(
+    get_password=_bos_keyring_get,
+    set_password=_bos_keyring_put,
+    delete_password=_bos_keyring_del,
+)
 
 
 def _gercek_evi_koru():
