@@ -89,8 +89,12 @@ if "$PDFCHAT_PYTHON" -c "import xdist" >/dev/null 2>&1; then
   _CI_PARALEL="-n ${PDFCHAT_CI_ISCI:-auto} --dist worksteal"
 fi
 
-# Küçük-tmpfs ortamları (sandbox): PDFCHAT_CI_BASETEMP=/disk/yol ile basetemp taşı
-BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d /tmp/pdfchat-ci-XXXXXX)}"
+# Basetemp proje içinde (ci-sonuclari/ altında, gitignore'lu): /tmp
+# sistem tarafından temizlenirse xdist işçi klasörleri (popen-gw*)
+# kaybolur ve yüzlerce ayar hatası çıkar (2026-12-14 kanıtı: 973 hata).
+# PDFCHAT_CI_BASETEMP ile yine de başka yere taşınabilir.
+mkdir -p ci-sonuclari  # basetemp ebeveyni + sonuç klasörü (aşağıda yenilenir)
+BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d "$PWD/ci-sonuclari/basetemp-XXXXXX")}"
 mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
 trap 'rm -rf "$BASTEMP"' EXIT
 

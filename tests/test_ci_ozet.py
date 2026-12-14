@@ -78,6 +78,22 @@ def test_ci_yerel_git_kosum_kilidi_var():
     assert any("flock yok" in s for s in satirlar), CI_YEREL[:2000]
 
 
+def test_ci_yerel_basetemp_proje_ici():
+    # Basetemp proje içinde (ci-sonuclari/ altında) kurulur: /tmp
+    # temizlenirse xdist işçi klasörleri kaybolur (973 ayar hatası).
+    satirlar = CI_YEREL.splitlines()
+    basetemp = [s for s in satirlar if s.startswith('BASTEMP=')]
+    assert len(basetemp) == 1
+    assert '/tmp/pdfchat-ci-' not in basetemp[0]
+    assert 'ci-sonuclari/basetemp-' in basetemp[0]
+    assert 'PDFCHAT_CI_BASETEMP' in basetemp[0]
+    idx = satirlar.index(basetemp[0])
+    # mkdir ebeveyni basetemp satırından önce gelmeli (pytest parents=False).
+    assert 'mkdir -p ci-sonuclari' in satirlar[idx - 1]
+    # Trap (EXIT-temizliği) aynen durur.
+    assert any(s.strip() == "trap 'rm -rf \"$BASTEMP\"' EXIT" for s in satirlar)
+
+
 def test_kendini_dene(mod):
     assert mod.main(["ci_ozet.py", "--kendini-dene"]) == 0
 
