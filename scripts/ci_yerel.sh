@@ -44,6 +44,18 @@ if ! "$PDFCHAT_PYTHON" -m pytest --version >/dev/null 2>&1; then
   echo "  $PDFCHAT_PYTHON -m pip install -r requirements-dev.txt" >&2
   exit 1
 fi
+# Fail-fast venv denetimi (adım 1'den önce): pytest/PyMuPDF venv içinde
+# çözülmeli. Çözülmezse xdist işçileri ve çocuk süreçler HOME geçici
+# olunca (tests/conftest.py) ModuleNotFoundError ile ölür; burada tek
+# açık mesajla dur. Venv dışı python'da denetlenmez (üstteki uyarı yeter).
+if "$PDFCHAT_PYTHON" -c "import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)" >/dev/null 2>&1; then
+  if ! "$PDFCHAT_PYTHON" -c "import _pytest, pymupdf, pathlib, sys; _p = pathlib.Path(sys.prefix).resolve(); raise SystemExit(0 if pathlib.Path(_pytest.__file__).resolve().is_relative_to(_p) and pathlib.Path(pymupdf.__file__).resolve().is_relative_to(_p) else 1)" >/dev/null 2>&1; then
+    echo "HATA: pytest/PyMuPDF .venv içinde değil — kurulum başarısız mı?" >&2
+    echo "  $PDFCHAT_PYTHON -m pip install --ignore-installed -r requirements-dev.txt" >&2
+    echo "  Sonra yeniden koşun; araçlar kullanıcı sitesindeyse xdist işçileri temp HOME altında onları bulamaz." >&2
+    exit 1
+  fi
+fi
 "$PDFCHAT_PYTHON" -m pip install -q --ignore-installed ruff
 
 # Tam-suite paralel koşar (pytest-xdist, dosya-bazlı dağıtım: aynı dosya
