@@ -57,6 +57,32 @@ def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch):
     conftest._gercek_evi_koru()  # istisna yoksa geçer
 
 
+def test_ev_korumasi_proje_basetemp_yamasi_gecer(monkeypatch):
+    """CI basetemp'i proje içinde: ci-sonuclari/basetemp-* altı izinli.
+
+    56b63f1 basetemp'i proje içine aldı; 31bc3c5 kapanış denetimi
+    yalnız /tmp altını izinli sayıyordu ve duman adımında 5 test
+    teardown hatası verdi (2026-12-14 tam CI kanıtı).
+    """
+    import pdf_chat_app_v44 as app
+    kok = Path(__file__).resolve().parents[1] / "ci-sonuclari" / "basetemp-XXXXXX"
+    monkeypatch.setattr(app, "DATA_DIR", str(kok / "duman" / "test0" / "data"))
+    conftest._gercek_evi_koru()  # istisna yoksa geçer
+    monkeypatch.undo()
+    # Aynı desenin basetemp- olmayan kardeşi izinli değil.
+    assert not conftest._yol_gecici_icinde_mi(
+        str(Path(__file__).resolve().parents[1] / "ci-sonuclari" / "baska" / "data"))
+    # Gerçek ev hâlâ izinli değil (HOME geçici klasör olduğundan
+    # yolu sabit dizgeden kuruyoruz).
+    assert not conftest._yol_gecici_icinde_mi(
+        "/home/elma/.local/share/pdf-chat/data/user")
+    # PDFCHAT_CI_BASETEMP kökü ayrıca izinli sayılır.
+    ozel = Path(__file__).resolve().parents[1] / "ci-sonuclari" / "ozel-kok"
+    assert not conftest._yol_gecici_icinde_mi(str(ozel / "user"))
+    monkeypatch.setenv("PDFCHAT_CI_BASETEMP", str(ozel))
+    assert conftest._yol_gecici_icinde_mi(str(ozel / "user"))
+
+
 def test_ev_korumasi_aux_modul_yamasi_durdurur(monkeypatch):
     """aux.DATA_DIR yaması da aynı testte yakalanır: aux ayrı
     modul-değerini tutar ve yazma noktası onu okur."""

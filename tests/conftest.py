@@ -68,13 +68,35 @@ sys.modules['keyring'] = _types.SimpleNamespace(
 
 
 def _yol_gecici_icinde_mi(deger):
-    """Yol gerçekten geçici klasörde mi? (symlink sonrası dahil)"""
+    """Yol izinli test klasöründe mi? (symlink sonrası dahil)
+
+    İzinli kökler: sistem geçici klasörü, proje içi CI basetemp
+    (`ci-sonuclari/basetemp-*`, 56b63f1) ve varsa kullanıcının
+    `PDFCHAT_CI_BASETEMP` ile gösterdiği kök. Gerçek ev bu köklerin
+    dışında kaldığı için koruma işlevi sürer.
+    """
     try:
-        gecici = Path(tempfile.gettempdir()).resolve()
         yol = Path(deger).resolve()
     except (OSError, RuntimeError):
         return False
-    return str(yol).startswith(str(gecici) + os.sep)
+    kokler = [Path(tempfile.gettempdir()).resolve()]
+    basetemp_env = os.environ.get('PDFCHAT_CI_BASETEMP', '')
+    if basetemp_env:
+        try:
+            kokler[0:0] = [Path(basetemp_env).expanduser().resolve()]
+            # basetemp kökü tek başına da izinli sayılır mı? Hayır:
+            # DATA_DIR tam köke eşit olamaz; startswith(os.sep) onu eler.
+        except (OSError, RuntimeError):
+            pass
+    for kok in kokler:
+        if str(yol).startswith(str(kok) + os.sep):
+            return True
+    proje_basetemp = (root / 'ci-sonuclari').resolve()
+    try:
+        goreli = yol.relative_to(proje_basetemp)
+    except ValueError:
+        return False
+    return bool(goreli.parts) and goreli.parts[0].startswith('basetemp-')
 
 
 def _gercek_evi_koru():
@@ -90,15 +112,13 @@ def _gercek_evi_koru():
     Env-deneyimi tek başına modul-değerini bağlamaz; bu denetim
     bypass'ı kapatır. Yazma noktası bu modul-değerini okur.
     """
-    gecici = Path(tempfile.gettempdir()).resolve()
     degerler = ('PDFCHAT_DATA_DIR', 'PDFCHAT_SYSTEM_DIR')
     for anahtar in degerler:
         deger = os.environ.get(anahtar, '')
         if not deger:
             pytest.fail(f"{anahtar} taniimli degil; testler gecici klasor kullanmali")
-        yol = Path(deger).resolve()
-        if not str(yol).startswith(str(gecici) + os.sep):
-            pytest.fail(f"{anahtar} gecici klasorda degil: {yol}")
+        if not _yol_gecici_icinde_mi(deger):
+            pytest.fail(f"{anahtar} izinli test klasorunde degil: {Path(deger).resolve()}")
     # modul-değeri denetimi: yalnız import edilmişse; yoksa atla
     # (bazı testler app'i geç import eder, autouse fixture sırası değişebilir)
     for mod_adi in ('pdf_chat_app_v44', 'merged_auxiliary_modules'):
@@ -106,7 +126,7 @@ def _gercek_evi_koru():
         if mod is not None and hasattr(mod, 'DATA_DIR'):
             deger = str(getattr(mod, 'DATA_DIR'))
             if not _yol_gecici_icinde_mi(deger):
-                pytest.fail(f"{mod_adi}.DATA_DIR gecici klasorda degil: {deger}")
+                pytest.fail(f"{mod_adi}.DATA_DIR izinli test klasorunde degil: {deger}")
 
 
 @pytest.fixture(autouse=True)
