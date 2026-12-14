@@ -28,6 +28,8 @@ def index(kind):
 
 @pytest.mark.parametrize('kind',['semantic','bm25'])
 def test_failed_old_read_does_not_delete_successful_new_write(monkeypatch,cache,kind):
+    if kind=='semantic':
+        pytest.importorskip('fastembed')
     path=cache/app._index_cache_key('a.pdf',kind,'same');path.write_bytes(b'corrupt old cache')
     entered=threading.Event();release=threading.Event()
     # aday-57: yükleme-artık _KisitliUnpickler.load (aday-53 G1) — pin-hedefi
@@ -52,6 +54,8 @@ def test_failed_old_read_does_not_delete_successful_new_write(monkeypatch,cache,
 
 @pytest.mark.parametrize('kind',['semantic','bm25'])
 def test_transient_deserialization_error_does_not_delete_cache(monkeypatch,cache,kind):
+    if kind=='semantic':
+        pytest.importorskip('fastembed')
     assert app.save_index_to_disk('a.pdf',index(kind),kind,'same')
     path=cache/app._index_cache_key('a.pdf',kind,'same');before=path.read_bytes()
     monkeypatch.setattr(app,'_deserialize_index',lambda *a,**k:(_ for _ in ()).throw(RuntimeError('temporary error')))
@@ -62,6 +66,7 @@ def test_transient_deserialization_error_does_not_delete_cache(monkeypatch,cache
 
 
 def test_permission_error_does_not_delete_existing_cache(monkeypatch,cache):
+    pytest.importorskip('fastembed')
     assert app.save_index_to_disk('a.pdf',index('semantic'),'semantic','same')
     path=cache/app._index_cache_key('a.pdf','semantic','same');original=builtins.open
     def fail_read(file,mode='r',*args,**kwargs):
@@ -74,6 +79,8 @@ def test_permission_error_does_not_delete_existing_cache(monkeypatch,cache):
 
 @pytest.mark.parametrize('kind',['semantic','bm25'])
 def test_corrupt_cache_is_kept_until_successful_rebuild_replaces_it(monkeypatch,cache,kind):
+    if kind=='semantic':
+        pytest.importorskip('fastembed')
     path=cache/app._index_cache_key('a.pdf',kind,'same');path.write_bytes(b'not pickle')
     assert app.load_index_from_disk('a.pdf',kind,'same') is None
     assert path.read_bytes()==b'not pickle'
