@@ -17,10 +17,10 @@ def _liste(satir):
 
 
 def _korumali(satir):
-    """Tek çağrı ve satırın hemen üstünde guard var."""
+    """Tek çağrı ve satırın kendisi test-dışı helper çağrısı."""
     idx = _liste(satir)
     assert len(idx) == 1, satir
-    assert SATIRLAR[idx[0] - 1] == "if not _test_ortami():"
+    assert SATIRLAR[idx[0]].startswith("_test_disinda_zamanla(")
 
 
 def _tek(satir):
@@ -38,16 +38,18 @@ def _altinda(satir, gorev):
 
 def test_acilis_zamanlayici_envanteri():
     # Testte zamanlanmaz: gerçek ev oturumlarını siler.
-    _korumali("self.after(CONFIG.CLEANUP_DELAY_MS,"
+    _korumali("_test_disinda_zamanla(self, CONFIG.CLEANUP_DELAY_MS,"
               " self._cleanup_old_sessions_async)")
     # Testte zamanlanmaz: sistem indirmesi gerçek eve yazabilir/ağ kullanır.
-    _korumali("self.after(500, self._async_preload_system_data)")
+    _korumali("_test_disinda_zamanla(self, 500, self._async_preload_system_data)")
     # _startup_load içinde: testte zamanlanmaz — GUI kilidi (aday153).
-    _korumali("self.after(900, self._eski_veri_tasima_sor)")
-    _altinda("self.after(900, self._eski_veri_tasima_sor)", "_startup_load")
+    _korumali("_test_disinda_zamanla(self, 900, self._eski_veri_tasima_sor)")
+    _altinda("_test_disinda_zamanla(self, 900, self._eski_veri_tasima_sor)",
+             "_startup_load")
     # Testte zamanlanmaz: gerçek-eve oturum sorusunu açar (aday-90j).
-    _korumali("self.after(0, self._check_last_session)")
-    _altinda("self.after(0, self._check_last_session)", "_startup_load")
+    _korumali("_test_disinda_zamanla(self, 0, self._check_last_session)")
+    _altinda("_test_disinda_zamanla(self, 0, self._check_last_session)",
+             "_startup_load")
 
 
 def test_acilis_zamanlayicilari_testte_calisir_gerekceli():
@@ -59,6 +61,8 @@ def test_acilis_zamanlayicilari_testte_calisir_gerekceli():
     assert len(idx) == 2
     assert SATIRLAR[idx[0] - 1] != "if not _test_ortami():"
     assert SATIRLAR[idx[1] - 1] != "if not _test_ortami():"
+    assert not SATIRLAR[idx[0]].startswith("_test_disinda_zamanla(")
+    assert not SATIRLAR[idx[1]].startswith("_test_disinda_zamanla(")
     # Başlangıç-guard uyarısı: yalnız okur ve durum satırına yazar.
     _tek("self.after(900, self._startup_guard_uyari)")
     # UI pompasını App başlatır: işçi-kuyruğu canlı (aday-20/21) — guard yok.
@@ -69,3 +73,25 @@ def test_acilis_zamanlayicilari_testte_calisir_gerekceli():
     # Bellek izleme: eşik 0 ise hiç kurulmaz; kurulursa testte de zararsız
     # (RAM okur, model boşaltır) — aday120 testleri adayı korur.
     _tek("self._start_memory_watch()  # aday-120")
+
+
+class _SahtePencere:
+    def __init__(self):
+        self.cagrilar = []
+
+    def after(self, sure, gorev):
+        self.cagrilar.append((sure, gorev))
+
+
+def test_test_disinda_zamanla_testte_zamanlamaz(monkeypatch):
+    pencere = _SahtePencere()
+    monkeypatch.setattr(v44, "_test_ortami", lambda: True)
+    assert v44._test_disinda_zamanla(pencere, 0, "gorev") is False
+    assert pencere.cagrilar == []
+
+
+def test_test_disinda_zamanla_test_disinda_zamanlar(monkeypatch):
+    pencere = _SahtePencere()
+    monkeypatch.setattr(v44, "_test_ortami", lambda: False)
+    assert v44._test_disinda_zamanla(pencere, 900, "gorev") is True
+    assert pencere.cagrilar == [(900, "gorev")]

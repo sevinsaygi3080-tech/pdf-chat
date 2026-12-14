@@ -91,11 +91,12 @@ def test_guard_yuzeyi_pinleri():
     satir = "self.after(900, self._startup_guard_uyari)"
     assert V44SRC.count(satir) == 1
     assert "Başlangıç sağlık-kontrolü" in V44SRC
-    assert V44SRC.count("self.after(500, self._async_preload_system_data)") == 1
+    assert V44SRC.count("_test_disinda_zamanla(self, 500, self._async_preload_system_data)") == 1
     satirlar = [s.strip() for s in V44SRC.splitlines()]
-    satir = "self.after(500, self._async_preload_system_data)"
+    satir = "_test_disinda_zamanla(self, 500, self._async_preload_system_data)"
     i = satirlar.index(satir)
-    assert satirlar[i - 1] == "if not _test_ortami():"
+    assert satirlar[i].startswith("_test_disinda_zamanla(")
+
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────

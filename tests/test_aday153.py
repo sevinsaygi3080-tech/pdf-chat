@@ -181,10 +181,10 @@ def test_153_acilis_sorusu_test_ortamininda_zamanlanmaz():
     """2026-12-14 kilidi: zamanlama testte kapalı; aday153 testleri doğrudan çağırır."""
     src = pathlib.Path(v44.__file__).read_text(encoding="utf-8")
     satirlar = [s.strip() for s in src.splitlines()]
-    satir = "self.after(900, self._eski_veri_tasima_sor)"
+    satir = "_test_disinda_zamanla(self, 900, self._eski_veri_tasima_sor)"
     assert satirlar.count(satir) == 1
     i = satirlar.index(satir)
-    assert satirlar[i - 1] == "if not _test_ortami():"  # bitişik koruma
+    assert satirlar[i].startswith("_test_disinda_zamanla(")  # tek guard-helper
 
 
 @GUI

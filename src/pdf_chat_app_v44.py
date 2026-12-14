@@ -7516,6 +7516,19 @@ def _test_ortami() -> bool:
     return "PYTEST_CURRENT_TEST" in os.environ
 
 
+def _test_disinda_zamanla(pencere, sure_ms, gorev) -> bool:
+    """Açılış görevini yalnız test dışında zamanlar; zamanlarsa True.
+
+    Startup sitelerindeki yinelenen guard tek yerde: testte hiç
+    zamanlanmayan işler (ev-silme, indirme, GUI sorusu) buradan geçer.
+    Doğrudan çağrı yolu değişmez; yalnız zamanlama kapanır.
+    """
+    if _test_ortami():
+        return False
+    pencere.after(sure_ms, gorev)
+    return True
+
+
 def _yerel_senaryo_yaniti(soru: str, pdf_txt: str) -> tuple[str, str, int] | None:
     """aday-99: yerel-öncelikli senaryo-yanıt üretici (tamamen-yerel; ağ-YOK).
 
@@ -13854,8 +13867,7 @@ class App(ctk.CTk):
 
         self.after(CONFIG.STARTUP_DELAY_MS, self._startup_load)
         # Testte zamanlanmaz: temizlik ev oturum dosyalarını silebilir.
-        if not _test_ortami():
-            self.after(CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)
+        _test_disinda_zamanla(self, CONFIG.CLEANUP_DELAY_MS, self._cleanup_old_sessions_async)
         self.after(1500, self._schedule_tk_destructor_flush)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -13892,8 +13904,7 @@ class App(ctk.CTk):
         # pencere açılmasını engeller → "Uygulama yanıt vermiyor" şikayeti
         # Testte zamanlanmaz: indirici gerçek eve yazabilir/ağ kullanır; testler
         # yöntemi yamalar (2026-12-14 kalıbı). Doğrudan çağrı yolu aynı kalır.
-        if not _test_ortami():
-            self.after(500, self._async_preload_system_data)
+        _test_disinda_zamanla(self, 500, self._async_preload_system_data)
         # Aday 24: işçi-kuyruk pompasını App kendi başlatır (tek zincir). main()
         # yalnız üretim yoludur; GUI testleri App'i doğrudan kurup mainloop
         # çalıştırır — pompa orada da yaşamak zorunda (aday-20/21 kırılımı).
@@ -23138,8 +23149,7 @@ class App(ctk.CTk):
         # aday-153: eski kök göç sorusu _startup_load sonunda (kuyruğa) bir kez.
         # Testte zamanlanmaz: gerçek ev köklerinde eksik veri soruyu açarsa
         # GUI kilitlenir (2026-12-14); aday153 testleri yöntemi doğrudan çağırır.
-        if not _test_ortami():
-            self.after(900, self._eski_veri_tasima_sor)
+        _test_disinda_zamanla(self, 900, self._eski_veri_tasima_sor)
         self._apply_startup_provider_model()
         if not existing:
             # aday-90j: settings-zinciri-boş — oturum-sorusuna-düşülüyor
@@ -23148,8 +23158,7 @@ class App(ctk.CTk):
             )
             # Testte zamanlanmaz: gerçek ev oturum dosyaları soruyu açıp GUI'yi
             # kilitler (2026-12-14). Doğrudan çağrı yolu aynı kalır.
-            if not _test_ortami():
-                self.after(0, self._check_last_session)
+            _test_disinda_zamanla(self, 0, self._check_last_session)
             return
 
         # FIX: Load history from the latest session file (side-e6ÖŞSÖööööööööct: existing'i de genişletebilir)
