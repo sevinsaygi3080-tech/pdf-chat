@@ -180,6 +180,27 @@ def test_160_ci_yerel_betigi_adimi_cagirir():
     assert "scripts/appimage_duman.py --skip-if-missing" in ci
 
 
+def test_160_yerel_betigi_tazelik_adimini_erken_cagirir():
+    metin = (KOK / "scripts" / "test_yerel.sh").read_text(encoding="utf-8")
+    komut = "python3 scripts/appimage_duman.py --freshness-only --skip-if-missing"
+    assert komut in metin
+    # Ucuz adim: venv kurulumu ve pytest'ten once kosar.
+    assert metin.index(komut) < metin.index('if [ ! -x ".venv/bin/python" ]')
+    assert metin.index(komut) < metin.index('exec "$PDFCHAT_PYTHON" -m pytest')
+
+
+def test_160_tazelik_only_duman_kosmaz(mod, tmp_path, monkeypatch):
+    """--freshness-only: yalniz tazelik denetimi; duman adimlari kosmaz."""
+    p = _sahte_appimage(tmp_path, sidecar=False)
+    cagrildi = []
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: cagrildi.append(a) or True)
+    monkeypatch.setattr(mod, "_bayat_mi", lambda *a, **k: "bayat: eski paket")
+    assert mod.main([str(p), "--freshness-only"]) == 1
+    monkeypatch.setattr(mod, "_bayat_mi", lambda *a, **k: None)
+    assert mod.main([str(p), "--freshness-only"]) == 0
+    assert cagrildi == []
+
+
 def test_160_bayatsa_duman_baslamadan_kalir(mod, tmp_path, monkeypatch):
     """Bayat paket: _bayat_mi aciklama donerse duman kosulmadan 1 doner."""
     p = _sahte_appimage(tmp_path)

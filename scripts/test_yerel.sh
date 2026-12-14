@@ -14,6 +14,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# AppImage tazelik denetimi: ucuz ve erken adım. Paket bayatsa pahalı
+# venv kurulumu ve testlere başlamadan kırmızı dön; paket yoksa atla.
+python3 scripts/appimage_duman.py --freshness-only --skip-if-missing
+
 # Pip önbelleği proje içinde (.pip-cache/, gitignore'da).
 # CI ile aynı kural: önbellek yoksa yaratılır, doluysa kullanılır.
 export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PWD/.pip-cache}"

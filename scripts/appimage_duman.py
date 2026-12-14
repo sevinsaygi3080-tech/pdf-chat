@@ -10,7 +10,8 @@ Var olan bir AppImage'i acar ve yerlesik kendi-denemelerini kosar:
 
 Derleme YAPMAZ. Kullanim:
   python3 scripts/appimage_duman.py [AppImage-yolu] [--gui required|auto|skip]
-          [--timeout SN] [--skip-if-missing]
+          [--timeout SN] [--skip-if-missing] [--freshness-only]
+  --freshness-only: yalniz tazelik denetimi (ucuz; duman kosmaz).
 Yol verilmezse dist/pdf-chat-*-x86_64.AppImage (en yeni) bulunur.
 Cikis kodu: 0 = gecti, 1 = basarisizlik, 2 = dosya yok.
 
@@ -193,6 +194,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--temp-dir", help="calisma klasoru (varsayilan: en bos disk)")
     ap.add_argument("--skip-if-missing", action="store_true",
                     help="dosya yoksa hata yerine atla (CI cagirmasi icin)")
+    ap.add_argument("--freshness-only", action="store_true",
+                    help="yalniz tazelik denetimi; duman kosmaz")
     a = ap.parse_args(argv)
 
     appimage = _bul_appimage(a.yol)
@@ -210,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"HATA: {bayat}", file=sys.stderr)
         return 1
     print("OK: paket taze (BUILD-COMMIT/mtime)")
+    if a.freshness_only:
+        return 0
 
     sidecar = appimage.with_name(appimage.name + ".sha256")
     if sidecar.is_file():
