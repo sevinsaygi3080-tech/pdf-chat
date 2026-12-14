@@ -87,9 +87,10 @@ _ci_adim_basla
 _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   local etiket="$1"; shift
   local log="$_CI_SONUC_DIR/$etiket.log"
+  local xml="$PWD/$_CI_SONUC_DIR/$etiket.xml"
   _ci_adim_basla
   if ! ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest "$@" \
-         -q -p no:cacheprovider ) > "$log" 2>&1; then
+         -q -p no:cacheprovider --junitxml="$xml" ) > "$log" 2>&1; then
     _ci_kaydet "$etiket" 1 "$(_ci_sure)"
     grep -E '^(FAILED|ERROR)' "$log" | head -20 >&2 || true
     tail -1 "$log" >&2
@@ -99,6 +100,13 @@ _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   fi
   _ci_kaydet "$etiket" 0 "$(_ci_sure)"
   tail -1 "$log"
+  # Atlama raporu: gruplar basılır; ana modül (fastembed vb.) yoksa kırmızı.
+  if ! "$PDFCHAT_PYTHON" scripts/atlan_denetle.py "$xml"; then
+    _ci_kaydet "$etiket" 1 "$(_ci_sure)"
+    echo "CI-YEREL: KIRMIZI ($etiket — ana modül eksik, atlanan testler var)" >&2
+    echo "CI-YEREL SONUC: $_CI_SONUC_DIR/$etiket.log" >&2
+    exit 1
+  fi
 }
 
 echo "── [3/4] duman-batch (aynı-process kompozisyonu)"
