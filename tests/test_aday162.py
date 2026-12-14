@@ -41,12 +41,15 @@ def test_162_ortam_commit_gecerli(monkeypatch):
 def test_162_gecersiz_ortam_atlanir(monkeypatch, tmp_path):
     monkeypatch.setenv("PDFCHAT_BUILD_COMMIT", "HEAD; rm -rf /")
     # Sahte kaynak: ne BUILD-COMMIT dosyasi ne git deposu var.
-    # Kökte bos .git dosyasi: git -C ust klasordaki projeyi bulamaz
-    # (CI basetemp'i proje icinde; 2026-12-14 tam CI kaniti).
+    # GIT_CEILING_DIRECTORIES git'in tmp_path ustune cikmasini engeller:
+    # CI basetemp'i proje icinde oldugundan git -C aksi halde proje
+    # deposunu bulup HEAD commit'ini alirdi (2026-12-14 tam CI kaniti).
+    # Bos .git dosyasi/klasoru guvenilir bir sinir degildir: bos klasor
+    # sinir kurmaz, bos dosya git'in hata vermesine dayanir.
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
     sahte = tmp_path / "src" / "pdf_chat_app_v44.py"
     sahte.parent.mkdir(parents=True)
     sahte.write_text("", encoding="utf-8")
-    (tmp_path / ".git").write_text("", encoding="utf-8")
     monkeypatch.setattr(v44, "__file__", str(sahte))
     assert v44._build_commit() == "bilinmiyor"
 
