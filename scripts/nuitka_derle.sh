@@ -7,7 +7,7 @@
 # Kullanım:
 #   scripts/nuitka_derle.sh             # standalone (klasör)
 #   scripts/nuitka_derle.sh --onefile   # tek-dosya (yavaş-amaçlı)
-# Gereksinim: pip install -r requirements.txt -r requirements-dev.txt
+# Gereksinim: pip install -r requirements.txt -r requirements-build.txt
 #             (nuitka + gcc/MSVC; Windows'ta MSVC veya mingw64)
 set -euo pipefail
 KOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

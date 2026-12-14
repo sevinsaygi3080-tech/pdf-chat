@@ -68,7 +68,7 @@ def test_97_ci_workflow_pini():
         encoding="utf-8")
     assert "runs-on: windows-latest" in y
     assert "workflow_dispatch" in y
-    assert "requirements-dev.txt" in y
+    assert "requirements-build.txt" in y
     assert "--enable-plugin=tk-inter" in y
     assert "pdf-chat.exe" in y
     assert "upload-artifact" in y
@@ -76,6 +76,9 @@ def test_97_ci_workflow_pini():
         assert bayrak in y, bayrak
 
 
-def test_97_requirements_dev_nuitka():
-    s = (KOK / "requirements-dev.txt").read_text(encoding="utf-8")
+def test_97_requirements_build_nuitka():
+    # nuitka test ortamında değil, derleme dosyasında (item-10 bölmesi).
+    s = (KOK / "requirements-build.txt").read_text(encoding="utf-8")
     assert "nuitka>=" in s
+    dev = (KOK / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert "nuitka>=" not in dev

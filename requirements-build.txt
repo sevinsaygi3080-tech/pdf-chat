@@ -1,0 +1,7 @@
+# Derleme araçları (yalnız-geliştirme/derleme; çalışma-zamanı değil,
+# test-zamanı da değil). Test ortamı requirements-dev.txt kullanır;
+# nuitka oradan çıktı — test kurulumu artık derleme aracını çekmez
+# (daha hafif, daha hızlı). Nuitka derlemesi bu dosyayı kurar:
+#   pip install -r requirements.txt -r requirements-build.txt
+# Windows-EXE yolu da böyledir (scripts/nuitka_derle_windows.ps1).
+nuitka>=2.5,<3  # aday-97: derleme-araç-zinciri

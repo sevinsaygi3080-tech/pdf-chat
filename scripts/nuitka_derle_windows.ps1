@@ -1,6 +1,6 @@
 # aday-97: Nuitka-Windows-EXE (yalnız-Windows'ta-çalışır; cross-compile-YOK).
 # Kullanım (Windows-PC, Python-3.12-x64 + MSVC-veya-mingw64):
-#   pip install -r requirements.txt -r requirements-dev.txt
+#   pip install -r requirements.txt -r requirements-build.txt
 #   powershell -ExecutionPolicy Bypass -File scripts\nuitka_derle_windows.ps1
 # Çıktı: dist\nuitka\pdf-chat.exe (+ bağımlılık-klasörü; standalone).
 $ErrorActionPreference = "Stop"
