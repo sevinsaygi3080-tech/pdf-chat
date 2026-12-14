@@ -31,6 +31,7 @@ def test_legacy_semantic_cache_is_not_accepted(monkeypatch):
 
 
 def test_cache_restores_only_matching_signature_and_reuses_verified_model(monkeypatch):
+    pytest.importorskip('fastembed')
     stub_live_index(monkeypatch)
     data=app._serialize_index(fake_index(),'semantic')
     assert data['_ver']==3 and data['_embedding_signature']=='a'*64
@@ -72,6 +73,7 @@ def test_semantic_cache_rejects_malformed_vectors_and_mapping(monkeypatch,broken
 
 
 def test_signature_covers_real_model_files_backend_tokenizer_and_probe(tmp_path,monkeypatch):
+    pytest.importorskip('fastembed')
     import pdfchat_semantic_compat as sc
     from tokenizers import Tokenizer,models
     tok=Tokenizer(models.WordLevel({'[UNK]':0,'one':1},unk_token='[UNK]'))
@@ -123,6 +125,7 @@ def test_worker_reuses_checked_model_for_rebuild_not_stale_vectors(monkeypatch):
 
 
 def test_failed_compat_check_keeps_in_memory_search_but_does_not_persist(monkeypatch,tmp_path):
+    pytest.importorskip('fastembed')
     from tokenizers import Tokenizer,models
     import pdfchat_semantic_compat as sc
     tokenizer=Tokenizer(models.WordLevel({'[UNK]':0},unk_token='[UNK]'));tokenizer.enable_truncation(max_length=32)
@@ -140,6 +143,7 @@ def test_failed_compat_check_keeps_in_memory_search_but_does_not_persist(monkeyp
 
 
 def test_changed_after_build_disables_disk_caching(monkeypatch,tmp_path):
+    pytest.importorskip('fastembed')
     from tokenizers import Tokenizer,models
     import pdfchat_semantic_compat as sc
     tokenizer=Tokenizer(models.WordLevel({'[UNK]':0},unk_token='[UNK]'));tokenizer.enable_truncation(max_length=32)
