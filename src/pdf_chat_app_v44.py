@@ -13888,7 +13888,10 @@ class App(ctk.CTk):
         # Sistem veri preloader'ı arka planda çalıştır (UI thread'i bloklamaması için)
         # Modül seviyesinde çağrılırsa NLTK/SpaCy/FastEmbed indirme işlemleri
         # pencere açılmasını engeller → "Uygulama yanıt vermiyor" şikayeti
-        self.after(500, self._async_preload_system_data)
+        # Testte zamanlanmaz: indirici gerçek eve yazabilir/ağ kullanır; testler
+        # yöntemi yamalar (2026-12-14 kalıbı). Doğrudan çağrı yolu aynı kalır.
+        if not _test_ortami():
+            self.after(500, self._async_preload_system_data)
         # Aday 24: işçi-kuyruk pompasını App kendi başlatır (tek zincir). main()
         # yalnız üretim yoludur; GUI testleri App'i doğrudan kurup mainloop
         # çalıştırır — pompa orada da yaşamak zorunda (aday-20/21 kırılımı).

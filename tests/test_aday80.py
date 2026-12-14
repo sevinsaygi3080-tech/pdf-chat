@@ -90,6 +90,8 @@ def test_guard_yuzeyi_pinleri():
     assert "_STARTUP_GUARD_FAILURES.extend(_failures)" in V44SRC
     assert "self.after(900, self._startup_guard_uyari)" in V44SRC
     assert "Başlangıç sağlık-kontrolü" in V44SRC
+    assert V44SRC.count("self.after(500, self._async_preload_system_data)") == 1
+    assert "if not _test_ortami():" in V44SRC
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────
