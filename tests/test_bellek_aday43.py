@@ -88,6 +88,7 @@ def test_fallback_arama_fp16_normlar_dogru():
 # ── cache: fp32 anlık-görüntü, fp16 yerleşik ─────────────────────────
 
 def test_serialize_fp16_den_fp32_anlik_goruntu(monkeypatch, tmp_path):
+    pytest.importorskip("fastembed")
     idx, _ = _hazir_idx(dtype=np.float16)
     idx._cache_signature = "a" * 64
     idx._cache_dimension = 4
@@ -99,6 +100,7 @@ def test_serialize_fp16_den_fp32_anlik_goruntu(monkeypatch, tmp_path):
 
 
 def test_reader_fp16_indirger_ve_eski_fp32_yukler(monkeypatch):
+    pytest.importorskip("fastembed")
     from test_semantic_cache_compatibility import stub_live_index
     stub_live_index(monkeypatch)  # SemanticIndex.__init__ stub (dim 3, imza a*64)
     ham = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.5], [0.25, 0.0, 1.0]], dtype=np.float16)
@@ -129,6 +131,7 @@ def test_reader_fp16_indirger_ve_eski_fp32_yukler(monkeypatch):
 # ── build: yerinde normalizasyon + fp16 (FAISS dalı sözlü incelenir) ─
 
 def test_build_fp16_yerlestirir_ve_is_ready(monkeypatch):
+    pytest.importorskip("fastembed")
     idx = _bos_semantik()
     idx.model = _stub_model(4)
     idx._cache_signature = None
