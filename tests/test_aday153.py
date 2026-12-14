@@ -39,6 +39,39 @@ def test_153_toolbar_veri_klasoru_etiketi_var(unwrap):
     assert "_veri_yolu_ipucu_gizle" in src
 
 
+class _SahtePencere:
+    def __init__(self, baslik: str) -> None:
+        self.baslik = baslik
+
+    def title(self, yeni: str | None = None):
+        if yeni is None:
+            return self.baslik
+        self.baslik = yeni
+        return yeni
+
+
+class _SahteEtiket:
+    def __init__(self, metin: str) -> None:
+        self.metin = metin
+
+    def cget(self, anahtar: str):
+        assert anahtar == "text"
+        return self.metin
+
+
+def test_153_ipucu_tam_yol_gosterir_ve_cift_enter_basligi_bozmaz(monkeypatch, tmp_path):
+    monkeypatch.setattr(v44, "DATA_DIR", str(tmp_path / "veri"))
+    pencere = _SahtePencere("PDF Chat - Baslik")
+    etiket = _SahteEtiket("~/veri")
+    # Tek giriş: tam yol görünür.
+    v44._veri_yolu_ipucu_goster(pencere, etiket)
+    assert pencere.baslik == str(tmp_path / "veri")
+    # Leave olmadan ikinci giriş eski başlığı ezmez.
+    v44._veri_yolu_ipucu_goster(pencere, etiket)
+    v44._veri_yolu_ipucu_gizle(pencere)
+    assert pencere.baslik == "PDF Chat - Baslik"
+
+
 def test_153_kisa_veri_yolu():
     ev = str(pathlib.Path.home())
     assert v44._kisa_veri_yolu(ev) == "~"
