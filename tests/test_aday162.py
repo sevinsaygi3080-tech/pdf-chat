@@ -41,9 +41,12 @@ def test_162_ortam_commit_gecerli(monkeypatch):
 def test_162_gecersiz_ortam_atlanir(monkeypatch, tmp_path):
     monkeypatch.setenv("PDFCHAT_BUILD_COMMIT", "HEAD; rm -rf /")
     # Sahte kaynak: ne BUILD-COMMIT dosyasi ne git deposu var.
+    # Kökte bos .git dosyasi: git -C ust klasordaki projeyi bulamaz
+    # (CI basetemp'i proje icinde; 2026-12-14 tam CI kaniti).
     sahte = tmp_path / "src" / "pdf_chat_app_v44.py"
     sahte.parent.mkdir(parents=True)
     sahte.write_text("", encoding="utf-8")
+    (tmp_path / ".git").write_text("", encoding="utf-8")
     monkeypatch.setattr(v44, "__file__", str(sahte))
     assert v44._build_commit() == "bilinmiyor"
 
