@@ -29,7 +29,7 @@ def test_env_dali_korumali_ve_platform_dali_genis():
     assert "except OSError as e:" in g
     # [7] boş-string env → or-default
     assert "os.environ.get('APPDATA') or str(Path('~').expanduser())" in g
-    assert "os.environ.get('XDG_CONFIG_HOME') or" in g
+    assert "os.environ.get('XDG_DATA_HOME') or" in g
     # [6] dar-Permission kalktı (dosya-geneli tek-siteydi); aday-121 pin-evrimi:
     # makedirs-fallback dalı artık 'as e' (loglu — DIŞ-ANALİZ-13 #5)
     assert "except OSError as e:  # aday-119" in g

@@ -2,7 +2,7 @@
 (uygulama). Kullanıcı-kararı (A, 2026-11-18): troff+gzip; zip-zinciriyle
 teslim; ~/.local/share/man/man1 kurulum-talimatı. Doküman-gerçekleri
 src/pdf_chat_app_v44.py'den doğrulandı (ör. uygulama-veri-leveri
-PDFCHAT_DATA_DIR → ~/.config/pdf-chat/data/user; betik-leveri
+PDFCHAT_DATA_DIR → ~/.local/share/pdf-chat/data/user; betik-leveri
 PDFCHAT_DATA_ROOT → ~/pdf-chat-data; OCR-DPI-varsayılan 300; idle-10).
 Groff sandbox'ta kurulu değil → render-smoke koşulda (varsa).
 """
@@ -54,7 +54,7 @@ def test_105_env_gercekleri_pini():
         assert anahtar in script, anahtar
     uygulama = (MAN / "pdf-chat-nuitka.1").read_text(encoding="utf-8")
     for anahtar in ("PDFCHAT_DATA_DIR", "PDFCHAT_SYSTEM_DIR",
-                    "~/.config/pdf\\-chat/data/user",
+                    "~/.local/share/pdf\\-chat/data/user",
                     "PDFCHAT_OCR_DPI", "Varsayılan: 300",
                     "PDFCHAT_EMBEDDING_IDLE_MINUTES", "Varsayılan: 10",
                     "PDFCHAT_YEREL_SENARYO", "PDFCHAT_EMBED_ISLEM",

@@ -244,7 +244,7 @@ except ImportError:
 # ============================================================================
 
 MIN_BM25_TOKEN_LEN = 2
-DATA_DIR = str(Path(os.environ.get('PDFCHAT_DATA_DIR') or (Path(os.environ.get('XDG_CONFIG_HOME', '~/.config')).expanduser() / 'pdf-chat/data/user')).expanduser())
+DATA_DIR = str(Path(os.environ.get('PDFCHAT_DATA_DIR') or (Path(os.environ.get('XDG_DATA_HOME') or '~/.local/share').expanduser() / 'pdf-chat/data/user')).expanduser())
 
 
 # ══════════════════════════════════════════════════════════════════

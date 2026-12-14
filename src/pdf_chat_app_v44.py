@@ -485,7 +485,7 @@ def _get_app_data_dir() -> str:
     Öncelik:
       1. PDFCHAT_DATA_DIR env var
       2. Platforma özel standart dizin:
-         - Linux: ~/.config/pdf-chat/data/user/
+         - Linux: ~/.local/share/pdf-chat/data/user/ (XDG_DATA_HOME)
          - Windows: %%APPDATA%%\\pdf-chat\\data\\user\\
       3. Script yanındaki data/user/ (sadece geliştirme ortamında)
     """
@@ -507,8 +507,8 @@ def _get_app_data_dir() -> str:
         app_data = os.environ.get('APPDATA') or str(Path('~').expanduser())  # aday-119: boş-string default-düşer
         base_dir = str(Path(app_data) / 'pdf-chat')
     else:  # Linux/Mac (posix)
-        xdg_config = os.environ.get('XDG_CONFIG_HOME') or str(Path('~/.config').expanduser())  # aday-119: boş-string default-düşer
-        base_dir = str(Path(xdg_config) / 'pdf-chat')
+        xdg_data = os.environ.get('XDG_DATA_HOME') or str(Path('~/.local/share').expanduser())  # aday-119: boş-string default-düşer
+        base_dir = str(Path(xdg_data) / 'pdf-chat')
     
     user_data = str(Path(base_dir) / 'data' / 'user')
     
@@ -2893,7 +2893,7 @@ class SystemDataPreloader:
     işlemleri burada merkezileştirilmiştir.
 
     Dizin yapısı:
-        ~/.config/pdf-chat/data/system/
+        ~/.local/share/pdf-chat/data/system/
         ├── nltk_data/          (punkt_tab, stopwords)
         ├── spacy/              (xx_sent_ud_sm modeli)
         │   └── xx_sent_ud_sm/
@@ -11472,7 +11472,7 @@ def _get_spacy_nlp():
     """SpaCy modelini lazy olarak yükler (thread-safe).
 
     Arama sırası:
-    1. Sistem dizini: ~/.config/pdf-chat/data/system/spacy/xx_sent_ud_sm
+    1. Sistem dizini: ~/.local/share/pdf-chat/data/system/spacy/xx_sent_ud_sm
        (config.cfg varlık kontrolü ile — E053 önleme)
     2. SpaCy varsayılan (site-packages)
     """
