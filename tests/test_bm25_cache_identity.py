@@ -89,6 +89,25 @@ def test_loaded_dictionary_change_rejects_cache_even_if_files_unchanged():
     finally:item.attributes.remove(z.RootAttribute.Dummy)
 
 
+def test_reference_change_alone_changes_pipeline_signature():
+    # f83a936 önbelleği refs'i anahtarda tutmuyordu: yalnız referans
+    # değişirse baytlar eski kalıyor, imza sessizce aynı çıkıyordu.
+    pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
+    import pdfchat_bm25_compat as compat
+    idx,lemma=real_index()
+    before=compat.pipeline_signature(idx,lemma)
+    assert before and len(before)==64
+    item=next(x for x in lemma._analyzer.lexicon.item_set
+              if getattr(x,'reference_item',None) is not None)
+    original=item.reference_item
+    item.reference_item=types.SimpleNamespace(id_='__degisen_referans__')
+    try:
+        changed=compat.pipeline_signature(idx,lemma)
+    finally:item.reference_item=original
+    assert changed and changed!=before
+    assert compat.pipeline_signature(idx,lemma)==before
+
+
 def test_unverifiable_identity_allows_normal_in_memory_but_not_disk(monkeypatch):
     pytest.importorskip("bm25s");pytest.importorskip("rank_bm25")
     import pdfchat_bm25_compat as compat

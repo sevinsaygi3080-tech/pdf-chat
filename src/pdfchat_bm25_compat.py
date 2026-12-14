@@ -22,9 +22,9 @@ def _feed(h, value):
     h.update(value)
 
 
-# Sözlük satır baytları önbelleği: anahtar satırın kendi değerleridir;
-# bir alan değişince anahtar da değişir ve baytlar yeniden kurulur.
-# İşlem sırası ve baytlar eski akışla birebir aynı.
+# Sözlük satır baytları önbelleği: anahtar satırın kendi değerleridir
+# (refs dahil); bir alan değişince anahtar da değişir ve baytlar
+# yeniden kurulur. İşlem sırası ve baytlar eski akışla birebir aynı.
 _SATIR_BAYTLARI: dict = {}
 
 
@@ -83,14 +83,14 @@ def pipeline_signature(index, lemma):
             for item in sorted(items, key=lambda obj: obj.id_):
                 if type(item) is not z.DictionaryItem:
                     return None
+                refs = (getattr(getattr(item, 'reference_item', None), 'id_', ''),
+                        getattr(getattr(item, 'ref_item', None), 'id_', ''))
                 anahtar = (item.id_, item.lemma, item.root, item.normalized_lemma,
                            item.pronunciation, str(item.primary_pos.value),
                            str(item.secondary_pos.value), str(item.index),
-                           tuple(sorted(a.name for a in item.attributes)))
+                           tuple(sorted(a.name for a in item.attributes)), refs)
                 parca = _SATIR_BAYTLARI.get(anahtar)
                 if parca is None:
-                    refs = (getattr(getattr(item, 'reference_item', None), 'id_', ''),
-                            getattr(getattr(item, 'ref_item', None), 'id_', ''))
                     values = (*anahtar[:8], ','.join(anahtar[8]), *refs)
                     parca = bytearray()
                     for value in values:
