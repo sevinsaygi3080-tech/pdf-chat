@@ -615,7 +615,9 @@ def _veri_yolu_ipucu_goster(pencere, etiket) -> None:
         return
     if not metin:
         return
-    pencere._veri_yolu_ipucu_onceki = pencere.title()
+    # İç pencere/canvas ikinci kez <Enter> gönderirse başlığı yine de bir kez sakla.
+    if getattr(pencere, "_veri_yolu_ipucu_onceki", None) is None:
+        pencere._veri_yolu_ipucu_onceki = pencere.title()
     pencere.title(str(DATA_DIR))
 
 
