@@ -41,24 +41,52 @@ BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d /tmp/pdfchat-ci-XXXXXX)}"
 mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
 trap 'rm -rf "$BASTEMP"' EXIT
 
+# Adım sonuçları projede kalır: /tmp yeniden-başlatmada silinir; burada
+# her adımın çıktısı ve exit-kodu tek dosyaya yazılır (duman/tam/sonuc).
+_CI_SONUC_DIR="ci-sonuclari"
+mkdir -p "$_CI_SONUC_DIR"
+_CI_OLAYLAR="$_CI_SONUC_DIR/ci-olaylar.log"
+_ci_kaydet() {  # $1 = adım, $2 = exit-kodu, $3 = süre(sn)
+  printf '%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" "$3" >> "$_CI_OLAYLAR"
+}
+_ci_sure() { echo $(( $(date +%s) - _CI_BASLANGIC )); }
+_ci_adim_basla() { _CI_BASLANGIC=$(date +%s); }
+_ci_adim_basla
+
 echo "── [1/4] ruff"
-"$PDFCHAT_PYTHON" -m ruff check src/ tests/
+if "$PDFCHAT_PYTHON" -m ruff check src/ tests/ > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
+  _ci_kaydet ruff 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log"
+else
+  _ci_kaydet ruff 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log" >&2; exit 1
+fi
 rm -rf src/.ruff_cache tests/.ruff_cache .ruff_cache
+_ci_adim_basla
 
 echo "── [2/4] collect-kapısı"
-( cd src && "$PDFCHAT_PYTHON" -m pytest ../tests --collect-only -q -p no:cacheprovider | tail -1 )
+if ( cd src && "$PDFCHAT_PYTHON" -m pytest ../tests --collect-only -q -p no:cacheprovider ) > "$_CI_SONUC_DIR/collect.log" 2>&1; then
+  _ci_kaydet collect 0 "$(_ci_sure)"; tail -1 "$_CI_SONUC_DIR/collect.log"
+else
+  _ci_kaydet collect 1 "$(_ci_sure)"; tail -20 "$_CI_SONUC_DIR/collect.log" >&2; exit 1
+fi
+_ci_adim_basla
 
 # Kırmızı koşuda yalnız son satır değil, düşen test adları da görünsün.
+# Adım logu proje içinde kalır ($BASTEMP yalnız basetemp); her koşuda
+# _ci_kaydet ile sonuc + süre ci-olaylar.log'a yazılır.
 _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   local etiket="$1"; shift
-  local log="$BASTEMP/$etiket.log"
+  local log="$_CI_SONUC_DIR/$etiket.log"
+  _ci_adim_basla
   if ! ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest "$@" \
          -q -p no:cacheprovider ) > "$log" 2>&1; then
+    _ci_kaydet "$etiket" 1 "$(_ci_sure)"
     grep -E '^(FAILED|ERROR)' "$log" | head -20 >&2 || true
     tail -1 "$log" >&2
     echo "CI-YEREL: KIRMIZI ($etiket)" >&2
+    echo "CI-YEREL SONUC: $_CI_SONUC_DIR/$etiket.log" >&2
     exit 1
   fi
+  _ci_kaydet "$etiket" 0 "$(_ci_sure)"
   tail -1 "$log"
 }
 
@@ -81,6 +109,12 @@ fi
 # aday-160: derlenmiş AppImage varsa kendi-denemelerini koş (derleme yok).
 # dist/ boşsa adım sessizce atlanır; bozuk paket burada yakalanır.
 echo "── AppImage dumanı"
-"$PDFCHAT_PYTHON" scripts/appimage_duman.py --skip-if-missing --gui auto
+_ci_adim_basla
+if "$PDFCHAT_PYTHON" scripts/appimage_duman.py --skip-if-missing --gui auto > "$_CI_SONUC_DIR/duman-appimage.log" 2>&1; then
+  _ci_kaydet appimage-dumani 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/duman-appimage.log"
+else
+  _ci_kaydet appimage-dumani 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/duman-appimage.log" >&2; exit 1
+fi
 
 echo "CI-YEREL: YEŞİL"
+echo "CI-YEREL SONUCLAR: $_CI_SONUC_DIR/"
