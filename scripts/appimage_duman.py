@@ -13,6 +13,10 @@ Derleme YAPMAZ. Kullanim:
           [--timeout SN] [--skip-if-missing]
 Yol verilmezse dist/pdf-chat-*-x86_64.AppImage (en yeni) bulunur.
 Cikis kodu: 0 = gecti, 1 = basarisizlik, 2 = dosya yok.
+
+Bayat paket (aday-160 koruma): paket icindeki BUILD-COMMIT gecerli
+HEAD'in atasi degilse (veya paket src/'den eskiyse) duman baslamadan
+kirmizi doner; boylece eski pakete yesil verilmez.
 """
 from __future__ import annotations
 
@@ -57,6 +61,65 @@ def _bul_appimage(arg: str | None) -> Path | None:
     adaylar = sorted((kok / "dist").glob("pdf-chat-*-x86_64.AppImage"),
                      key=lambda p: p.stat().st_mtime)
     return adaylar[-1] if adaylar else None
+
+
+def _build_commit_pakette(appimage: Path) -> str | None:
+    """Paket icindeki usr/src/BUILD-COMMIT'i okur; yoksa None doner."""
+    calisma = Path(tempfile.mkdtemp(prefix="pdfchat-bc-"))
+    cedem = str(appimage.resolve())
+    try:
+        subprocess.run(
+            [cedem, "--appimage-extract", "usr/src/BUILD-COMMIT"],
+            cwd=calisma,
+            capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        shutil.rmtree(calisma, ignore_errors=True)
+        return None
+    dosya = calisma / "squashfs-root" / "usr" / "src" / "BUILD-COMMIT"
+    try:
+        ham = dosya.read_text(encoding="utf-8", errors="replace").strip().lower()
+    except OSError:
+        shutil.rmtree(calisma, ignore_errors=True)
+        return None
+    shutil.rmtree(calisma, ignore_errors=True)
+    return ham or None
+
+
+def _bayat_mi(appimage: Path, kok: Path) -> str | None:
+    """Paket bayatsa aciklama doner, taze ise None doner.
+
+    1) BUILD-COMMIT varsa: gecerli HEAD o commit'in torunu olmali
+       (icermiyorsa paket eskidir).
+    2) BUILD-COMMIT yoksa: paket, git'teki son src/ degisikliginden
+       eski olamaz (mtime karsilastirmasi).
+    """
+    bc = _build_commit_pakette(appimage)
+    git = shutil.which("git") or "git"
+    if bc:
+        try:
+            r = subprocess.run(
+                [git, "-C", str(kok), "merge-base", "--is-ancestor", bc, "HEAD"],
+                capture_output=True, timeout=30)
+            if r.returncode == 1:
+                return (f"BUILD-COMMIT {bc} gecerli HEAD'in atas degil "
+                        f"(HEAD: {subprocess.run([git, '-C', str(kok), 'rev-parse', '--short=8', 'HEAD'], capture_output=True, text=True, timeout=30).stdout.strip()}); "
+                        f"Bayat paket: 'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return None
+    try:
+        r = subprocess.run(
+            [git, "-C", str(kok), "log", "-1", "--format=%ct", "--", "src/"],
+            capture_output=True, text=True, timeout=30)
+        son_src = int(r.stdout.strip() or "0")
+    except (OSError, subprocess.SubprocessError, ValueError):
+        son_src = 0
+    if son_src and appimage.stat().st_mtime < son_src:
+        return (f"Paket, son src/ degisikliginden once derlenmis "
+                f"(paket: {time.strftime('%Y-%m-%d %H:%M', time.localtime(appimage.stat().st_mtime))}, "
+                f"src: {time.strftime('%Y-%m-%d %H:%M', time.localtime(son_src))}); "
+                f"Bayat paket: 'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
+    return None
 
 
 def _kos(cmd: list[str], env: dict, timeout: int, ad: str) -> bool:
@@ -117,6 +180,12 @@ def main(argv: list[str] | None = None) -> int:
               "(yol verin veya dist/ altina derleyin).", file=sys.stderr)
         return 2
     print(f"Duman testi: {appimage} ({appimage.stat().st_size // (1 << 20)} MiB)")
+
+    bayat = _bayat_mi(appimage, Path(__file__).resolve().parent.parent)
+    if bayat:
+        print(f"HATA: {bayat}", file=sys.stderr)
+        return 1
+    print("OK: paket taze (BUILD-COMMIT/mtime)")
 
     sidecar = appimage.with_name(appimage.name + ".sha256")
     if sidecar.is_file():

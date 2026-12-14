@@ -180,6 +180,24 @@ def test_160_ci_yerel_betigi_adimi_cagirir():
     assert "scripts/appimage_duman.py --skip-if-missing" in ci
 
 
+def test_160_bayatsa_duman_baslamadan_kalir(mod, tmp_path, monkeypatch):
+    """Bayat paket: _bayat_mi aciklama donerse duman kosulmadan 1 doner."""
+    p = _sahte_appimage(tmp_path)
+    cagrildi = []
+    monkeypatch.setattr(mod, "_bayat_mi", lambda *a, **k: "bayat: eski paket")
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: cagrildi.append(a) or True)
+    assert mod.main([str(p)]) == 1
+    assert cagrildi == []          # bayat paket kosulmaz
+
+
+def test_160_taze_paket_dumana_gecer(mod, tmp_path, monkeypatch):
+    p = _sahte_appimage(tmp_path)
+    monkeypatch.setattr(mod, "_bayat_mi", lambda *a, **k: None)
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: True)
+    monkeypatch.setenv("DISPLAY", ":99")
+    assert mod.main([str(p), "--gui", "skip"]) == 0
+
+
 def test_160_betik_derleme_yapmaz():
     kaynak = BETIK.read_text(encoding="utf-8")
     for yasak in ("appdir_builder", "docker build", "appimagetool"):
