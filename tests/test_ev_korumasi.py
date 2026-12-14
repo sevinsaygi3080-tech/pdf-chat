@@ -34,6 +34,28 @@ def test_ev_korumasi_gecici_disi_yolu_durdurur(monkeypatch):
         conftest._gercek_evi_koru()
 
 
+def test_ev_korumasi_modul_veri_yamasi_durdurur(monkeypatch):
+    """app.DATA_DIR yaması ev korumasını aşamaz (madde-14 pin).
+
+    Autose fixture her testten önce _gercek_evi_koru() çağırır. Bu
+    fixture _gercek_evi_koru'nun çağırdığı zaman modul-değerini
+    görür; yama test-gödesi içinde uygulanırsa fixture onu görmez.
+    Pin için fixture'ı doğrudan çağırıyoruz: modul-değeri önce
+    yamanır, sonra denetim. Kırmızı beklenir.
+    """
+    import pdf_chat_app_v44 as app
+    monkeypatch.setattr(app, "DATA_DIR", "/home/elma/.config/pdf-chat/data/user")
+    with pytest.raises(Failed):
+        conftest._gercek_evi_koru()
+
+
+def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch):
+    """tmp_path yaması kırmızı yapmaz (normal test biçimi)."""
+    import pdf_chat_app_v44 as app
+    monkeypatch.setattr(app, "DATA_DIR", "/tmp/pdfchat-tests-x/data")
+    conftest._gercek_evi_koru()  # istisna yoksa geçer
+
+
 def test_cocuk_surec_temp_home_altinda_araclari_bulur():
     """Çocuk süreç temp HOME altında fitz+pytest import edebilmeli.
 

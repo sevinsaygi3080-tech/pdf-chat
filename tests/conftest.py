@@ -67,6 +67,16 @@ sys.modules['keyring'] = _types.SimpleNamespace(
 )
 
 
+def _yol_gecici_icinde_mi(deger):
+    """Yol gerçekten geçici klasörde mi? (symlink sonrası dahil)"""
+    try:
+        gecici = Path(tempfile.gettempdir()).resolve()
+        yol = Path(deger).resolve()
+    except (OSError, RuntimeError):
+        return False
+    return str(yol).startswith(str(gecici) + os.sep)
+
+
 def _gercek_evi_koru():
     """Her testten önce veri yollarının geçici klasörde olduğunu doğrular.
 
@@ -74,6 +84,10 @@ def _gercek_evi_koru():
     durdurur; böylece testler gerçek oturum dosyalarını yazamaz
     veya silemez. HOME geçici klasöre ayarlı olduğu için ayrı bir
     ev kontrolü gerekmez (ev zaten geçici klasördür).
+
+    Ayrıca app.DATA_DIR modul-değeri de denetlenir: bazı testler
+    env'i değil modul-değişkenini yamar. Env-deneyimi tek başına
+    modul-değerini bağlamaz; bu denetim bypass'ı kapatır.
     """
     gecici = Path(tempfile.gettempdir()).resolve()
     degerler = ('PDFCHAT_DATA_DIR', 'PDFCHAT_SYSTEM_DIR')
@@ -84,6 +98,13 @@ def _gercek_evi_koru():
         yol = Path(deger).resolve()
         if not str(yol).startswith(str(gecici) + os.sep):
             pytest.fail(f"{anahtar} gecici klasorda degil: {yol}")
+    # modul-değeri denetimi: yalnız import edilmişse; yoksa atla
+    # (bazı testler app'i geç import eder, autouse fixture sırası değişebilir)
+    app_mod = sys.modules.get('pdf_chat_app_v44')
+    if app_mod is not None and hasattr(app_mod, 'DATA_DIR'):
+        deger = str(getattr(app_mod, 'DATA_DIR'))
+        if not _yol_gecici_icinde_mi(deger):
+            pytest.fail(f"app.DATA_DIR gecici klasorda degil: {deger}")
 
 
 @pytest.fixture(autouse=True)
