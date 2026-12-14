@@ -89,9 +89,14 @@ _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   local log="$_CI_SONUC_DIR/$etiket.log"
   local xml="$PWD/$_CI_SONUC_DIR/$etiket.xml"
   _ci_adim_basla
-  if ! ( cd src && env -u DISPLAY "$PDFCHAT_PYTHON" -m pytest "$@" \
+  if ! ( cd src && env -u DISPLAY PDFCHAT_TEST_TIMEOUT="${PDFCHAT_TEST_TIMEOUT:-120}" "$PDFCHAT_PYTHON" -m pytest "$@" \
          -q -p no:cacheprovider --junitxml="$xml" ) > "$log" 2>&1; then
     _ci_kaydet "$etiket" 1 "$(_ci_sure)"
+    if ls "$_CI_SONUC_DIR"/takilma-*.txt >/dev/null 2>&1; then
+      echo "TAKILMA KANITI (ci-sonuclari/):" >&2
+      ls "$_CI_SONUC_DIR"/takilma-*.txt >&2
+      head -40 "$_CI_SONUC_DIR"/takilma-*.txt >&2
+    fi
     grep -E '^(FAILED|ERROR)' "$log" | head -20 >&2 || true
     tail -1 "$log" >&2
     echo "CI-YEREL: KIRMIZI ($etiket)" >&2

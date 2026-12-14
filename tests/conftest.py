@@ -1,7 +1,11 @@
 import gc
 import os
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
+import traceback
 from pathlib import Path
 
 import pytest
@@ -82,3 +86,111 @@ def collect_closed_tk_roots_between_gui_tests(request):
         except Exception:
             pass
         gc.collect()
+
+
+# ── GUI takılma kanıtı ─────────────────────────────────────────────
+# PDFCHAT_TEST_TIMEOUT=sn (varsayılan 0 = kapalı). CI açık verir.
+# Süre dolunca: pencere başlıkları + tüm iplik yığınları
+# ci-sonuclari/takilma-<test>.txt dosyasına yazılır, test fail olur.
+_KOK = Path(__file__).resolve().parents[1]
+_TAKILMA_KLASOR = _KOK / 'ci-sonuclari'
+_KILIT = threading.Lock()
+
+
+def _pencere_basliklari():
+    """Açık pencerelerin başlıkları: önce Tk kökleri, sonra X11 araçları."""
+    satirlar = []
+    try:
+        import tkinter as _tk
+        kok_veya_cocuklar = []
+        try:
+            kok_veya_cocuklar = (
+                list(_tk._default_root.children.values())
+                if _tk._default_root else [])
+        except Exception:
+            kok_veya_cocuklar = []
+        kokler = []
+        if _tk._default_root is not None:
+            kokler.append(_tk._default_root)
+        kokler.extend(w for w in kok_veya_cocuklar
+                      if w.winfo_class() in ('Tk', 'Toplevel'))
+        _seen = set()
+        for w in kokler:
+            try:
+                t = w.winfo_toplevel()
+                if id(t) in _seen:
+                    continue
+                _seen.add(id(t))
+                satirlar.append(f"Tk pencere: {t.title()!r}")
+            except Exception:
+                pass
+    except Exception:
+        pass
+    for arac, komut in (('wmctrl', ['wmctrl', '-l']),
+                        ('xwininfo', ['xwininfo', '-root', '-tree'])):
+        try:
+            c = subprocess.run(komut, capture_output=True, text=True,
+                               timeout=5)
+            if c.returncode == 0 and c.stdout.strip():
+                satirlar.append(f"{arac}:")
+                satirlar.extend('  ' + s
+                                for s in c.stdout.splitlines()[:60])
+                break
+        except Exception:
+            continue
+    return satirlar or ['(pencere başlığı alınamadı)']
+
+
+def _takilma_kaniti_yaz(test_adi, sure_sn):
+    """Kanıt dosyasını yazar ve yolunu döndürür."""
+    _TAKILMA_KLASOR.mkdir(parents=True, exist_ok=True)
+    guvenli = ''.join(c if c.isalnum() or c in '._-' else '_'
+                      for c in test_adi)
+    yol = _TAKILMA_KLASOR / f"takilma-{guvenli[-120:]}.txt"
+    satirlar = [
+        f"Test: {test_adi}",
+        f"Süre aşımı: {sure_sn} sn (PDFCHAT_TEST_TIMEOUT)",
+        '',
+        'PENCERE BAŞLIKLARI:',
+        *_pencere_basliklari(),
+        '',
+        'İPLİK YIĞINLARI:',
+    ]
+    for tid, cerceve in sys._current_frames().items():
+        ad = next((t.name for t in threading.enumerate()
+                   if t.ident == tid), '<bilinmiyor>')
+        satirlar.append(f"\n--- iplik {ad} ({tid}) ---")
+        satirlar.append(''.join(traceback.format_stack(cerceve)))
+    yol.write_text('\n'.join(satirlar), encoding='utf-8')
+    return yol
+
+
+@pytest.fixture(autouse=True)
+def _takilma_korumasi(request):
+    """Test takılırsa kanıt bırakıp koşuyu kırmızı yapar."""
+    try:
+        sure = float(os.environ.get('PDFCHAT_TEST_TIMEOUT', '') or 0)
+    except ValueError:
+        sure = 0.0
+    if sure <= 0 or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    test_adi = request.node.nodeid
+
+    def _tetikle(_signum, _frame):
+        with _KILIT:
+            try:
+                yol = _takilma_kaniti_yaz(test_adi, sure)
+                ipucu = f" (kanıt: {yol.relative_to(_KOK)})"
+            except Exception:
+                ipucu = ''
+        pytest.fail(f"Test takıldı ({sure:g} sn aşıldı){ipucu}")
+
+    eski_isleyici = signal.getsignal(signal.SIGALRM)
+    signal.signal(signal.SIGALRM, _tetikle)
+    signal.setitimer(signal.ITIMER_REAL, sure)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, eski_isleyici)
