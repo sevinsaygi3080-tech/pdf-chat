@@ -2,6 +2,12 @@
 
 Bu-dosya README.md'deki-ESKİ-aday-bölümlerinin-TAM kopyasıdır (birebir-taşındı; içerik-değişmedi). Yeni-bölümler yine README.md'nin-TOPUNA-eklenir; birikince-burada-taşınır (aday-log-deseni-kullanıcı-onaylı).
 
+> **Tarihi-not (2026-12-14 işaretlemesi):** Bu dosyada "Sıradaki:" ve "Kalan:"
+> satırları o tarihteki planı yazar; dosya sırası ters kronolojiktir, yani plan
+> satırının kendisi önceki bölümlerde İŞLENMİŞ demektir. Plan satırları görev
+> sayılmaz. Satır-içi `[tamamlandı]`/`[bitti]` işaretleri 2026-12-14'te eklendi.
+> "sıradaki iki maddesi işlendi" gibi geçmiş-zaman ifadeleri işaret gerektirmez.
+
 ## aday-61 G4 (2026-11-12) — aday-61 TAMAMLANDI
 
 _pages-ikizi (SemanticIndex+BM25PageIndex, hash-eşit) ortak
@@ -21,7 +27,7 @@ local −4 (_page_known). İKİ-RAPOR-DÜZELTMESİ: _hepsini_kapat @atexit-süsl
 KORUNDU (silinse-çocuk-süreç-sızıntısı!); map_reduce_mode-attr CANLI (yalnız-
 param+geçiş-silindi). Gates: collect 3381/0-error + aynı-process 227P+2S +
 aday60 10P + ruff yeşil. TOPLAM-G1+G2+G3+G5: −1.042 satır. Kalan: G4 (_pages-
-ikiz + _guvenli_ad-birleştirme) — onayla.
+ikiz + _guvenli_ad-birleştirme) — onayla. [tamamlandı: sonraki bölüm aday-61 G4]
 
 ## aday-61 G2 (2026-11-12): merged 5-ölü-sınıf + __all__ 107→40 (−455 satır)
 
@@ -31,7 +37,7 @@ MACDetector silindi; __all__ gerçek-kullanım-unionuna-indirgendi
 Gates: collect 3381/0-error + aynı-process 204P+2S + aday60-yalnız 10P + ruff
 yeşil. Kirlik-kaydı: Y2-thread-testi + okuma-GUI same-process çakışması
 (eski-borç; follow-up-önerisi-kayıtlı). Sıradaki: G3 (etkisiz-atamalar) + G5
-(ölü-sabitler/vnlp) — onayla.
+(ölü-sabitler/vnlp) — onayla. [tamamlandı: sonraki bölüm aday-61 G3+G5]
 
 ## aday-61 G1 (2026-11-12): kesin-ölü 4-tanım + 2-sabit silindi (−415 satır)
 
@@ -40,7 +46,7 @@ MAP_REDUCE_CHUNK/OVERLAP. Oturum-UI-üçlüsü bilinçli-hariç (özellik-karar�
 kullanıcıda). test_page_scope pinleri raising=False (anlam-korunur). Gates:
 collect-only 3381/0-error + aynı-process 203P+2S (page_scope-xvfb dahil) +
 ruff yeşil + tam-pin-taraması-temiz. Sıradaki: G2 (merged-5-sınıf+__all__),
-G3 (etkisiz-atamalar), G5 (sabitler) — onayla.
+G3 (etkisiz-atamalar), G5 (sabitler) — onayla. [tamamlandı: sonraki bölümler aday-61 G2 ve G3+G5]
 
 ## Dış-rapor-8 doğrulandı (2026-11-12): ölü-kod taraması GERÇEK — 2 yanlış-girdi
 
@@ -542,6 +548,7 @@ Doğrulaması kesin-gerçek çıkan dört bulgu uygulandı:
   iş-parçacığı sayısıyla çarpılmaz (2 asılı thread + 0.5 sn → ~0.5 sn,
   eskiden ≥1.0 sn; zaman-pini).
 Kalan: #4 URL-indirme (refactor — ayrı karar), #1 after-migration (orta-scope).
+[bitti: bu dosyanın sonraki bölümleri aday-36 sonrası A/#1 after-migration ve URL işlerini kapatır]
 7 yeni pin; 25P (oturum+core+message_pair); gate yeşil.
 
 ## Bellek paketi aday-36 (2026-11-11, onaylı 1+2+3)
