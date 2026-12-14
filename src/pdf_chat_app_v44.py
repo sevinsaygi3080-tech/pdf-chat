@@ -23141,7 +23141,10 @@ class App(ctk.CTk):
             log.info(
                 "aday-90j: settings pdf_list boş — son-oturum-sorusuna-düşülüyor",
             )
-            self.after(0, self._check_last_session)
+            # Testte zamanlanmaz: gerçek ev oturum dosyaları soruyu açıp GUI'yi
+            # kilitler (2026-12-14). Doğrudan çağrı yolu aynı kalır.
+            if not _test_ortami():
+                self.after(0, self._check_last_session)
             return
 
         # FIX: Load history from the latest session file (side-e6ÖŞSÖööööööööct: existing'i de genişletebilir)

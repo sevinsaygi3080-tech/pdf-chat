@@ -47,9 +47,12 @@ def test_90j_pinleri():
     # abort-sertleştirmesi: except Exception bloğu (None,None) döndürür
     assert "pdf_histories_data = None" in SRC
     assert "saved_session_id = None" in SRC
+    # session prompt is scheduled only outside tests (no real-home lock)
     # sessiz-pass yasak (aday-66-hijyeni) — yeni bloklarda yok
     yeni_bolge = SRC[SRC.index("aday-90j: startup-geçmiş-yüklemesi"):]
     assert "pass" not in yeni_bolge[:yeni_bolge.index("return pdf_histories_data")]
+    assert SRC.count("self.after(0, self._check_last_session)") == 1
+    assert "Son Oturumu Yükle" in SRC
 
 
 def test_90j_kayit_uci_ayni_kilitte_degil():
