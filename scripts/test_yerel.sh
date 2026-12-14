@@ -14,6 +14,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Pip önbelleği proje içinde (.pip-cache/, gitignore'da).
+export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PWD/.pip-cache}"
+mkdir -p "$PIP_CACHE_DIR"
+
 if [ ! -x ".venv/bin/python" ]; then
   python3 -m venv --system-site-packages .venv
 fi

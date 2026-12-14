@@ -18,6 +18,10 @@ cd "$(dirname "$0")/.."
 # aşağıdaki venv korumasındadır (bm25 pinleri requirements-dev.txt
 # üzerinden gelir; ayrı bm25 kurulumu yinelenir, koşulmaz).
 # --ignore-installed: kullanıcı sitesi görünse bile .venv'e kurar.
+# Pip önbelleği proje içinde (.pip-cache/, gitignore'da): taze
+# kurulum ağdan değil önbellekten beslenir (ilk kurulum 3dk12sn idi).
+export PIP_CACHE_DIR="${PIP_CACHE_DIR:-$PWD/.pip-cache}"
+mkdir -p "$PIP_CACHE_DIR"
 if [ -z "${PDFCHAT_PYTHON:-}" ]; then
   if [ ! -x ".venv/bin/python" ]; then
     python3 -m venv --system-site-packages .venv
