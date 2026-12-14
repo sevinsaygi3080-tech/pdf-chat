@@ -1,0 +1,71 @@
+"""Açılış zamanlayıcı envanteri: App.__init__ + _startup_load.
+
+Her açılış zamanlayıcısı tek yerde olmalı. Testte zamanlanmayanlar
+guard'lı; testte de çalışanlar guard'sız ve gerekçeli. Yeni bir açılış
+zamanlayıcısı eklenirse bu test kırmızı olur — önce buraya ekle.
+"""
+from pathlib import Path
+
+import pdf_chat_app_v44 as v44
+
+SATIRLAR = [s.strip() for s in
+            Path(v44.__file__).read_text(encoding="utf-8").splitlines()]
+
+
+def _liste(satir):
+    return [i for i, s in enumerate(SATIRLAR) if s == satir]
+
+
+def _korumali(satir):
+    """Tek çağrı ve satırın hemen üstünde guard var."""
+    idx = _liste(satir)
+    assert len(idx) == 1, satir
+    assert SATIRLAR[idx[0] - 1] == "if not _test_ortami():"
+
+
+def _tek(satir):
+    assert len(_liste(satir)) == 1, satir
+
+
+def _altinda(satir, gorev):
+    """Satır, gorev metodunun gövdesinde."""
+    idx = _liste(satir)
+    assert idx
+    i = idx[0]
+    def_idx = max(j for j in range(i + 1) if SATIRLAR[j].startswith("def "))
+    assert gorev in SATIRLAR[def_idx], (satir, SATIRLAR[def_idx])
+
+
+def test_acilis_zamanlayici_envanteri():
+    # Testte zamanlanmaz: gerçek ev oturumlarını siler.
+    _korumali("self.after(CONFIG.CLEANUP_DELAY_MS,"
+              " self._cleanup_old_sessions_async)")
+    # Testte zamanlanmaz: sistem indirmesi gerçek eve yazabilir/ağ kullanır.
+    _korumali("self.after(500, self._async_preload_system_data)")
+    # _startup_load içinde: testte zamanlanmaz — GUI kilidi (aday153).
+    _korumali("self.after(900, self._eski_veri_tasima_sor)")
+    _altinda("self.after(900, self._eski_veri_tasima_sor)", "_startup_load")
+    # Testte zamanlanmaz: gerçek-eve oturum sorusunu açar (aday-90j).
+    _korumali("self.after(0, self._check_last_session)")
+    _altinda("self.after(0, self._check_last_session)", "_startup_load")
+
+
+def test_acilis_zamanlayicilari_testte_calisir_gerekceli():
+    # Açılış yüklemesi: App kendisi zamanlar; testler yamalar (aday90j
+    # _app_kur, aday153 unwrap) — guard yok, tek yerde.
+    _tek("self.after(CONFIG.STARTUP_DELAY_MS, self._startup_load)")
+    # Tk yıkıcı temizliği 1.5 sn'de bir: pencereye dokunmaz, ev riski yok.
+    idx = _liste("self.after(1500, self._schedule_tk_destructor_flush)")
+    assert len(idx) == 2
+    assert SATIRLAR[idx[0] - 1] != "if not _test_ortami():"
+    assert SATIRLAR[idx[1] - 1] != "if not _test_ortami():"
+    # Başlangıç-guard uyarısı: yalnız okur ve durum satırına yazar.
+    _tek("self.after(900, self._startup_guard_uyari)")
+    # UI pompasını App başlatır: işçi-kuyruğu canlı (aday-20/21) — guard yok.
+    idx = _liste("self.after(50, self._ui_pompa_dongusu)")
+    assert len(idx) == 2
+    assert SATIRLAR[idx[0] - 1] != "if not _test_ortami():"
+    assert SATIRLAR[idx[1] - 1] != "if not _test_ortami():"
+    # Bellek izleme: eşik 0 ise hiç kurulmaz; kurulursa testte de zararsız
+    # (RAM okur, model boşaltır) — aday120 testleri adayı korur.
+    _tek("self._start_memory_watch()  # aday-120")

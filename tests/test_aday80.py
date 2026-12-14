@@ -88,10 +88,14 @@ def test_parse_ollama_sekilsiz_secim():
 def test_guard_yuzeyi_pinleri():
     assert "_STARTUP_GUARD_FAILURES: list[str] = []" in V44SRC
     assert "_STARTUP_GUARD_FAILURES.extend(_failures)" in V44SRC
-    assert "self.after(900, self._startup_guard_uyari)" in V44SRC
+    satir = "self.after(900, self._startup_guard_uyari)"
+    assert V44SRC.count(satir) == 1
     assert "Başlangıç sağlık-kontrolü" in V44SRC
     assert V44SRC.count("self.after(500, self._async_preload_system_data)") == 1
-    assert "if not _test_ortami():" in V44SRC
+    satirlar = [s.strip() for s in V44SRC.splitlines()]
+    satir = "self.after(500, self._async_preload_system_data)"
+    i = satirlar.index(satir)
+    assert satirlar[i - 1] == "if not _test_ortami():"
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────
