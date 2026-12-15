@@ -34,8 +34,6 @@ OZELLIK_ADLARI = (
     "erken_sayfa",    # 1/(sayfa) — ön sayfalar
 )
 
-_MODEL_UZANTISI = ".json"
-
 
 def ozellikler(cumle: str, anlam, skor: float, ortusme: float,
                tarih_var: bool = False) -> list[float]:
