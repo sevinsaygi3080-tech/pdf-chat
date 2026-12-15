@@ -118,6 +118,16 @@ def _gercek_evi_koru():
                 pytest.fail(f"{mod_adi}.DATA_DIR izinli test klasorunde degil: {deger}")
 
 
+@pytest.fixture(scope='session')
+def bm25_paylasilan_lemma():
+    # Zeyrek sözlüğü pahalı (~4-6 sn): BM25 modülleri aynı örneği paylaşır.
+    # Testler örneği yalnız okur; geçici yamalar monkeypatch ile geri alınır.
+    import pdf_chat_app_v44 as _app
+    value = _app.TurkishLemmatizer()
+    assert value._ensure_loaded()
+    return value
+
+
 @pytest.fixture(autouse=True)
 def _test_veri_yolu_korumasi(monkeypatch):
     # Ön-deneyim: test gövdesinden önce env + modul-değerleri geçici
@@ -147,6 +157,45 @@ def clear_key_check_cache_between_tests():
         _app._ANAHTAR_KONTROL_ONBELLEGI.clear()
     except Exception:
         pass
+
+
+@pytest.fixture(autouse=True)
+def _test_dis_aktarim_onayi_tohumu(monkeypatch):
+    # Belgeli akışlar gerçek onay penceresine girmemeli (xvfb altında
+    # App köprüyü kendi yöntemine bağlar, 600 sn bekler). Köprü
+    # değişkenleri tohuma bağlanır; consent-dialog testi gerçek yöntemi
+    # doğrudan çağırır ve pencereyi GUI akışıyla sürer. Yalnız-yerel
+    # (aday-130) köprüsü de tohuma bağlanır. (2026-12-15 kanıtları.)
+    try:
+        import pdf_chat_app_v44 as _app
+    except Exception:
+        yield
+        return
+    _gercek_kvkk = _app.App._kvkk_dis_aktarim_onayi
+
+    def _tohum_dis(*a, **k):
+        return "allow_chat"
+
+    def _tohum_yerel(*a, **k):
+        return "oturum"
+
+    monkeypatch.setattr(_app, "_DIS_AKTARIM_ONAYI", _tohum_dis)
+    monkeypatch.setattr(_app, "_YALNIZ_YEREL_ONAYI", _tohum_yerel)
+
+    def _yonlendir_dis(self, *a, **k):
+        # Doğrudan çağrı gerçek yöntemi sürer; köprü üzerinden gelen
+        # çağrı tohumu alır. Köprü App.__init__'te bu yönteme bağlansa
+        # bile özyineleme yok. (2026-12-15 takılma kanıtları.)
+        if sys._getframe(1).f_code.co_name == "_dis_aktarim_onayi_iste":
+            return "allow_chat"
+        return _gercek_kvkk(self, *a, **k)
+
+    def _yonlendir_yerel(self, *a, **k):
+        return "oturum"
+
+    monkeypatch.setattr(_app.App, "_kvkk_dis_aktarim_onayi", _yonlendir_dis)
+    monkeypatch.setattr(_app.App, "_yalniz_yerel_onayi", _yonlendir_yerel)
+    yield
 
 
 @pytest.fixture(autouse=True)

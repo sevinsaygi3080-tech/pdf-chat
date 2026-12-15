@@ -6,10 +6,8 @@ from test_bm25_turkish_stop_ambiguity import fallback_class  # noqa: F811 — py
 
 
 @pytest.fixture(scope='module')
-def lemma():
-    l=app.TurkishLemmatizer()
-    assert l._ensure_loaded()
-    return l
+def lemma(bm25_paylasilan_lemma):
+    return bm25_paylasilan_lemma
 
 
 @pytest.fixture(params=['fast','rank'])

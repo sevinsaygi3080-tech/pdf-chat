@@ -8,10 +8,8 @@ import merged_auxiliary_modules as aux
 
 
 @pytest.fixture(scope='module')
-def lemma():
-    value=app.TurkishLemmatizer()
-    assert value._ensure_loaded()
-    return value
+def lemma(bm25_paylasilan_lemma):
+    return bm25_paylasilan_lemma
 
 
 @pytest.fixture(scope='module')
