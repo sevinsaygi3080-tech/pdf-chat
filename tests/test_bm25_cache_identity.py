@@ -177,6 +177,6 @@ def test_main_entrypoint_uses_same_module_without_second_app_import(real):
         [os.path.dirname(os.path.abspath(app.__file__)),env.get('PYTHONPATH','')]).rstrip(os.pathsep)
     result=subprocess.run([sys.executable,'-c',code,app.__file__],capture_output=True,text=True,env=env,timeout=90)
     assert result.returncode==0,result.stdout+'\n'+result.stderr
-    idx,lemma=real
-    signature=app._serialize_index(idx,'bm25')['_bm25_pipeline_signature']
-    assert 'MAIN_ENTRYPOINT_OK '+signature in result.stdout
+    idx,_=real
+    # Build zaten imzayı sakladı; yeniden serileştirme aynı imzayı pahalıya üretir.
+    assert 'MAIN_ENTRYPOINT_OK '+idx._bm25_cache_signature in result.stdout
