@@ -17495,14 +17495,20 @@ class App(ctk.CTk):
             except Exception:
                 pass
 
+    def _provider_chain_yenile(self) -> None:
+        """aday-157: görünür sıra satırını tek yerden tazele."""
+        if not (hasattr(self, "provider_chain_lbl") and getattr(self, "provider_chain_visible", False)):
+            return
+        try:
+            self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
+        except Exception:
+            self.provider_chain_lbl.configure(text="")
+
     def _toggle_provider_chain(self) -> None:
         gorunur = not self.provider_chain_visible
         self.provider_chain_visible = gorunur
         if gorunur:
-            try:
-                self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
-            except Exception:
-                self.provider_chain_lbl.configure(text="")
+            self._provider_chain_yenile()
             self.provider_chain_lbl.grid()
             self.provider_chain_toggle_btn.configure(text=_ui_metin(_ui_dili(), "sıralama_gizle"))
         else:
@@ -17521,11 +17527,7 @@ class App(ctk.CTk):
                 pass  # aday-161: uyari yazilamazsa saglayici metni bozulmaz
         # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir;
         # yalnizca kullanici "goster" demisse metin yazilir ve satir gorunur.
-        if hasattr(self, "provider_chain_lbl") and self.provider_chain_visible:
-            try:
-                self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
-            except Exception:
-                self.provider_chain_lbl.configure(text="")
+        self._provider_chain_yenile()
 
     def _update_local_only_toggle_state(self) -> None:
         """Tek düğme tasarımı: env override varsa düğmeyi kilitle.
