@@ -2117,7 +2117,7 @@ class AppConfig:
     # uzlaşma: uzak gizlilik kontrolleri alt-şeridi 670px yaptı; min 680.
     MIN_SIZE: tuple[int, int] = (1000, 680)
     BUBBLE_WRAP_LENGTH: int = 580
-    SIDEBAR_WIDTH: int = 320
+    SIDEBAR_WIDTH: int = 340
 
     PDF_CACHE_MAX: int = 20
     SESSION_HISTORY_MAX: int = 500
@@ -14313,7 +14313,7 @@ class App(ctk.CTk):
 
         self.btn_groq = ctk.CTkButton(
             pf,
-            text="⚡ Groq",
+            text="Groq",
             command=lambda: self._switch("groq"),
             fg_color=C["accent"],
             hover_color=C["accent_h"],
@@ -14325,7 +14325,7 @@ class App(ctk.CTk):
 
         self.btn_ollama = ctk.CTkButton(
             pf,
-            text="☁ Ollama",
+            text="Ollama",
             command=lambda: self._switch("ollama"),
             fg_color=C["surface2"],
             hover_color=C["surface3"],
@@ -14340,7 +14340,7 @@ class App(ctk.CTk):
 
         self.btn_cohere = ctk.CTkButton(
             pf,
-            text="✦ Cohere",
+            text="Cohere",
             command=lambda: self._switch("cohere"),
             fg_color=C["surface2"],
             hover_color=C["surface3"],
