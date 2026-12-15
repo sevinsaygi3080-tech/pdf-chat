@@ -1,4 +1,4 @@
-"""aday-149: iki yalnız-yerel düğmesi tek ayara bağlı; Ekle belgede görünür."""
+"""aday-149: tek yalnız-yerel düğmesi tek ayara bağlı; Ekle belgede görünür."""
 
 import pathlib
 
@@ -17,7 +17,7 @@ def unwrap(monkeypatch, tmp_path):
 
 
 @GUI
-def test_149_iki_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
+def test_149_tek_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
     cfg = v44.sys_cfg
     monkeypatch.setattr(cfg, "_data", dict(cfg._data))
     monkeypatch.setattr(cfg, "_file_path", "yok.toml")
@@ -26,8 +26,8 @@ def test_149_iki_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
     monkeypatch.delenv("PDFCHAT_GIZLILIK_YALNIZ_YEREL", raising=False)
     monkeypatch.setattr(cfg, "save", lambda: True)
 
-    unwrap.local_only_var.set(False)
-    unwrap._save_local_only_setting()
+    unwrap.yalniz_yerel_var.set(False)
+    unwrap._on_yalniz_yerel_toggle()
 
     assert unwrap.yalniz_yerel_var.get() is False
     assert unwrap.tb_yalniz_rozet.cget("text").startswith("☁")
@@ -35,7 +35,7 @@ def test_149_iki_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
     unwrap.yalniz_yerel_var.set(True)
     unwrap._on_yalniz_yerel_toggle()
 
-    assert unwrap.local_only_var.get() is True
+    assert unwrap.yalniz_yerel_var.get() is True
     assert unwrap.tb_yalniz_rozet.cget("text") == "🛡 yalnız-yerel"
     assert "Yalnız yerel senaryo etkin" in unwrap.provider_mode_lbl.cget("text")
 

@@ -169,15 +169,15 @@ def test_local_only_toggle_persists_config_and_reports_success(gui,monkeypatch,t
     monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
     cfg.set('gizlilik.yalniz_yerel',True)
     cfg.save()
-    gui.local_only_var.set(False)
+    gui.yalniz_yerel_var.set(False)
 
-    gui._save_local_only_setting()
+    gui._on_yalniz_yerel_toggle()
 
     with open(cfg._file_path,'rb') as stream:
         saved=tomllib.load(stream)
     assert saved['gizlilik']['yalniz_yerel'] is False
-    assert gui.local_only_var.get() is False
-    assert 'kaydedildi' in gui.local_only_feedback_lbl.cget('text')
+    assert gui.yalniz_yerel_var.get() is False
+    assert 'kaydedildi' in gui.status_lbl.cget('text') or 'kapalı' in gui.status_lbl.cget('text')
 
 
 @GUI
@@ -188,16 +188,16 @@ def test_local_only_toggle_save_failure_restores_value(gui,monkeypatch):
     monkeypatch.delenv('PDFCHAT_YEREL_SENARYO',raising=False)
     monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
     cfg.set('gizlilik.yalniz_yerel',True)
-    gui.local_only_var.set(False)
+    gui.yalniz_yerel_var.set(False)
     monkeypatch.setattr(cfg,'save',lambda:False)
     errors=[]
     monkeypatch.setattr(app.messagebox,'showerror',lambda *args,**kwargs:errors.append(args))
 
-    gui._save_local_only_setting()
+    gui._on_yalniz_yerel_toggle()
 
     assert cfg._data['gizlilik.yalniz_yerel'] is True
-    assert gui.local_only_var.get() is True
-    assert 'kaydedilemedi' in gui.local_only_feedback_lbl.cget('text')
+    assert gui.yalniz_yerel_var.get() is True
+    assert 'kaydedilemedi' in gui.status_lbl.cget('text')
     assert len(errors)==1
 
 
@@ -209,7 +209,7 @@ def test_legacy_environment_override_is_visible_and_locks_toggle(
     cfg=app.sys_cfg
     monkeypatch.setattr(cfg,'_data',dict(cfg._data))
     cfg._data['gizlilik.yalniz_yerel']=not effective
-    gui.local_only_var.set(not effective)
+    gui.yalniz_yerel_var.set(not effective)
     monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
     monkeypatch.setenv('PDFCHAT_YEREL_SENARYO',legacy_value)
 
@@ -217,8 +217,8 @@ def test_legacy_environment_override_is_visible_and_locks_toggle(
     text=gui.provider_mode_lbl.cget('text')
 
     assert app._yalniz_yerel_etkin() is effective
-    assert gui.local_only_check.cget('state')=='disabled'
-    assert gui.local_only_var.get() is not effective
+    assert gui.btn_yalniz_yerel.cget('state')=='disabled'
+    assert gui.yalniz_yerel_var.get() is effective
     assert 'PDFCHAT_YEREL_SENARYO' in text
     expected_status = (
         'Yalnız yerel senaryo etkin' if effective
