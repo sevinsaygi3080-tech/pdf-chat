@@ -7492,15 +7492,14 @@ def _ui_dil_yaz(dil: str) -> bool:
         eski = _ui_dil_oku(cfg.get('ui.language', 'tr'))
         cfg.set('ui.language', _ui_dil_oku(dil))
         if not cfg.save():
-            cfg.set('ui.language', eski)
-            return False
+            raise RuntimeError('ui.language kaydedilemedi')
         return True
     except Exception:
-        try:
-            if cfg is not None:
+        if cfg is not None:
+            try:
                 cfg.set('ui.language', eski)
-        except Exception:
-            pass
+            except Exception:
+                pass
         log.debug('aday-165: ui.language kaydedilemedi', exc_info=True)
         return False
 
@@ -15994,13 +15993,11 @@ class App(ctk.CTk):
         self._ayarlar_metni_yenile()
 
     def _ayarlar_metni_yenile(self) -> None:
-        """aday-165: açık Ayarlar penceresinin başlık/sekmelerini tazele."""
+        """aday-165: açık Ayarlar penceresini etkin dile çevir."""
         refs = getattr(self, "_ayarlar_refs", None)
         if not refs:
             return
-        win = refs.get("win")
-        if win is None:
-            return
+        win = refs["win"]
         try:
             if not win.winfo_exists():
                 self._ayarlar_refs = None
@@ -16012,63 +16009,31 @@ class App(ctk.CTk):
             win.title(_ui_metin(dil, "ayarlar"))
         except Exception:
             pass
-        tabs = refs.get("tabs")
-        if tabs is not None:
+        # Sekme adları: sözlük sırası penceredeki sıra ile aynı.
+        tabs = refs["tabs"]
+        eski = refs["sekme_adlari"]
+        yeni_adlar = [_ui_metin(dil, k) for k in ("genel", "sağlayıcılar", "araçlar", "hakkında")]
+        if yeni_adlar != eski:
             try:
                 aktif = tabs.get()
             except Exception:
                 aktif = ""
-            harita = {
-                "genel": _ui_metin(dil, "genel"),
-                "sağlayıcılar": _ui_metin(dil, "sağlayıcılar"),
-                "araçlar": _ui_metin(dil, "araçlar"),
-                "hakkında": _ui_metin(dil, "hakkında"),
-            }
-            eski = refs.get("sekme_adlari") or {}
+            aktif_sira = eski.index(aktif) if aktif in eski else 0
+            cerceveler = [tabs._tab_dict.pop(ad) for ad in eski]
+            tabs._tab_dict = dict(zip(yeni_adlar, cerceveler))
+            if tabs._current_name in eski:
+                tabs._current_name = yeni_adlar[aktif_sira]
             try:
-                degisti = False
-                for kume, yeni in harita.items():
-                    eskid = eski.get(kume)
-                    if eskid and eskid != yeni and eskid in getattr(tabs, "_tab_dict", {}):
-                        _frame = tabs._tab_dict.pop(eskid)
-                        tabs._tab_dict[yeni] = _frame
-                        if tabs._current_name == eskid:
-                            tabs._current_name = yeni
-                        degisti = True
-                if degisti:
-                    try:
-                        tabs._segmented_button.configure(values=list(harita.values()))
-                    except Exception:
-                        pass
-                    try:
-                        hedef = harita.get(next((k for k, v in eski.items() if v == aktif), ""), aktif)
-                        tabs.set(hedef)
-                        refs["sekme_adlari"] = harita
-                    except Exception:
-                        pass
+                tabs._segmented_button.configure(values=yeni_adlar)
+                tabs.set(yeni_adlar[aktif_sira])
             except Exception:
                 pass
-        for attr, key in (
-            ("dil_lbl", "dil"), ("dil_notu_lbl", "dil_notu"),
-            ("kontrol_btn", "kontrol"), ("tumu_btn", "tümü"),
-            ("arac_btn", "araçlar"), ("kapat_btn", "kapat"),
-        ):
-            w = refs.get(attr)
-            if w is not None:
-                try:
-                    w.configure(text=_ui_metin(dil, key))
-                except Exception:
-                    pass
-        for attr, key in (
-            ("surum_ad", "sürüm"), ("derleme_ad", "derleme"),
-            ("python_ad", "python"), ("veri_ad", "veri_klasörü"),
-        ):
-            w = refs.get(attr)
-            if w is not None:
-                try:
-                    w.configure(text=_ui_metin(dil, key))
-                except Exception:
-                    pass
+            refs["sekme_adlari"] = yeni_adlar
+        for w, key in refs["metinler"]:
+            try:
+                w.configure(text=_ui_metin(dil, key))
+            except Exception:
+                pass
 
     def _ui_dil_sec(self, secilen: str) -> None:
         """aday-165: dili kalıcı yaz ve görünen metinlere hemen yansıt."""
@@ -16087,35 +16052,41 @@ class App(ctk.CTk):
         win.configure(fg_color=C["surface"])
         tabs = ctk.CTkTabview(win, fg_color=C["surface2"])
         tabs.pack(fill="both", expand=True, padx=12, pady=(12, 4))
-        tab_genel = tabs.add(_ui_metin(dil, "genel"))
-        tab_sag = tabs.add(_ui_metin(dil, "sağlayıcılar"))
-        tab_arac = tabs.add(_ui_metin(dil, "araçlar"))
-        tab_hak = tabs.add(_ui_metin(dil, "hakkında"))
+        sekme_adlari = [_ui_metin(dil, k) for k in ("genel", "sağlayıcılar", "araçlar", "hakkında")]
+        tab_genel = tabs.add(sekme_adlari[0])
+        tab_sag = tabs.add(sekme_adlari[1])
+        tab_arac = tabs.add(sekme_adlari[2])
+        tab_hak = tabs.add(sekme_adlari[3])
+        metinler = []
         # Genel: dil seçimi (canlı + kalıcı)
         dil_lbl = ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil"), anchor="w",
                      font=ctk.CTkFont(size=12, weight="bold"))
         dil_lbl.pack(fill="x", padx=14, pady=(14, 4))
+        metinler.append((dil_lbl, "dil"))
         self._ayarlar_dil_var = ctk.StringVar(
             value="English" if dil == "en" else "Türkçe")
         ctk.CTkOptionMenu(
             tab_genel, values=["Türkçe", "English"], variable=self._ayarlar_dil_var,
             command=lambda v: self._ui_dil_sec("en" if v == "English" else "tr"),
         ).pack(fill="x", padx=14, pady=(0, 6))
-        win._ayarlar_dil_secimi = self._ayarlar_dil_var
         dil_notu_lbl = ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil_notu"), anchor="w",
                      justify="left", wraplength=540)
         dil_notu_lbl.pack(fill="x", padx=14)
+        metinler.append((dil_notu_lbl, "dil_notu"))
         # Sağlayıcılar: mevcut anahtar kontrollerine kısayol
         kontrol_btn = ctk.CTkButton(tab_sag, text=_ui_metin(dil, "kontrol"), width=140, height=32,
                       command=self._check_selected_key)
         kontrol_btn.pack(anchor="w", padx=14, pady=(16, 6))
+        metinler.append((kontrol_btn, "kontrol"))
         tumu_btn = ctk.CTkButton(tab_sag, text=_ui_metin(dil, "tümü"), width=140, height=32,
                       command=self._anahtar_doktoru_penceresi)
         tumu_btn.pack(anchor="w", padx=14)
+        metinler.append((tumu_btn, "tümü"))
         # Araçlar: mevcut sağlık penceresine kısayol
         arac_btn = ctk.CTkButton(tab_arac, text=_ui_metin(dil, "araçlar"), width=180, height=32,
                       command=self._saglik_penceresi)
         arac_btn.pack(anchor="w", padx=14, pady=(16, 6))
+        metinler.append((arac_btn, "araçlar"))
         # Hakkında: sürüm bilgileri
         satirlar = (
             (_ui_metin(dil, "sürüm"), APP_VERSION),
@@ -16123,10 +16094,9 @@ class App(ctk.CTk):
             (_ui_metin(dil, "python"), sys.version.split()[0]),
             (_ui_metin(dil, "veri_klasörü"), DATA_DIR),
         )
-        hak_ad_etiketleri = []
         for i, (ad, deger) in enumerate(satirlar):
             _ad_lbl = ctk.CTkLabel(tab_hak, text=ad, anchor="w", width=120)
-            hak_ad_etiketleri.append(_ad_lbl)
+            metinler.append((_ad_lbl, ("sürüm", "derleme", "python", "veri_klasörü")[i]))
             _ad_lbl.grid(
                 row=i, column=0, sticky="w", padx=14, pady=(10 if i == 0 else 2, 2))
             ctk.CTkLabel(tab_hak, text=deger, anchor="w", justify="left",
@@ -16135,15 +16105,11 @@ class App(ctk.CTk):
                       fg_color="transparent", hover_color=C["surface3"],
                       text_color=C["muted"], command=win.destroy)
         kapat_btn.pack(side="bottom", anchor="e", padx=14, pady=10)
+        metinler.append((kapat_btn, "kapat"))
         self._ayarlar_refs = {
             "win": win, "tabs": tabs,
-            "sekme_adlari": {"genel": _ui_metin(dil, "genel"), "sağlayıcılar": _ui_metin(dil, "sağlayıcılar"),
-                             "araçlar": _ui_metin(dil, "araçlar"), "hakkında": _ui_metin(dil, "hakkında")},
-            "dil_lbl": dil_lbl, "dil_notu_lbl": dil_notu_lbl,
-            "kontrol_btn": kontrol_btn, "tumu_btn": tumu_btn,
-            "arac_btn": arac_btn, "kapat_btn": kapat_btn,
-            "surum_ad": hak_ad_etiketleri[0], "derleme_ad": hak_ad_etiketleri[1],
-            "python_ad": hak_ad_etiketleri[2], "veri_ad": hak_ad_etiketleri[3],
+            "sekme_adlari": sekme_adlari,
+            "metinler": metinler,
         }
         win.protocol("WM_DELETE_WINDOW", lambda: (setattr(self, "_ayarlar_refs", None), win.destroy()))
         if acilis == "hakkında":
