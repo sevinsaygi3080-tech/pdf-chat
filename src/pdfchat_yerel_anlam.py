@@ -246,6 +246,36 @@ def anla(sorgu: str, lemmatizer=None, spacy_nlp=None,
     )
 
 
+# ── Okunaklı cümle seçimi (2026-12-15) ───────────────────────────
+# Kısa gürültü parçalar (başlık artığı, içindekiler satırı) ve kök-örtüşmesi
+# olmayan zayıf cümleler cevabı uzatır. Bu filtreler yalnız sunumu iyileştirir;
+# skorlama ve seçim sırası değişmez.
+
+_EN_AZ_CUMLE_UZUNLUGU = 35  # karakter; altında başlık artığı sayılır
+_EN_AZ_KELIME = 4
+_AYIRICI = "[…]"  # cümle-içi kırpma işareti (BM25 parça sınırı artığı)
+
+
+def _cumle_temizle(cumle: str) -> str:
+    """Cümleyi tek satır yapar; iç kırpma işaretini ve fazla boşluğu siler."""
+    temiz = (cumle or "").replace(_AYIRICI, " ")
+    temiz = re.sub(r"\s+", " ", temiz).strip()
+    return temiz
+
+
+def _cumle_uygun_mu(cumle: str) -> bool:
+    """Gürültü filtresi: kısa parça, başlık artığı ya da çok az kelimeli cümle elenir."""
+    if len(cumle) < _EN_AZ_CUMLE_UZUNLUGU:
+        return False
+    kelimeler = re.findall(r"\w+", cumle)
+    if len(kelimeler) < _EN_AZ_KELIME:
+        return False
+    # Başlık artığı: üçten az kelime ve fiilsiz büyük harfli parça.
+    if len(kelimeler) < 4 and not re.search(r"\b(dir|dır|tir|tır|dur|dür|oldu|olarak)\b", tr_lower(cumle)):
+        return False
+    return True
+
+
 def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
                  belge_kokleri: dict | None = None, butce: list[int] | None = None) -> float:
     """Kök-örüşü + tip-bonusu (ucuz: altı-cümle token'larıyla önek eşleşmesi).
@@ -337,21 +367,33 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     if not adaylar:
         return None
     adaylar.sort(key=lambda x: (-x[0], x[2]))
-    secilen: list[str] = []
+    secilen: list[tuple[str, int]] = []  # (temiz_cümle, sayfa_no)
     kaynak: list[int] = []
     uzunluk = 0
-    for _skor, cumle, sayfa_no in adaylar:
-        if cumle in secilen:
-            continue
-        if uzunluk + len(cumle) > budce:
-            continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
-        secilen.append(cumle)
-        if sayfa_no not in kaynak:
-            kaynak.append(sayfa_no)
-        uzunluk += len(cumle)
+    # Önce yalnız uygun cümleler; hiçbiri geçemezse filtre geri alınır
+    # (kısa belgede/testte davranış korunur).
+    for filtreli in (True, False):
+        secilen, kaynak, uzunluk = [], [], 0
+        for _skor, cumle, sayfa_no in adaylar:
+            if cumle in [c for c, _ in secilen]:
+                continue
+            temiz = _cumle_temizle(cumle)
+            if not temiz:
+                continue
+            if filtreli and not _cumle_uygun_mu(temiz):
+                continue
+            if uzunluk + len(temiz) > budce:
+                continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
+            secilen.append((temiz, sayfa_no))
+            if sayfa_no not in kaynak:
+                kaynak.append(sayfa_no)
+            uzunluk += len(temiz)
+        if secilen:
+            break
     if not secilen:
         return None
-    return "\n".join(f"• {c}" for c in secilen), kaynak
+    govde = "\n\n".join(f"• (s. {sayfa_no}) {c}" for c, sayfa_no in secilen)
+    return govde, kaynak
 
 
 _TIP_ADI = {
@@ -381,6 +423,7 @@ def cevapla(sorgu: str, pdf_text: str, total_pages: int, *, lemmatizer=None,
         return None
     govde, kaynak = hizali
     baslik = (f"◉ Çevrimdışı anlama yanıtı (soru-tipi={_TIP_ADI[anlam.tip]}"
-              f"{f'; {reason}' if reason else ''}). Zeyrek kökleri + BM25 hizalamasıyla "
-              "belgeden seçildi; üretken model çağrılmadı, sayfa numaraları fizikseldir.")
+              f"{f'; {reason}' if reason else ''}).\n"
+              "Belgeden seçilen cümleler aşağıdadır. Her cümlenin sayfa "
+              "numarası baştadır. Üretken model çağrılmadı.")
     return baslik + "\n\n" + govde + "\n\nKaynak sayfa(lar): " + ", ".join(map(str, kaynak))
