@@ -114,7 +114,7 @@ _ci_adim_basla() { _CI_BASLANGIC=$(date +%s); }
 _ci_adim_basla
 
 echo "── [1/4] ruff"
-if "$PDFCHAT_PYTHON" -m ruff check src/ tests/ > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
+if "$PDFCHAT_PYTHON" -m ruff check . > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
   _ci_kaydet ruff 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log"
 else
   _ci_kaydet ruff 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log" >&2; exit 1

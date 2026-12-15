@@ -104,6 +104,13 @@ def test_ci_yerel_xvfb_ekran_secimi_var():
     assert 'env -u DISPLAY' not in CI_YEREL
 
 
+def test_ci_yerel_ruff_tum_agaci_tarar():
+    # Eski hata dogrulama/ altında kaçtı (kullanılmayan io importu).
+    # Ruff kapısı klasör listesi yerine tüm ağacı tarar; yeni klasör
+    # otomatik kapsama girer.
+    assert 'ruff check . ' in CI_YEREL or 'ruff check .' in CI_YEREL
+
+
 def test_kendini_dene(mod):
     assert mod.main(["ci_ozet.py", "--kendini-dene"]) == 0
 
