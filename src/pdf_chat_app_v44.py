@@ -3406,23 +3406,22 @@ def _groq_model_options(saved: str = "") -> list[str]:
     return options
 
 
+_GROQ_MODEL_BILGISI: dict[str, str] = {
+    "groq/compound": "model_bilgisi_kapatildi", "groq/compound-mini": "model_bilgisi_kapatildi",
+    "qwen/qwen3-32b": "model_bilgisi_eski",
+    "meta-llama/llama-4-scout-17b-16e-instruct": "model_bilgisi_eski",
+    # aday-79: bu iki model 16.08.2026'da kaldırıldı (404 model_not_found).
+    "llama-3.1-8b-instant": "model_bilgisi_kaldirildi",
+    "llama-3.3-70b-versatile": "model_bilgisi_kaldirildi",
+    "minimaxai/minimax-m2.7": "model_bilgisi_onizleme_enterprise",
+    "meta-models/muse-spark-open": "model_bilgisi_onizleme_enterprise",
+    "qwen/qwen3.8-27b": "model_bilgisi_onizleme",
+    "openai/gpt-oss-20b": "model_bilgisi_uretim", "openai/gpt-oss-120b": "model_bilgisi_uretim",
+}
+
+
 def _groq_model_info(model: str) -> str:
-    if model in ("groq/compound", "groq/compound-mini"):
-        return _ui_metin(_ui_dili(), "model_bilgisi_kapatildi")
-    if model in ("qwen/qwen3-32b", "meta-llama/llama-4-scout-17b-16e-instruct"):
-        return _ui_metin(_ui_dili(), "model_bilgisi_eski")
-    if model in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile"):
-        # aday-79: web-doğrulaması 2026-11-14 — bu iki model 16.08.2026'da
-        # TAMAMEN kaldırıldı (404 model_not_found); eski "Enterprise gerekir"
-        # notu gerçeği yansıtmıyordu.
-        return _ui_metin(_ui_dili(), "model_bilgisi_kaldirildi")
-    if model in ("minimaxai/minimax-m2.7", "meta-models/muse-spark-open"):
-        return _ui_metin(_ui_dili(), "model_bilgisi_onizleme_enterprise")
-    if model == "qwen/qwen3.8-27b":
-        return _ui_metin(_ui_dili(), "model_bilgisi_onizleme")
-    if model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
-        return _ui_metin(_ui_dili(), "model_bilgisi_uretim")
-    return _ui_metin(_ui_dili(), "model_bilgisi_kayitli_yok")
+    return _ui_metin(_ui_dili(), _GROQ_MODEL_BILGISI.get(model, "model_bilgisi_kayitli_yok"))
 
 COHERE_MODEL_LIMITS: dict[str, int] = {
     "command-a-03-2025": 256000,  # 256k token - uzun PDF'ler için önerilen
@@ -4897,17 +4896,16 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
 
 
 
+_ANAHTAR_KODLARI: dict[int, tuple[str, str]] = {
+    401: ("err", "anahtar_401"), 402: ("err", "anahtar_402"),
+    403: ("warn", "anahtar_403"), 429: ("warn", "anahtar_429"),
+}
+
+
 def _anahtar_durum_metni(etiket: str, kod: int) -> tuple[str, str] | None:
     """Ortak HTTP-kodu → (tür, metin). 200/404 burada yok (çağıran karar verir)."""
-    if kod == 401:
-        return "err", _ui_metin(_ui_dili(), "anahtar_401").format(etiket=etiket)
-    if kod == 402:
-        return "err", _ui_metin(_ui_dili(), "anahtar_402").format(etiket=etiket)
-    if kod == 403:
-        return "warn", _ui_metin(_ui_dili(), "anahtar_403").format(etiket=etiket)
-    if kod == 429:
-        return "warn", _ui_metin(_ui_dili(), "anahtar_429").format(etiket=etiket)
-    return None
+    satir = _ANAHTAR_KODLARI.get(kod)
+    return (satir[0], _ui_metin(_ui_dili(), satir[1]).format(etiket=etiket)) if satir else None
 
 
 # aday-156: anahtar-kontrolu onbellegi. Ayni (saglayici, anahtar) icin
@@ -14442,7 +14440,7 @@ class App(ctk.CTk):
         r += 1
 
         # API Key
-        self.api_label = _UI.section_label(sb, _ui_metin(_ui_dili(), "api_anahtari_basligi").format(etiket='GROQ'))
+        self.api_label = _UI.section_label(sb, "GROQ API KEY")
         self.api_label.grid(row=r, column=0, sticky="w", padx=20, pady=(10, 3))
         r += 1
 
@@ -16016,7 +16014,7 @@ class App(ctk.CTk):
             pass
         try:
             if getattr(self, "provider", None) in PROVIDERS:
-                self.api_label.configure(text=_ui_metin(dil, "api_anahtari_basligi").format(etiket=PROVIDERS[self.provider]["label"].upper()))
+                self.api_label.configure(text=f"{PROVIDERS[self.provider]['label'].upper()} API KEY")
         except Exception:
             pass
         try:

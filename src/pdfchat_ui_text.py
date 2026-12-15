@@ -208,7 +208,6 @@ METINLER: dict[str, dict[str, str]] = {
     "sira_metni": {"tr": "Sıra: ", "en": "Order: "},
     "sira_anahtarsiz": {"tr": " (anahtarsız)", "en": " (no key)"},
     "saglayici_basligi": {"tr": "AI SAĞLAYICI", "en": "AI PROVIDER"},
-    "api_anahtari_basligi": {"tr": "{etiket} API KEY", "en": "{etiket} API KEY"},
     "capraz_pdf_modu": {"tr": "Çapraz PDF modu", "en": "Cross PDF mode"},
     "map_reduce_modu": {
         "tr": "Map-reduce (tek istek tercihiyle kapalı)",
