@@ -434,7 +434,7 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             yeniden.sort(key=lambda x: (-x[0], x[2]))
             adaylar = yeniden
         except Exception:
-            pass
+            pass  # puanlayıcı bozuksa adaylar ham skorla devam eder (aday-66)
     secilen: list[tuple[str, int]] = []  # (temiz_cümle, sayfa_no)
     kaynak: list[int] = []
     uzunluk = 0

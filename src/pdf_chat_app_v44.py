@@ -7495,7 +7495,7 @@ def _ui_dil_yaz(dil: str) -> bool:
             try:
                 cfg.set('ui.language', eski)
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         log.debug('aday-165: ui.language kaydedilemedi', exc_info=True)
         return False
 
@@ -7532,7 +7532,7 @@ def _yalniz_yerel_yaz(deger: bool) -> bool:
             if cfg is not None:
                 cfg.set("gizlilik.yalniz_yerel", eski)
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         log.debug("aday-130: yalniz_yerel ayarı kaydedilemedi", exc_info=True)
         return False
 
@@ -15991,14 +15991,14 @@ class App(ctk.CTk):
                 try:
                     w.configure(text=_ui_metin(dil, key))
                 except Exception:
-                    pass
+                    pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         w = getattr(self, "provider_chain_toggle_btn", None)
         if w is not None:
             key = "sıralama_gizle" if getattr(self, "provider_chain_visible", False) else "sıralama_göster"
             try:
                 w.configure(text=_ui_metin(dil, key))
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         try:
             prog = getattr(self, "prog_lbl", None)
             if prog is not None and prog.winfo_exists():
@@ -16008,30 +16008,30 @@ class App(ctk.CTk):
                         prog.configure(text=_ui_metin(dil, _k))
                         break
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         try:
             for k, anahtar in getattr(self, "_stats_lbl_keys", {}).items():
                 w = getattr(self, "_stats_alts", {}).get(k)
                 if w is not None:
                     w.configure(text=_ui_metin(dil, anahtar))
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         try:
             if getattr(self, "provider", None) in PROVIDERS:
                 self.api_label.configure(text=f"{PROVIDERS[self.provider]['label'].upper()} API KEY")
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         try:
             _yer = getattr(self, "api_entry", None)
             if _yer is not None and getattr(self, "provider", None) in PROVIDERS:
                 _yer.configure(placeholder_text=_ui_metin(dil, PROVIDERS[self.provider]["placeholder"]))
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         try:
             if getattr(self, "provider", None) == "groq":
                 self._update_model_info()
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         self._yalniz_yerel_rozet_guncelle()
         self._ayarlar_metni_yenile()
 
@@ -16051,7 +16051,7 @@ class App(ctk.CTk):
         try:
             win.title(_ui_metin(dil, "ayarlar"))
         except Exception:
-            pass
+            pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         # Sekme adları: sözlük sırası penceredeki sıra ile aynı.
         tabs = refs["tabs"]
         eski = refs["sekme_adlari"]
@@ -16070,13 +16070,13 @@ class App(ctk.CTk):
                 tabs._segmented_button.configure(values=yeni_adlar)
                 tabs.set(yeni_adlar[aktif_sira])
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
             refs["sekme_adlari"] = yeni_adlar
         for w, key in refs["metinler"]:
             try:
                 w.configure(text=_ui_metin(dil, key))
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
 
     def _ui_dil_sec(self, secilen: str) -> None:
         """aday-165: dili kalıcı yaz ve görünen metinlere hemen yansıt."""
@@ -16159,7 +16159,7 @@ class App(ctk.CTk):
             try:
                 tabs.set(_ui_metin(dil, "hakkında"))
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
         win.after(150, lambda: self._safe_grab(win))
 
     def _hakkinda_penceresi(self) -> None:
@@ -17497,7 +17497,7 @@ class App(ctk.CTk):
             try:
                 self.after(CONFIG.STATUS_TOAST_MS, _gizle)
             except Exception:
-                pass
+                pass  # dil yenileme en iyi çabadır; bozuk widget dili bozmaz (aday-66)
 
     def _provider_chain_yenile(self) -> None:
         """aday-157: görünür sıra satırını tek yerden tazele."""

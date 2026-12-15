@@ -41,11 +41,13 @@ def test_kaynak_pinleri():
     assert 'def _legacy_session_dosyalari(' in kaynak
     assert 'legacy_files = _legacy_session_dosyalari()' in kaynak
     assert 'not pdf_files and not legacy_files' in kaynak
-    assert '— Eski oturum dosyaları —' in kaynak
+    sozluk = Path(app.__file__).resolve().parent.joinpath(
+        'pdfchat_ui_text.py').read_text(encoding='utf-8')
+    assert '— Eski oturum dosyaları —' in sozluk
     assert 'self._load_session_file(f, win)' in kaynak
     assert 'self._delete_session(f, rf)' in kaynak
     assert 'self._delete_all_sessions(win)' in kaynak
-    assert 'text="Eski oturumların tümünü sil"' in kaynak
+    assert 'eski_oturumlari_sil' in sozluk
 
 
 # ─────────────── GUI (xvfb) ───────────────────────

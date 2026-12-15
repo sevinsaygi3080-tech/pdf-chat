@@ -48,5 +48,6 @@ def test_v44_jump_siteleri_cift_desen_pini():
     assert '"SAYFA {sayfa} / {toplam}"' in v44
     assert '"SAYFA {hedef} / {toplam_sayfa}"' in v44
     # status-mesajları artık sessiz-değil (yönlendirme-dahil)
-    assert "görüntüleyiciyi yeniden açmayı deneyin" in v44
+    sozluk = open(__import__("pdfchat_ui_text").__file__, encoding="utf-8").read()
+    assert "görüntüleyiciyi yeniden açmayı deneyin" in sozluk
     assert 'f"Sayfa {hedef} başlığı bulunamadı"' in v44

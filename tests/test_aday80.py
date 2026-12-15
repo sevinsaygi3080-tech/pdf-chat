@@ -90,7 +90,9 @@ def test_guard_yuzeyi_pinleri():
     assert "_STARTUP_GUARD_FAILURES.extend(_failures)" in V44SRC
     satir = "self.after(900, self._startup_guard_uyari)"
     assert V44SRC.count(satir) == 1
-    assert "Başlangıç sağlık-kontrolü" in V44SRC
+    sozluk = _Path(__file__).resolve().parents[1].joinpath(
+        "src", "pdfchat_ui_text.py").read_text(encoding="utf-8")
+    assert "Başlangıç sağlık-kontrolü" in sozluk
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────

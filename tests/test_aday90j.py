@@ -51,7 +51,9 @@ def test_90j_pinleri():
     # sessiz-pass yasak (aday-66-hijyeni) — yeni bloklarda yok
     yeni_bolge = SRC[SRC.index("aday-90j: startup-geçmiş-yüklemesi"):]
     assert "pass" not in yeni_bolge[:yeni_bolge.index("return pdf_histories_data")]
-    assert "Son Oturumu Yükle" in SRC
+    sozluk = pathlib.Path(app.__file__).resolve().parent.joinpath(
+        "pdfchat_ui_text.py").read_text(encoding="utf-8")
+    assert "Son Oturumu Yükle" in sozluk
 
 
 def test_90j_kayit_uci_ayni_kilitte_degil():
