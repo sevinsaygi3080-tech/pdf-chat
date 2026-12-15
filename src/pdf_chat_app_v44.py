@@ -7769,7 +7769,20 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
     except requests.exceptions.ConnectionError as e:
         raise RetryableAPIError(f"Bağlantı hatası: {e}", 0, 3) from e
     try:
-        if response.status_code != 200: raise RuntimeError(f"Sağlayıcı HTTP {response.status_code}")
+        if response.status_code != 200:
+            # zincir-bozuk-model: özet yolu gövdeyi atıyordu. DEGRADED metni
+            # yalnız gövdede gelir; zincir kuralı görmezse durur.
+            govde_metni = ""
+            if response.status_code == 400:
+                try:
+                    govde = response.json()
+                except ValueError:
+                    govde = {}
+                if isinstance(govde, dict) and isinstance(govde.get("detail"), str):
+                    govde_metni = govde["detail"]
+            if "DEGRADED function cannot be invoked" in govde_metni:
+                raise RuntimeError(govde_metni)
+            raise RuntimeError(f"Sağlayıcı HTTP {response.status_code}")
         data=response.json()
         if usage_collector is not None:
             try:

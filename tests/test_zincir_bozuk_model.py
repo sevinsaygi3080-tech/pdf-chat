@@ -81,3 +81,47 @@ def test_openai_404_model_kodu(monkeypatch):
         app.call_openrouter("k", "m", [], "s")
     assert exc.value.code == "MODEL_NOT_FOUND"
     assert app._gecici_saglayici_hatasi(exc.value)
+
+
+class _OzetYaniti:
+    def __init__(self, kod, veri):
+        self.status_code = kod
+        self._veri = veri
+
+    def json(self):
+        return self._veri
+
+    def close(self):
+        pass
+
+
+def test_ozet_yolu_nvidia_degraded_govdesini_korur(monkeypatch):
+    monkeypatch.setattr(app, "_dis_aktarim_onayi_iste", lambda p, d=None, c=None: True)
+    monkeypatch.setattr(app, "_enforce_rate_limit", lambda p: None)
+    degerler = iter([
+        _OzetYaniti(400, {"detail": "Function id 'x': DEGRADED function cannot be invoked"}),
+        _OzetYaniti(200, {"choices": [{"message": {"content": "ozet"}, "finish_reason": "stop"}], "usage": {}}),
+    ])
+    monkeypatch.setattr(app.requests, "post", lambda *a, **kw: next(degerler))
+    with pytest.raises(RuntimeError, match="DEGRADED") as exc:
+        app._call_economic_summary_once(
+            "nvidia", "k", "nvidia/nemotron-3.5-bolt-e4b", "soru", "sistem", lambda: False)
+    assert app._gecici_saglayici_hatasi(exc.value)
+    metin, neden = app._call_economic_summary_once(
+        "nvidia", "k", "m", "soru", "sistem", lambda: False)
+    assert (metin, neden) == ("ozet", "stop")
+
+
+def test_ozet_degraded_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam):
+    cagrilar = []
+
+    def fake_once(provider, key, model, message, system, cancelled, **kw):
+        cagrilar.append(provider)
+        if provider == "nvidia":
+            raise RuntimeError("Function id 'x': DEGRADED function cannot be invoked")
+        return ("ozet", "stop")
+
+    metin, neden, sag = app._call_economic_summary_chained(
+        "nvidia", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
+    assert (metin, sag) == ("ozet", "ollama")
+    assert cagrilar == ["nvidia", "ollama"]
