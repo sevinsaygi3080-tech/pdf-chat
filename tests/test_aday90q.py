@@ -148,7 +148,7 @@ def test_90q_ollama_key_ayni_taban(monkeypatch):
     app._ANAHTAR_KONTROL_ONBELLEGI.clear()  # aday-156: ayni-anahtar kaydi temizle
     durum, mesaj = app._check_ollama_cloud_key("test-key-90q")
     assert yakalanan == ["http://localhost:11434/api/usage?range=24h"]
-    assert (durum, mesaj) == ("ok", "✓ Ollama anahtarı doğrulandı")
+    assert (durum, mesaj) == ("ok", "✓ Ollama anahtarı geçerli")
 
     monkeypatch.setattr(app, "_ollama_base_url", lambda: "https://ollama.com")
     app._ANAHTAR_KONTROL_ONBELLEGI.clear()  # aday-156: taban degisti, yeni ag
