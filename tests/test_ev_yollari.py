@@ -6,6 +6,7 @@
   sistem dizini altında; GGUF ve SpaCy yedekleri de DATA_DIR'den türer.
 """
 import os
+import types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,8 +63,10 @@ def test_reranker_varsayilani_sistem_dizini(monkeypatch, tmp_path):
             return False
 
     monkeypatch.setattr(aux, "RerankerManager", SahteYonetici)
-    monkeypatch.setattr(aux.CONFIG, "RERANKER_MODEL_DIR", "", raising=False)
-    monkeypatch.setattr(aux.CONFIG, "RERANKER_ENABLED", False, raising=False)
+    # Aynı işçide önceki bir test aux.CONFIG'i donmuş AppConfig'e bağlamış
+    # olabilir; alan yamalamak yerine tamamen yamalı bir CONFIG kullan.
+    monkeypatch.setattr(aux, "CONFIG", types.SimpleNamespace(
+        RERANKER_MODEL_DIR="", RERANKER_ENABLED=False))
     monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path / "sys"))
 
     aux.get_reranker_manager()

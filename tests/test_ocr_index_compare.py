@@ -153,10 +153,15 @@ def test_gui_cancellable_and_cross_pdf_no_api(tmp_path,monkeypatch):
     try:
         w.pdfs[path]={'text':'--- Sayfa 1 ---\na\f--- Sayfa 2 ---\nb','name':'x.pdf','pages':2};w.pdf_histories[path]=[];w.active_pdf_path=path;w.history=[]
         monkeypatch.setattr(app,'DATA_DIR',str(tmp_path));monkeypatch.setattr(app,'call_api',lambda *a,**k:pytest.fail('API'))
-        original=compare._numbers;ids=[]
-        def slow(*a,**kw):ids.append(threading.get_ident());time.sleep(.2);return original(*a,**kw)
+        original=compare._numbers;ids=[];started=threading.Event()
+        def slow(*a,**kw):
+            started.set();ids.append(threading.get_ident());time.sleep(.2);return original(*a,**kw)
         monkeypatch.setattr(compare,'_numbers',slow)
-        w.after(100,lambda:w.send_btn.invoke());w.chat_box.insert('1.0','OCR dizin karşılaştır: 1-2');w._send()
+        def stop_after_start():
+            if started.is_set():w.send_btn.invoke()
+            else:w.after(20,stop_after_start)
+        w.after(20,stop_after_start)
+        w.chat_box.insert('1.0','OCR dizin karşılaştır: 1-2');w._send()
         wait_for(w,lambda:len(w.history)==2,timeout=15)
         assert ids and ids[0]!=threading.get_ident() and 'durduruldu' in w.history[-1]['content'].lower() and not w.history[-1]['sources']
         w._cross_pdf_mode=True;w.chat_box.insert('1.0','OCR dizin karşılaştır: 1');w._send();wait_for(w,lambda:len(w.history)==4)

@@ -153,13 +153,16 @@ def test_gui_build_selected_background_and_cross_pdf(tmp_path,monkeypatch):
 
 @GUI
 def test_gui_cancel_inflight_discards_current_and_malformed_never_api(tmp_path,monkeypatch):
-    path=create_pdf(tmp_path,3);setup_fake(monkeypatch);calls=[]
-    def slow(p,ps,n):calls.append(n);time.sleep(.35);return ocr.Comparison(n,ps[n-1],'OCR metni',1,1,0),''
+    path=create_pdf(tmp_path,3);setup_fake(monkeypatch);calls=[];started=threading.Event()
+    def slow(p,ps,n):started.set();calls.append(n);time.sleep(.35);return ocr.Comparison(n,ps[n-1],'OCR metni',1,1,0),''
     monkeypatch.setattr(ix,'compare_page',slow);w=setup_app(monkeypatch)
     try:
         w.pdfs[path]={'text':structured(3),'name':'x.pdf','pages':3,'loaded_pdf_sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()};w.pdf_histories[path]=[];w.active_pdf_path=path;w.history=[]
         monkeypatch.setattr(app,'DATA_DIR',str(tmp_path));monkeypatch.setattr(app,'call_api',lambda *a,**k:pytest.fail('API'))
-        w.after(100,lambda:w.send_btn.invoke());w.chat_box.insert('1.0','OCR dizini oluştur: 2-3');w._send();wait_for(w,lambda:len(w.history)==2,timeout=15)
+        def stop_after_start():
+            if started.is_set():w.send_btn.invoke()
+            else:w.after(20,stop_after_start)
+        w.after(20,stop_after_start);w.chat_box.insert('1.0','OCR dizini oluştur: 2-3');w._send();wait_for(w,lambda:len(w.history)==2,timeout=15)
         assert calls==[2] and 'son OCR sonucu kaydedilmedi' in w.history[-1]['content']
         assert mp.coverage(path,['x']*3,str(tmp_path))[0].statuses==('pending','pending','pending')
         w.chat_box.insert('1.0','OCR dizini oluştur: xx');w._send();wait_for(w,lambda:len(w.history)==4)

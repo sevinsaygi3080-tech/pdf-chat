@@ -143,14 +143,20 @@ def test_gui_build_stop_resume_search_and_cross_pdf_no_network(tmp_path,monkeypa
     try:
         pages='\f'.join(f'--- Sayfa {n} ---\nmetin {n}' for n in range(1,4));w.pdfs[path]={'text':pages,'name':'x.pdf','pages':3,'loaded_pdf_sha256':hashlib.sha256(Path(path).read_bytes()).hexdigest()};w.pdf_histories[path]=[];w.active_pdf_path=path;w.history=[]
         monkeypatch.setattr(app,'DATA_DIR',str(tmp_path/'data'));setup_fake(monkeypatch)
-        ids=[]
+        ids=[];started=threading.Event()
         def slow(p,ps,n):
-            ids.append(threading.get_ident());time.sleep(.25)
+            started.set();ids.append(threading.get_ident());time.sleep(.25)
             return ocr.Comparison(n,ps[n-1],f'kadınların yerel {n}',1,1,0),''
         monkeypatch.setattr(ix,'compare_page',slow)
         monkeypatch.setattr(app,'call_api',lambda *a,**k:pytest.fail('API çağrısı'))
         monkeypatch.setattr(app.messagebox,'showwarning',lambda *a,**k:pytest.fail('anahtar istenmemeli'))
-        ticks=[];w.after(120,lambda:(ticks.append(len(w.history)),w.send_btn.invoke()))
+        ticks=[]
+        def stop_after_start():
+            if started.is_set():
+                ticks.append(len(w.history));w.send_btn.invoke()
+            else:
+                w.after(20,stop_after_start)
+        w.after(20,stop_after_start)
         w.chat_box.insert('1.0','OCR dizini oluştur');w._send();wait_for(w,lambda:len(w.history)==2 and not app.lock_mgr._locks['send'][1].locked(),timeout=15)
         assert ids and ids[0]!=threading.get_ident() and ticks==[1]
         assert 'Durduruldu' in w.history[-1]['content']

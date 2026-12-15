@@ -451,6 +451,11 @@ def test_streaming_failure_no_retry_and_gui_releases_send_lock(monkeypatch):
     def fail(*a,**kw):
         calls.append(1);raise app.RetryableAPIError('timeout',0)
     monkeypatch.setattr(app,'call_ollama_streaming',fail)
+    # aday-137 zinciri: geçici akış hatası akışsız zincire düşer; zincir
+    # gerçek ağa gitmesin. Zincir aynı geçici hatayı verince çevrimdışı yedeğe düşülür.
+    def fail_chain(*a,**kw):
+        raise app.RetryableAPIError('timeout',0)
+    monkeypatch.setattr(app,'_call_api_chained',fail_chain)
     w=app.App()
     try:
         w.update();path='/tmp/test-single.pdf';w.active_pdf_path=path

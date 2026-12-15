@@ -541,7 +541,9 @@ def test_gui_qa_identity_prevents_wrong_file_requests(monkeypatch, tmp_path, str
         deadline=time.monotonic()+45
         def wait():
             visible=[m for m in w._all_visible_messages if isinstance(m,dict) and m.get('role')=='assistant']
-            if visible or time.monotonic()>deadline:w.quit()
+            # İşçi, mesaj callback'ini kuyruğa koyduktan sonra send kilidini
+            # finally'de bırakır; yarışı önlemek için kilit-serbest de bekle.
+            if (visible and not app.lock_mgr._locks['send'][1].locked()) or time.monotonic()>deadline:w.quit()
             else:w.after(30,wait)
         w.after(30,wait);w.mainloop();w.update()
         visible=[m for m in w._all_visible_messages if isinstance(m,dict) and m.get('role')=='assistant']
