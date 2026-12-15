@@ -16,7 +16,6 @@ VAR/YOK; okuma koşulan ağacın durumuna göredir:
 Bağımlılıklar: yalnız stdlib + requests (R4) + ağacın kendi modülleri.
 """
 import gzip
-import io
 import json
 import os
 import pickle
