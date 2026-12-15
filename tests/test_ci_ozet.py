@@ -108,7 +108,9 @@ def test_ci_yerel_ruff_tum_agaci_tarar():
     # Eski hata dogrulama/ altında kaçtı (kullanılmayan io importu).
     # Ruff kapısı klasör listesi yerine tüm ağacı tarar; yeni klasör
     # otomatik kapsama girer.
-    assert 'ruff check . ' in CI_YEREL or 'ruff check .' in CI_YEREL
+    satirlar = [s.strip() for s in CI_YEREL.splitlines()]
+    assert any(s.startswith('if "$PDFCHAT_PYTHON" -m ruff check . >')
+               for s in satirlar), CI_YEREL[:2000]
 
 
 def test_kendini_dene(mod):
