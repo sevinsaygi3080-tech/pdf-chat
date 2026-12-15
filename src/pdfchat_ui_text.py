@@ -12,12 +12,11 @@ def ui_dil_oku(deger: object) -> str:
     return "tr"
 
 
-def metin(dil: str, anahtar: str, **kwargs: object) -> str:
+def metin(dil: str, anahtar: str) -> str:
     """Sözlükten metni döndür; yoksa anahtarı aynen döndür."""
     dil = ui_dil_oku(dil)
     satir = METINLER.get(anahtar, {})
-    deger = satir.get(dil) or satir.get("tr") or anahtar
-    return deger.format(**kwargs) if kwargs else deger
+    return satir.get(dil) or satir.get("tr") or anahtar
 
 
 METINLER: dict[str, dict[str, str]] = {

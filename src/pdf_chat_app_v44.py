@@ -257,7 +257,7 @@ from pdfchat_terimler import (
 )
 from pdfchat_full_summary import (full_summary, make_parts, reconcile_extracted_pages,
                                   annotate_exact_headings, ISTEK_ARALIGI_SN)
-from pdfchat_ui_text import METINLER as _UI_METINLER, metin as _ui_metin, ui_dil_oku as _ui_dil_oku
+from pdfchat_ui_text import metin as _ui_metin, ui_dil_oku as _ui_dil_oku
 
 # TOML support: tomllib for reading (Python 3.11+), tomli/tomli_w for writing
 try:
@@ -16000,26 +16000,19 @@ class App(ctk.CTk):
             return
         self._ui_metni_yenile()
 
-    def _ayarlar_penceresi(self) -> None:
+    def _ayarlar_penceresi(self, acilis: str = "") -> None:
         """aday-165: Genel/Sağlayıcılar/Araçlar/Hakkında sekmeli ayarlar."""
         dil = _ui_dili()
         win = ctk.CTkToplevel(self)
         win.title(_ui_metin(dil, "ayarlar"))
         win.geometry("620x420")
         win.configure(fg_color=C["surface"])
-        self._ayarlar_win = win
-        self._ayarlar_sekmeler = {}
         tabs = ctk.CTkTabview(win, fg_color=C["surface2"])
         tabs.pack(fill="both", expand=True, padx=12, pady=(12, 4))
         tab_genel = tabs.add(_ui_metin(dil, "genel"))
         tab_sag = tabs.add(_ui_metin(dil, "sağlayıcılar"))
         tab_arac = tabs.add(_ui_metin(dil, "araçlar"))
         tab_hak = tabs.add(_ui_metin(dil, "hakkında"))
-        self._ayarlar_sekmeler = {
-            "genel": tab_genel, "sağlayıcılar": tab_sag,
-            "araçlar": tab_arac, "hakkında": tab_hak,
-        }
-        win._ayarlar_tabview = tabs
         # Genel: dil seçimi (canlı + kalıcı)
         ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil"), anchor="w",
                      font=ctk.CTkFont(size=12, weight="bold")).pack(fill="x", padx=14, pady=(14, 4))
@@ -16056,40 +16049,16 @@ class App(ctk.CTk):
                       fg_color="transparent", hover_color=C["surface3"],
                       text_color=C["muted"], command=win.destroy).pack(
             side="bottom", anchor="e", padx=14, pady=10)
+        if acilis == "hakkında":
+            try:
+                tabs.set(_ui_metin(dil, "hakkında"))
+            except Exception:
+                pass
         win.after(150, lambda: self._safe_grab(win))
 
     def _hakkinda_penceresi(self) -> None:
-        """Hakkında: sürüm, kısa commit, Python ve veri klasörü (ağ yok)."""
-        win = ctk.CTkToplevel(self)
-        win.title("Hakkında")
-        win.geometry("560x250")
-        win.configure(fg_color=C["surface"])
-        win.after(150, lambda: self._safe_grab(win))
-        ctk.CTkLabel(win, text="PDF Chat", anchor="w",
-                     font=ctk.CTkFont("Helvetica", 20, "bold"),
-                     text_color=C["text"]).pack(fill="x", padx=18, pady=(18, 2))
-        ctk.CTkLabel(win, text=f"Sürüm {APP_VERSION}", anchor="w",
-                     font=ctk.CTkFont(size=12),
-                     text_color=C["dim"]).pack(fill="x", padx=18)
-        kutu = ctk.CTkFrame(win, fg_color="transparent")
-        kutu.pack(fill="x", padx=18, pady=(12, 0))
-        kutu.grid_columnconfigure(1, weight=1)
-        satirlar = (
-            ("Derleme", _build_commit()),
-            ("Python", sys.version.split()[0]),
-            ("Veri klasörü", DATA_DIR),
-        )
-        for i, (ad, deger) in enumerate(satirlar):
-            ctk.CTkLabel(kutu, text=ad, anchor="w", width=110,
-                         font=ctk.CTkFont(size=11, weight="bold"),
-                         text_color=C["dim"]).grid(row=i, column=0, sticky="w")
-            ctk.CTkLabel(kutu, text=deger, anchor="w", justify="left", wraplength=380,
-                         font=ctk.CTkFont(size=11),
-                         text_color=C["text"]).grid(row=i, column=1, sticky="w")
-        ctk.CTkButton(win, text="Kapat", width=70, height=28,
-                      fg_color="transparent", hover_color=C["surface3"],
-                      text_color=C["muted"], command=win.destroy
-                      ).pack(side="bottom", anchor="e", padx=14, pady=12)
+        """Hakkında sekmesi: Ayarlar penceresini Hakkında sekmesiyle açar."""
+        self._ayarlar_penceresi(acilis="hakkında")
 
     def _saglik_penceresi(self) -> None:
         """Sistem sağlığı paneli: bileşen durumları tek tabloda + 'Onar' (2026-11-09 C).
