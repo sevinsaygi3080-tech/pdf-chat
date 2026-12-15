@@ -163,9 +163,9 @@ def test_92_d2_kaynak_pinleri():
     # isteklere geriye uyum için kalır.
     assert "def _kvkk_dis_aktarim_onayi(" in kaynak
     assert "messagebox.askyesno" in kaynak
-    assert 'text="Bu sohbet için izin ver"' in kaynak
-    assert 'else "Bu belgeyi hatırla"' in kaynak
+    assert "_ui_metin(_ui_dili(), \"izin_sohbet\")" in kaynak
+    assert 'else _ui_metin(_ui_dili(), "belge_hatirla_tek")' in kaynak
     assert "self._iscten_after(0, _sor)" in kaynak
     assert "olay.wait(timeout=600.0)" in kaynak
-    assert "Belge metni gönderilsin mi?" in kaynak
+    assert '_ui_metin(_ui_dili(), "belge_metni_gonderilsin")' in kaynak
     assert "http://localhost:11434" in kaynak

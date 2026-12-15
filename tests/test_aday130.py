@@ -157,9 +157,10 @@ def test_130_kaynak_pinleri():
     assert "Yerel-senaryo yanıtı" in kaynak
     # Düzeltme: tek pencere, üç düğme — eski iki-adımlı yol yok
     assert "def _yalniz_yerel_onay_penceresi(ebeveyn, mesaj: str) -> str:" in kaynak
-    assert 'text="Bu sohbet için izin ver"' in kaynak
-    assert 'text="Bu belge için hatırla"' in kaynak
-    assert 'text="İptal"' in kaynak
+    # Metinler sözlükten verilir (aday-173): pinler sözlük anahtarıdır.
+    assert 'text=_ui_metin(_ui_dili(), "izin_sohbet")' in kaynak
+    assert 'text=_ui_metin(_ui_dili(), "izin_belge_hatirla")' in kaynak
+    assert 'text=_ui_metin(_ui_dili(), "iptal")' in kaynak
     aday130_bolge = kaynak.split("def _yalniz_yerel_onayi")[1][:1200]
     assert "askquestion" not in aday130_bolge
     assert "askstring" not in aday130_bolge

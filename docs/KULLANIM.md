@@ -68,6 +68,14 @@ Bulut sağlayıcısına PDF içeriği gönderilmeden önce uygulama açık onay 
 
 Kenar çubuğundaki **Yalnız yerel senaryo** ayarı, belirli finansal belge/formül sorularının yerel olarak işlenmesini etkinleştirir; bu ayar tek başına tüm sohbeti çevrimdışı yapmaz ve genel sorular seçili sohbet sağlayıcısına gidebilir. Tamamen yerel sohbet için, uygulamanın erişebildiği bir yerel Ollama sunucusunu seçin. İndirme ve çevrim içi sağlayıcı kullanımı ayrıca ağ erişimi gerektirebilir.
 
+## Dil seçimi (Türkçe / English)
+
+**Ayarlar → Genel** sekmesindeki `Dil` menüsünden arayüz dili seçilir: **Türkçe** (varsayılan) veya **English**.
+
+- Seçim anında görünür metinlere yansır ve kalıcı olarak kaydedilir; uygulama yeniden başlatıldığında seçili dil korunur.
+- Kaydetme başarısız olursa önceki değer korunur ve durum çubuğunda bir uyarı gösterilir.
+- Arayüz metinleri tek bir sözlükten (`pdfchat_ui_text`) verilir; sohbet yanıtları, PDF içeriği ve belge çevirisi bu ayardan etkilenmez — bu yalnızca arayüz dilidir.
+
 ## Sohbeti dışa aktarma
 
 Sohbet araç çubuğundaki `Kaydet` düğmesi veya `Ctrl+S`, mevcut sohbeti şu biçimlerden biriyle dışa aktarır:

@@ -44,17 +44,19 @@ def test_gecmis_html_arama_arayuzu_icerir(tmp_path):
 def test_oturum_tarayicisi_goster_ve_global_ara_kaynak_baglari():
     """Tarayıcı penceresinde 'Göster' + uygulama içi pencere + global arama."""
     kaynak = (Path(app.__file__).read_text(encoding='utf-8'))
-    assert 'text="Göster"' in kaynak
+    # Metinler pdfchat_ui_text sözlüğünden verilir (aday-173): sabit-literal
+    # yerine sözlük anahtarı sabitlenir; tr çıktıları aynıdır.
+    assert '_ui_metin(_ui_dili(), "goster")' in kaynak
     assert 'def make_shower(' in kaynak
     assert 'self._oturumu_html_goster(' in kaynak
     assert 'def _oturumu_html_goster(' in kaynak
     assert 'def _gecmis_goster_penceresi(' in kaynak
-    assert 'text="☰ Tarayıcıda aç (HTML)"' in kaynak
-    assert 'text="Tüm oturumlarda ara"' in kaynak
+    assert '_ui_metin(_ui_dili(), "tarayicida_ac_html")' in kaynak
+    assert '_ui_metin(_ui_dili(), "tum_oturumlarda_ara")' in kaynak
     assert 'command=self._open_history_search' in kaynak
     assert 'def _gecmis_html_klasoru(' in kaynak
     # Düzenle, eylem satırında (Kopyala·Sil·Düzenle·Seç)
-    assert 'text="✎ Düzenle"' in kaynak
+    assert '_ui_metin(_ui_dili(), "duzenle")' in kaynak
 
 
 @GUI
