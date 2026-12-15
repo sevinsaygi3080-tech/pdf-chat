@@ -1207,7 +1207,7 @@ toplandı (aday-131/135 aynı iskeleti paylaşır); iptal parametresi akışsız
 sohbetten kaldırıldı (kullanılmıyordu); log kodu `status_code` yerine
 sağlayıcı adını taşır. Davranış birebir.
 
-## aday-168 (2026-12-15): Bozuk model zincir geçişi
+## zincir-bozuk-model (2026-12-15): Bozuk model zincir geçişi
 
 Zincir yalnız geçici hatada sıradaki sağlayıcıya geçiyordu. Model
 kaldırılmış, erişime kapalı, koşul onayı eksik, kredi yok veya işlevi

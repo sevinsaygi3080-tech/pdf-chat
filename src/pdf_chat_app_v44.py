@@ -4127,7 +4127,7 @@ def _get_hf_tokenizer() -> Any | None:
     _HF_TOKENIZER_CHECKED = True
     try:
         import tiktoken
-        # aday-168: blob önbellekte yoksa get_encoding ağdan indirir; yaklaşık sayıma düş.
+        # zincir-bozuk-model: blob önbellekte yoksa get_encoding ağdan indirir; yaklaşık sayıma düş.
         from pdfchat_models import TIKTOKEN_BLOB, tiktoken_cache_dir
         cache = os.environ.get("TIKTOKEN_CACHE_DIR") or str(tiktoken_cache_dir())
         if not (Path(cache) / TIKTOKEN_BLOB).is_file():
@@ -5065,7 +5065,7 @@ def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
 
 
 def _openrouter_kalan_metni(ic: dict) -> str:
-    """aday-168: kalan kredi + gunluk kullanim; yoksa bos metin.
+    """zincir-bozuk-model: kalan kredi + gunluk kullanim; yoksa bos metin.
 
     Alanlar docs'ta number|null; yine de bool/str tipleri reddedilir
     (sayisal olmayan deger metne girmez). Etiket/anahtar alani okunmaz.
@@ -5106,7 +5106,7 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 ic = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
-                # aday-168: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
+                # zincir-bozuk-model: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
                 return "ok", f"✓ OpenRouter anahtarı doğrulandı{_openrouter_kalan_metni(ic)}"
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
@@ -6757,7 +6757,7 @@ def _call_openai_uyumlu(
             else:
                 metin = f"⚠ {saglayici} isteğe izin vermedi (HTTP 403). Hesap, anahtar ve model yetkilerini kontrol edin."
             raise APIError(f"Auth failed: HTTP {resp.status_code}", code="AUTH_FAILED", user_message=metin)
-        # aday-168: kredi yok ve model yok kodları zincir geçişi için
+        # zincir-bozuk-model: kredi yok ve model yok kodları zincir geçişi için
         # ayrı kod taşır. Metin gövdeden gelse bile son kod ayrımı korunur.
         if resp.status_code == 402:
             etiket = saglayici.capitalize()
@@ -7827,7 +7827,7 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
     metni yalnız bozuk 200 şeklinden gelir. Boş stream ayrıca
     `_call_api_chained` içinde boş metin olarak yakalanır.
 
-    aday-168: bozuk model/erişim durumu da sıradakine geçirir. Model
+    zincir-bozuk-model: bozuk model/erişim durumu da sıradakine geçirir. Model
     kaldırılmış, adına erişim yok, koşul onayı eksik, kredi yok veya
     model işlevi bozuksa aynı istek başka sağlayıcıda denenebilir.
     Anahtar hatası değildir; kullanıcıdan eski istekle devam edilir.
