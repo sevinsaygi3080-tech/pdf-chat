@@ -16039,7 +16039,7 @@ class App(ctk.CTk):
         """aday-165: dili kalıcı yaz ve görünen metinlere hemen yansıt."""
         dil = _ui_dil_oku(secilen)
         if not _ui_dil_yaz(dil):
-            self._set_status("err", "⚠ Dil ayarı kaydedilemedi; önceki değer korundu.")
+            self._set_status("err", _ui_metin(_ui_dili(), "dil_kayit_hatasi"))
             return
         self._ui_metni_yenile()
 

@@ -50,4 +50,8 @@ METINLER: dict[str, dict[str, str]] = {
         "tr": "Dil değişimi görünür metinlere hemen yansır ve kalıcı kaydedilir.",
         "en": "Language changes apply to visible text at once and are saved.",
     },
+    "dil_kayit_hatasi": {
+        "tr": "⚠ Dil ayarı kaydedilemedi; önceki değer korundu.",
+        "en": "⚠ Language setting could not be saved; your previous value was kept.",
+    },
 }
