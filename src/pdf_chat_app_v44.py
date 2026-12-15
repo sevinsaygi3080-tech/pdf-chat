@@ -13882,6 +13882,7 @@ class App(ctk.CTk):
 
         self._last_status: tuple[str, str] = ("", C["muted"])
         self._status_version: int = 0
+        self._key_status_version: int = 0
         self._settings: dict[str, Any] = load_settings()
         # aday-63 (#10): düz-metin anahtarlar ilk açılışta keyring'e taşınır;
         # mesaj yalnız sağlayıcı adlarını içerir, anahtar değerini ASLA.
@@ -17275,6 +17276,19 @@ class App(ctk.CTk):
     def _set_key_status(self, kind: str, msg: str) -> None:
         colors = {"ok": C["green"], "err": C["err"], "warn": C["warn"], "": C["muted"]}
         self.key_status_lbl.configure(text=msg, text_color=colors.get(kind, C["muted"]))
+        # Her yeni metin eski gizleme zamanını iptal eder.
+        self._key_status_version = getattr(self, "_key_status_version", 0) + 1
+        # Başarı bilgisi kalıcı yer kaplamaz: 5 sn sonra gizlenir.
+        # Hata (err) ve uyarı (warn) kalıcı kalır.
+        if kind == "ok":
+            version = self._key_status_version
+            def _gizle() -> None:
+                if getattr(self, "_key_status_version", None) == version:
+                    self.key_status_lbl.configure(text="", text_color=C["muted"])
+            try:
+                self.after(5000, _gizle)
+            except Exception:
+                pass
 
     def _toggle_provider_chain(self) -> None:
         gorunur = not getattr(self, "provider_chain_visible", False)
