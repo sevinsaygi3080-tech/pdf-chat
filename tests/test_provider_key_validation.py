@@ -148,14 +148,33 @@ def test_pending_result_discarded_after_provider_switch(gui,monkeypatch):
 
 @GUI
 def test_provider_privacy_status_shows_local_and_cloud(gui,monkeypatch):
+    cfg=app.sys_cfg
+    monkeypatch.setattr(cfg,'_data',dict(cfg._data))
+    monkeypatch.setattr(cfg,'_dirty',False)
+    monkeypatch.delenv('PDFCHAT_YEREL_SENARYO',raising=False)
+    monkeypatch.delenv('PDFCHAT_GIZLILIK_YALNIZ_YEREL',raising=False)
     w=gui
+    # yerel kapali + bulut saglayici: rozet ☁ {label}
+    cfg.set('gizlilik.yalniz_yerel',False)
+    w.yalniz_yerel_var.set(False)
     w._switch('groq')
-    assert w.tb_yalniz_rozet.cget('text') in ('🛡 yalnız-yerel',) or 'Groq' in w.tb_yalniz_rozet.cget('text')
+    assert w.tb_yalniz_rozet.cget('text')=='☁ Groq'
     assert w.btn_yalniz_yerel.cget('state')=='normal'
 
+    # yerel acik: rozet her saglayicida 🛡 yalnız-yerel
+    cfg.set('gizlilik.yalniz_yerel',True)
+    w.yalniz_yerel_var.set(True)
+    w._switch('groq')
+    assert w.tb_yalniz_rozet.cget('text')=='🛡 yalnız-yerel'
+    w._switch('ollama')
+    assert w.tb_yalniz_rozet.cget('text')=='🛡 yalnız-yerel'
+
+    # yerel kapali + yerel ollama: rozet yine ☁ Ollama Cloud (rozet yalniz ayari gosterir)
+    cfg.set('gizlilik.yalniz_yerel',False)
+    w.yalniz_yerel_var.set(False)
     monkeypatch.setattr(app, '_ollama_base_url', lambda: 'http://localhost:11434')
     w._switch('ollama')
-    assert 'Ollama' in w.tb_yalniz_rozet.cget('text') or w.tb_yalniz_rozet.cget('text').startswith('🛡')
+    assert w.tb_yalniz_rozet.cget('text')=='☁ Ollama Cloud'
 
 
 @GUI

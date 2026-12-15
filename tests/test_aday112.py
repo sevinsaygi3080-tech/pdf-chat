@@ -20,6 +20,24 @@ def test_112_btn_open_pini():
     assert "pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)" in s   # aday-132: +NV
 
 
+def test_112_bes_saglayici_dugme_yazilari_pini():
+    """0c46df6: ikonlar kaldirildi; bes dugme kisa yaziyla pinlenir. Kenar 340."""
+    s = (KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
+    for yazi, komut in (
+        ("Groq", 'command=lambda: self._switch("groq")'),
+        ("Ollama", 'command=lambda: self._switch("ollama")'),
+        ("Cohere", 'command=lambda: self._switch("cohere")'),
+        ("Open", 'command=lambda: self._switch("openrouter")'),
+        ("NV", 'command=lambda: self._switch("nvidia")'),
+    ):
+        assert f'text="{yazi}",' in s
+        assert komut in s
+    # eski ikonlu yazilar geri gelmemeli (kesik yazi regresyonu)
+    for eski in ("⚡ Groq", "☁ Ollama", "✦ Cohere"):
+        assert f'text="{eski}"' not in s
+    assert "SIDEBAR_WIDTH: int = 340" in s
+
+
 def test_112_switch_dongusu_4_buton():
     s = (KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
     assert '("openrouter", self.btn_open)' in s
