@@ -247,11 +247,10 @@ def anla(sorgu: str, lemmatizer=None, spacy_nlp=None,
 
 
 # ── Okunaklı cümle seçimi (2026-12-15) ───────────────────────────
-# Kısa gürültü parçalar (başlık artığı, içindekiler satırı) ve kök-örtüşmesi
-# olmayan zayıf cümleler cevabı uzatır. Bu filtreler yalnız sunumu iyileştirir;
-# skorlama ve seçim sırası değişmez.
+# Kısa gürültü parçaları (başlık artığı, içindekiler satırı) cevabı uzatır.
+# Tek eşik: en az 4 kelime. Filtre hiç cümle bırakmazsa seçim filtresiz
+# yapılır (kısa belgede davranış korunur). Skorlama değişmez.
 
-_EN_AZ_CUMLE_UZUNLUGU = 35  # karakter; altında başlık artığı sayılır
 _EN_AZ_KELIME = 4
 _AYIRICI = "[…]"  # cümle-içi kırpma işareti (BM25 parça sınırı artığı)
 
@@ -259,21 +258,12 @@ _AYIRICI = "[…]"  # cümle-içi kırpma işareti (BM25 parça sınırı artı�
 def _cumle_temizle(cumle: str) -> str:
     """Cümleyi tek satır yapar; iç kırpma işaretini ve fazla boşluğu siler."""
     temiz = (cumle or "").replace(_AYIRICI, " ")
-    temiz = re.sub(r"\s+", " ", temiz).strip()
-    return temiz
+    return re.sub(r"\s+", " ", temiz).strip()
 
 
 def _cumle_uygun_mu(cumle: str) -> bool:
-    """Gürültü filtresi: kısa parça, başlık artığı ya da çok az kelimeli cümle elenir."""
-    if len(cumle) < _EN_AZ_CUMLE_UZUNLUGU:
-        return False
-    kelimeler = re.findall(r"\w+", cumle)
-    if len(kelimeler) < _EN_AZ_KELIME:
-        return False
-    # Başlık artığı: üçten az kelime ve fiilsiz büyük harfli parça.
-    if len(kelimeler) < 4 and not re.search(r"\b(dir|dır|tir|tır|dur|dür|oldu|olarak)\b", tr_lower(cumle)):
-        return False
-    return True
+    """Başlık artığı filtresi: en az 4 kelimeli cümle geçer."""
+    return len(re.findall(r"\w+", cumle)) >= _EN_AZ_KELIME
 
 
 def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
@@ -372,24 +362,19 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     uzunluk = 0
     # Önce yalnız uygun cümleler; hiçbiri geçemezse filtre geri alınır
     # (kısa belgede/testte davranış korunur).
-    for filtreli in (True, False):
-        secilen, kaynak, uzunluk = [], [], 0
-        for _skor, cumle, sayfa_no in adaylar:
-            if cumle in [c for c, _ in secilen]:
-                continue
-            temiz = _cumle_temizle(cumle)
-            if not temiz:
-                continue
-            if filtreli and not _cumle_uygun_mu(temiz):
-                continue
-            if uzunluk + len(temiz) > budce:
-                continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
-            secilen.append((temiz, sayfa_no))
-            if sayfa_no not in kaynak:
-                kaynak.append(sayfa_no)
-            uzunluk += len(temiz)
-        if secilen:
-            break
+    kalan = [a for a in adaylar if _cumle_uygun_mu(_cumle_temizle(a[1]))] or adaylar
+    for _skor, cumle, sayfa_no in kalan:
+        if cumle in [c for c, _ in secilen]:
+            continue
+        temiz = _cumle_temizle(cumle)
+        if not temiz:
+            continue
+        if uzunluk + len(temiz) > budce:
+            continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
+        secilen.append((temiz, sayfa_no))
+        if sayfa_no not in kaynak:
+            kaynak.append(sayfa_no)
+        uzunluk += len(temiz)
     if not secilen:
         return None
     govde = "\n\n".join(f"• (s. {sayfa_no}) {c}" for c, sayfa_no in secilen)
