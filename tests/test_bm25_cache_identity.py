@@ -2,15 +2,8 @@
 import types
 import pytest
 import pdf_chat_app_v44 as app
-import merged_auxiliary_modules as aux
 
 TEXT='--- Sayfa 1 ---\nKitaplar ve kitapların dünyası hakkında yazılar.\f--- Sayfa 2 ---\nDeniz ve orman hakkında farklı bilgiler.'
-
-
-def real_index():
-    lemma=app.TurkishLemmatizer();assert lemma._ensure_loaded()
-    idx=app.BM25PageIndex(lemma);idx.build(TEXT);assert idx.is_ready
-    return idx,lemma
 
 
 @pytest.fixture(scope='module')
@@ -18,7 +11,9 @@ def real():
     # Zeyrek yüklemesi (~8 sn) ve indeks kurulumu (~5.6 sn) pahalı: modül
     # içindeki testler aynı lemma/indeksi paylaşır. Durum bozan testler
     # (yeniden build, özel analyzer) kendi indeksini kurar.
-    return real_index()
+    lemma=app.TurkishLemmatizer();assert lemma._ensure_loaded()
+    idx=app.BM25PageIndex(lemma);idx.build(TEXT);assert idx.is_ready
+    return idx,lemma
 
 
 def test_bm25_signature_roundtrip_and_legacy_cache_rebuilt(real):
