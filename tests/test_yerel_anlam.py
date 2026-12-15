@@ -133,6 +133,22 @@ def test_hizala_ortusuz_sorguda_none():
     assert ya.hizala_cevap(anlam, _MINI_CORPUS, 4) is None
 
 
+def test_hizala_neden_bu_yuzdenli_ilgili_cumle_one_gecirir():
+    # NEDEN bonusu kök örtüşmesiyle orantılıdır: ilgisiz "çünkü" cümlesi
+    # ilgili "bu yüzden" cümlesinin üstüne çıkamaz.
+    anlam = ya.anla("Yazar dirençlilerden neden nefret ediyor?")
+    assert anlam.tip is SoruTipi.NEDEN
+    metin = ("Bu güç zorlayıcı olmalıdır; çünkü eşit cehaletimiz bizi uyum içinde "
+             "tutmak için yeterli değildir.\f"
+             "Bu yüzden, işlerin durumunu değiştirmek için çaba göstermekten "
+             "önceden vazgeçenlerden nefret ediyorum: dirençlilerden nefret ediyorum.")
+    sonuc = ya.hizala_cevap(anlam, metin, 2)
+    assert sonuc is not None
+    govde, kaynak = sonuc
+    assert "bu yüzden" in govde.split("\n")[0].lower()  # ilk seçilen: ilgili cümle
+    assert "çaba göstermekten" in govde
+
+
 def test_cevapla_baslik_ve_kaynak():
     metin = "Anlamlılık, istatistikte bir sonucun rastlantıdan ayrışma derecesidir.\fAnlamlılık eşiği genellikle 0.05 alınır."
     yanit = ya.cevapla("anlamlılık nedir?", metin, 2)
