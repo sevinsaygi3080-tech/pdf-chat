@@ -20,11 +20,15 @@ def test_132_providers_kaydi():
     pr = app.PROVIDERS["nvidia"]
     assert pr["label"] == "NVIDIA"
     assert pr["placeholder"] == "nvapi-..."
-    # Sıra varsayılan sırası: canlı kanıt 2026-12-15 bolt HTTP 400 DEGRADED;
-    # minimax kısa cevapta finish=stop verdi, bu yüzden ilk sırada.
+    # Sıra varsayılan sırası: canlı kanıt 2026-12-15 inkling/laguna/kimi
+    # katalogda 200 verdi; minimax zaman aşımı, bolt HTTP 400 DEGRADED —
+    # ikisi de öne alınmaz, en sonda kalır.
     assert pr["models"] == [
-        "minimaxai/minimax-m3.1-flash",
+        "thinkingmachines/inkling-2-small",
+        "poolside/laguna-xs-2.1",
+        "moonshotai/kimi-k3.1-pro",
         "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "minimaxai/minimax-m3.1-flash",
         "nvidia/nemotron-3.5-bolt-e4b",
     ]
     assert "google/gemma-3-4b-it" not in pr["models"]  # canlıda 404 verdi

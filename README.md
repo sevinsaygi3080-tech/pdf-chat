@@ -1219,8 +1219,9 @@ Kod ayrımı: `MODEL_NOT_FOUND`, `MODEL_TERMS_REQUIRED` ve
 
 ## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
 Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);
-sohbet modelleri yanıt verir (`nvidia/nemotron-3.5-bolt-e4b`,
-`minimaxai/minimax-m3.1-flash`, `nvidia/nemotron-3.5-lightning-30b-a3b`).
+sohbet modelleri yanıt verir (`thinkingmachines/inkling-2-small`,
+`poolside/laguna-xs-2.1`, `moonshotai/kimi-k3.1-pro`,
+`nvidia/nemotron-3.5-lightning-30b-a3b`).
 Sağlayıcı en sade hâliyle eklendi: `PROVIDERS["nvidia"]`, anahtar kontrolü
 (`/v1/models`), hız sınırı, `call_nvidia` (akışsız sohbet dalı),
 `_call_economic_summary_once` NVIDIA dalı (OpenRouter ile aynı

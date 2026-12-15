@@ -3312,11 +3312,15 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         # OpenAI-uyumlu NIM ucu (https://integrate.api.nvidia.com/v1).
         # Liste canlı /models ile doğrulanır; güvenlik/gömme modelleri
         # sohbet için kullanılamaz, yalnız sohbet modelleri konulur.
-        # Sıra = varsayılan sıra. Canlı kanıt 2026-12-15: bolt HTTP 400
-        # DEGRADED veriyor; minimax kısa cevapta finish=stop verdi.
+        # Sıra = varsayılan sıra. Canlı kanıt 2026-12-15: inkling/laguna/
+        # kimi katalogda 200 verdi; minimax zaman aşımı, bolt HTTP 400
+        # DEGRADED verdi — ikisi de öne alınmaz, en sonda kalır.
         "models": [
-            "minimaxai/minimax-m3.1-flash",
+            "thinkingmachines/inkling-2-small",
+            "poolside/laguna-xs-2.1",
+            "moonshotai/kimi-k3.1-pro",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "minimaxai/minimax-m3.1-flash",
             "nvidia/nemotron-3.5-bolt-e4b",
         ],
     },
