@@ -4127,7 +4127,7 @@ def _get_hf_tokenizer() -> Any | None:
     _HF_TOKENIZER_CHECKED = True
     try:
         import tiktoken
-        # zincir-bozuk-model: blob önbellekte yoksa get_encoding ağdan indirir; yaklaşık sayıma düş.
+        # aday-168: blob önbellekte yoksa get_encoding ağdan indirir; yaklaşık sayıma düş.
         from pdfchat_models import TIKTOKEN_BLOB, tiktoken_cache_dir
         cache = os.environ.get("TIKTOKEN_CACHE_DIR") or str(tiktoken_cache_dir())
         if not (Path(cache) / TIKTOKEN_BLOB).is_file():
@@ -5065,7 +5065,7 @@ def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
 
 
 def _openrouter_kalan_metni(ic: dict) -> str:
-    """zincir-bozuk-model: kalan kredi + gunluk kullanim; yoksa bos metin.
+    """aday-158: kalan kredi + gunluk kullanim; yoksa bos metin.
 
     Alanlar docs'ta number|null; yine de bool/str tipleri reddedilir
     (sayisal olmayan deger metne girmez). Etiket/anahtar alani okunmaz.
@@ -5106,7 +5106,7 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 ic = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
-                # zincir-bozuk-model: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
+                # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
                 return "ok", f"✓ OpenRouter anahtarı doğrulandı{_openrouter_kalan_metni(ic)}"
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
