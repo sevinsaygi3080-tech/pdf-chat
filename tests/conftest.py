@@ -149,12 +149,16 @@ def clear_key_check_cache_between_tests():
     try:
         import pdf_chat_app_v44 as _app
         _app._ANAHTAR_KONTROL_ONBELLEGI.clear()
+        _app._BOZUK_MODEL_ATLAMA.clear()
+        _app._BOZUK_MODEL_HATA_SAYISI.clear()
     except Exception:
         pass
     yield
     try:
         import pdf_chat_app_v44 as _app
         _app._ANAHTAR_KONTROL_ONBELLEGI.clear()
+        _app._BOZUK_MODEL_ATLAMA.clear()
+        _app._BOZUK_MODEL_HATA_SAYISI.clear()
     except Exception:
         pass
 

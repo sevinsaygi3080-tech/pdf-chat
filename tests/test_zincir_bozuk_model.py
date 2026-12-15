@@ -20,6 +20,15 @@ def zincir_ortam(monkeypatch):
     return ayar
 
 
+@pytest.fixture()
+def bozuk_sure_temiz(monkeypatch):
+    # Her test temiz kayıtla başlar; süre/sayaç modül sözlüklerinde kalır.
+    monkeypatch.setattr(app, "_BOZUK_MODEL_ATLAMA", {}, raising=True)
+    monkeypatch.setattr(app, "_BOZUK_MODEL_HATA_SAYISI", {}, raising=True)
+    yield
+    app._bozuk_model_temizle("groq", "m")
+
+
 def _sahte_call_api(monkeypatch, davranis):
     cagrilar = []
 
@@ -139,3 +148,103 @@ def test_ozet_degraded_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam):
         "nvidia", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
     assert (metin, sag) == ("ozet", "ollama")
     assert cagrilar == ["nvidia", "nvidia", "ollama"]
+
+
+# zincir-bozuk-model-suresi: bozuk model bir süre atlanır.
+
+def test_bozuk_model_sonraki_istekte_atlanir(monkeypatch, zincir_ortam, bozuk_sure_temiz):
+    hata = app.APIError("x", code="MODEL_NOT_FOUND")
+    cagrilar = _sahte_call_api(monkeypatch, {
+        "groq": hata, "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
+    # İlk istek: kayıtlı "m" bozuk, aynı sağlayıcı ilk modeli, sonra ollama.
+    assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
+    ilk_model = app.PROVIDERS["groq"]["models"][0]
+    assert [c[2] for c in cagrilar] == ["m", ilk_model, app.PROVIDERS["ollama"]["models"][0]]
+    assert app._bozuk_model_atlaniyor_mu("groq", "m")
+    # İkinci istek (süre dolmadı): "m" ve ilk model atlanır; ollama denenir.
+    cagrilar2 = _sahte_call_api(monkeypatch, {
+        "groq": "ok", "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
+    assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
+    assert cagrilar2 == [("ollama", "ollama-anahtari", app.PROVIDERS["ollama"]["models"][0])]
+
+
+def test_basari_bozuk_kaydini_siler(monkeypatch, zincir_ortam, bozuk_sure_temiz):
+    app._bozuk_model_isaretle("groq", "m")
+    assert app._bozuk_model_atlaniyor_mu("groq", "m")
+    # Süreyi dolmuş gibi yap: kayıtlı model tekrar denenir ve başarılı olur.
+    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = app.time.monotonic() - 1
+    cagrilar = _sahte_call_api(monkeypatch, {
+        "groq": "ok", "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
+    assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
+    assert cagrilar == [("groq", "k", "m")]
+    assert not app._bozuk_model_atlaniyor_mu("groq", "m")
+    # Sayaç da silindi: yeni işaret yine 10 dakika olur.
+    assert app._bozuk_model_isaretle("groq", "m") == 600
+
+
+def test_sure_uzar_ve_30_dakikada_durur(monkeypatch, bozuk_sure_temiz):
+    assert app._bozuk_model_isaretle("groq", "m") == 600
+    assert app._bozuk_model_isaretle("groq", "m") == 1200
+    assert app._bozuk_model_isaretle("groq", "m") == 1800
+    assert app._bozuk_model_isaretle("groq", "m") == 1800
+    assert app._bozuk_model_atlaniyor_mu("groq", "m")
+    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = app.time.monotonic() - 1
+    assert not app._bozuk_model_atlaniyor_mu("groq", "m")
+    # Süre dolunca sayaç kalır: yeni işaret 30 dakikada kalır.
+    assert app._bozuk_model_isaretle("groq", "m") == 1800
+
+
+def test_gecici_429_bozuk_sayilmaz(monkeypatch, zincir_ortam, bozuk_sure_temiz):
+    cagrilar = _sahte_call_api(monkeypatch, {
+        "groq": app.RetryableAPIError("limit", 429, 10),
+        "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
+    assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
+    assert not app._bozuk_model_atlaniyor_mu("groq", "m")
+
+
+def test_hatalarin_kapsami(monkeypatch, bozuk_sure_temiz):
+    assert app._bozuk_model_hatasi_mi(app.APIError("x", code="MODEL_NOT_FOUND"))
+    assert app._bozuk_model_hatasi_mi(app.APIError("x", code="MODEL_TERMS_REQUIRED"))
+    assert app._bozuk_model_hatasi_mi(app.APIError("x", code="CREDIT_REQUIRED"))
+    assert app._bozuk_model_hatasi_mi(RuntimeError("Sağlayıcı HTTP 402"))
+    assert app._bozuk_model_hatasi_mi(RuntimeError("Sağlayıcı HTTP 404"))
+    assert app._bozuk_model_hatasi_mi(
+        RuntimeError("Function id 'x': DEGRADED function cannot be invoked"))
+    assert not app._bozuk_model_hatasi_mi(app.RetryableAPIError("limit", 429, 10))
+    assert not app._bozuk_model_hatasi_mi(RuntimeError("Sağlayıcı HTTP 429"))
+    assert not app._bozuk_model_hatasi_mi(RuntimeError("Sağlayıcı HTTP 503"))
+    assert not app._bozuk_model_hatasi_mi(app.APIError("x", code="AUTH_FAILED"))
+    assert not app._bozuk_model_hatasi_mi(RuntimeError("openrouter boş yanıt döndürdü"))
+
+
+def test_hepsi_isaretliyse_kayitli_model_kalir(monkeypatch, zincir_ortam, bozuk_sure_temiz):
+    # Zincir boş dönmez: hepsi atlanıyorsa kayıtlı model tek halka olur.
+    ilk = app.PROVIDERS["groq"]["models"][0]
+    for sag, mod, anahtar in (("groq", "m", "k"), ("groq", ilk, "k"),
+                              ("ollama", app.PROVIDERS["ollama"]["models"][0], "ollama-anahtari"),
+                              ("openrouter", app.PROVIDERS["openrouter"]["models"][0], "or-anahtari"),
+                              ("nvidia", app.PROVIDERS["nvidia"]["models"][0], "nv-anahtari")):
+        app._bozuk_model_isaretle(sag, mod)
+    halkalar = list(app._zincir_halkalari("groq", "k", "m"))
+    assert halkalar == [("groq", "k", "m")]
+
+
+def test_ozet_bozuk_model_suresi(monkeypatch, zincir_ortam, bozuk_sure_temiz):
+    cagrilar = []
+
+    def fake_once(provider, key, model, message, system, cancelled, **kw):
+        cagrilar.append((provider, model))
+        if provider == "groq" and model == "m":
+            raise app.APIError("x", code="MODEL_NOT_FOUND")
+        return ("ozet", "stop")
+
+    metin, neden, sag = app._call_economic_summary_chained(
+        "groq", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
+    assert (metin, sag) == ("ozet", "groq")
+    assert app._bozuk_model_atlaniyor_mu("groq", "m")
+    # İkinci özet isteğinde "m" atlanır, aynı sağlayıcı ilk modeli kullanılır.
+    cagrilar.clear()
+    metin, neden, sag = app._call_economic_summary_chained(
+        "groq", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
+    assert (metin, sag) == ("ozet", "groq")
+    assert cagrilar == [("groq", app.PROVIDERS["groq"]["models"][0])]

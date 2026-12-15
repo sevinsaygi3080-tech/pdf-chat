@@ -7396,12 +7396,16 @@ def _call_api_chained(provider: str, api_key: str, model: str,
             cevap = call_api(saglayici, anahtar, model_ad, messages, system,
                             max_completion, on_retry=on_retry)
             if isinstance(cevap, str) and cevap.strip():
+                _bozuk_model_temizle(saglayici, model_ad)
                 return cevap
             son_hata = RuntimeError(f"{saglayici} boş yanıt döndürdü")
             log.info("aday-146 zincir: %s boş yanıt — sıradaki deneniyor", saglayici)
         except Exception as exc:
             if not _gecici_saglayici_hatasi(exc):
                 raise
+            if _bozuk_model_hatasi_mi(exc):
+                sure = _bozuk_model_isaretle(saglayici, model_ad)
+                log.info("zincir-bozuk-model-suresi: %s/%s bozuk sayıldı; %d dk atlanacak", saglayici, model_ad, sure // 60)
             son_hata = exc
             log.info("aday-135 zincir: %s geçici hata — sıradaki deneniyor", saglayici)
     if son_hata is not None:
@@ -7864,6 +7868,66 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
         and metin.startswith("Sağlayıcı HTTP ")
 
 
+# zincir-bozuk-model-suresi: bozuk bulunan (sağlayıcı, model) bir süre
+# atlanır. İlk bozuklukta 10 dakika; üst üste bozuklukta süre uzar,
+# en çok 30 dakika. Başarılı deneme kaydı siler. Kayıt yalnız bu
+# oturumda yaşar; uygulama kapanınca silinir.
+_BOZUK_MODEL_ATLAMA: dict[tuple[str, str], float] = {}
+_BOZUK_MODEL_HATA_SAYISI: dict[tuple[str, str], int] = {}
+_BOZUK_MODEL_KILIDI = threading.Lock()
+_BOZUK_MODEL_MIN_SN = 600
+_BOZUK_MODEL_MAKS_SN = 1800
+
+
+def _bozuk_model_hatasi_mi(exc: BaseException) -> bool:
+    """Modelin bozuk olduğunu gösteren hata mı?
+
+    Yalnız bozuk model/erişim durumları sayılır: model yok ya da
+    kaldırılmış, koşul onayı eksik, kredi yok, model işlevi bozuk.
+    429 ve 5xx gibi geçici hatalar sayılmaz; onlar modeli bozuk yapmaz.
+    """
+    if isinstance(exc, APIError) and exc.code in (
+            "MODEL_NOT_FOUND", "MODEL_TERMS_REQUIRED", "CREDIT_REQUIRED"):
+        return True
+    metin = str(exc)
+    if "DEGRADED function cannot be invoked" in metin:
+        return True
+    son = metin.rsplit(" ", 1)[-1]
+    return son in ("402", "404") and metin.startswith("Sağlayıcı HTTP ")
+
+
+def _bozuk_model_isaretle(saglayici: str, model_ad: str) -> float:
+    """Bozuk modeli işaretler; atlama süresini (saniye) döndürür."""
+    anahtar = (saglayici, model_ad)
+    with _BOZUK_MODEL_KILIDI:
+        sayi = _BOZUK_MODEL_HATA_SAYISI.get(anahtar, 0) + 1
+        _BOZUK_MODEL_HATA_SAYISI[anahtar] = sayi
+        sure = min(_BOZUK_MODEL_MIN_SN * sayi, _BOZUK_MODEL_MAKS_SN)
+        _BOZUK_MODEL_ATLAMA[anahtar] = time.monotonic() + sure
+    return sure
+
+
+def _bozuk_model_temizle(saglayici: str, model_ad: str) -> None:
+    """Başarılı denemede işaret ve sayaç kaydını siler."""
+    anahtar = (saglayici, model_ad)
+    with _BOZUK_MODEL_KILIDI:
+        _BOZUK_MODEL_ATLAMA.pop(anahtar, None)
+        _BOZUK_MODEL_HATA_SAYISI.pop(anahtar, None)
+
+
+def _bozuk_model_atlaniyor_mu(saglayici: str, model_ad: str) -> bool:
+    """Süre dolmadıysa True. Süre dolduysa kaydı düşürür, sayaç kalır."""
+    anahtar = (saglayici, model_ad)
+    with _BOZUK_MODEL_KILIDI:
+        bitis = _BOZUK_MODEL_ATLAMA.get(anahtar)
+        if bitis is None:
+            return False
+        if time.monotonic() < bitis:
+            return True
+        _BOZUK_MODEL_ATLAMA.pop(anahtar, None)
+        return False
+
+
 def _zincir_halkalari(provider: str, api_key: str, model: str):
     """(sağlayıcı, anahtar, model) üretir: ilk halka girdi; yedekler ayarlarda.
 
@@ -7871,6 +7935,10 @@ def _zincir_halkalari(provider: str, api_key: str, model: str):
     sağlayıcının listede ilk sağlıklı modeli de halka olur. Sağlıklı
     demek burada yalnız listedeki ilk model demektir; canlı sağlık
     denetimi değildir. Yedek sağlayıcılar tek halkalı kalır.
+    zincir-bozuk-model-suresi: bozuk işaretli model, süresi dolmadıysa
+    halkaya girmez; ilk halka bile işaretliyse sıradaki halkadan
+    başlanır. Hepsi işaretliyse kayıtlı model tek halka olarak kalır;
+    zincir boş dönmez.
     Ayar okuması bir kez; anahtarsız yedekler elenir. `cancelled` kontrolü
     burada DEĞİL — `_call_economic_summary_once` kendi içinde guard çalıştırır
     ve `strict_exact`/bütçe/kapsam reddi oradan gelir (aday-131); akışsız
@@ -7880,17 +7948,23 @@ def _zincir_halkalari(provider: str, api_key: str, model: str):
         ayar = load_settings()
     except Exception:
         ayar = {}
+    halkalar: list[tuple[str, str, str]] = []
     for sira_no, saglayici in enumerate(_provider_chain_sirasi(provider)):
         if sira_no == 0:
-            yield saglayici, api_key, model
+            halkalar.append((saglayici, api_key, model))
             known = PROVIDERS.get(saglayici, {}).get("models", [])
             saglikli_ilk = next((m for m in known if m != model), "")
             if saglikli_ilk:
-                yield saglayici, api_key, saglikli_ilk
+                halkalar.append((saglayici, api_key, saglikli_ilk))
         else:
             anahtar = _load_api_key_secure(saglayici, ayar)
             if (anahtar or "").strip():
-                yield saglayici, anahtar, PROVIDERS[saglayici]["models"][0]
+                halkalar.append((saglayici, anahtar, PROVIDERS[saglayici]["models"][0]))
+    kalan = [h for h in halkalar if not _bozuk_model_atlaniyor_mu(h[0], h[2])]
+    if kalan:
+        yield from kalan
+    elif halkalar:
+        yield halkalar[0]
 
 
 def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
@@ -7967,6 +8041,10 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
                 privacy_documents=privacy_documents, chat_id=chat_id)
             _bos = not isinstance(metin, str) or not metin.strip()
             _length = isinstance(neden, str) and neden.lower() in ("length", "max_tokens")
+            if _length:
+                _bozuk_model_temizle(saglayici, model_ad)
+            elif not _bos:
+                _bozuk_model_temizle(saglayici, model_ad)
             if _bos and not _length:
                 son_hata = RuntimeError(f"{saglayici} boş yanıt döndürdü")
                 log.info("aday-146 zincir: %s boş yanıt — sıradaki deneniyor", saglayici)
@@ -7976,6 +8054,9 @@ def _call_economic_summary_chained(provider: str, key: str, model: str, message:
         except Exception as exc:
             if not _gecici_saglayici_hatasi(exc):
                 raise
+            if _bozuk_model_hatasi_mi(exc):
+                sure = _bozuk_model_isaretle(saglayici, model_ad)
+                log.info("zincir-bozuk-model-suresi: %s/%s bozuk sayıldı; %d dk atlanacak", saglayici, model_ad, sure // 60)
             son_hata = exc
             log.info("aday-131 zincir: %s geçici hata — sıradaki deneniyor", saglayici)
             if on_provider_change is not None:
