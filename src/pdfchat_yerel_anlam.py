@@ -320,9 +320,54 @@ def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
     return skor
 
 
+# ── Öğrenen puanlayıcı (varsa) ─────────────────────────────────────
+# Model dosyası yoksa kurallı skor kullanılır. Dosya yenilenirse
+# ortam değişkeni PDFCHAT_PUANLAYICI yolu gösterir; varsayılan
+# bu modülün yanındaki pdfchat_puanlayici.json'dur.
+try:
+    from pdfchat_ogrenen_puanlayici import Puanlayici as _Puanlayici
+    from pdfchat_ogrenen_puanlayici import erken_sayfa_ozelligi as _erken_sayfa
+    from pdfchat_ogrenen_puanlayici import ozellikler as _ozellikler
+except Exception:  # modül yoksa motor kurallı çalışır
+    _Puanlayici = None  # type: ignore[assignment]
+
+import os as _os
+from pathlib import Path as _Path
+
+
+def _puanlayici_yukle():
+    if _Puanlayici is None:
+        return None
+    yol = _os.environ.get("PDFCHAT_PUANLAYICI")
+    if not yol:
+        yol = str(_Path(__file__).with_name("pdfchat_puanlayici.json"))
+    return _Puanlayici.yukle(yol)
+
+
+_PUANLAYICI = _puanlayici_yukle()
+
+
+def _ortusme_vektor(cumle: str, anlam: Anlam) -> float:
+    """Özellik için kök örtüşme adedi (lehçesiz, önekli; ucuz yol)."""
+    dusuk = tr_lower(cumle)
+    tokenlar = set(re.findall(r"[a-zçğıöşü0-9]+", dusuk))
+    ortus = 0.0
+    for kok in anlam.kokler:
+        if kok in tokenlar:
+            ortus += 1.0
+            continue
+        if len(kok) < 5:
+            continue
+        for onek in _onek_kardesleri(kok[:5]):
+            if any(t.startswith(onek) for t in tokenlar):
+                ortus += 0.6
+                break
+    return ortus
+
+
 def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
-                 bm25_index=None, max_chars: int = 2400, lemmatizer=None
-                 ) -> tuple[str, list[int]] | None:
+                bm25_index=None, max_chars: int = 2400, lemmatizer=None
+                ) -> tuple[str, list[int]] | None:
     """Soru-tipine göre hizalanmış cümle seçkisi; boş belge/ortuşte None.
 
     BM25 varsa en benzer paragraflardan, yoksa tüm sayfalardan cümle
@@ -361,20 +406,39 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                     adaylar.append((skor, cumle, no))
     if not adaylar:
         return None
+    if anlam.tip is SoruTipi.NEDEN:
+        # Neden cevabı kısa olmalı: yalnız neden işaretli cümleler kalır.
+        # Filtre puandan bağımsızdır; öğrenen puanlama bundan sonra
+        # yalnız bu küme içinde sıralar. İşaretli yoksa filtre geri alınır.
+        ilgili = [a for a in adaylar if _NEDEN_ISARETI.search(tr_lower(a[1]))]
+        if ilgili:
+            adaylar = ilgili
     adaylar.sort(key=lambda x: (-x[0], x[2]))
+    if _PUANLAYICI is not None and _ozellikler is not None:
+        # Öğrenen puanlayıcı aday sırasını yeniden kurar; kurallı skor
+        # özellik olarak kalır. Puanlayıcı bozuksa sıra değişmez.
+        try:
+            tarih_re = _TARIH.search
+            yil_re = _YIL.search
+            yeniden: list[tuple[float, str, int]] = []
+            for skor, cumle, sayfa_no in adaylar:
+                ortus = _ortusme_vektor(cumle, anlam)
+                v = _ozellikler(
+                    cumle, anlam, skor, ortus,
+                    tarih_var=bool(tarih_re(cumle) or yil_re(cumle)))
+                v = _erken_sayfa(v, sayfa_no)
+                p = _PUANLAYICI.puan(v)
+                yeniden.append((p, cumle, sayfa_no))
+            yeniden.sort(key=lambda x: (-x[0], x[2]))
+            adaylar = yeniden
+        except Exception:
+            pass
     secilen: list[tuple[str, int]] = []  # (temiz_cümle, sayfa_no)
     kaynak: list[int] = []
     uzunluk = 0
     # Önce yalnız uygun cümleler; hiçbiri geçemezse filtre geri alınır
     # (kısa belgede/testte davranış korunur).
     kalan = [a for a in adaylar if _cumle_uygun_mu(_cumle_temizle(a[1]))] or adaylar
-    if anlam.tip is SoruTipi.NEDEN:
-        # Neden cevabı kısa olmalı: yalnız neden işaretli ve en az iki kök
-        # örtüşmeli cümleler kalır (işaretli skor = 2 × örtüşme, eşik 4.0).
-        # Hiçbiri yoksa filtre geri alınır; eski davranış korunur.
-        ilgili = [a for a in kalan if a[0] >= 4.0 and _NEDEN_ISARETI.search(tr_lower(a[1]))]
-        if ilgili:
-            kalan = ilgili
     for _skor, cumle, sayfa_no in kalan:
         if cumle in [c for c, _ in secilen]:
             continue
