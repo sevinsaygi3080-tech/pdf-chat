@@ -16000,7 +16000,7 @@ class App(ctk.CTk):
             if prog is not None and prog.winfo_exists():
                 _mevcut = prog.cget("text")
                 for _k in ("pdf_okunuyor", "yukleniyor"):
-                    if _mevcut in {_ui_metin("tr", _k), _ui_metin("en", _k)}:
+                    if _mevcut in {_ui_metin(d, _k) for d in ("tr", "en", "de")}:
                         prog.configure(text=_ui_metin(dil, _k))
                         break
         except Exception:
@@ -16103,10 +16103,10 @@ class App(ctk.CTk):
         dil_lbl.pack(fill="x", padx=14, pady=(14, 4))
         metinler.append((dil_lbl, "dil"))
         self._ayarlar_dil_var = ctk.StringVar(
-            value="English" if dil == "en" else "Türkçe")
+            value={"en": "English", "de": "Deutsch"}.get(dil, "Türkçe"))
         ctk.CTkOptionMenu(
-            tab_genel, values=["Türkçe", "English"], variable=self._ayarlar_dil_var,
-            command=lambda v: self._ui_dil_sec("en" if v == "English" else "tr"),
+            tab_genel, values=["Türkçe", "English", "Deutsch"], variable=self._ayarlar_dil_var,
+            command=lambda v: self._ui_dil_sec({"English": "en", "Deutsch": "de"}.get(v, "tr")),
         ).pack(fill="x", padx=14, pady=(0, 6))
         dil_notu_lbl = ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil_notu"), anchor="w",
                      justify="left", wraplength=540)

@@ -70,7 +70,7 @@ Kenar çubuğundaki **Yalnız yerel senaryo** ayarı, belirli finansal belge/for
 
 ## Dil seçimi (Türkçe / English)
 
-**Ayarlar → Genel** sekmesindeki `Dil` menüsünden arayüz dili seçilir: **Türkçe** (varsayılan) veya **English**.
+**Ayarlar → Genel** sekmesindeki `Dil` menüsünden arayüz dili seçilir: **Türkçe** (varsayılan), **English** veya **Deutsch**.
 
 - Seçim anında görünür metinlere yansır ve kalıcı olarak kaydedilir; uygulama yeniden başlatıldığında seçili dil korunur.
 - Kaydetme başarısız olursa önceki değer korunur ve durum çubuğunda bir uyarı gösterilir.
