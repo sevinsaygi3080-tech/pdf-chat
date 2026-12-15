@@ -120,7 +120,7 @@ def test_a5_kaynak_pini():
     kaynak = (ROOT / 'src' / 'pdf_chat_app_v44.py').read_text(encoding='utf-8')
     assert "_duz_metin = False" in kaynak
     assert "ayar dosyasına DÜZ METİN kaydedildi" in kaynak
-    assert '"● Anahtar kaydedildi (keyring yok — ayar dosyasında düz metin)"' in kaynak
+    assert '"● Anahtar kaydedildi (keyring yok — ayar dosyasında düz metin)"' in (ROOT / 'src' / 'pdfchat_ui_text.py').read_text(encoding='utf-8')
     # ok-durumu düz-metin-düşmede 'warn' olmalı (ezilme yok)
     blok = kaynak[kaynak.index("if _duz_metin:"):
                   kaynak.index("if key and validate:")]

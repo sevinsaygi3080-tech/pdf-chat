@@ -3408,23 +3408,21 @@ def _groq_model_options(saved: str = "") -> list[str]:
 
 def _groq_model_info(model: str) -> str:
     if model in ("groq/compound", "groq/compound-mini"):
-        return "⚠ Bu Groq sistemi 21.09.2026 tarihinde kapatıldı; başka model seçin."
+        return _ui_metin(_ui_dili(), "model_bilgisi_kapatildi")
     if model in ("qwen/qwen3-32b", "meta-llama/llama-4-scout-17b-16e-instruct"):
-        return "⚠ Eski model: ücretsiz/Developer erişimi kapatıldı; bazı Enterprise hesaplar istisna olabilir."
+        return _ui_metin(_ui_dili(), "model_bilgisi_eski")
     if model in ("llama-3.1-8b-instant", "llama-3.3-70b-versatile"):
         # aday-79: web-doğrulaması 2026-11-14 — bu iki model 16.08.2026'da
         # TAMAMEN kaldırıldı (404 model_not_found); eski "Enterprise gerekir"
         # notu gerçeği yansıtmıyordu.
-        return ("⚠ Bu model Groq tarafından 16.08.2026'da kaldırıldı; "
-                "ayarlardan güncel bir model seçin (öneri: openai/gpt-oss-20b, "
-                "openai/gpt-oss-120b, qwen/qwen3.8-27b).")
+        return _ui_metin(_ui_dili(), "model_bilgisi_kaldirildi")
     if model in ("minimaxai/minimax-m2.7", "meta-models/muse-spark-open"):
-        return "⚠ Önizleme/Enterprise; koşul onayı veya ek erişim gerekebilir."
+        return _ui_metin(_ui_dili(), "model_bilgisi_onizleme_enterprise")
     if model == "qwen/qwen3.8-27b":
-        return "⚠ Önizleme modeli; erişim hesaba bağlıdır ve model kaldırılabilir."
+        return _ui_metin(_ui_dili(), "model_bilgisi_onizleme")
     if model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
-        return "ℹ Üretim modeli; erişim ve kota Groq hesabınıza bağlıdır."
-    return "⚠ Kayıtlı model güncel listede yok; Groq hesabınızda erişimini kontrol edin."
+        return _ui_metin(_ui_dili(), "model_bilgisi_uretim")
+    return _ui_metin(_ui_dili(), "model_bilgisi_kayitli_yok")
 
 COHERE_MODEL_LIMITS: dict[str, int] = {
     "command-a-03-2025": 256000,  # 256k token - uzun PDF'ler için önerilen
@@ -3909,10 +3907,10 @@ def _keyring_durumu() -> tuple[bool, str]:
             pass  # aday-161: sondaj anahtari zaten yoksa silme hatasi zararsiz
         if ok_deger == "x":
             return True, ""
-        return False, "Keyring kilitli veya bos; anahtarlar guvenli depoda saklanamaz."
+        return False, _ui_metin(_ui_dili(), "keyring_bos")
     except Exception as e:
         log.debug("Keyring sondaji basarisiz: %s", type(e).__name__)
-        return False, "Keyring kilitli veya yok; anahtarlar guvenli depoda saklanamaz."
+        return False, _ui_metin(_ui_dili(), "keyring_yok")
 
 
 def _save_api_key_secure(provider: str, key: str) -> bool:
@@ -4879,36 +4877,36 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
                 try:
                     payload = response.json()
                 except ValueError:
-                    return "warn", "⚠ Doğrulama yanıtı anlaşılmadı"
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti_anlasilmadi")
                 if not isinstance(payload, dict) or not isinstance(payload.get("totals"), dict) or "error" in payload:
-                    return "warn", "⚠ Doğrulama yanıtı anlaşılmadı"
-                return "ok", "✓ Ollama anahtarı geçerli"
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti_anlasilmadi")
+                return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket='Ollama')
             # aday-164: 401/402/403/429 metni tek yerde (_anahtar_durum_metni);
             # Ollama yalnız 402'ye kredi sayfası ipucunu ekler. Aday 18:
             # 402 yalnız GEÇERLİ anahtarla kredi eksikken döner.
             ortak = _anahtar_durum_metni("Ollama", code)
             if ortak is not None:
                 if code == 402:
-                    return ortak[0], ortak[1] + " — ollama.com/plans"
+                    return ortak[0], ortak[1] + _ui_metin(_ui_dili(), "anahtar_402_ipucu")
                 return ortak
-            return "warn", f"⚠ Doğrulama yapılamadı (HTTP {code})"
+            return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket='Ollama', kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", "⚠ Doğrulanamadı: ağ bağlantısını kontrol edin"
+        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi_ag")
 
 
 
 def _anahtar_durum_metni(etiket: str, kod: int) -> tuple[str, str] | None:
     """Ortak HTTP-kodu → (tür, metin). 200/404 burada yok (çağıran karar verir)."""
     if kod == 401:
-        return "err", f"✗ {etiket} anahtarı geçersiz veya süresi dolmuş (401)"
+        return "err", _ui_metin(_ui_dili(), "anahtar_401").format(etiket=etiket)
     if kod == 402:
-        return "err", f"✗ {etiket} anahtarı geçerli ancak kullanım kredisi/abonelik gerekli (402)"
+        return "err", _ui_metin(_ui_dili(), "anahtar_402").format(etiket=etiket)
     if kod == 403:
-        return "warn", f"⚠ {etiket} doğrulama erişimi reddedildi (403)"
+        return "warn", _ui_metin(_ui_dili(), "anahtar_403").format(etiket=etiket)
     if kod == 429:
-        return "warn", f"⚠ {etiket} doğrulama sınırı; sonra tekrar deneyin"
+        return "warn", _ui_metin(_ui_dili(), "anahtar_429").format(etiket=etiket)
     return None
 
 
@@ -5035,7 +5033,7 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
         "cohere": ("Cohere", "https://api.cohere.com/v1/models"),
     }
     if provider not in endpoints:
-        return "warn", "⚠ Bilinmeyen sağlayıcı"
+        return "warn", _ui_metin(_ui_dili(), "bilinmeyen_saglayici")
     label, url = endpoints[provider]
     try:
         response = requests.get(url,
@@ -5047,21 +5045,21 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
                 try:
                     data = response.json()
                 except ValueError:
-                    return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
+                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
                 if not isinstance(data, dict) or "error" in data:
-                    return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
+                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
                 gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
                 if not gecerli:
-                    return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                return "ok", f"✓ {label} anahtarı geçerli"
+                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
+                return "ok", _ui_metin(_ui_dili(), "anahtar_etiketli_gecerli").format(etiket=label)
             ortak = _anahtar_durum_metni(label, code)
             if ortak is not None:
                 return ortak
-            return "warn", f"⚠ {label} doğrulama yapılamadı (HTTP {code})"
+            return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yapilamadi").format(etiket=label, kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", f"⚠ {label} doğrulanamadı: ağ bağlantısını kontrol edin"
+        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket=label)
 
 
 def _check_groq_cloud_key(api_key: str) -> tuple[str, str]:
@@ -5088,9 +5086,9 @@ def _openrouter_kalan_metni(ic: dict) -> str:
     gunluk = _sayi("usage_daily")
     parcalar = []
     if kalan is not None:
-        parcalar.append(f"kalan ${kalan:.2f}")
+        parcalar.append(_ui_metin(_ui_dili(), "kalan_kredi").format(miktar=f'{kalan:.2f}'))
     if gunluk is not None:
-        parcalar.append(f"bugun ${gunluk:.2f}")
+        parcalar.append(_ui_metin(_ui_dili(), "bugun_kullanim").format(miktar=f'{gunluk:.2f}'))
     if not parcalar:
         return ""
     return " (" + ", ".join(parcalar) + ")"
@@ -5115,15 +5113,15 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
                 # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
-                return "ok", f"✓ OpenRouter anahtarı geçerli{_openrouter_kalan_metni(ic)}"
+                return "ok", _ui_metin(_ui_dili(), "anahtar_etiketli_gecerli").format(etiket='OpenRouter') + _openrouter_kalan_metni(ic)
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
                 return ortak
-            return "warn", f"⚠ OpenRouter doğrulama yapılamadı (HTTP {code})"
+            return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yapilamadi").format(etiket='OpenRouter', kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", "⚠ OpenRouter doğrulanamadı: ağ bağlantısını kontrol edin"
+        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket='OpenRouter')
 
 
 def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
@@ -5153,7 +5151,7 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
         deneme_modelleri = [m for m in PROVIDERS["nvidia"]["models"]
                            if m in model_idleri]
         if not deneme_modelleri:
-            return "warn", "⚠ NVIDIA doğrulama yapılamadı: katalogda deneme modeli bulunamadı"
+            return "warn", _ui_metin(_ui_dili(), "nvidia_katalog_modeli_yok")
         son_kod = None
         for model in deneme_modelleri:
             response = requests.post(
@@ -5181,7 +5179,7 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
                 response.close()
         return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {son_kod})"
     except (requests.RequestException, ValueError):
-        return "warn", "⚠ NVIDIA doğrulanamadı: ağ bağlantısını kontrol edin"
+        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket='NVIDIA')
 
 
 def _check_openrouter_cloud_key(api_key: str) -> tuple[str, str]:   # aday-109
@@ -8061,8 +8059,8 @@ def _zincir_gosterim_metni(ilk_saglayici: str, ayar: dict | None = None) -> str:
             adlar.append(etiket)
             continue
         anahtar = _load_api_key_secure(ad, ayar_dict)
-        adlar.append(etiket if (anahtar or "").strip() else f"{etiket} (anahtarsız)")
-    return "Sıra: " + " > ".join(adlar)
+        adlar.append(etiket if (anahtar or "").strip() else etiket + _ui_metin(_ui_dili(), "sira_anahtarsiz"))
+    return _ui_metin(_ui_dili(), "sira_metni") + " > ".join(adlar)
 
 
 def _call_economic_summary_chained(provider: str, key: str, model: str, message: str, system: str, cancelled,
@@ -14341,7 +14339,8 @@ class App(ctk.CTk):
         r += 1
 
         # Provider
-        _UI.section_label(sb, "AI SAĞLAYICI").grid(
+        self.saglayici_basligi_lbl = _UI.section_label(sb, _ui_metin(_ui_dili(), "saglayici_basligi"))
+        self.saglayici_basligi_lbl.grid(
             row=r, column=0, sticky="w", padx=20, pady=(10, 3)
         )
         r += 1
@@ -14443,7 +14442,7 @@ class App(ctk.CTk):
         r += 1
 
         # API Key
-        self.api_label = _UI.section_label(sb, "GROQ API KEY")
+        self.api_label = _UI.section_label(sb, _ui_metin(_ui_dili(), "api_anahtari_basligi").format(etiket='GROQ'))
         self.api_label.grid(row=r, column=0, sticky="w", padx=20, pady=(10, 3))
         r += 1
 
@@ -14500,13 +14499,13 @@ class App(ctk.CTk):
         )
         self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
         self.key_status_lbl = ctk.CTkLabel(
-            sb, text="○ Groq anahtarı girin", font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left"
+            sb, text=_ui_metin(_ui_dili(), "anahtar_girin").format(etiket='Groq'), font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left"
         )
         self.key_status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 0))
         r += 1
 
         self.status_lbl = ctk.CTkLabel(
-            sb, text="○ Bağlantı bekleniyor...", font=ctk.CTkFont(size=10), text_color=C["muted"]
+            sb, text=_ui_metin(_ui_dili(), "baglanti_bekleniyor"), font=ctk.CTkFont(size=10), text_color=C["muted"]
         )
         self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
         r += 1
@@ -14578,7 +14577,7 @@ class App(ctk.CTk):
         self.cross_pdf_var = ctk.BooleanVar(value=False)
         self.cross_pdf_check = ctk.CTkCheckBox(
             cross_frame,
-            text="Çapraz PDF modu",
+            text=_ui_metin(_ui_dili(), "capraz_pdf_modu"),
             variable=self.cross_pdf_var,
             command=self._on_cross_pdf_toggle,
             fg_color=C["accent"],
@@ -14595,9 +14594,9 @@ class App(ctk.CTk):
         r += 1
 
         self.map_reduce_var = ctk.BooleanVar(value=False)
-        ctk.CTkCheckBox(
+        self.map_reduce_check = ctk.CTkCheckBox(
             mr_frame,
-            text="Map-reduce (tek istek tercihiyle kapalı)",
+            text=_ui_metin(_ui_dili(), "map_reduce_modu"),
             state="disabled",
             variable=self.map_reduce_var,
             command=self._on_map_reduce_toggle,
@@ -14617,18 +14616,20 @@ class App(ctk.CTk):
         r += 1
         pdf_header.grid_columnconfigure(0, weight=1)
 
-        _UI.section_label(pdf_header, "PDF DOSYALARI").grid(row=0, column=0, sticky="w")
+        self.pdf_dosyalari_lbl = _UI.section_label(pdf_header, _ui_metin(_ui_dili(), "pdf_dosyalari"))
+        self.pdf_dosyalari_lbl.grid(row=0, column=0, sticky="w")
 
-        ctk.CTkButton(
+        self.pdf_ekle_btn = ctk.CTkButton(
             pdf_header,
-            text="+ Ekle",
+            text=_ui_metin(_ui_dili(), "pdf_ekle"),
             width=52,
             height=22,
             fg_color=C["accent"],
             hover_color=C["accent_h"],
             font=ctk.CTkFont(size=10, weight="bold"),
             command=self._browse,
-        ).grid(row=0, column=1)
+        )
+        self.pdf_ekle_btn.grid(row=0, column=1)
 
         ctk.CTkButton(
             pdf_header,
@@ -14641,16 +14642,17 @@ class App(ctk.CTk):
             command=self._open_url_dialog,
         ).grid(row=0, column=2, padx=(3, 0))
 
-        ctk.CTkButton(
+        self.pdf_kutuphane_btn = ctk.CTkButton(
             pdf_header,
-            text="☰ Kütüphane",
+            text=_ui_metin(_ui_dili(), "pdf_kutuphane"),
             width=88,
             height=22,
             fg_color=C["surface2"],
             hover_color=C["surface3"],
             font=ctk.CTkFont(size=10, weight="bold"),
             command=self._kutuphane_paneli,
-        ).grid(row=0, column=3, padx=(3, 0))
+        )
+        self.pdf_kutuphane_btn.grid(row=0, column=3, padx=(3, 0))
 
         self.pdf_list_frame = ctk.CTkScrollableFrame(
             sb,
@@ -14675,7 +14677,7 @@ class App(ctk.CTk):
         prog_top.grid_columnconfigure(0, weight=1)
 
         self.prog_lbl = ctk.CTkLabel(
-            prog_top, text="PDF okunuyor...", font=ctk.CTkFont(size=10), text_color=C["dim"]
+            prog_top, text=_ui_metin(_ui_dili(), "pdf_okunuyor"), font=ctk.CTkFont(size=10), text_color=C["dim"]
         )
         self.prog_lbl.grid(row=0, column=0, sticky="w", padx=4)
 
@@ -14728,10 +14730,10 @@ class App(ctk.CTk):
         self.stats: dict[str, ctk.CTkLabel] = {}
         for i, (k, lbl) in enumerate(
             [
-                ("pages", "Sayfa"),
-                ("words", "Kelime"),
-                ("chars", "Karakter"),
-                ("msgs", "Mesaj"),
+                ("pages", _ui_metin(_ui_dili(), "istatistik_sayfa")),
+                ("words", _ui_metin(_ui_dili(), "istatistik_kelime")),
+                ("chars", _ui_metin(_ui_dili(), "istatistik_karakter")),
+                ("msgs", _ui_metin(_ui_dili(), "istatistik_mesaj")),
             ]
         ):
             card = ctk.CTkFrame(sf, fg_color=C["surface2"], corner_radius=8, height=10)
@@ -14746,10 +14748,12 @@ class App(ctk.CTk):
                 text_color=C["accent"], height=15,
             )
             v.pack(pady=(3, 0))
-            ctk.CTkLabel(
+            alt = ctk.CTkLabel(
                 card, text=lbl, font=ctk.CTkFont(size=8), text_color=C["muted"], height=10
-            ).pack(pady=(0, 3))
+            )
+            alt.pack(pady=(0, 3))
             self.stats[k] = v
+            self.stats[f"{k}_lbl"] = alt
 
 
     # ══════════════════════════════════════════════════════════════
@@ -15210,7 +15214,7 @@ class App(ctk.CTk):
             text = report.get("1.0", "end-1c")
             self.clipboard_clear()
             self.clipboard_append(text)
-            self._set_status("ok", "Arama raporu panoya kopyalandı")
+            self._set_status("ok", _ui_metin(_ui_dili(), "arama_raporu_kopyalandi"))
         except tk.TclError:
             pass  # pano Tk kapanınca kullanılamaz; rapor zaten üretildi
 
@@ -15229,19 +15233,19 @@ class App(ctk.CTk):
         if self._cross_pdf_mode:
             self.tb_cross_badge.grid(row=0, column=1, padx=2)
             if pdf_count < CROSS_PDF_MIN_COUNT:
-                self._set_status("warn", "⚠ Çapraz mod için en az 2 PDF gerekli")
+                self._set_status("warn", _ui_metin(_ui_dili(), "capraz_iki_pdf_gerekli"))
             else:
-                self._set_status("ok", f"⚡ Çapraz mod aktif — {pdf_count} PDF")
+                self._set_status("ok", _ui_metin(_ui_dili(), "capraz_mod_aktif").format(sayi=pdf_count))
         else:
             self.tb_cross_badge.grid_forget()
-            self._set_status("ok", "● Tek PDF modu")
+            self._set_status("ok", _ui_metin(_ui_dili(), "tek_pdf_modu"))
 
     def _on_yalniz_yerel_toggle(self) -> None:
         """aday-130: kilit düğmesi — anında kalıcı yaz + rozet."""
         deger = bool(self.yalniz_yerel_var.get())
         if not _yalniz_yerel_yaz(deger):
             self.yalniz_yerel_var.set(not deger)
-            self._set_status("err", "⚠ Yalnız-yerel ayarı kaydedilemedi; önceki değer geri yüklendi.")
+            self._set_status("err", _ui_metin(_ui_dili(), "yalniz_yerel_kayit_hatasi"))
             messagebox.showerror(
                 "Gizlilik ayarı",
                 "Yalnız yerel senaryo ayarı config.toml dosyasına kaydedilemedi. "
@@ -15252,9 +15256,9 @@ class App(ctk.CTk):
         self._yalniz_yerel_rozet_guncelle()
         self._update_provider_privacy_status()
         if deger:
-            self._set_status("ok", "🛡 Yalnız-yerel modu aktif — belge-içerik ağa-gönderilmez")
+            self._set_status("ok", _ui_metin(_ui_dili(), "yalniz_yerel_aktif_metni"))
         else:
-            self._set_status("warn", "☁ Yalnız-yerel kapalı — belge-içerik sağlayıcıya gidebilir")
+            self._set_status("warn", _ui_metin(_ui_dili(), "yalniz_yerel_kapali_metni"))
 
     def _yalniz_yerel_rozet_guncelle(self) -> None:
         """aday-130: başlık rozeti — 🛡 yalnız-yerel / ☁ {sağlayıcı}."""
@@ -15311,9 +15315,9 @@ class App(ctk.CTk):
         self._map_reduce_mode = False
         if lock_mgr.try_acquire("pdf"):
             lock_mgr.release("pdf")
-            self._set_status("warn", "⚠ Map-reduce kapalı: tek istek tercihi etkin")
+            self._set_status("warn", _ui_metin(_ui_dili(), "map_reduce_tek_istek"))
         else:
-            self._set_status("warn", "⚠ Map-reduce kapalı (arkaplan işlemi sürüyor)")
+            self._set_status("warn", _ui_metin(_ui_dili(), "map_reduce_arkaplan"))
 
     # ══════════════════════════════════════════════════════════════
     #  SCROLL
@@ -15381,7 +15385,7 @@ class App(ctk.CTk):
             index = self._history_index_of(msg)
             pair = message_pair_indices(self.history, index) if index is not None else None
             if pair is None:
-                self._set_status("warn", "⚠ Bu mesaj silinemez (eşleşen soru/yanıt yok)")
+                self._set_status("warn", _ui_metin(_ui_dili(), "mesaj_silinemez"))
                 return
             q, a = pair
             del self.history[q : a + 1]
@@ -15389,7 +15393,7 @@ class App(ctk.CTk):
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
         self._save_pdf_sessions()
         self._load_history_to_ui(self.history)
-        self._set_status("ok", "✓ 1 soru-yanıt çifti silindi")
+        self._set_status("ok", _ui_metin(_ui_dili(), "cift_silindi"))
 
     def _regenerate_answer(self, msg: dict) -> None:
         """Son yanıtı ↻: çifti geçmişten düşürüp soruyu gönderim hattıyla yeniden sorar.
@@ -15405,7 +15409,7 @@ class App(ctk.CTk):
                 and index == last_regenerable_answer_index(self.history)
             )
             if not valid:
-                self._set_status("warn", "⚠ Yalnızca son yanıt yeniden üretilebilir")
+                self._set_status("warn", _ui_metin(_ui_dili(), "yalniz_son_yanit"))
                 return
             question = self.history[index - 1].get("content", "")
             del self.history[index - 1 :]
@@ -15975,6 +15979,12 @@ class App(ctk.CTk):
             ("key_check_btn", "kontrol"),
             ("key_doctor_btn", "tümü"),
             ("btn_ayarlar", "ayarlar"),
+            ("cross_pdf_check", "capraz_pdf_modu"),
+            ("map_reduce_check", "map_reduce_modu"),
+            ("pdf_ekle_btn", "pdf_ekle"),
+            ("pdf_kutuphane_btn", "pdf_kutuphane"),
+            ("saglayici_basligi_lbl", "saglayici_basligi"),
+            ("pdf_dosyalari_lbl", "pdf_dosyalari"),
         ):
             w = getattr(self, attr, None)
             if w is not None:
@@ -15989,6 +15999,33 @@ class App(ctk.CTk):
                 w.configure(text=_ui_metin(dil, key))
             except Exception:
                 pass
+        try:
+            prog = getattr(self, "prog_lbl", None)
+            if prog is not None and prog.winfo_exists() and prog.cget("text") == _ui_metin("tr", "pdf_okunuyor"):
+                prog.configure(text=_ui_metin(dil, "pdf_okunuyor"))
+        except Exception:
+            pass
+        try:
+            altlar = getattr(self, "stats", {}) if isinstance(getattr(self, "stats", None), dict) else {}
+            for ad, anahtar in (
+                ("pages_lbl", "istatistik_sayfa"), ("words_lbl", "istatistik_kelime"),
+                ("chars_lbl", "istatistik_karakter"), ("msgs_lbl", "istatistik_mesaj"),
+            ):
+                w = altlar.get(ad)
+                if w is not None:
+                    w.configure(text=_ui_metin(dil, anahtar))
+        except Exception:
+            pass
+        try:
+            if getattr(self, "provider", None) in PROVIDERS:
+                self.api_label.configure(text=_ui_metin(dil, "api_anahtari_basligi").format(etiket=PROVIDERS[self.provider]["label"].upper()))
+        except Exception:
+            pass
+        try:
+            if getattr(self, "provider", None) == "groq":
+                self._update_model_info()
+        except Exception:
+            pass
         self._yalniz_yerel_rozet_guncelle()
         self._ayarlar_metni_yenile()
 
@@ -17436,12 +17473,12 @@ class App(ctk.CTk):
         self._update_provider_privacy_status()
 
         key = self.api_entry.get().strip()
-        self._set_status("" if not key else "ok", "○ Bağlantı bekleniyor..." if not key else "● Anahtar yüklendi")
+        self._set_status("" if not key else "ok", _ui_metin(_ui_dili(), "baglanti_bekleniyor") if not key else _ui_metin(_ui_dili(), "anahtar_yuklendi"))
         self.key_check_btn.configure(state="normal")
         if key:
             self._start_provider_key_check(p, key)
         else:
-            self._set_key_status("", f"○ {pv['label']} anahtarı girin")
+            self._set_key_status("", _ui_metin(_ui_dili(), "anahtar_girin").format(etiket=pv['label']))
         self._update_token_label()
 
     def _set_key_status(self, kind: str, msg: str) -> None:
@@ -17509,8 +17546,7 @@ class App(ctk.CTk):
             # Kilit nedeni kalıcı görünür: düğme gri ama sebep gizli kalmasın.
             self._set_status(
                 "warn",
-                f"⚠ {override[1]} etkin değeri config.toml ayarını geçersiz kılıyor; "
-                "yalnız-yerel düğmesi kilitlendi.",
+                _ui_metin(_ui_dili(), "env_kilit_aciklamasi").format(kaynak=override[1]),
             )
         else:
             self.btn_yalniz_yerel.configure(state="normal")
@@ -17521,7 +17557,7 @@ class App(ctk.CTk):
         self._key_check_seq += 1
         self._key_check_inflight = None
         if hasattr(self, "key_status_lbl"):
-            self._set_key_status("", "○ Anahtar değişti; alanı terk edin veya Kontrol'e basın")
+            self._set_key_status("", _ui_metin(_ui_dili(), "anahtar_degisti"))
 
     def _check_selected_key(self) -> None:
         if not self._save_api_key(validate=False):
@@ -17530,7 +17566,7 @@ class App(ctk.CTk):
         if key:
             self._start_provider_key_check(self.provider, key)
         else:
-            self._set_key_status("", f"○ {PROVIDERS[self.provider]['label']} anahtarı girin")
+            self._set_key_status("", _ui_metin(_ui_dili(), "anahtar_girin").format(etiket=PROVIDERS[self.provider]['label']))
 
     def _start_ollama_key_check(self, key: str) -> None:
         self._start_provider_key_check("ollama", key)
@@ -17550,7 +17586,7 @@ class App(ctk.CTk):
         self._key_check_inflight = identity
         seq = self._key_check_seq
         label = PROVIDERS[provider]["label"]
-        self._set_key_status("warn", f"◔ {label} anahtarı kontrol ediliyor...")
+        self._set_key_status("warn", _ui_metin(_ui_dili(), "anahtar_kontrol_ediliyor").format(etiket=label))
         results: queue.SimpleQueue = queue.SimpleQueue()
         def run() -> None:
             try: results.put(checkers[provider](key))
@@ -17601,19 +17637,19 @@ class App(ctk.CTk):
                     _duz_metin = True
                     log.warning("Keyring kullanılamıyor — %s anahtarı ayar dosyasına DÜZ METİN kaydedildi", provider)
         if save_settings(self._settings) is False:
-            self._set_status("err", "⚠ Anahtar ayarları kaydedilemedi; dosya izinlerini kontrol edin")
+            self._set_status("err", _ui_metin(_ui_dili(), "anahtar_kayit_hatasi"))
             return False  # sonraki FocusOut/gönderim/kapanışta tekrar dene
         self._api_loaded_value = key
         if _oturum:
-            self._set_status("warn", "● Anahtar yalnız bu oturumda saklanıyor (kalıcı kayıt kapalı: PDFCHAT_ALLOW_PLAINTEXT_KEYS=0)")
+            self._set_status("warn", _ui_metin(_ui_dili(), "anahtar_oturumda"))
         elif _duz_metin:
-            self._set_status("warn", "● Anahtar kaydedildi (keyring yok — ayar dosyasında düz metin)")
+            self._set_status("warn", _ui_metin(_ui_dili(), "anahtar_duz_metin"))
         else:
-            self._set_status("ok" if key else "", "● Anahtar kaydedildi" if key else "○ Anahtar silindi")
+            self._set_status("ok" if key else "", _ui_metin(_ui_dili(), "anahtar_kaydedildi") if key else _ui_metin(_ui_dili(), "anahtar_silindi"))
         if key and validate:
             self._start_provider_key_check(provider, key)
         elif not key:
-            self._set_key_status("", f"○ {PROVIDERS[provider]['label']} anahtarı girin")
+            self._set_key_status("", _ui_metin(_ui_dili(), "anahtar_girin").format(etiket=PROVIDERS[provider]['label']))
         return True
 
     def _update_model_info(self) -> None:
@@ -17783,10 +17819,9 @@ class App(ctk.CTk):
         # dar-bütçeyle-kalmasın; Groq'ta-env/model-başına: PDFCHAT_GROQ_TPM_LIMIT*)
         tpm_metni = ""
         if self.provider == "groq":
-            tpm_metni = f" | TPM bütçesi: {_groq_tpm_limit(model):,}/dk"
+            tpm_metni = _ui_metin(_ui_dili(), "token_tpm_eki").format(limit=f'{_groq_tpm_limit(model):,}')
         self.token_lbl.configure(
-            text=(f"≡ PDF tamamı: ~{pdf_tok:,} token (istek değil) | "
-                  f"Seçim bütçesi: {min(budget_chars, 20_000):,} karakter{tpm_metni}"),
+            text=_ui_metin(_ui_dili(), "token_ozeti").format(token=f'{pdf_tok:,}', butce=f'{min(budget_chars, 20_000):,}', ek=tpm_metni),
             text_color=C["dim"],
         )
 
@@ -17796,7 +17831,7 @@ class App(ctk.CTk):
     def _cancel_loading(self) -> None:
         self._loading_cancelled = True
         self._hide_prog()
-        self._set_status("warn", "⚠ Yükleme iptal edildi")
+        self._set_status("warn", _ui_metin(_ui_dili(), "yukleme_iptal"))
 
     # ══════════════════════════════════════════════════════════════
     #  ÇOKLU PDF YÖNETİMİ
