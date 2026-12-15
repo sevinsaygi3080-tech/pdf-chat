@@ -3312,10 +3312,12 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         # OpenAI-uyumlu NIM ucu (https://integrate.api.nvidia.com/v1).
         # Liste canlı /models ile doğrulanır; güvenlik/gömme modelleri
         # sohbet için kullanılamaz, yalnız sohbet modelleri konulur.
+        # Sıra = varsayılan sıra. Canlı kanıt 2026-12-15: bolt HTTP 400
+        # DEGRADED veriyor; minimax kısa cevapta finish=stop verdi.
         "models": [
-            "nvidia/nemotron-3.5-bolt-e4b",
             "minimaxai/minimax-m3.1-flash",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "nvidia/nemotron-3.5-bolt-e4b",
         ],
     },
     # NOT: "local" provider kaldırıldı — sohbet için sadece online AI (Groq, Ollama, Cohere, OpenRouter, NVIDIA).

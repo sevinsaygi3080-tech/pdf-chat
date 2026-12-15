@@ -20,7 +20,13 @@ def test_132_providers_kaydi():
     pr = app.PROVIDERS["nvidia"]
     assert pr["label"] == "NVIDIA"
     assert pr["placeholder"] == "nvapi-..."
-    assert pr["models"][0] == "nvidia/nemotron-3.5-bolt-e4b"
+    # Sıra varsayılan sırası: canlı kanıt 2026-12-15 bolt HTTP 400 DEGRADED;
+    # minimax kısa cevapta finish=stop verdi, bu yüzden ilk sırada.
+    assert pr["models"] == [
+        "minimaxai/minimax-m3.1-flash",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nvidia/nemotron-3.5-bolt-e4b",
+    ]
     assert "google/gemma-3-4b-it" not in pr["models"]  # canlıda 404 verdi
     assert app.CONFIG.NVIDIA_TIMEOUT_SEC == 90
     assert "nvidia" in app._rate_limit_locks

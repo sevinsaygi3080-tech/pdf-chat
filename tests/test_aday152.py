@@ -87,7 +87,7 @@ def test_152_nvidia_kotu_anahtar_401_jwt_err(monkeypatch):
     metod, url, kw = cagri[1]
     assert metod == "POST" and url == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert kw["json"]["max_tokens"] == 8
-    assert kw["json"]["model"] == "nvidia/nemotron-3.5-bolt-e4b"
+    assert kw["json"]["model"] == "minimaxai/minimax-m3.1-flash"
 
 
 def test_152_nvidia_gecerli_anahtar_ok(monkeypatch):
@@ -104,19 +104,20 @@ def test_152_nvidia_bos_choices_ok_degildir(monkeypatch):
 
 
 def test_152_nvidia_bozuk_modelden_calisana_duser(monkeypatch):
-    """Canlı kanıt 2026-12-15: ilk deneme modeli HTTP 400 DEGRADED veriyor.
-    Denetim sıradaki katalog modelini dener; çalışan model ok verir."""
+    """Canlı kanıt 2026-12-15: varsayılan sıradaki ilk model HTTP 400 DEGRADED
+    verebilir. Denetim sıradaki katalog modelini dener; çalışan model ok verir.
+    Sıra: minimax > lightning > bolt (aday-132)."""
     cagri = []
     _kur(monkeypatch, cagri, sohbet_modelleri={
-        "nvidia/nemotron-3.5-bolt-e4b": _Yanit(400, {"status": 400, "title": "Bad Request",
+        "minimaxai/minimax-m3.1-flash": _Yanit(400, {"status": 400, "title": "Bad Request",
                                                     "detail": "DEGRADED function cannot be invoked"}),
-        "minimaxai/minimax-m3.1-flash": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
         "nvidia/nemotron-3.5-lightning-30b-a3b": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
+        "nvidia/nemotron-3.5-bolt-e4b": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
     })
     durum, mesaj = app._check_models_cloud_key("nvidia", "nvapi-x")
     assert durum == "ok" and "doğrulandı" in mesaj
     post_modelleri = [kw["json"]["model"] for metod, _url, kw in cagri if metod == "POST"]
-    assert post_modelleri == ["nvidia/nemotron-3.5-bolt-e4b", "minimaxai/minimax-m3.1-flash"]
+    assert post_modelleri == ["minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-lightning-30b-a3b"]
 
 
 def test_152_nvidia_tum_deneme_modelleri_bozuksa_warn(monkeypatch):
