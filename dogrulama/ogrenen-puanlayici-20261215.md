@@ -36,3 +36,11 @@ Bu rapor canlı ölçümün kaydıdır. Çevrimiçi yol koşulmadı.
   kaldırılırsa kurallı yol aynen çalışır.
 - İyileştirme için veri gerekir: kullanıcı geri bildirimi ve
   doğru cümle işaretleri.
+
+## Sürüm kilidi (2026-12-15 eki)
+
+- Sevk edilen model dosyası `src/pdfchat_puanlayici.json` SHA-256 ile
+  testlere kilitlendi: `tests/test_ogrenen_puanlayici.py::
+  test_sevkedilen_model_kimligi` (0795c43c…e148e) ve yükleme/tutarlılık
+  testi. Model yeniden eğitilirse test bilinçli bozulur; yeni ölçüm bu
+  dosyaya eklenip kilit güncellenmelidir.

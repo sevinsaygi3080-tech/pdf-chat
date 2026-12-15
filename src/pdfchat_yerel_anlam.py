@@ -49,15 +49,17 @@ class SoruTipi(str, Enum):
 
 _SORU_DESENLERI: tuple[tuple[SoruTipi, tuple[str, ...]], ...] = (
     (SoruTipi.OZET, (r"\bözet(le|ini)?\b", r"\bsummary\b")),
-    (SoruTipi.NE_ZAMAN, (r"\bne\s+zaman\b", r"\bhangi\s+(yıl|tarih|dönem|ayda?)\b",
+    (SoruTipi.NE_ZAMAN, (r"\bne\s+zaman\b", r"\bhangi\s+(yıl|tarih|dönem|ay)(da|de|ta|te|nın|nin|ın|in|ında|ünde)?\b",
                          r"\bkaç(ncı)?\s+yıl(da)?\b", r"\byılında\b", r"\bhangi\s+tarihte\b")),
     (SoruTipi.KAC, (r"\bkaç\b", r"\bne\s+kadar\b", r"\byüzdes[ii]\b", r"\bsayısı\b",
-                    r"\btoplam\s+(sayısı|miktarı)\b", r"\boran[ıi]\b")),
+                    r"\btoplam\s+(sayısı|miktarı)\b", r"\boran[ıi]\b",
+                    r"\bkaçıncı\s+(?!bölümde|bölümünde|sayfada|kısımda)\w+\b")),
     (SoruTipi.KIM, (r"\bkim(dir|ler)?\b", r"\bhangi\s+(kişi|yazar|araştırmacı)\b", r"\bkime\b", r"\bkimin\b")),
     (SoruTipi.NEREDE, (r"\bnerede\b", r"\bneresinde\b", r"\bhangi\s+(bölümde|bölümünde|sayfada|kısımda|bölümde)\b", r"\bkaçıncı\s+(bölümde|sayfada|kısımda)\b", r"\bnere\s+aratır\b")),
     (SoruTipi.NEDEN, (r"\bneden\b", r"\bnedeni\b", r"\bni[çc]in\b", r"\bhangi\s+nedenle\b", r"\bsebebi\b", r"\bne\s+sebeple\b")),
     (SoruTipi.NASIL, (r"\bnasıl\b", r"\bhangi\s+(yöntem|şekilde|yolla)\b")),
-    (SoruTipi.LISTE, (r"\blistele\b", r"\bsay\s+bakalım\b", r"\bingele?\b", r"\bhangi\s+\w+\s+hangi\b")),
+    (SoruTipi.LISTE, (r"\blistele\b", r"\bsay\s+bakalım\b", r"\bingele?\b", r"\bhangi\s+\w+\s+hangi\b",
+                      r"\bsırala\b", r"\bliste\b")),
     (SoruTipi.NEDIR, (r"\bned[ii]r\b", r"\bne\s+demek(tir)?\b", r"\bne\s+anlama\s+gelir\b", r"\bkavram[ıi]\b")),
 )
 

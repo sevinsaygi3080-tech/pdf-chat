@@ -4,7 +4,9 @@ Ağ erişimi YOKTUR. Model dosyası yoksa kurallı yol korunur.
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import pathlib
 
 import pdfchat_ogrenen_puanlayici as op
 
@@ -61,3 +63,28 @@ def test_motoru_model_oldurmadan_kullanimi():
     yanit = ya.cevapla("deney ne zaman tamamlanmış?", metin, 2)
     assert yanit is not None
     assert "12.03.2020" in yanit.split("\n\n")[1]
+
+
+# ── sürüm kilidi (dogrulama/ogrenen-puanlayici-20261215.md) ─────────
+
+_MODEL_YOLU = pathlib.Path(__file__).resolve().parents[1] / "src" / "pdfchat_puanlayici.json"
+
+
+def test_sevkedilen_model_kimligi():
+    """Dağıtılan model dosyası sürüme kilitli: kimlik sessizce değişemez.
+
+    Model yeniden eğitilirse bu test BİLİNÇLİ bozulur; yeni ölçüm
+    dogrulama/ altına kaydedilip kilit güncellenmelidir.
+    """
+    sha = hashlib.sha256(_MODEL_YOLU.read_bytes()).hexdigest()
+    assert sha == "0795c43cb504c30c71ae194485e4c1d30af849b161e3ad74fadb24dbb00e148e"
+
+
+def test_sevkedilen_model_yuklenir_ve_duzgun():
+    """Sevk edilen model 11 özellik sırasıyla yüklenir; puan [0,1] aralığında."""
+    yuklu = op.Puanlayici.yukle(_MODEL_YOLU)
+    assert yuklu is not None, "sevk edilen model yüklenemedi"
+    assert len(yuklu.agirliklar) == len(op.OZELLIK_ADLARI)
+    v = [1.0] * len(op.OZELLIK_ADLARI)
+    puan = yuklu.puan(v)
+    assert 0.0 <= puan <= 1.0
