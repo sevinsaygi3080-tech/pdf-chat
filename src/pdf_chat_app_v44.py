@@ -7871,9 +7871,8 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
 # zincir-bozuk-model-suresi: bozuk bulunan (sağlayıcı, model) bir süre
 # atlanır. İlk bozuklukta 10 dakika; üst üste bozuklukta süre uzar,
 # en çok 30 dakika. Başarılı deneme kaydı siler. Kayıt yalnız bu
-# oturumda yaşar; uygulama kapanınca silinir.
-_BOZUK_MODEL_ATLAMA: dict[tuple[str, str], float] = {}
-_BOZUK_MODEL_HATA_SAYISI: dict[tuple[str, str], int] = {}
+# oturumda yaşar; uygulama kapanınca silinir. Tek sözlük: (bitiş, sayı).
+_BOZUK_MODEL_ATLAMA: dict[tuple[str, str], tuple[float, int]] = {}
 _BOZUK_MODEL_KILIDI = threading.Lock()
 _BOZUK_MODEL_MIN_SN = 600
 _BOZUK_MODEL_MAKS_SN = 1800
@@ -7900,10 +7899,10 @@ def _bozuk_model_isaretle(saglayici: str, model_ad: str) -> float:
     """Bozuk modeli işaretler; atlama süresini (saniye) döndürür."""
     anahtar = (saglayici, model_ad)
     with _BOZUK_MODEL_KILIDI:
-        sayi = _BOZUK_MODEL_HATA_SAYISI.get(anahtar, 0) + 1
-        _BOZUK_MODEL_HATA_SAYISI[anahtar] = sayi
+        bitis_sayi = _BOZUK_MODEL_ATLAMA.get(anahtar)
+        sayi = (bitis_sayi[1] if bitis_sayi else 0) + 1
         sure = min(_BOZUK_MODEL_MIN_SN * sayi, _BOZUK_MODEL_MAKS_SN)
-        _BOZUK_MODEL_ATLAMA[anahtar] = time.monotonic() + sure
+        _BOZUK_MODEL_ATLAMA[anahtar] = (time.monotonic() + sure, sayi)
     return sure
 
 
@@ -7912,19 +7911,19 @@ def _bozuk_model_temizle(saglayici: str, model_ad: str) -> None:
     anahtar = (saglayici, model_ad)
     with _BOZUK_MODEL_KILIDI:
         _BOZUK_MODEL_ATLAMA.pop(anahtar, None)
-        _BOZUK_MODEL_HATA_SAYISI.pop(anahtar, None)
 
 
 def _bozuk_model_atlaniyor_mu(saglayici: str, model_ad: str) -> bool:
-    """Süre dolmadıysa True. Süre dolduysa kaydı düşürür, sayaç kalır."""
+    """Süre dolmadıysa True. Süre dolduysa bitişi düşürür, sayacı korur."""
     anahtar = (saglayici, model_ad)
     with _BOZUK_MODEL_KILIDI:
-        bitis = _BOZUK_MODEL_ATLAMA.get(anahtar)
-        if bitis is None:
+        kayit = _BOZUK_MODEL_ATLAMA.get(anahtar)
+        if kayit is None:
             return False
+        bitis, sayi = kayit
         if time.monotonic() < bitis:
             return True
-        _BOZUK_MODEL_ATLAMA.pop(anahtar, None)
+        _BOZUK_MODEL_ATLAMA[anahtar] = (0.0, sayi)
         return False
 
 

@@ -22,9 +22,8 @@ def zincir_ortam(monkeypatch):
 
 @pytest.fixture()
 def bozuk_sure_temiz(monkeypatch):
-    # Her test temiz kayıtla başlar; süre/sayaç modül sözlüklerinde kalır.
+    # Her test temiz kayıtla başlar; kayıt modül sözlüğünde kalır.
     monkeypatch.setattr(app, "_BOZUK_MODEL_ATLAMA", {}, raising=True)
-    monkeypatch.setattr(app, "_BOZUK_MODEL_HATA_SAYISI", {}, raising=True)
     yield
     app._bozuk_model_temizle("groq", "m")
 
@@ -172,7 +171,8 @@ def test_basari_bozuk_kaydini_siler(monkeypatch, zincir_ortam, bozuk_sure_temiz)
     app._bozuk_model_isaretle("groq", "m")
     assert app._bozuk_model_atlaniyor_mu("groq", "m")
     # Süreyi dolmuş gibi yap: kayıtlı model tekrar denenir ve başarılı olur.
-    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = app.time.monotonic() - 1
+    bitis, sayi = app._BOZUK_MODEL_ATLAMA[("groq", "m")]
+    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = (app.time.monotonic() - 1, sayi)
     cagrilar = _sahte_call_api(monkeypatch, {
         "groq": "ok", "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
     assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
@@ -188,7 +188,8 @@ def test_sure_uzar_ve_30_dakikada_durur(monkeypatch, bozuk_sure_temiz):
     assert app._bozuk_model_isaretle("groq", "m") == 1800
     assert app._bozuk_model_isaretle("groq", "m") == 1800
     assert app._bozuk_model_atlaniyor_mu("groq", "m")
-    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = app.time.monotonic() - 1
+    bitis, sayi = app._BOZUK_MODEL_ATLAMA[("groq", "m")]
+    app._BOZUK_MODEL_ATLAMA[("groq", "m")] = (app.time.monotonic() - 1, sayi)
     assert not app._bozuk_model_atlaniyor_mu("groq", "m")
     # Süre dolunca sayaç kalır: yeni işaret 30 dakikada kalır.
     assert app._bozuk_model_isaretle("groq", "m") == 1800
