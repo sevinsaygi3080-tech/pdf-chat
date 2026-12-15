@@ -172,6 +172,7 @@ def _test_dis_aktarim_onayi_tohumu(monkeypatch):
         yield
         return
     _gercek_kvkk = _app.App._kvkk_dis_aktarim_onayi
+    _kapi_code = _app._dis_aktarim_onayi_iste.__code__
 
     def _tohum_dis(*a, **k):
         return "allow_chat"
@@ -186,7 +187,7 @@ def _test_dis_aktarim_onayi_tohumu(monkeypatch):
         # Doğrudan çağrı gerçek yöntemi sürer; köprü üzerinden gelen
         # çağrı tohumu alır. Köprü App.__init__'te bu yönteme bağlansa
         # bile özyineleme yok. (2026-12-15 takılma kanıtları.)
-        if sys._getframe(1).f_code.co_name == "_dis_aktarim_onayi_iste":
+        if sys._getframe(1).f_code is _kapi_code:
             return "allow_chat"
         return _gercek_kvkk(self, *a, **k)
 
