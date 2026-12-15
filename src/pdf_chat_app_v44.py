@@ -3258,7 +3258,7 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         "label": "Ollama Cloud",
         "color": C["green"],
         "color_h": C["green_h"],
-        "placeholder": "API anahtarınız...",
+        "placeholder": "anahtar_yer_tutucu",
         "default_key": os.environ.get("OLLAMA_API_KEY", ""),
         # Aday 19: ollama.com/api/tags canlı listesinden (2026-11-10). API
         # isteklerinde tags'teki ad kullanılır; ":cloud" soneki yalnız Ollama
@@ -3279,7 +3279,7 @@ PROVIDERS: dict[str, dict[str, Any]] = {
         "label": "Cohere",
         "color": "#6366f1",
         "color_h": "#4f46e5",
-        "placeholder": "API anahtarınız...",
+        "placeholder": "anahtar_yer_tutucu",
         "default_key": os.environ.get("COHERE_API_KEY", ""),
         "models": [
             # aday-90l (DIŞ-ANALİZ-12): deprecated ID'ler listeden çıkarıldı
@@ -5051,11 +5051,11 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
                 gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
                 if not gecerli:
                     return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
-                return "ok", _ui_metin(_ui_dili(), "anahtar_etiketli_gecerli").format(etiket=label)
+                return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket=label)
             ortak = _anahtar_durum_metni(label, code)
             if ortak is not None:
                 return ortak
-            return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yapilamadi").format(etiket=label, kod=code)
+            return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket=label, kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
@@ -5113,11 +5113,11 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
                 # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
-                return "ok", _ui_metin(_ui_dili(), "anahtar_etiketli_gecerli").format(etiket='OpenRouter') + _openrouter_kalan_metni(ic)
+                return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket='OpenRouter') + _openrouter_kalan_metni(ic)
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
                 return ortak
-            return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yapilamadi").format(etiket='OpenRouter', kod=code)
+            return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket='OpenRouter', kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
@@ -14459,7 +14459,7 @@ class App(ctk.CTk):
             aw,
             textvariable=self._api_text_var,
             show="•",
-            placeholder_text=PROVIDERS["groq"]["placeholder"],
+            placeholder_text=_ui_metin(_ui_dili(), PROVIDERS["groq"]["placeholder"]),
             fg_color=C["surface2"],
             border_color=C["border"],
             text_color=C["text"],
@@ -16001,8 +16001,16 @@ class App(ctk.CTk):
                 pass
         try:
             prog = getattr(self, "prog_lbl", None)
-            if prog is not None and prog.winfo_exists() and prog.cget("text") == _ui_metin("tr", "pdf_okunuyor"):
-                prog.configure(text=_ui_metin(dil, "pdf_okunuyor"))
+            if prog is not None and prog.winfo_exists():
+                _mevcut = prog.cget("text")
+                if _mevcut in {
+                    _ui_metin("tr", "pdf_okunuyor"), _ui_metin("en", "pdf_okunuyor"),
+                }:
+                    prog.configure(text=_ui_metin(dil, "pdf_okunuyor"))
+                elif _mevcut in {
+                    _ui_metin("tr", "yukleniyor"), _ui_metin("en", "yukleniyor"),
+                }:
+                    prog.configure(text=_ui_metin(dil, "yukleniyor"))
         except Exception:
             pass
         try:
@@ -16019,6 +16027,12 @@ class App(ctk.CTk):
         try:
             if getattr(self, "provider", None) in PROVIDERS:
                 self.api_label.configure(text=_ui_metin(dil, "api_anahtari_basligi").format(etiket=PROVIDERS[self.provider]["label"].upper()))
+        except Exception:
+            pass
+        try:
+            _yer = getattr(self, "api_entry", None)
+            if _yer is not None and getattr(self, "provider", None) in PROVIDERS:
+                _yer.configure(placeholder_text=_ui_metin(dil, PROVIDERS[self.provider]["placeholder"]))
         except Exception:
             pass
         try:
@@ -17443,7 +17457,7 @@ class App(ctk.CTk):
 
         # API Key UI güncelle
         self.api_label.configure(text=f"{pv['label'].upper()} API KEY")
-        self.api_entry.configure(placeholder_text=pv["placeholder"], state="normal")
+        self.api_entry.configure(placeholder_text=_ui_metin(_ui_dili(), pv["placeholder"]), state="normal")
         self._api_entry_switching = True
         try:
             self.api_entry.delete(0, "end")
@@ -27685,10 +27699,10 @@ class App(ctk.CTk):
 
             self.after(CONFIG.STATUS_TOAST_MS, _revert)
 
-    def _show_prog_indeterminate(self, label: str = "Yükleniyor...") -> None:
+    def _show_prog_indeterminate(self, label: str | None = None) -> None:
         # _loading_cancelled burada sıfırlanmıyor —
         # reset sorumluluğu çağırana ait (_browse / _load_session_file)
-        self.prog_lbl.configure(text=label)
+        self.prog_lbl.configure(text=_ui_metin(_ui_dili(), "yukleniyor") if label is None else label)
         self.prog_bar.configure(mode="indeterminate")
         self.prog_bar.start()
         self.prog_frame.grid()  # Show

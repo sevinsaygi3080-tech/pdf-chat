@@ -115,14 +115,6 @@ METINLER: dict[str, dict[str, str]] = {
         "tr": "⚠ {etiket} doğrulama yanıtı anlaşılmadı",
         "en": "⚠ The {etiket} verification response was not understood",
     },
-    "anahtar_etiketli_gecerli": {
-        "tr": "✓ {etiket} anahtarı geçerli",
-        "en": "✓ {etiket} key is valid",
-    },
-    "anahtar_etiketli_yapilamadi": {
-        "tr": "⚠ {etiket} doğrulama yapılamadı (HTTP {kod})",
-        "en": "⚠ {etiket} verification failed (HTTP {kod})",
-    },
     "anahtar_etiketli_dogrulanamadi": {
         "tr": "⚠ {etiket} doğrulanamadı: ağ bağlantısını kontrol edin",
         "en": "⚠ {etiket} could not be verified: check your network connection",
@@ -259,4 +251,9 @@ METINLER: dict[str, dict[str, str]] = {
     "istatistik_kelime": {"tr": "Kelime", "en": "Word"},
     "istatistik_karakter": {"tr": "Karakter", "en": "Character"},
     "istatistik_mesaj": {"tr": "Mesaj", "en": "Message"},
+    "anahtar_yer_tutucu": {
+        "tr": "API anahtarınız...",
+        "en": "Your API key...",
+    },
+    "yukleniyor": {"tr": "Yükleniyor...", "en": "Loading..."},
 }
