@@ -5065,7 +5065,7 @@ def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
 
 
 def _openrouter_kalan_metni(ic: dict) -> str:
-    """aday-158: kalan kredi + gunluk kullanim; yoksa bos metin.
+    """aday-168: kalan kredi + gunluk kullanim; yoksa bos metin.
 
     Alanlar docs'ta number|null; yine de bool/str tipleri reddedilir
     (sayisal olmayan deger metne girmez). Etiket/anahtar alani okunmaz.
@@ -5106,7 +5106,7 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 ic = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
-                # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
+                # aday-168: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
                 return "ok", f"✓ OpenRouter anahtarı doğrulandı{_openrouter_kalan_metni(ic)}"
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
@@ -6757,6 +6757,14 @@ def _call_openai_uyumlu(
             else:
                 metin = f"⚠ {saglayici} isteğe izin vermedi (HTTP 403). Hesap, anahtar ve model yetkilerini kontrol edin."
             raise APIError(f"Auth failed: HTTP {resp.status_code}", code="AUTH_FAILED", user_message=metin)
+        # aday-168: kredi yok ve model yok kodları zincir geçişi için
+        # ayrı kod taşır. Metin gövdeden gelse bile son kod ayrımı korunur.
+        if resp.status_code == 402:
+            etiket = saglayici.capitalize()
+            raise APIError(f"{etiket} HTTP 402", code="CREDIT_REQUIRED", user_message=f"⚠ {etiket} kredisi veya aboneliği gerekli (HTTP 402). Sıradaki sağlayıcı deneniyor.")
+        if resp.status_code == 404:
+            etiket = saglayici.capitalize()
+            raise APIError(f"{etiket} model unavailable", code="MODEL_NOT_FOUND", user_message=f"⚠ {etiket} seçilen modele erişilemiyor (HTTP 404). Sıradaki sağlayıcı deneniyor.")
         err = govde.get("error", {}) if isinstance(govde, dict) else {}
         mesaj = err.get("message") if isinstance(err, dict) and err.get("message") else None
         if mesaj is None and isinstance(govde, dict) and isinstance(govde.get("detail"), str):
@@ -7818,14 +7826,28 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
     aday-147: şekilsiz 200 yanıtı da geçicidir. `geçersiz yanıt`
     metni yalnız bozuk 200 şeklinden gelir. Boş stream ayrıca
     `_call_api_chained` içinde boş metin olarak yakalanır.
+
+    aday-168: bozuk model/erişim durumu da sıradakine geçirir. Model
+    kaldırılmış, adına erişim yok, koşul onayı eksik, kredi yok veya
+    model işlevi bozuksa aynı istek başka sağlayıcıda denenebilir.
+    Anahtar hatası değildir; kullanıcıdan eski istekle devam edilir.
+    Durma yalnız kimlik/KVKK/iptal/itiraz reddinde kalır.
     """
     if isinstance(exc, RetryableAPIError):
         return True
+    if isinstance(exc, APIError) and exc.code in (
+            "MODEL_NOT_FOUND", "MODEL_TERMS_REQUIRED", "CREDIT_REQUIRED"):
+        return True
     metin = str(exc)
+    son = metin.rsplit(" ", 1)[-1]
+    if son in ("402", "404") and metin.startswith("Sağlayıcı HTTP "):
+        return True
+    if "DEGRADED function cannot be invoked" in metin:
+        return True
     if ("boş yanıt" in metin or "boş content" in metin
             or "boş choices" in metin or "geçersiz yanıt" in metin):
         return True
-    return metin.rsplit(" ", 1)[-1] in ("429", "500", "502", "503", "504") \
+    return son in ("429", "500", "502", "503", "504") \
         and metin.startswith("Sağlayıcı HTTP ")
 
 

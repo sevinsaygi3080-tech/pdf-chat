@@ -1207,6 +1207,16 @@ toplandı (aday-131/135 aynı iskeleti paylaşır); iptal parametresi akışsız
 sohbetten kaldırıldı (kullanılmıyordu); log kodu `status_code` yerine
 sağlayıcı adını taşır. Davranış birebir.
 
+## aday-168 (2026-12-15): Bozuk model zincir geçişi
+
+Zincir yalnız geçici hatada sıradaki sağlayıcıya geçiyordu. Model
+kaldırılmış, erişime kapalı, koşul onayı eksik, kredi yok veya işlevi
+bozuksa zincir duruyordu. Artık bu beş durum sıradakine geçer.
+Kimlik hatası, KVKK reddi ve iptal zinciri durdurur.
+Kod ayrımı: `MODEL_NOT_FOUND`, `MODEL_TERMS_REQUIRED` ve
+`CREDIT_REQUIRED`. Pinler: `tests/test_aday135.py`,
+`tests/test_aday132.py`, `tests/test_aday109.py`.
+
 ## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
 Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);
 sohbet modelleri yanıt verir (`nvidia/nemotron-3.5-bolt-e4b`,

@@ -105,9 +105,11 @@ def test_132_call_nvidia_hata_govdesi(_cevrimdisi, monkeypatch):
     oturum = _Oturum(_Yanit(404, {"status": 404, "title": "Not Found",
                                   "detail": "Function not found for account"}))
     monkeypatch.setattr(app, "_get_groq_session", lambda: oturum)
-    with pytest.raises(RuntimeError, match="Function not found"):
+    with pytest.raises(app.APIError) as exc:
         app.call_nvidia("nvapi-x", "google/gemma-3-4b-it",
                         [{"role": "user", "content": "selam"}], "S")
+    assert exc.value.code == "MODEL_NOT_FOUND"
+    assert app._gecici_saglayici_hatasi(exc.value)
 
 
 def test_132_call_nvidia_bos_yanit_hatasi(_cevrimdisi, monkeypatch):

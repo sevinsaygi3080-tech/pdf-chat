@@ -105,8 +105,13 @@ def test_gecici_kural_tablosu():
     assert app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 429"))
     assert app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 500"))
     assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 401"))
-    assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 402"))
-    assert not app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 404"))
+    assert app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 402"))
+    assert app._gecici_saglayici_hatasi(RuntimeError("Sağlayıcı HTTP 404"))
+    assert app._gecici_saglayici_hatasi(
+        RuntimeError("Function id 'x': DEGRADED function cannot be invoked"))
+    assert app._gecici_saglayici_hatasi(app.APIError("x", code="MODEL_NOT_FOUND"))
+    assert app._gecici_saglayici_hatasi(app.APIError("x", code="MODEL_TERMS_REQUIRED"))
+    assert app._gecici_saglayici_hatasi(app.APIError("x", code="CREDIT_REQUIRED"))
     assert not app._gecici_saglayici_hatasi(RuntimeError("KVKK dış-aktarım onayı verilmedi"))
     assert not app._gecici_saglayici_hatasi(app.APIError("x", code="AUTH_FAILED"))
 
