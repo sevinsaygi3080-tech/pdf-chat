@@ -27,12 +27,31 @@ Etiketli 48 sorguluk set (10 tip; düzeltilmiş kalıplar + gündelik kalıplar)
 - 69 sayfa, 24 sorgu; backend=bm25s; indeks 0,046 s.
 - Altın sayfa+kanıt çifti: **hit@1=%91,7, hit@5=%100, MRR=0,958**.
 - native n=20 %100/%100 MRR 1,000; table n=2 %100/%100 MRR 1,000;
-  ocr n=2 %0/%100 MRR 0,500 (OCR bozukluklu iki zorlu durum; ikisi de @5'te
-  bulunuyor, ilk sıradaki karışıklık bilinen OCR kafa-karışıklığıdır).
+  ocr n=2 %50/%100 MRR 0,750 (aday-175 öncesi: %0/%100 MRR 0,500).
 
 ## Sonuç
 
 - Tip yönlendirmesi etiketli sette %100; getirme metriği önceki seviyesini
   koruyor. Bundan sonraki tip/getirme değişiklikleri bu iki benchmarkı
   referans almalı.
-- OCR ilk-sıra karışıklığı (n=2) bilinen boşluk olarak açık duruyor; ayrı iş.
+- **aday-175 (2026-12-15): OCR i/ı katlaması eklendi** — `BM25PageIndexFast`
+  ve fallback `BM25PageIndex` `_tokenize`, kök ÇIKTISINA ı→i katlaması
+  uyguluyor (girdiye değil: kökleyici gerçek Türkçe yüzeyi görür,
+  '-lığı/-lar' ek desenleri bozulmaz). Sorgu ve derlem aynı katlamalı kök
+  uzayında buluşur: 'fındık'/'findık' → 'findik', 'zeytin'/'zeytın' → 'zeyt'.
+  Karadeniz OCR vakası 1. sıraya taşındı; token-sözleşmesi sabitleyen
+  testler katlamalı kök biçimlerine ('varlik', 'misir', 'kiyisi', 'iğdir')
+  güncellendi.
+- **Kalan OCR boşluğu (İzmir vakası, 2. sırada — gap 0,23)**: kanıt sayfası
+  katlamayla 'zeyt'×2 içerirken decoy 'zeyt'×1; ancak decoy 14 token ile daha
+  kısa ve 5 ayrık sorgu-kökünün 4'ünde eşit — b=0,75 uzunluk-normu 4 ortak
+  terimi decoy lehine çeviriyor, tf=2 doyması bunu karşılamıyor. Duyarlılık:
+  b=0,5 (k1=1,2/1,5) İzmir'i 1. sıraya taşıyor, native/table sapmıyor —
+  ama global bir BM25 parametresi 2 vakalık sentetik sete göre ayarlanmadı;
+  gerçek-derlem doğrulaması olan ayrı iş olarak açık.
+- **Windows-EXE (Docker) doğrulaması ENGELLİ**: bookworm/wine 8.0 msiexec'te
+  'Unhandled stack overflow' (ilk MSI, 1,5 sn); trixie/wine 10.0 aynı adımda
+  sessiz rc=1. MSI-ayıklama (msi_cikar.py) ve wineprefix sağlam; arıza
+  msiexec kurulum-adımında. Kök-cause için etkileşimli wine teşhisi veya
+  gerçek-Windows-koşturucusu gerekli; Dockerfile kanıtlanmış bookworm
+  yapılandırmasında tutuldu (yalnız python3-minimal→python3 düzeltmesi).

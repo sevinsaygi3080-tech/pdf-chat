@@ -4,6 +4,12 @@
 # bu imaj Linux-Docker İÇİNDE wine + Windows-Python-3.12.8 koşturur (aday-100
 # kanıtlı-pipeline: wine→msiexec→pip(win-wheels)→PyInstaller→EXE-ÇALIŞMA).
 # PyInstaller seçildi (Nuitka wine-altında-Windows-C-derleyicisi-kırılgan).
+# BİLİNEN-SORUN (2026-12-15): bookworm/wine 8.0 msiexec'te 'Unhandled stack
+# overflow' ile çöküyor; trixie/wine 10.0 ise sessiz rc=1. MSI'lar ve
+# wineprefix sağlam; arıza msiexec kurulum-adımında. Aday-100 kanıtı
+# (2026-11-17) aynı hattı geçmişti — kök-cause için etkileşimli wine teşhisi
+# veya gerçek-Windows-koşturucusu gerekli. Dockerfile kanıtlanmış
+# bookworm-yapılandırmasında bırakıldı.
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -16,7 +22,7 @@ RUN dpkg --add-architecture i386 && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
         wine wine64 wine32:i386 \
-        curl p7zip-full file ca-certificates python3-minimal && \
+        curl p7zip-full file ca-certificates python3 && \
     rm -rf /var/lib/apt/lists/*
 
 # Python-installer'ı indir + MSI'leri-ayıkla (aday-100: burn-kapsayıcı-karver)
