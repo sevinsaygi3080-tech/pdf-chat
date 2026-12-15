@@ -7,7 +7,7 @@ import pdf_chat_app_v44 as app
 
 
 @pytest.mark.parametrize('status,kind,text', [
-    (200, 'ok', 'doğrulandı'), (401, 'err', 'geçersiz'),
+    (200, 'ok', 'anahtarı geçerli'), (401, 'err', 'geçersiz'),
     (403, 'warn', 'erişimi reddedildi'), (429, 'warn', 'sınırı'),
     (500, 'warn', 'HTTP 500'), (302, 'warn', 'HTTP 302'),
 ])

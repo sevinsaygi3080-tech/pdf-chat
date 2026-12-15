@@ -42,7 +42,7 @@ def test_158_kalan_ve_bugun_metne_girer(monkeypatch):
                                      "label": "sk-or-v1-au7...890"}})
     kind, msg = v44._check_models_cloud_key("openrouter", "sk-or-v1-real")
     assert kind == "ok"
-    assert "doğrulandı (kalan $74.50, bugun $25.50)" in msg
+    assert "anahtarı geçerli (kalan $74.50, bugun $25.50)" in msg
     assert "sk-or-v1-au7" not in msg  # etiket okunmaz
     assert "sk-or-v1-real" not in msg
 
@@ -66,7 +66,7 @@ def test_158_yalniz_bugun_varsa_yalniz_o(monkeypatch):
 def test_158_alan_yoksa_eski_metin(monkeypatch):
     _kur(monkeypatch, 200, {"data": {"usage": 1.5}})
     kind, msg = v44._check_models_cloud_key("openrouter", "sk-or-z")
-    assert (kind, msg) == ("ok", "✓ OpenRouter anahtarı doğrulandı")
+    assert (kind, msg) == ("ok", "✓ OpenRouter anahtarı geçerli")
 
 
 def test_158_null_ve_sayi_disi_alanlar_atlanir(monkeypatch):

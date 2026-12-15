@@ -4878,7 +4878,7 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
                     return "warn", "⚠ Doğrulama yanıtı anlaşılmadı"
                 if not isinstance(payload, dict) or not isinstance(payload.get("totals"), dict) or "error" in payload:
                     return "warn", "⚠ Doğrulama yanıtı anlaşılmadı"
-                return "ok", "✓ Ollama anahtarı doğrulandı"
+                return "ok", "✓ Ollama anahtarı geçerli"
             # aday-164: 401/402/403/429 metni tek yerde (_anahtar_durum_metni);
             # Ollama yalnız 402'ye kredi sayfası ipucunu ekler. Aday 18:
             # 402 yalnız GEÇERLİ anahtarla kredi eksikken döner.
@@ -5049,7 +5049,7 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
                 gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
                 if not gecerli:
                     return "warn", f"⚠ {label} doğrulama yanıtı anlaşılmadı"
-                return "ok", f"✓ {label} anahtarı doğrulandı"
+                return "ok", f"✓ {label} anahtarı geçerli"
             ortak = _anahtar_durum_metni(label, code)
             if ortak is not None:
                 return ortak
@@ -5111,7 +5111,7 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 if not isinstance(ic, dict) or "error" in data:
                     return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
                 # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
-                return "ok", f"✓ OpenRouter anahtarı doğrulandı{_openrouter_kalan_metni(ic)}"
+                return "ok", f"✓ OpenRouter anahtarı geçerli{_openrouter_kalan_metni(ic)}"
             ortak = _anahtar_durum_metni("OpenRouter", code)
             if ortak is not None:
                 return ortak
@@ -5169,7 +5169,7 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
                     secimler = data.get("choices") if isinstance(data, dict) else None
                     if not isinstance(secimler, list) or not secimler:
                         return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
-                    return "ok", "✓ NVIDIA anahtarı doğrulandı"
+                    return "ok", "✓ NVIDIA anahtarı geçerli"
                 ortak = _anahtar_durum_metni("NVIDIA", code)
                 if ortak is not None:
                     return ortak

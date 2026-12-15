@@ -123,7 +123,7 @@ def test_152_nvidia_bozuk_modelden_calisana_duser(monkeypatch):
         "nvidia/nemotron-3.5-bolt-e4b": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
     })
     durum, mesaj = app._check_models_cloud_key("nvidia", "nvapi-x")
-    assert durum == "ok" and "doğrulandı" in mesaj
+    assert durum == "ok" and "anahtarı geçerli" in mesaj
     post_modelleri = [kw["json"]["model"] for metod, _url, kw in cagri if metod == "POST"]
     assert post_modelleri == ["thinkingmachines/inkling-2-small", "poolside/laguna-xs-2.1"]
 
