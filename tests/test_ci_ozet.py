@@ -94,6 +94,16 @@ def test_ci_yerel_basetemp_proje_ici():
     assert any(s.strip() == "trap 'rm -rf \"$BASTEMP\"' EXIT" for s in satirlar)
 
 
+def test_ci_yerel_xvfb_ekran_secimi_var():
+    # GUI testleri DISPLAY yoksa atlanır (943 atlamanın 926'sı).
+    # xvfb-run varsa koşu sanal ekranda olur; DISPLAY silinmez,
+    # xvfb yoksa gerçek ekran olduğu gibi geçer.
+    assert 'xvfb-run -a' in CI_YEREL
+    assert '_CI_EKRAN' in CI_YEREL
+    assert '"${_CI_EKRAN[@]}" env PDFCHAT_TEST_TIMEOUT' in CI_YEREL
+    assert 'env -u DISPLAY' not in CI_YEREL
+
+
 def test_kendini_dene(mod):
     assert mod.main(["ci_ozet.py", "--kendini-dene"]) == 0
 

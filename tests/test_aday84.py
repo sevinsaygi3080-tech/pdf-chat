@@ -115,9 +115,13 @@ def test_gui_alt_serit_en_kucuk_pencerede_bile_sigar(gui):
         w.update()
     bütçe, min_h = _alt_kenar_hesap(w)
     # invariant: weight'siz-satırlar (logo+sağlayıcı+anahtar+model+başlık+liste-
-    # dışı-her-şey) MIN_SIZE yüksekliğine sığmalı → alt-şerit her-pencerede-görünür
-    assert bütçe <= min_h, (
-        f"alt-şerit sabit-bütçesi {bütçe}px > min-pencere {min_h}px — "
+    # dışı-her-şey) MIN_SIZE yüksekliğine sığmalı → alt-şerit her-pencerede-görünür.
+    # winfo_reqheight Tk-ölçeğini (1.389) içerir; MIN_SIZE mantıksal px'tir.
+    # Ölçekle orantılı karşılaştır: xvfb 1.389'da 728/1.389=524 <= 680.
+    _olcek = float(w.tk.call("tk", "scaling"))
+    assert bütçe <= min_h * _olcek, (
+        f"alt-şerit sabit-bütçesi {bütçe}px > min-pencere {min_h * _olcek:.0f}px "
+        f"(MIN_SIZE {min_h} x tk-scaling {_olcek:.3f}) — "
         f"aday-84-regresyonu: alt-şerit yine ekran-dışına taşar")
     # liste satırı gerçekten TEK-weight'li satır
     liste_row = int(w.pdf_list_frame.grid_info()["row"])

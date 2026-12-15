@@ -94,7 +94,7 @@ fi
 # kaybolur ve yüzlerce ayar hatası çıkar (2026-12-14 kanıtı: 973 hata).
 # PDFCHAT_CI_BASETEMP ile yine de başka yere taşınabilir.
 # Kök export edilir: ev koruması (tests/conftest.py) yalnız sistem
-geçici klasörünü ve bu kökü izinli sayar; desen kolu yoktur.
+# geçici klasörünü ve bu kökü izinli sayar; desen kolu yoktur.
 mkdir -p ci-sonuclari  # basetemp ebeveyni + sonuç klasörü (aşağıda yenilenir)
 BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d "$PWD/ci-sonuclari/basetemp-XXXXXX")}"
 export PDFCHAT_CI_BASETEMP="$BASTEMP"
@@ -133,12 +133,19 @@ _ci_adim_basla
 # Kırmızı koşuda yalnız son satır değil, düşen test adları da görünsün.
 # Adım logu proje içinde kalır ($BASTEMP yalnız basetemp); her koşuda
 # _ci_kaydet ile sonuc + süre ci-olaylar.log'a yazılır.
+# Ekran: xvfb-run varsa sanal ekran (kullanıcının masaüstü kullanılmaz);
+# yoksa DISPLAY olduğu gibi geçer (yoksa GUI testleri atlanır).
+# xvfb-run DISPLAY'i kendisi kurar; koşu öncesi silinmez (926 atlama).
+_CI_EKRAN=()
+if command -v xvfb-run >/dev/null 2>&1; then
+  _CI_EKRAN=(xvfb-run -a)
+fi
 _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   local etiket="$1"; shift
   local log="$_CI_SONUC_DIR/$etiket.log"
   local xml="$PWD/$_CI_SONUC_DIR/$etiket.xml"
   _ci_adim_basla
-  if ! ( cd src && env -u DISPLAY PDFCHAT_TEST_TIMEOUT="${PDFCHAT_TEST_TIMEOUT:-120}" "$PDFCHAT_PYTHON" -m pytest "$@" \
+  if ! ( cd src && "${_CI_EKRAN[@]}" env PDFCHAT_TEST_TIMEOUT="${PDFCHAT_TEST_TIMEOUT:-120}" "$PDFCHAT_PYTHON" -m pytest "$@" \
          -q -p no:cacheprovider --junitxml="$xml" ) > "$log" 2>&1; then
     _ci_kaydet "$etiket" 1 "$(_ci_sure)"
     if ls "$_CI_SONUC_DIR"/takilma-*.txt >/dev/null 2>&1; then
