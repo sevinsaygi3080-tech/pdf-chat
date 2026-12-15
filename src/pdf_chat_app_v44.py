@@ -6152,7 +6152,7 @@ class UIExceptionHandler:
                 cb_name = getattr(callback, '__name__', str(callback))
                 log.exception("UI thread hatası [%s]: %s", cb_name, e)
                 try:
-                    app._set_status("err", f"⚠ UI hatası: {str(e)[:50]}")
+                    app._set_status("err", _ui_metin(_ui_dili(), "ui_hatasi") + f": {str(e)[:50]}")
                 except tk.TclError:
                     pass  # App kapanıyor
 
@@ -13832,7 +13832,7 @@ class App(ctk.CTk):
             tb_str = "".join(_tb.format_exception(exc, val, tb))
             log.error("Tkinter callback exception:\n%s", tb_str)
             try:
-                self._set_status("err", f"⚠ UI hatası: {str(val)[:60]}")
+                self._set_status("err", _ui_metin(_ui_dili(), "ui_hatasi") + f": {str(val)[:60]}")
             except Exception:
                 pass  # App zaten kapanıyor
 
@@ -15455,7 +15455,7 @@ class App(ctk.CTk):
         """
         self.send_btn.configure(state="disabled", text="◔")
         span = str(first_page) if first_page == last_page else f"{first_page}-{last_page}"
-        self._set_status("info", f"Sayfa {span} {target_language} diline çevriliyor (tek istek)...")
+        self._set_status("info", _ui_metin(_ui_dili(), "sayfa_cevriliyor_tek").format(span=span, dil=target_language))
         results: queue.SimpleQueue = queue.SimpleQueue()
         max_tokens = min(12000, max(1000, blob_chars // 2))
         prompt = (
@@ -15501,9 +15501,9 @@ class App(ctk.CTk):
                     self._update_pdf_msg_badges()
                 self._autosave_async()
                 if kind == "error":
-                    self._set_status("err", "Çeviri başarısız; ayrıntıyı sohbette kontrol edin")
+                    self._set_status("err", _ui_metin(_ui_dili(), "ceviri_basarisiz_sohbet"))
                 else:
-                    self._set_status("ok", f"✓ Sayfa {span} {target_language} diline çevrildi")
+                    self._set_status("ok", _ui_metin(_ui_dili(), "sayfa_cevrildi").format(span=span, dil=target_language))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(
@@ -15567,7 +15567,7 @@ class App(ctk.CTk):
         span = str(first_page) if first_page == last_page else f"{first_page}-{last_page}"
         self.send_btn.configure(state="disabled", text="◔")
         self._set_status(
-            "info", f"Sayfa {span} yerel motorla {hedef_adi} diline çevriliyor...")
+            "info", _ui_metin(_ui_dili(), "sayfa_yerel_cevriliyor").format(span=span, dil=hedef_adi))
         results: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish() -> None:
@@ -15603,10 +15603,10 @@ class App(ctk.CTk):
                 self._autosave_async()
                 if kind == "error":
                     self._set_status(
-                        "err", "Yerel çeviri başarısız; ayrıntıyı sohbette kontrol edin")
+                        "err", _ui_metin(_ui_dili(), "yerel_ceviri_basarisiz"))
                 else:
                     self._set_status(
-                        "ok", f"✓ Sayfa {span} yerel motorla {hedef_adi} diline çevrildi")
+                        "ok", _ui_metin(_ui_dili(), "sayfa_yerel_cevrildi").format(span=span, dil=hedef_adi))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(
@@ -15624,7 +15624,7 @@ class App(ctk.CTk):
                     # Drive aynası; SHA-256 doğrulamalı).
                     for cift in (indirilecek or []):
                         iscten_after(self, 0, lambda c=cift: self._set_status(
-                            "info", f"Çeviri paketi indiriliyor: {c}..."))
+                            "info", _ui_metin(_ui_dili(), "ceviri_paketi_indiriliyor").format(cift=c)))
                         _sonuc = _ceviri_paket_indir(cift)
                         log.info("Sohbet çevirisi: paket %s → %s", cift, _sonuc)
                     parcalar = []
@@ -15670,7 +15670,7 @@ class App(ctk.CTk):
         hedef_adi = {"tr": "Türkçe", "en": "İngilizce", "it": "İtalyanca"}.get(hedef, hedef)
         target_path = self.active_pdf_path
         self.send_btn.configure(state="disabled", text="◔")
-        self._set_status("info", f"Cümle yerel motorla {hedef_adi} diline çevriliyor...")
+        self._set_status("info", _ui_metin(_ui_dili(), "cumle_yerel_cevriliyor").format(dil=hedef_adi))
         results: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish() -> None:
@@ -15702,9 +15702,9 @@ class App(ctk.CTk):
                 self._autosave_async()
                 if kind == "error":
                     self._set_status(
-                        "err", "Serbest çeviri başarısız; ayrıntıyı sohbette kontrol edin")
+                        "err", _ui_metin(_ui_dili(), "serbest_ceviri_basarisiz"))
                 else:
-                    self._set_status("ok", f"✓ Cümle yerel motorla {hedef_adi} diline çevrildi")
+                    self._set_status("ok", _ui_metin(_ui_dili(), "cumle_yerel_cevrildi").format(dil=hedef_adi))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(
@@ -15721,7 +15721,7 @@ class App(ctk.CTk):
                     # (aynı pinli zincir: birincil + Drive aynası, SHA-256).
                     for cift in (indirilecek or []):
                         iscten_after(self, 0, lambda c=cift: self._set_status(
-                            "info", f"Çeviri paketi indiriliyor: {c}..."))
+                            "info", _ui_metin(_ui_dili(), "ceviri_paketi_indiriliyor").format(cift=c)))
                         _ceviri_paket_indir(cift)
                     cevirilen, yol = motor.cevir(
                         metin, hedef, kaynak=kaynak, spacy_nlp=_get_spacy_nlp())
@@ -15765,7 +15765,7 @@ class App(ctk.CTk):
         self._belge_ceviri_iptal = False
         self._belge_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d4")
-        self._set_status("info", f"Belge \u00e7eviriliyor: 0/{toplam} sayfa...")
+        self._set_status("info", _ui_metin(_ui_dili(), "belge_ceviriliyor").format(toplam=toplam))
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
@@ -15797,12 +15797,12 @@ class App(ctk.CTk):
                             html_yolu)
                     except Exception:
                         log.debug("Belge \u00e7evirisi penceresi a\u00e7\u0131lamad\u0131", exc_info=True)
-                    self._set_status("ok", "\u2713 Belge \u00e7evirisi tamamland\u0131")
+                    self._set_status("ok", _ui_metin(_ui_dili(), "belge_ceviri_tamam"))
                 elif kind == "iptal":
-                    self._set_status("warn", "\u23f9 Belge \u00e7evirisi iptal edildi")
+                    self._set_status("warn", _ui_metin(_ui_dili(), "belge_ceviri_iptal"))
                 else:
                     self._set_status(
-                        "err", "Belge \u00e7evirisi ba\u015far\u0131s\u0131z; ayr\u0131nt\u0131y\u0131 sohbette kontrol edin")
+                        "err", _ui_metin(_ui_dili(), "belge_ceviri_basarisiz"))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(
@@ -16536,7 +16536,7 @@ class App(ctk.CTk):
         toplam = len(satirlar)
         self._not_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d1")
-        self._set_status("info", f"Notlar çeviriliyor: 0/{toplam}…")
+        self._set_status("info", _ui_metin(_ui_dili(), "notlar_ceviriliyor").format(toplam=toplam))
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
@@ -16550,9 +16550,9 @@ class App(ctk.CTk):
                     self._belge_ceviri_penceresi(doc_adi, html_yolu)
                 except Exception:
                     log.debug("Not çevirisi penceresi açılamadı", exc_info=True)
-                self._set_status("ok", "✓ Not çevirisi tamamlandı")
+                self._set_status("ok", _ui_metin(_ui_dili(), "not_ceviri_tamam"))
             else:
-                self._set_status("err", "Not çevirisi başarısız; sohbette ayrıntı")
+                self._set_status("err", _ui_metin(_ui_dili(), "not_ceviri_basarisiz"))
             if not self._shutting_down:
                 self.send_btn.configure(
                     state="normal", text="\u27a4", fg_color=C["accent"],
@@ -17011,7 +17011,7 @@ class App(ctk.CTk):
     def _quiz_dugmesi(self) -> None:
         """Kenar çubuğu '? Quiz' düğmesi: aktif belgeden 5 soru."""
         if not self.active_pdf_path or not self.pdf_text:
-            self._set_status("err", "✗ Quiz için önce bir PDF yükleyin")
+            self._set_status("err", _ui_metin(_ui_dili(), "quiz_once_pdf"))
             return
         self._quiz_baslat(_QUIZ_VARSAYILAN_ADET, None)
 
@@ -17953,12 +17953,12 @@ class App(ctk.CTk):
         kabul, red = _surukle_yollari_filtrele(yollar)
         if red:
             self._set_status(
-                "warn", f"⚠ Desteklenmeyen dosya: {', '.join(red[:3])}")
+                "warn", _ui_metin(_ui_dili(), "desteklenmeyen_dosya").format(dosyalar=", ".join(red[:3])))
         if kabul:
-            self._set_status("info", f"⇓ {len(kabul)} dosya yükleniyor…")
+            self._set_status("info", _ui_metin(_ui_dili(), "dosya_yukleniyor").format(n=len(kabul)))
             self._dosyalari_yuklemeye_basla(kabul)
         elif not red:
-            self._set_status("warn", "⚠ Bırakılan içerikte yüklenebilir dosya yok")
+            self._set_status("warn", _ui_metin(_ui_dili(), "birakilan_icerik_yok"))
         return getattr(event, "action", None) or "copy"
 
     def _surukle_birak_durumu(self) -> tuple:
@@ -19042,7 +19042,7 @@ class App(ctk.CTk):
 
     def _set_active_pdf(self, path: str, skip_ui_rebuild: bool = False) -> None:
         if not lock_mgr.try_acquire("send"):
-            self._set_status("err", "⚠ İstek devam ederken PDF değiştirilemez")
+            self._set_status("err", _ui_metin(_ui_dili(), "istek_devam_pdf_degismez"))
             return
         lock_mgr.release("send")
 
@@ -19067,15 +19067,15 @@ class App(ctk.CTk):
                             path = pdf_path
                         else:
                             log.error("%s→PDF dönüşüm başarısız", ext.upper())
-                            self._set_status("err", f"✗ {ext.upper()} dönüştürülemedi")
+                            self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
                             return
                     else:
                         log.error("%s→PDF dönüşüm başarısız", ext.upper())
-                        self._set_status("err", f"✗ {ext.upper()} dönüştürülemedi")
+                        self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
                         return
                 except Exception as e:
                     log.exception("%s→PDF dönüşüm hatası: %s", ext.upper(), e)
-                    self._set_status("err", f"✗ {ext.upper()} dönüştürülemedi")
+                    self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
                     return
 
         # Lazy loading: PDF cache'te yoksa yükle
@@ -19085,7 +19085,7 @@ class App(ctk.CTk):
                 try:
                     text, pages = read_pdf_cached(path)
                     if not text.strip():
-                        self._set_status("err", "✗ PDF boş")
+                        self._set_status("err", _ui_metin(_ui_dili(), "pdf_bos"))
                         return
                     self.pdfs[path] = {
                         "text": text,
@@ -19097,7 +19097,7 @@ class App(ctk.CTk):
                     newly_loaded = True
                 except Exception as e:
                     log.exception("PDF yükleme hatası: %s — %s", path, e)
-                    self._set_status("err", "✗ PDF yüklenemedi")
+                    self._set_status("err", _ui_metin(_ui_dili(), "pdf_yuklenemedi"))
                     return
 
             old_active = self.active_pdf_path
@@ -19184,7 +19184,7 @@ class App(ctk.CTk):
         mc = self._msg_count_for(path)
         status_txt = f"● {info['name'][:30]}"
         if mc > 0:
-            status_txt += f" — {mc} soru"
+            status_txt += " — " + _ui_metin(_ui_dili(), "soru_sayisi").format(n=mc)
         self._set_status("ok", status_txt)
 
         # Okuma konumu hatırlatması (2026-11-09, aday 6): kayıt varsa ve
@@ -19582,7 +19582,7 @@ class App(ctk.CTk):
                         "bulunamad\u0131.")
                 return
             if not self.pdf_text and not self._cross_pdf_mode:
-                self._set_status("err", "✗ Önce bir PDF yükleyin")
+                self._set_status("err", _ui_metin(_ui_dili(), "once_pdf_yukleyin"))
                 return
             action = parse_local_action(query)
             if action is not None and action.kind in ('two_pdf_compare', 'two_pdf_compare_help', 'two_pdf_page_diff', 'two_pdf_page_diff_help', 'two_pdf_line_slice', 'two_pdf_line_slice_help', 'two_pdf_diff_context', 'two_pdf_diff_context_help', 'two_pdf_diff_block', 'two_pdf_diff_block_help', 'two_pdf_block_continuation', 'two_pdf_block_continuation_help', 'two_pdf_context_line_slice', 'two_pdf_context_line_slice_help', 'two_pdf_page_window_diff', 'two_pdf_page_window_diff_help', 'two_pdf_window_continuation', 'two_pdf_window_continuation_help', 'two_pdf_window_line_slice', 'two_pdf_window_line_slice_help', 'two_pdf_window_context', 'two_pdf_window_context_help'):
@@ -19916,7 +19916,7 @@ class App(ctk.CTk):
                 tr_first, tr_last, tr_target = translation_request
                 active, pdf_txt, _pdf_name, pages, _all, _bm25 = self._collect_send_pdf_data()
                 if not pdf_txt:
-                    self._set_status("err", "✗ Çeviri için önce bir PDF yükleyin")
+                    self._set_status("err", _ui_metin(_ui_dili(), "ceviri_once_pdf"))
                     return
                 tr_span = str(tr_first) if tr_first == tr_last else f"{tr_first}-{tr_last}"
                 if not self._save_api_key():
@@ -20060,7 +20060,7 @@ class App(ctk.CTk):
                 tr_first, tr_last, tr_target, tr_kaynak = _yerel_ceviri
                 active, pdf_txt, _pdf_name, pages, _all, _bm25 = self._collect_send_pdf_data()
                 if not pdf_txt:
-                    self._set_status("err", "✗ Çeviri için önce bir PDF yükleyin")
+                    self._set_status("err", _ui_metin(_ui_dili(), "ceviri_once_pdf"))
                     return
                 tr_span = str(tr_first) if tr_first == tr_last else f"{tr_first}-{tr_last}"
                 _hedef_kod = _ceviri_dil_kodu(tr_target)
@@ -20253,9 +20253,9 @@ class App(ctk.CTk):
                 self._record_user_message_for_send(query, model, target)
             except Exception:
                 log.debug('Çevrimdışı yanıt: kullanıcı mesajı kaydı yapılamadı', exc_info=True)
-        self._set_status('info', 'Yerel senaryo yanıtı hazırlanıyor (ağ isteği yok)'
+        self._set_status('info', _ui_metin(_ui_dili(), "yerel_senaryo_hazirlaniyor")
                          if metin is not None else
-                         'Çevrimdışı ekstraktif yanıt hazırlanıyor (ağ isteği yok)')
+                         _ui_metin(_ui_dili(), "cevrimdisi_hazirlaniyor"))
 
         def run():
             try:
@@ -20271,7 +20271,7 @@ class App(ctk.CTk):
 
                 def fail():
                     if not self._shutting_down:
-                        self._set_status('err', '✗ Çevrimdışı yanıt üretilemedi')
+                        self._set_status('err', _ui_metin(_ui_dili(), "cevrimdisi_uretielemedi"))
                 iscten_after(self, 0, fail)
                 return
 
@@ -20294,9 +20294,9 @@ class App(ctk.CTk):
                         self.history = list(target_history)
                 self._maybe_add_ai_msg(target, answer, [], '')
                 self._autosave_async()
-                self._set_status('warn', '◉ Yerel senaryo yanıtı verildi'
+                self._set_status('warn', _ui_metin(_ui_dili(), "yerel_senaryo_verildi")
                                  if metin is not None else
-                                 '◉ Çevrimdışı ekstraktif yanıt verildi')
+                                 _ui_metin(_ui_dili(), "cevrimdisi_verildi"))
             iscten_after(self, 0, done)
 
         thread_tracker.start(target=run, name='offline_answer')
@@ -20308,10 +20308,10 @@ class App(ctk.CTk):
         def stop_summary():
             signal[0] = True
             self.send_btn.configure(text="◔", state="disabled", command=self._send)
-            self._set_status("info", "Durdurma istendi; varsa etkin ağ isteği bekleniyor")
+            self._set_status("info", _ui_metin(_ui_dili(), "durdurma_ag_bekleniyor"))
         self.send_btn.configure(command=stop_summary)
         results = queue.SimpleQueue()
-        self._set_status("info", "Sayfa ve güvenlikli token bütçesi kontrol ediliyor")
+        self._set_status("info", _ui_metin(_ui_dili(), "butce_kontrol"))
         def cancelled(): return signal[0] or self._shutting_down
         def run():
             calls=[0]; unknown_reason=[False]; usage=[]
@@ -20438,7 +20438,7 @@ class App(ctk.CTk):
                         self._add_msg("assistant", response_text, sources=[], confidence="")
                         self._update_token_label(); self._update_pdf_msg_badges()
                     self._autosave_async()
-                    self._set_status("err" if kind == "error" else "ok", "Özet oluşturulamadı" if kind == "error" else "Özet hazır; kapsamı inceleyin")
+                    self._set_status("err" if kind == "error" else "ok", _ui_metin(_ui_dili(), "ozet_olusamadi") if kind == "error" else _ui_metin(_ui_dili(), "ozet_hazir"))
                 finally:
                     if not self._shutting_down:
                         self.send_btn.configure(state="normal", text="➤", fg_color=C["accent"], hover_color=C["accent_deep"], command=self._send)
@@ -20465,9 +20465,9 @@ class App(ctk.CTk):
         def stop():
             signal[0] = True
             self.send_btn.configure(text="◔", state="disabled", command=self._send)
-            self._set_status("info", "Durdurma istendi; etkin OCR sayfası tamamlanınca duracak")
+            self._set_status("info", _ui_metin(_ui_dili(), "ocr_durdurma_sar"))
         self.send_btn.configure(command=stop)
-        self._set_status("info", "OCR metni yerel diske kaydediliyor; çevrimiçi istek yapılmıyor")
+        self._set_status("info", _ui_metin(_ui_dili(), "ocr_kaydediliyor"))
         def run():
             try:
                 from pdfchat_ocr_index import build_index, format_build
@@ -20521,10 +20521,10 @@ class App(ctk.CTk):
                     if active_now:self.history = list(history)
                 if active_now:
                     self._add_msg("assistant",payload,sources=[],confidence="")
-                    self.token_lbl.configure(text="≡ Yerel işlem — token tahmini güncellenmedi")
+                    self.token_lbl.configure(text=_ui_metin(_ui_dili(), "yerel_token_etiket"))
                     self._update_pdf_msg_badges()
                 self._autosave_async()
-                self._set_status("warn" if supheli_sayisi else "info", f"⚠ Sarı bayrak: {supheli_sayisi} şüpheli alan — görüntüyü doğrulayın" if supheli_sayisi else "Yerel OCR dizin işlemi sona erdi; raporu kontrol edin")
+                self._set_status("warn" if supheli_sayisi else "info", _ui_metin(_ui_dili(), "sari_bayrak").format(n=supheli_sayisi) if supheli_sayisi else _ui_metin(_ui_dili(), "ocr_dizin_sona"))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(state="normal",text="➤",fg_color=C["accent"],hover_color=C["accent_deep"],command=self._send)
@@ -20543,9 +20543,9 @@ class App(ctk.CTk):
         def stop():
             signal[0]=True
             self.send_btn.configure(text="◔",state="disabled",command=self._send)
-            self._set_status("info","Yerel önizleme durduruluyor" if preview else "Durdurma istendi; başlamış ağ isteği hemen durdurulamaz")
+            self._set_status("info",_ui_metin(_ui_dili(), "yerel_onizleme_dur") if preview else _ui_metin(_ui_dili(), "ocr_durdurma_acil"))
         self.send_btn.configure(command=stop)
-        self._set_status("info","OCR bağlamı yerelde önizleniyor; çevrimiçi istek yapılmıyor" if preview else "Kayıtlı OCR yerelde hazırlanıyor; seçilen içerik tek istekte gönderilecek")
+        self._set_status("info",_ui_metin(_ui_dili(), "ocr_baglam_onizleme") if preview else _ui_metin(_ui_dili(), "ocr_baglam_hazirlik"))
         custom=self._settings.get("pdf_system_prompts",{}).get(target_path,"")
         def run():
             try:
@@ -20603,11 +20603,11 @@ class App(ctk.CTk):
                 if active_now:
                     self._add_msg("assistant",text,sources,confidence,show_tables=not preview)
                     if preview or (expected_fingerprint is not None and not online):
-                        self.token_lbl.configure(text="≡ Yerel işlem — token tahmini güncellenmedi")
+                        self.token_lbl.configure(text=_ui_metin(_ui_dili(), "yerel_token_etiket"))
                     else:self._update_token_label()
                     self._update_pdf_msg_badges()
                 self._autosave_async()
-                self._set_status("info","OCR önizlemesi sona erdi; kapsam ve gizlilik uyarısını kontrol edin" if preview else "OCR dizini soru-cevap sona erdi; kapsam uyarısını kontrol edin")
+                self._set_status("info",_ui_metin(_ui_dili(), "ocr_onizleme_sona") if preview else _ui_metin(_ui_dili(), "ocr_dizin_sona_qa"))
             finally:
                 if not self._shutting_down:self.send_btn.configure(state="normal",text="➤",fg_color=C["accent"],hover_color=C["accent_deep"],command=self._send)
                 lock_mgr.release("send")
@@ -20621,7 +20621,7 @@ class App(ctk.CTk):
     def _start_ocr_question(self, api_key, question, page, pdf_text, pdf_name, pages, model, provider, target_path):
         """Run OCR and the sole online request in worker, with Tk on main thread."""
         self.send_btn.configure(state="disabled", text="◔")
-        self._set_status("info", "PDF kimliği ve OCR kontrol ediliyor; ardından sayfa metni sağlayıcıya gönderilecek")
+        self._set_status("info", _ui_metin(_ui_dili(), "ocr_kontrol"))
         results = queue.SimpleQueue()
         custom = self._settings.get("pdf_system_prompts", {}).get(target_path, "")
         def run():
@@ -20675,7 +20675,7 @@ class App(ctk.CTk):
                     self._add_msg("assistant", text, sources, confidence, show_tables=True)
                     self._update_token_label(); self._update_pdf_msg_badges()
                 self._autosave_async()
-                self._set_status("ok" if online else "err", "OCR soru-cevap tamamlandı" if online else "OCR soru-cevap tamamlanamadı")
+                self._set_status("ok" if online else "err", _ui_metin(_ui_dili(), "ocr_qa_tamam") if online else _ui_metin(_ui_dili(), "ocr_qa_eksik"))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(state="normal", text="➤", command=self._send)
@@ -20696,10 +20696,10 @@ class App(ctk.CTk):
         def stop():
             signal[0] = True
             self.send_btn.configure(text="◔", state="disabled", command=self._send)
-            self._set_status("info", "Yerel karşılaştırma durduruluyor")
+            self._set_status("info", _ui_metin(_ui_dili(), "yerel_kars_dur"))
 
         self.send_btn.configure(command=stop)
-        self._set_status("info", "İki PDF'nin yüklü metinleri yerelde karşılaştırılıyor")
+        self._set_status("info", _ui_metin(_ui_dili(), "iki_pdf_kars"))
 
         def snapshot_current():
             with lock_mgr.acquire("pdf"):
@@ -20840,10 +20840,10 @@ class App(ctk.CTk):
                     if active_now: self.history = list(history)
                 if active_now:
                     self._add_msg('assistant', payload, sources=[], confidence='', **({'verbatim': True} if page is not None else {}))
-                    self.token_lbl.configure(text='≡ Yerel işlem — token tahmini güncellenmedi')
+                    self.token_lbl.configure(text=_ui_metin(_ui_dili(), "yerel_token_etiket"))
                     self._update_pdf_msg_badges()
                 self._autosave_async()
-                self._set_status('info', 'Yerel karşılaştırma sona erdi; kapsamı kontrol edin')
+                self._set_status('info', _ui_metin(_ui_dili(), "yerel_kars_sona"))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(state='normal', text='➤', fg_color=C['accent'], hover_color=C['accent_deep'], command=self._send)
@@ -20865,11 +20865,11 @@ class App(ctk.CTk):
             def stop():
                 signal[0] = True
                 self.send_btn.configure(text="◔", state="disabled", command=self._send)
-                self._set_status("info", "Yerel işlem durduruluyor")
+                self._set_status("info", _ui_metin(_ui_dili(), "yerel_islem_dur"))
             self.send_btn.configure(command=stop)
         else:
             self.send_btn.configure(state="disabled", text="◔")
-        self._set_status("info", "Yerel işlem yapılıyor; çevrimiçine gönderilmiyor")
+        self._set_status("info", _ui_metin(_ui_dili(), "yerel_islem_yapiliyor"))
         results: queue.SimpleQueue = queue.SimpleQueue()
         identity_actions=('bm25','page','range','range_full','page_text_slice','stats','candidates','headings','search','pages_with','count_matches','extract_summary','text_quality','note_context','citation_inventory','metadata','toc','tables','page_tables','extraction_audit','table_links','crossrefs','navigation_contents','navigation_links','folio_inventory','folio_printed','folio_label','ocr_compare','ocr_search','text_ocr_coverage','ocr_triage','ocr_index_status','ocr_index_map','ocr_index_audit','ocr_index_compare','ocr_index_quote','quote_sources_compare','pdf_quote_search','ocr_index_quote_search','ocr_index_rank','ocr_index_search','ocr_index_reset','ocr_index_reset_range','ocr_index_delete')
         mutation_actions=('ocr_index_reset','ocr_index_reset_range','ocr_index_delete')
@@ -20975,15 +20975,15 @@ class App(ctk.CTk):
                     self._add_msg("assistant", response_text, sources=sources, confidence="",
                                   **({"verbatim": True} if action.kind in ("range_full", "page_text_slice") else {}))
                     if action.kind in ('bm25','page','range','range_full','page_text_slice','stats','candidates','headings','search','pages_with','count_matches','extract_summary','text_quality','note_context','citation_inventory','metadata','toc','tables','table_links','crossrefs','navigation_contents','navigation_links','folio_inventory','folio_printed','folio_label','ocr_compare','ocr_search','extraction_audit','ocr_index_audit','ocr_index_compare','ocr_index_rank','ocr_index_search','ocr_index_status','ocr_index_map','ocr_index_reset','ocr_index_reset_range','ocr_index_delete','ocr_index_quote','ocr_index_quote_help','ocr_index_quote_search','ocr_index_quote_search_help','pdf_quote_search','pdf_quote_search_help','quote_sources_compare','quote_sources_compare_help','text_ocr_coverage','text_ocr_coverage_help','ocr_triage','ocr_triage_help','page_reference_error'):
-                        self.token_lbl.configure(text="≡ Yerel işlem — token tahmini güncellenmedi")
+                        self.token_lbl.configure(text=_ui_metin(_ui_dili(), "yerel_token_etiket"))
                     else:self._update_token_label()
                     self._update_pdf_msg_badges()
                 self._autosave_async()
                 if error is not None:
-                    self._set_status("err", "Yerel işlem başarısız; çevrimiçine gönderilmedi")
+                    self._set_status("err", _ui_metin(_ui_dili(), "yerel_islem_basarisiz"))
                     messagebox.showerror("Yerel işlem", error)
                 else:
-                    self._set_status("info" if rank else "ok", "Yerel işlem sona erdi; raporu kontrol edin" if rank else "Yerel işlem tamamlandı; çevrimiçine gönderilmedi")
+                    self._set_status("info" if rank else "ok", _ui_metin(_ui_dili(), "yerel_islem_sona") if rank else _ui_metin(_ui_dili(), "yerel_islem_tamam"))
             finally:
                 if not self._shutting_down:
                     self.send_btn.configure(state="normal", text="➤", fg_color=C["accent"], hover_color=C["accent_deep"], command=self._send)
@@ -21004,7 +21004,7 @@ class App(ctk.CTk):
         start_time = time.time()
 
         if not self.pdf_text and not self._cross_pdf_mode:
-            self._set_status("err", "✗ Önce bir PDF yükleyin")
+            self._set_status("err", _ui_metin(_ui_dili(), "once_pdf_yukleyin"))
             return None
 
         if self._ph_active:
@@ -21019,7 +21019,7 @@ class App(ctk.CTk):
             with lock_mgr.acquire("pdf"):
                 pdf_count = len(self.pdfs)
             if pdf_count < CROSS_PDF_MIN_COUNT:
-                self._set_status("err", "⚠ Çapraz mod için en az 2 PDF gerekli")
+                self._set_status("err", _ui_metin(_ui_dili(), "capraz_iki_pdf_gerekli"))
                 return None
 
         # Kütüphane görevlisi modu: intent tespiti
@@ -21818,7 +21818,7 @@ class App(ctk.CTk):
                     state="normal",
                     command=self._send,
                 )
-                self._set_status("ok", f"● {ctx.pdf_name[:20]} — Hazır")
+                self._set_status("ok", f"● {ctx.pdf_name[:20]} — {_ui_metin(_ui_dili(), 'hazir')}")
 
                 # Streaming bubble'ı kaldır ve normal bubble ekle (metadata ile)
                 # ÖNEMLİ: streaming bubble artık _msg_widgets'a kayıtlı (Fix 2a),
@@ -21938,7 +21938,7 @@ class App(ctk.CTk):
                 self._clear_failed_stream(ctx)
                 if not self._shutting_down:
                     self._maybe_add_ai_msg(target_path, message, [], "")
-                    self._set_status("err", "⚠ PDF kimliği doğrulanamadı")
+                    self._set_status("err", _ui_metin(_ui_dili(), "pdf_kimligi_dogrulanamadi"))
             iscten_after(self, 0, identity_error)
         except Exception as e:
             # Otomatik çevrimdışı düşme: bağlantı/zaman aşımı/sunucu/limit
@@ -22424,7 +22424,7 @@ class App(ctk.CTk):
                     return
                 self.msg_area.remove_widget(typing_widget)
                 self._maybe_add_ai_msg(target_path, message, [], "")
-                self._set_status("err", "⚠ PDF kimliği doğrulanamadı")
+                self._set_status("err", _ui_metin(_ui_dili(), "pdf_kimligi_dogrulanamadi"))
             iscten_after(self, 0, identity_error)
         except APIError as e:
             log.warning("API hatası [%s]: %s", e.code, e)
@@ -22453,7 +22453,7 @@ class App(ctk.CTk):
                     return
                 self.msg_area.remove_widget(typing_widget)
                 self._add_msg("assistant", user_message)
-                self._set_status("err", f"✗ {error_code}")
+                self._set_status("err", _ui_metin(_ui_dili(), "hata_kodu").format(kod=error_code))
 
             iscten_after(self, 0, _worker_api_error)
 
@@ -22521,7 +22521,7 @@ class App(ctk.CTk):
         else:
             self._update_pdf_msg_badges()
             short = Path(target_pdf).name[:25] if target_pdf else "?"
-            self._set_status("ok", f"✓ {short} yanıtı hazır (arka planda)")
+            self._set_status("ok", _ui_metin(_ui_dili(), "yanit_hazir_arka").format(kisa=short))
 
     # ══════════════════════════════════════════════════════════════
     #  MESAJ BALONLARI
@@ -22888,7 +22888,7 @@ class App(ctk.CTk):
             state="disabled",
             command=self._send,
         )
-        self._set_status("ok", "■ İşlem durduruldu.")
+        self._set_status("ok", _ui_metin(_ui_dili(), "islem_durduruldu"))
 
     def _add_msg(
         self,
@@ -23257,7 +23257,7 @@ class App(ctk.CTk):
         self._update_token_label()
         self._update_pdf_msg_badges()
         pdf_name = Path(target_path).name if target_path else "PDF"
-        self._set_status("ok", f"● {pdf_name[:20]} — Sayfa gösterildi")
+        self._set_status("ok", f"● {pdf_name[:20]} — {_ui_metin(_ui_dili(), 'sayfa_gosterildi')}")
 
         # Send butonunu serbest bırak (SADECE UI — lock release _send'in finally bloğunda)
         self.send_btn.configure(
@@ -23631,8 +23631,7 @@ class App(ctk.CTk):
                 rapor = _eski_veriyi_bir_kokten_kopyala(eski, aktif)
                 self._settings = load_settings()
                 self._set_status(
-                    'ok', f"Eski veriler kopyalandı: PDF {len(rapor['pdf'])}, "
-                    f"anahtar {', '.join(rapor['anahtar']) or '-'}")
+                    'ok', _ui_metin(_ui_dili(), "eski_veriler_kopyalandi").format(n=len(rapor['pdf']), a=', '.join(rapor['anahtar']) or '-'))
         self._settings['aday153_migration_done'] = True
         save_settings(self._settings)
 
@@ -24218,7 +24217,7 @@ class App(ctk.CTk):
         pdf_with_chat = sum(1 for h in self.pdf_histories.values() if h)
         if total:
             log.info("History restored: %d messages in %d PDFs", total, pdf_with_chat)
-            self._set_status("ok", f"● Yüklendi — {pdf_with_chat} PDF, {total} mesaj")
+            self._set_status("ok", _ui_metin(_ui_dili(), "yuklendi_ozet").format(n=pdf_with_chat, t=total))
 
         if self._settings.get("declined_session"):
             self._settings.pop("declined_session", None)
@@ -24492,7 +24491,7 @@ class App(ctk.CTk):
             html_yolu = None
         win = self._gecmis_goster_penceresi(pdf_adi, mesajlar, html_yolu)
         self._set_status(
-            "ok", "✓ Geçmiş penceresi açıldı"
+            "ok", _ui_metin(_ui_dili(), "gecmis_acildi")
             + (f" · HTML: {Path(html_yolu).name}" if html_yolu else ""))
         return win
 
@@ -24659,7 +24658,7 @@ class App(ctk.CTk):
                 self._rebuild_chat_ui(histories[pdf_path])
                 self._update_pdf_msg_badges()
                 win.destroy()
-                self._set_status("ok", f"● Oturum yüklendi: {session_id[:15]}...")
+                self._set_status("ok", _ui_metin(_ui_dili(), "oturum_yuklendi").format(oid=session_id[:15]))
                 messagebox.showinfo(
                     "Yüklendi", f"Oturum başarıyla yüklendi!\n{len(histories[pdf_path])} mesaj"
                 )
@@ -25941,7 +25940,7 @@ class App(ctk.CTk):
             self.chat_box.focus_set()
             self.chat_box.mark_set("insert", "end-1c")
             self._set_status(
-                "info", "Sorgu düzenlemek için giriş kutusuna alındı; düzenleyip gönderin.")
+                "info", _ui_metin(_ui_dili(), "sorgu_alindi"))
         except tk.TclError:
             pass  # giriş odağı; kutu kapanmış olabilir
 
@@ -26187,7 +26186,7 @@ class App(ctk.CTk):
         if not acik:
             active = self.active_pdf_path
             if not active:
-                self._set_status("err", "Kaynak sayfa için önce bir PDF yükleyin")
+                self._set_status("err", _ui_metin(_ui_dili(), "kaynak_once_pdf"))
                 return
             # aday-72: atlama-son-tarihi — görüntüleyici açılışındaki "son
             # okunan sayfaya geri yükleme" bu atlamayla YARIŞMASIN (kullanıcı
@@ -26201,11 +26200,11 @@ class App(ctk.CTk):
             self._open_html_viewer(active)
             hf = getattr(self, "_viewer_html_frame", None)
             if hf is None:
-                self._set_status("err", "Görüntüleyici açılamadı")
+                self._set_status("err", _ui_metin(_ui_dili(), "goruntuleyici_acilamadi"))
                 return
         toplam = int(getattr(self, "_last_html_page_count", 0) or 0)
         if toplam and not 1 <= sayfa <= toplam:
-            self._set_status("err", f"Kaynak sayfa sınır dışında: 1..{toplam} arası olmalı")
+            self._set_status("err", _ui_metin(_ui_dili(), "kaynak_sinir_disi").format(toplam=toplam))
             return
         # aday-69: çift-desen — 'text-transform'lu eski-HTML çıktılarında
         # görünen başlık büyük-harfli olabilir; her-iki-biçim de denenir.
@@ -26234,7 +26233,7 @@ class App(ctk.CTk):
                     self._okuma_konumu_yaz(active, sayfa)
                 except Exception:
                     log.debug("Kaynak-sayfa konumu yazılamadı", exc_info=True)
-                self._set_status("ok", f"✓ Kaynak sayfa {sayfa} görüntüleyicide açıldı")
+                self._set_status("ok", _ui_metin(_ui_dili(), "kaynak_acildi").format(sayfa=sayfa))
                 try:
                     w2 = getattr(self, "_viewer_win", None)
                     if w2 is not None and w2.winfo_exists():
@@ -26248,8 +26247,7 @@ class App(ctk.CTk):
                 self._aday72_atlama_son = 0.0  # aday-72: atlama tükendi
                 self._set_status(
                     "err",
-                    f"Sayfa {sayfa} başlığı görüntüleyicide bulunamadı "
-                    "(görüntüleyiciyi yeniden açmayı deneyin)")
+                    _ui_metin(_ui_dili(), "sayfa_basligi_yok").format(sayfa=sayfa))
 
         self.after(250, _dene)
 
@@ -26731,8 +26729,7 @@ class App(ctk.CTk):
             def _kaydet() -> None:
                 kayit = _yer_imi_ekle(DATA_DIR, Path(pdf_path).name, sayfa_n,
                                       etiket_e.get().strip())
-                self._set_status("ok", f"✓ Yer imi eklendi "
-                                       f"(s.{kayit['sayfa']}): {kayit['etiket']}")
+                self._set_status("ok", _ui_metin(_ui_dili(), "yer_imi_eklendi").format(sayfa=kayit['sayfa'], etiket=kayit['etiket']))
                 dlg.destroy()
 
             kaydet_btn = ctk.CTkButton(dlg, text="Kaydet", width=110,
@@ -27015,7 +27012,7 @@ class App(ctk.CTk):
                                   int(syf) if syf.isdigit() else 1,
                                   metin, not_e.get().strip())
                 dlg.destroy()
-                self._set_status("ok", f"✓ Not eklendi (s.{kayit['sayfa']})")
+                self._set_status("ok", _ui_metin(_ui_dili(), "not_eklendi").format(sayfa=kayit['sayfa']))
                 _not_vurgula(1)
 
             kaydet_btn = ctk.CTkButton(dlg, text="✓ Kaydet", width=110, height=30,
@@ -27063,7 +27060,7 @@ class App(ctk.CTk):
 
             def _sil(nid) -> None:
                 if nid and _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
-                    self._set_status("ok", "✓ Not silindi")
+                    self._set_status("ok", _ui_metin(_ui_dili(), "not_silindi"))
                     _doldur()
                     _not_vurgula(1)
 
@@ -27073,7 +27070,7 @@ class App(ctk.CTk):
                         f"{Path(pdf_path).name} belgesinin TÜM notları silinsin mi?"):
                     return
                 _notlari_temizle(DATA_DIR, Path(pdf_path).name)
-                self._set_status("ok", "✓ Tüm notlar silindi")
+                self._set_status("ok", _ui_metin(_ui_dili(), "tum_notlar_silindi"))
                 _doldur()
                 _not_vurgula(1)
 
@@ -27282,12 +27279,12 @@ class App(ctk.CTk):
                 kind, payload = "error", "Çeviri sonucu okunamadı; tekrar deneyin."
             if kind == "error":
                 durum_yaz(f"Çeviri başarısız: {payload}", True)
-                self._set_status("err", "Görüntüleyici çevirisi başarısız")
+                self._set_status("err", _ui_metin(_ui_dili(), "gor_ceviri_basarisiz"))
             else:
                 baslik, icerik = payload
                 self._open_message_text_dialog(baslik, icerik, icerik)
                 durum_yaz("Çeviri tamamlandı")
-                self._set_status("ok", f"✓ Sayfa {sayfa_no} çevrimdışı çevrildi")
+                self._set_status("ok", _ui_metin(_ui_dili(), "sayfa_cevrildi_kisa").format(sayfa=sayfa_no))
 
         def run_wrap() -> None:
             run()
@@ -27518,7 +27515,7 @@ class App(ctk.CTk):
 
     def _clear(self, include_pdfs: bool = False) -> None:
         if not lock_mgr.try_acquire("send"):
-            self._set_status("err", "⚠ İstek devam ederken temizlenemez")
+            self._set_status("err", _ui_metin(_ui_dili(), "istek_devam_temizlenemez"))
             return
         lock_mgr.release("send")
 
@@ -27556,7 +27553,7 @@ class App(ctk.CTk):
 
         self._rebuild_chat_ui([])
         self._update_pdf_msg_badges()
-        self._set_status("ok", f"● Yeni oturum: {self.session_id[:15]}...")
+        self._set_status("ok", _ui_metin(_ui_dili(), "yeni_oturum").format(oid=self.session_id[:15]))
 
     def _export(self) -> None:
         with lock_mgr.acquire("history"):
@@ -27632,7 +27629,7 @@ class App(ctk.CTk):
                         tag = "SİZ" if m["role"] == "user" else "AI"
                         fh_text.write(f"[{tag}]\n{m['content']}\n\n")
 
-            self._set_status("ok", f"● Dışa aktarıldı: {Path(path).name}")
+            self._set_status("ok", _ui_metin(_ui_dili(), "disa_aktarildi").format(adi=Path(path).name))
         except (OSError, ValueError, TypeError, UnicodeError) as e:
             # OSError: dosya yazma; ValueError/TypeError: tomli_w veri;
             # UnicodeError: encoding hatası.
@@ -27643,7 +27640,7 @@ class App(ctk.CTk):
         try:
             self.clipboard_clear()
             self.clipboard_append(text)
-            self._set_status("ok", "● Panoya kopyalandı", toast=True)
+            self._set_status("ok", _ui_metin(_ui_dili(), "panoya_kopyalandi"), toast=True)
         except tk.TclError as e:
             log.warning("Kopyalama hatası: %s", e)
 
@@ -27657,8 +27654,7 @@ class App(ctk.CTk):
             if _STARTUP_GUARD_FAILURES:
                 self._set_status(
                     "error",
-                    f"Başlangıç sağlık-kontrolü: {len(_STARTUP_GUARD_FAILURES)} "
-                    "uyarı — log'a bakın",
+                    _ui_metin(_ui_dili(), "baslangic_uyari").format(n=len(_STARTUP_GUARD_FAILURES)),
                     toast=False)
         except Exception as e:
             log.debug("Startup-guard uyarısı gösterilemedi: %s", e)
