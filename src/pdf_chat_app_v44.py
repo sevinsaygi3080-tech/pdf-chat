@@ -16063,7 +16063,7 @@ class App(ctk.CTk):
                 aktif = ""
             aktif_sira = eski.index(aktif) if aktif in eski else 0
             cerceveler = [tabs._tab_dict.pop(ad) for ad in eski]
-            tabs._tab_dict = dict(zip(yeni_adlar, cerceveler))
+            tabs._tab_dict = dict(zip(yeni_adlar, cerceveler, strict=False))
             if tabs._current_name in eski:
                 tabs._current_name = yeni_adlar[aktif_sira]
             try:
