@@ -7497,6 +7497,7 @@ def _yalniz_yerel_yaz(deger: bool) -> bool:
             return False
         return True
     except Exception:
+        cfg.set("gizlilik.yalniz_yerel", eski)
         log.debug("aday-130: yalniz_yerel ayarı kaydedilemedi", exc_info=True)
         return False
 
@@ -14469,12 +14470,6 @@ class App(ctk.CTk):
         )
         self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
         r += 1
-        self.provider_mode_lbl = ctk.CTkLabel(
-            sb, text="", font=ctk.CTkFont(size=10), text_color=C["muted"],
-            wraplength=275, justify="left",
-        )
-        self.provider_mode_lbl.grid_remove()
-        r += 1
         # aday-157: etkin saglayici sirasi (yalniz gosterim; zincir degismez)
         self.provider_chain_lbl = ctk.CTkLabel(
             sb, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
@@ -17273,30 +17268,7 @@ class App(ctk.CTk):
         self.key_status_lbl.configure(text=msg, text_color=colors.get(kind, C["muted"]))
 
     def _update_provider_privacy_status(self) -> None:
-        if not hasattr(self, "provider_mode_lbl"):
-            return
-        # Tek düğme tasarımı: kilit durumu yalnız ilk düğmede ve rozette.
         self._update_local_only_toggle_state()
-        label = PROVIDERS[self.provider]["label"]
-        local_only, source = _yalniz_yerel_durum()
-        local_only_status = "etkin" if local_only else "kapalı"
-        senaryo_status = ("Yalnız yerel senaryo etkin" if local_only
-                          else "Yalnız yerel senaryo kapalı")
-        if self.provider == "ollama" and _ollama_yerel_mi():
-            text = (
-                f"Yerel sağlayıcı: {label} · Yalnız yerel {local_only_status}.\n"
-                f"{senaryo_status} ({source}). "
-                "Belge metni bu cihazdan çıkmaz."
-            )
-            color = C["green"]
-        else:
-            text = (
-                f"Bulut sağlayıcı: {label} · Yalnız yerel {local_only_status}.\n"
-                f"{senaryo_status} ({source}). "
-                "Belge gönderimi için açık izin gerekir."
-            )
-            color = C["warn"]
-        self.provider_mode_lbl.configure(text=text, text_color=color)
         # aday-159: keyring kilitli/yoksa uyar; saglayici metni degismez
         if hasattr(self, "key_status_lbl"):
             try:
@@ -17323,29 +17295,14 @@ class App(ctk.CTk):
         if override is not None:
             self.btn_yalniz_yerel.configure(state="disabled")
             self.yalniz_yerel_var.set(override[0])
+            # Kilit nedeni kalıcı görünür: düğme gri ama sebep gizli kalmasın.
+            self._set_status(
+                "warn",
+                f"⚠ {override[1]} etkin değeri config.toml ayarını geçersiz kılıyor; "
+                "yalnız-yerel düğmesi kilitlendi.",
+            )
         else:
             self.btn_yalniz_yerel.configure(state="normal")
-
-    def _save_local_only_setting(self) -> None:
-        """Geriye uyum: eski ikinci düğme yolu tek düğmeye yönlenir.
-
-        Yeni arayüzde bu metod çağırılmaz. Test/doğrudan çağrılar için
-        yalniz_yerel_var üzerinden aynı kalıcı yazımı yapar.
-        """
-        deger = bool(self.yalniz_yerel_var.get())
-        if not _yalniz_yerel_yaz(deger):
-            self.yalniz_yerel_var.set(not deger)
-            self._set_status("err", "⚠ Yalnız-yerel ayarı kaydedilemedi; önceki değer geri yüklendi.")
-            messagebox.showerror(
-                "Gizlilik ayarı",
-                "Yalnız yerel senaryo ayarı config.toml dosyasına kaydedilemedi. "
-                "Dosya izinlerini veya boş alanı kontrol edin.",
-                parent=self,
-            )
-            return
-        self._yalniz_yerel_rozet_guncelle()
-        self._update_provider_privacy_status()
-        self._set_status("ok", "Ayar kaydedildi." if deger else "Yalnız-yerel kapalı — belge sağlayıcıya gidebilir.", toast=True)
 
     def _api_key_edited(self, *_args: Any) -> None:
         if self._api_entry_switching:

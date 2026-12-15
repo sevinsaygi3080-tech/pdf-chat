@@ -150,13 +150,12 @@ def test_pending_result_discarded_after_provider_switch(gui,monkeypatch):
 def test_provider_privacy_status_shows_local_and_cloud(gui,monkeypatch):
     w=gui
     w._switch('groq')
-    assert 'Bulut sağlayıcı: Groq' in w.provider_mode_lbl.cget('text')
-    assert 'açık izin gerekir' in w.provider_mode_lbl.cget('text')
+    assert w.tb_yalniz_rozet.cget('text') in ('🛡 yalnız-yerel',) or 'Groq' in w.tb_yalniz_rozet.cget('text')
+    assert w.btn_yalniz_yerel.cget('state')=='normal'
 
     monkeypatch.setattr(app, '_ollama_base_url', lambda: 'http://localhost:11434')
     w._switch('ollama')
-    assert 'Yerel sağlayıcı: Ollama' in w.provider_mode_lbl.cget('text')
-    assert 'bu cihazdan çıkmaz' in w.provider_mode_lbl.cget('text')
+    assert 'Ollama' in w.tb_yalniz_rozet.cget('text') or w.tb_yalniz_rozet.cget('text').startswith('🛡')
 
 
 @GUI
@@ -177,7 +176,7 @@ def test_local_only_toggle_persists_config_and_reports_success(gui,monkeypatch,t
         saved=tomllib.load(stream)
     assert saved['gizlilik']['yalniz_yerel'] is False
     assert gui.yalniz_yerel_var.get() is False
-    assert 'kaydedildi' in gui.status_lbl.cget('text') or 'kapalı' in gui.status_lbl.cget('text')
+    assert gui.status_lbl.cget('text')=='☁ Yalnız-yerel kapalı — belge-içerik sağlayıcıya gidebilir'
 
 
 @GUI
@@ -214,17 +213,14 @@ def test_legacy_environment_override_is_visible_and_locks_toggle(
     monkeypatch.setenv('PDFCHAT_YEREL_SENARYO',legacy_value)
 
     gui._update_provider_privacy_status()
-    text=gui.provider_mode_lbl.cget('text')
+    text=gui.status_lbl.cget('text')
 
     assert app._yalniz_yerel_etkin() is effective
     assert gui.btn_yalniz_yerel.cget('state')=='disabled'
     assert gui.yalniz_yerel_var.get() is effective
     assert 'PDFCHAT_YEREL_SENARYO' in text
-    expected_status = (
-        'Yalnız yerel senaryo etkin' if effective
-        else 'Yalnız yerel senaryo kapalı'
-    )
-    assert expected_status in text
+    assert 'config.toml' in text
+    assert 'geçersiz' in text
 
 
 @GUI

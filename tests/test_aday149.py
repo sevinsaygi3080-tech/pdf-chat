@@ -37,7 +37,7 @@ def test_149_tek_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
 
     assert unwrap.yalniz_yerel_var.get() is True
     assert unwrap.tb_yalniz_rozet.cget("text") == "🛡 yalnız-yerel"
-    assert "Yalnız yerel senaryo etkin" in unwrap.provider_mode_lbl.cget("text")
+    assert unwrap.btn_yalniz_yerel.cget("state") == "normal"
 
 
 @GUI
