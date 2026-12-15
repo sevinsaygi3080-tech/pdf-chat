@@ -92,3 +92,20 @@ def test_p4_cagri_anahtarlari_sozlukte():
     assert len(bulunan) >= 30, f"literal çağrı bulunamadı; kalıp eski olabilir ({len(bulunan)})"
     eksik = sorted(bulunan - set(METINLER))
     assert not eksik, f"sözlükte olmayan çağrı anahtarları: {eksik}"
+
+
+# --------------------------------------------------------------------------- P5
+
+def test_p5_durum_satirinda_sabit_metin_yok():
+    """_set_status ikinci-argümanı düz metin olamaz; sözlükten gelmeli."""
+    import ast
+    kaynak = _UYGULAMA.read_text(encoding="utf-8")
+    agac = ast.parse(kaynak)
+    kotu = []
+    for node in ast.walk(agac):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "_set_status" and len(node.args) >= 2):
+            arg = node.args[1]
+            if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+                kotu.append((node.lineno, arg.value[:60]))
+    assert not kotu, f"sabit durum metni sözlüğe taşınmalı: {kotu}"
