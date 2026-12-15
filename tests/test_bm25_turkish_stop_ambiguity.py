@@ -28,7 +28,9 @@ def index(request, lemma, fallback_class):
 
 @pytest.mark.parametrize('word,expected',[
     ('deniz','deniz'),('denizi','deniz'),('denizde','deniz'),('denizden','deniz'),('denizler','deniz'),
-    ('varlık','varlık'),('varlığı','varlık'),('varlıklar','varlık'),
+    # aday-175: tokenizer sorgu ve derlemi aynı ı→i katlamasından geçirir;
+    # kökler katlamalı biçimde sabitlenir ('varlık'→'varlik').
+    ('varlık','varlik'),('varlığı','varlik'),('varlıklar','varlik'),
     ('birlik','birlik'),('birliği','birlik'),('deneyim','deneyim'),
     ('su','su'),('suyun','su'),('sular','su'),
 ])

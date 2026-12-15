@@ -2236,7 +2236,13 @@ class BM25PageIndexFast:
         return list(onbellek)  # aday-122 (DIŞ-ANALİZ-14 P3): ölü-ikinci-return silindi
 
     def _tokenize(self, text: str, memo: dict[str, str] | None = None) -> list[str]:
-        """Kökleri bul; tek indeks kurulumunda yinelenen kelimeleri tekrar çözümleme."""
+        """Kökleri bul; tek indeks kurulumunda yinelenen kelimeleri tekrar çözümleme.
+
+        aday-175: OCR i/ı karışıklığına tolerans — ı→i katlaması kök ÇIKTISINA
+        uygulanır (girdiye değil): kökleyici gerçek Türkçe yüzeyi görür,
+        '-lığı/-lar' gibi ek desenleri bozulmaz; sorgu ve derlem aynı
+        katlamalı kök uzayında buluşur ('fındık'/'findık' → 'findik').
+        """
         tokens = []
         for word in re.findall(r"\b\w+\b", tr_lower(text)):
             if len(word) < MIN_BM25_TOKEN_LEN or word in self._STOP_SURFACE:
@@ -2249,10 +2255,12 @@ class BM25PageIndexFast:
                     rescue = getattr(self._lemmatizer, "get_bm25_stem", None)
                     if callable(rescue):
                         lemma = rescue(word, lemma, self._STOP_STEMS)
+                if lemma in self._STOP_STEMS:
+                    continue  # stop kök: token yok, memo'ya yazma
+                # aday-175: katlama kök çıktısında; stop süzgeci gerçek kökle yapıldı.
+                lemma = lemma.replace("ı", "i")
                 if memo is not None and len(memo) < 100_000:
                     memo[word] = lemma
-            if lemma in self._STOP_STEMS:
-                continue
             tokens.append(lemma)
         return tokens
 

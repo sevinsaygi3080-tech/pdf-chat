@@ -27,7 +27,7 @@ def test_real_director_forms_share_a_searchable_noun(index,word):
     assert index._tokenize(word)==['müdür']
 
 
-@pytest.mark.parametrize('word,root',[('mum','mum'),('mumlar','mum'),('mısır','mısır'),
+@pytest.mark.parametrize('word,root',[('mum','mum'),('mumlar','mum'),('mısır','misir'),  # aday-175: ı→i katlaması
                                      ('müzik','müzik'),('müze','müze'),('denizde','deniz')])
 def test_other_content_is_retained(index,word,root):
     assert index._tokenize(word)==[root]

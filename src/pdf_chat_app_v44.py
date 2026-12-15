@@ -11978,6 +11978,10 @@ else:
             Stop word filtresi kök form (stem) üzerinden yapılır.
             TurkishLemmatizer zaten kısa kelimeleri farklı köklere ayırabilir,
             bu yüzden filtre stem sonrasına uygulanır.
+            aday-175: OCR i/ı karışıklığına tolerans — ı→i katlaması kök
+            ÇIKTISINA uygulanır (girdiye değil): kökleyici gerçek Türkçe
+            yüzeyi görür, ek desenleri bozulmaz; sorgu ve derlem aynı
+            katlamalı kök uzayında buluşur.
             """
             tokens = []
             for word in re.findall(r"\b\w+\b", tr_lower(text)):
@@ -11990,7 +11994,7 @@ else:
                         stem = rescue(word, stem, self._STOP_STEMS)
                 if stem in self._STOP_STEMS:
                     continue
-                tokens.append(stem)
+                tokens.append(stem.replace("ı", "i"))
             return tokens
 
         @staticmethod
