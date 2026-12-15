@@ -7488,6 +7488,8 @@ def _yalniz_yerel_yaz(deger: bool) -> bool:
     Kaydedilemezse bellek değeri de geri alınır; ekrandaki düğme
     config.toml ile uyumsuz kalmasın.
     """
+    cfg = None
+    eski = True
     try:
         cfg = ConfigManager()
         eski = cfg.get("gizlilik.yalniz_yerel", True)
@@ -7497,7 +7499,11 @@ def _yalniz_yerel_yaz(deger: bool) -> bool:
             return False
         return True
     except Exception:
-        cfg.set("gizlilik.yalniz_yerel", eski)
+        try:
+            if cfg is not None:
+                cfg.set("gizlilik.yalniz_yerel", eski)
+        except Exception:
+            pass
         log.debug("aday-130: yalniz_yerel ayarı kaydedilemedi", exc_info=True)
         return False
 
@@ -14482,7 +14488,7 @@ class App(ctk.CTk):
         r += 1
         self.provider_chain_lbl = ctk.CTkLabel(
             sb, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
-            wraplength=275, justify="left",
+            wraplength=max(180, CONFIG.SIDEBAR_WIDTH - 65), justify="left",
         )
         self.provider_chain_lbl.grid_remove()
         r += 1
@@ -14515,7 +14521,7 @@ class App(ctk.CTk):
         self.model_menu.grid(row=r, column=0, sticky="ew", padx=20, pady=(0, 6))
         r += 1
         self.model_info_lbl = ctk.CTkLabel(sb, text=_groq_model_info(saved_model),
-            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=275, justify="left")
+            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=max(180, CONFIG.SIDEBAR_WIDTH - 65), justify="left")
         self.model_info_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 5))
         self.model_var.trace_add("write", lambda *_: self._update_model_info())
         self._update_model_info()
@@ -17278,22 +17284,26 @@ class App(ctk.CTk):
         self.key_status_lbl.configure(text=msg, text_color=colors.get(kind, C["muted"]))
         # Her yeni metin eski gizleme zamanını iptal eder.
         self._key_status_version = getattr(self, "_key_status_version", 0) + 1
-        # Başarı bilgisi kalıcı yer kaplamaz: 5 sn sonra gizlenir.
+        # Bilgi metinleri (ok ve bos tur) kalıcı yer kaplamaz: sure sonunda gizlenir.
         # Hata (err) ve uyarı (warn) kalıcı kalır.
-        if kind == "ok":
+        if kind in ("ok", ""):
             version = self._key_status_version
             def _gizle() -> None:
                 if getattr(self, "_key_status_version", None) == version:
                     self.key_status_lbl.configure(text="", text_color=C["muted"])
             try:
-                self.after(5000, _gizle)
+                self.after(CONFIG.STATUS_TOAST_MS, _gizle)
             except Exception:
                 pass
 
     def _toggle_provider_chain(self) -> None:
-        gorunur = not getattr(self, "provider_chain_visible", False)
+        gorunur = not self.provider_chain_visible
         self.provider_chain_visible = gorunur
         if gorunur:
+            try:
+                self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
+            except Exception:
+                self.provider_chain_lbl.configure(text="")
             self.provider_chain_lbl.grid()
             self.provider_chain_toggle_btn.configure(text="Sağlayıcı sırasını gizle")
         else:
@@ -17302,26 +17312,26 @@ class App(ctk.CTk):
 
     def _update_provider_privacy_status(self) -> None:
         self._update_local_only_toggle_state()
-        # aday-159: keyring kilitli/yoksa uyar; saglayici metni degismez
+        # aday-159: keyring kilitli/yoksa uyar; anahtar durumu satiri korunur
         if hasattr(self, "key_status_lbl"):
             try:
                 _kr_ok, _kr_metin = _keyring_durumu()
                 if not _kr_ok:
-                    self.key_status_lbl.configure(text=_kr_metin, text_color=C["warn"])
+                    self._set_key_status("warn", _kr_metin)
             except Exception:
                 pass  # aday-161: uyari yazilamazsa saglayici metni bozulmaz
         # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir;
         # yalnizca kullanici "goster" demisse metin yazilir ve satir gorunur.
-        if hasattr(self, "provider_chain_lbl") and getattr(self, "provider_chain_visible", False):
+        if hasattr(self, "provider_chain_lbl") and self.provider_chain_visible:
             try:
                 self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
             except Exception:
                 self.provider_chain_lbl.configure(text="")
 
     def _update_local_only_toggle_state(self) -> None:
-        """Tek düğme tasarımı: env override varsa ilk düğmeyi kilitle.
+        """Tek düğme tasarımı: env override varsa düğmeyi kilitle.
 
-        Durum metni kalıcı etikette değil; rozet ve kısa status'te gösterilir.
+        Durum metni kalıcı etikette değil; rozet ve durum satırında gösterilir.
         """
         if not hasattr(self, "btn_yalniz_yerel"):
             return
