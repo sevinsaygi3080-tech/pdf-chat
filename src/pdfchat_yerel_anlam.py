@@ -54,11 +54,11 @@ _SORU_DESENLERI: tuple[tuple[SoruTipi, tuple[str, ...]], ...] = (
     (SoruTipi.KAC, (r"\bkaç\b", r"\bne\s+kadar\b", r"\byüzdes[ii]\b", r"\bsayısı\b",
                     r"\btoplam\s+(sayısı|miktarı)\b", r"\boran[ıi]\b")),
     (SoruTipi.KIM, (r"\bkim(dir|ler)?\b", r"\bhangi\s+(kişi|yazar|araştırmacı)\b", r"\bkime\b", r"\bkimin\b")),
-    (SoruTipi.NEREDE, (r"\bnerede\b", r"\bhangi\s+(bölümde|sayfada|kısımda|bölümde)\b", r"\bnere\s+aratır\b")),
+    (SoruTipi.NEREDE, (r"\bnerede\b", r"\bhangi\s+(bölümde|bölümünde|sayfada|kısımda|bölümde)\b", r"\bnere\s+aratır\b")),
     (SoruTipi.NEDEN, (r"\bneden\b", r"\bni[çc]in\b", r"\bhangi\s+nedenle\b", r"\bsebebi\b")),
     (SoruTipi.NASIL, (r"\bnasıl\b", r"\bhangi\s+(yöntem|şekilde|yolla)\b")),
     (SoruTipi.LISTE, (r"\blistele\b", r"\bsay\s+bakalım\b", r"\bingele?\b", r"\bhangi\s+\w+\s+hangi\b")),
-    (SoruTipi.NEDIR, (r"\bned[ii]r\b", r"\bne\s+demek\b", r"\bne\s+anlama\s+gelir\b", r"\bkavram[ıi]\b")),
+    (SoruTipi.NEDIR, (r"\bned[ii]r\b", r"\bne\s+demek(tir)?\b", r"\bne\s+anlama\s+gelir\b", r"\bkavram[ıi]\b")),
 )
 
 
