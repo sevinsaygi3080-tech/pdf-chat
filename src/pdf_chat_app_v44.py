@@ -14470,13 +14470,22 @@ class App(ctk.CTk):
         )
         self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
         r += 1
-        # aday-157: etkin saglayici sirasi (yalniz gosterim; zincir degismez)
+        # aday-157: etkin saglayici sirasi (yalnizca istekle; zincir degismez)
+        self.provider_chain_toggle_btn = ctk.CTkButton(
+            sb, text="Sağlayıcı sırasını göster", width=160, height=22,
+            fg_color="transparent", hover_color=C["surface2"],
+            text_color=C["dim"], font=ctk.CTkFont(size=10),
+            command=self._toggle_provider_chain,
+        )
+        self.provider_chain_toggle_btn.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 2))
+        r += 1
         self.provider_chain_lbl = ctk.CTkLabel(
             sb, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
             wraplength=275, justify="left",
         )
-        self.provider_chain_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 6))
+        self.provider_chain_lbl.grid_remove()
         r += 1
+        self.provider_chain_visible = False
         # İkinci düğme kaldırıldı: tek düğme yalniz_yerel_var ile yukarıda.
 
         _UI.sep(sb, r)
@@ -17267,6 +17276,16 @@ class App(ctk.CTk):
         colors = {"ok": C["green"], "err": C["err"], "warn": C["warn"], "": C["muted"]}
         self.key_status_lbl.configure(text=msg, text_color=colors.get(kind, C["muted"]))
 
+    def _toggle_provider_chain(self) -> None:
+        gorunur = not getattr(self, "provider_chain_visible", False)
+        self.provider_chain_visible = gorunur
+        if gorunur:
+            self.provider_chain_lbl.grid()
+            self.provider_chain_toggle_btn.configure(text="Sağlayıcı sırasını gizle")
+        else:
+            self.provider_chain_lbl.grid_remove()
+            self.provider_chain_toggle_btn.configure(text="Sağlayıcı sırasını göster")
+
     def _update_provider_privacy_status(self) -> None:
         self._update_local_only_toggle_state()
         # aday-159: keyring kilitli/yoksa uyar; saglayici metni degismez
@@ -17277,8 +17296,9 @@ class App(ctk.CTk):
                     self.key_status_lbl.configure(text=_kr_metin, text_color=C["warn"])
             except Exception:
                 pass  # aday-161: uyari yazilamazsa saglayici metni bozulmaz
-        # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir
-        if hasattr(self, "provider_chain_lbl"):
+        # aday-157: sira gosterimi ayni yenileme noktasinda guncellenir;
+        # yalnizca kullanici "goster" demisse metin yazilir ve satir gorunur.
+        if hasattr(self, "provider_chain_lbl") and getattr(self, "provider_chain_visible", False):
             try:
                 self.provider_chain_lbl.configure(text=_zincir_gosterim_metni(self.provider, self._settings))
             except Exception:

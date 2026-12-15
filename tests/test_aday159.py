@@ -100,7 +100,10 @@ def test_159_kenar_uyarisi_ve_doktor_penceresi(unwrap, monkeypatch):
     unwrap._update_provider_privacy_status()
     metin = str(unwrap.key_status_lbl.cget("text"))
     assert "Keyring" in metin
-    # saglayici metni degismedi (aday-157 satiri duruyor)
+    # saglayici sirasi varsayilan gizli; gosterilince metin gelir (aday-157)
+    assert unwrap.provider_chain_lbl.grid_info() == {}
+    unwrap._toggle_provider_chain()
+    unwrap._update_provider_privacy_status()
     assert "Sıra:" in str(unwrap.provider_chain_lbl.cget("text"))
     # doktor penceresi de ayni uyariyi gosterir (deger yok)
     win = unwrap._anahtar_doktoru_penceresi()

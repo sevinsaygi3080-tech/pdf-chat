@@ -80,11 +80,23 @@ def test_157_kenar_etiketi_var_ve_tazelenir(unwrap, monkeypatch):
     monkeypatch.setattr(v44, "_load_api_key_secure",
                         lambda p, d: {"groq": "g1", "ollama": "o1"}.get(p, ""))
     assert hasattr(unwrap, "provider_chain_lbl")
+    assert hasattr(unwrap, "provider_chain_toggle_btn")
+    # varsayılan gizli: kalıcı satır yok, metin de yazılmaz
+    assert unwrap.provider_chain_visible is False
+    assert unwrap.provider_chain_lbl.grid_info() == {}
     unwrap._switch("groq")
+    assert str(unwrap.provider_chain_lbl.cget("text")) == ""
+    # göster demeden satır açılmaz
+    unwrap._toggle_provider_chain()
+    assert unwrap.provider_chain_lbl.grid_info() != {}
+    unwrap._update_provider_privacy_status()
     metin = str(unwrap.provider_chain_lbl.cget("text"))
     assert metin.startswith("Sıra: Groq > ")
     assert "OpenRouter (anahtarsız)" in metin
-    # saglayici degisimi ilk halkayi da degistirir
+    # saglayici degisimi ilk halkayi da degistirir (görünürken tazelenir)
     unwrap._switch("nvidia")
     metin2 = str(unwrap.provider_chain_lbl.cget("text"))
     assert metin2.startswith("Sıra: NVIDIA > ")
+    # gizle deyince satır yine kapanır
+    unwrap._toggle_provider_chain()
+    assert unwrap.provider_chain_lbl.grid_info() == {}
