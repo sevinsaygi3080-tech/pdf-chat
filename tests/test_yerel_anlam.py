@@ -149,6 +149,23 @@ def test_hizala_neden_bu_yuzdenli_ilgili_cumle_one_gecirir():
     assert "çaba göstermekten" in govde
 
 
+def test_hizala_neden_yalniz_en_ilgili_cumleleri_tutar():
+    # NEDEN cevabı yalnız neden işaretli + en az iki kök örtüşmeli cümleleri
+    # tutmalıdır; zayıf örtüşmeli başlık artığı seçkiye girmemelidir.
+    anlam = ya.anla("Yazar dirençlilerden neden nefret ediyor?")
+    assert anlam.tip is SoruTipi.NEDEN
+    metin = ("Bu güç zorlayıcı olmalıdır; çünkü eşit cehaletimiz bizi uyum içinde "
+             "tutmak için yeterli değildir.\f"
+             "Bu yüzden, işlerin durumunu değiştirmek için çaba göstermekten "
+             "önceden vazgeçenlerden nefret ediyorum: dirençlilerden nefret ediyorum.\f"
+             "Dirençlilikten Nefret Ediyorum İçindekiler Kapak Kapak Görseli Kitap "
+             "Hakkında Yazar Hakkında Başlık Sayfası Dirençlilikten Nefret Ediyorum.")
+    govde, _kaynak = ya.hizala_cevap(anlam, metin, 3)
+    cumleler = [k for k in govde.split("\n\n") if k]
+    assert len(cumleler) == 1 and "bu yüzden" in cumleler[0].lower()
+    assert "İçindekiler" not in govde
+
+
 def test_cevapla_baslik_ve_kaynak():
     metin = "Anlamlılık, istatistikte bir sonucun rastlantıdan ayrışma derecesidir.\fAnlamlılık eşiği genellikle 0.05 alınır."
     yanit = ya.cevapla("anlamlılık nedir?", metin, 2)

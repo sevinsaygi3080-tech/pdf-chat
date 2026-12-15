@@ -266,6 +266,9 @@ def _cumle_uygun_mu(cumle: str) -> bool:
     return len(re.findall(r"\w+", cumle)) >= _EN_AZ_KELIME
 
 
+_NEDEN_ISARETI = re.compile(r"\b(bu\s+yüzden|bu\s+nedenle|çünkü|nedeniyle|sebebiyle|dolayı|kaynaklı|yüzünden)\b")
+
+
 def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
                  belge_kokleri: dict | None = None, butce: list[int] | None = None) -> float:
     """Kök-örüşü + tip-bonusu (ucuz: altı-cümle token'larıyla önek eşleşmesi).
@@ -306,7 +309,7 @@ def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
         skor += 3.0
     if anlam.tip is SoruTipi.KAC and (_YUZDE.search(cumle) or _SAYI.search(cumle)):
         skor += 2.5
-    if anlam.tip is SoruTipi.NEDEN and re.search(r"\b(bu\s+yüzden|bu\s+nedenle|çünkü|nedeniyle|sebebiyle|dolayı|kaynaklı|yüzünden)\b", dusuk):
+    if anlam.tip is SoruTipi.NEDEN and _NEDEN_ISARETI.search(dusuk):
         # Neden işareti kök puanını ikiye katlar; tek başına puan vermez.
         # Böylece ilgisiz "çünkü" cümlesi ilgili cümlenin üstüne çıkamaz.
         skor += ortus
@@ -365,6 +368,13 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     # Önce yalnız uygun cümleler; hiçbiri geçemezse filtre geri alınır
     # (kısa belgede/testte davranış korunur).
     kalan = [a for a in adaylar if _cumle_uygun_mu(_cumle_temizle(a[1]))] or adaylar
+    if anlam.tip is SoruTipi.NEDEN:
+        # Neden cevabı kısa olmalı: yalnız neden işaretli ve en az iki kök
+        # örtüşmeli cümleler kalır (işaretli skor = 2 × örtüşme, eşik 4.0).
+        # Hiçbiri yoksa filtre geri alınır; eski davranış korunur.
+        ilgili = [a for a in kalan if a[0] >= 4.0 and _NEDEN_ISARETI.search(tr_lower(a[1]))]
+        if ilgili:
+            kalan = ilgili
     for _skor, cumle, sayfa_no in kalan:
         if cumle in [c for c, _ in secilen]:
             continue
