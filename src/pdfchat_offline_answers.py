@@ -60,9 +60,9 @@ def build_offline_answer(query: str, pdf_text: str, total_pages: int, *,
     selection = select_summary(pages, budget, query=query or '',
                                bm25_index=bm25_index, spacy_nlp=spacy_nlp)
     header = ('◉ Çevrimdışı ekstraktif yanıt'
-              f' ({reason or "sağlayıcı kullanılamadı"}).'
-              ' Üretken model çağrılmadı; aşağıdaki cümleler belgeden seçildi'
-              ' ve sayfa numaraları fiziksel sayfadır.')
+              f' ({reason or "sağlayıcı kullanılamadı"}).\n'
+              'Belgeden seçilen cümleler aşağıdadır. Sayfa numaraları '
+              'fizikseldir. Üretken model çağrılmadı.')
     return header + '\n\n' + selection.context + '\n\n' + scope_text(selection)
 
 
