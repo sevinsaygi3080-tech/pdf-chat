@@ -148,8 +148,9 @@ def test_130_kaynak_pinleri():
     assert "def _yalniz_yerel_kilidi" in kaynak
     assert "_YALNIZ_YEREL_ONAYI = self._yalniz_yerel_onayi" in kaynak
     assert "def _yalniz_yerel_onayi(self, saglayici: str, belge_yolu: str, n_paragraf: int) -> str:" in kaynak
-    assert 'Yalnız-yerel modu (belge-içerik ağa-gönderilmez)' in kaynak
-    assert 'text="🛡 yalnız-yerel"' in kaynak
+    ui_kaynak = (KOK / "src" / "pdfchat_ui_text.py").read_text(encoding="utf-8")
+    assert 'Yalnız-yerel modu (belge-içerik ağa-gönderilmez)' in ui_kaynak
+    assert 'text=_ui_metin(_ui_dili(), "rozet_local")' in kaynak
     assert 'f"☁ {label}"' in kaynak
     assert "if _yalniz_yerel_aktif() and ctx.pdf_txt:" in kaynak
     assert "aday-130: yalnız-yerel iptali" in kaynak

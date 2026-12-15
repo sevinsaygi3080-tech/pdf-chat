@@ -257,6 +257,7 @@ from pdfchat_terimler import (
 )
 from pdfchat_full_summary import (full_summary, make_parts, reconcile_extracted_pages,
                                   annotate_exact_headings, ISTEK_ARALIGI_SN)
+from pdfchat_ui_text import METINLER as _UI_METINLER, metin as _ui_metin, ui_dil_oku as _ui_dil_oku
 
 # TOML support: tomllib for reading (Python 3.11+), tomli/tomli_w for writing
 try:
@@ -2368,6 +2369,9 @@ class ConfigManager:
 
         # ── Gizlilik (aday-130) ──
         "gizlilik.yalniz_yerel": True,
+
+        # ── Arayüz dili (aday-165) ──
+        "ui.language": "tr",
 
         # ── BM25 / Semantic Arama ──
         "search.bm25_top_k": 25,
@@ -7469,6 +7473,36 @@ def _yalniz_yerel_onay_penceresi(ebeveyn, mesaj: str) -> str:
     pencere.protocol("WM_DELETE_WINDOW", pencere.destroy)
     pencere.wait_window()
     return secim["secim"]
+
+
+def _ui_dili() -> str:
+    """aday-165: etkin arayüz dili; env > config > 'tr'."""
+    try:
+        return _ui_dil_oku(sys_cfg.get('ui.language', 'tr'))
+    except Exception:
+        return 'tr'
+
+
+def _ui_dil_yaz(dil: str) -> bool:
+    """aday-165: dili kalıcı yaz; yazılamazsa geri al."""
+    cfg = None
+    eski = 'tr'
+    try:
+        cfg = ConfigManager()
+        eski = _ui_dil_oku(cfg.get('ui.language', 'tr'))
+        cfg.set('ui.language', _ui_dil_oku(dil))
+        if not cfg.save():
+            cfg.set('ui.language', eski)
+            return False
+        return True
+    except Exception:
+        try:
+            if cfg is not None:
+                cfg.set('ui.language', eski)
+        except Exception:
+            pass
+        log.debug('aday-165: ui.language kaydedilemedi', exc_info=True)
+        return False
 
 
 def _yalniz_yerel_aktif() -> bool:
@@ -14394,7 +14428,7 @@ class App(ctk.CTk):
         self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
         self.btn_yalniz_yerel = ctk.CTkCheckBox(
             sb,
-            text="Yalnız-yerel modu (belge-içerik ağa-gönderilmez)",
+            text=_ui_metin(_ui_dili(), "yalnız_yerel"),
             variable=self.yalniz_yerel_var,
             command=self._on_yalniz_yerel_toggle,
             fg_color=C["green"],
@@ -14457,12 +14491,12 @@ class App(ctk.CTk):
             font=ctk.CTkFont(size=13),
         ).grid(row=0, column=1, padx=(5, 0))
         self.key_check_btn = ctk.CTkButton(
-            aw, text="Kontrol", width=62, height=34, command=self._check_selected_key,
+            aw, text=_ui_metin(_ui_dili(), "kontrol"), width=62, height=34, command=self._check_selected_key,
             fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
         )
         self.key_check_btn.grid(row=0, column=2, padx=(5, 0))
         self.key_doctor_btn = ctk.CTkButton(
-            aw, text="Tümü", width=54, height=34, command=self._anahtar_doktoru_penceresi,
+            aw, text=_ui_metin(_ui_dili(), "tümü"), width=54, height=34, command=self._anahtar_doktoru_penceresi,
             fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
         )
         self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
@@ -14479,7 +14513,7 @@ class App(ctk.CTk):
         r += 1
         # aday-157: etkin saglayici sirasi (yalnizca istekle; zincir degismez)
         self.provider_chain_toggle_btn = ctk.CTkButton(
-            sb, text="Sağlayıcı sırasını göster", width=160, height=22,
+            sb, text=_ui_metin(_ui_dili(), "sıralama_göster"), width=160, height=22,
             fg_color="transparent", hover_color=C["surface2"],
             text_color=C["dim"], font=ctk.CTkFont(size=10),
             command=self._toggle_provider_chain,
@@ -14493,6 +14527,15 @@ class App(ctk.CTk):
         self.provider_chain_lbl.grid_remove()
         r += 1
         self.provider_chain_visible = False
+        # aday-165: sekmeli Ayarlar penceresi (canli dil secimi)
+        self.btn_ayarlar = ctk.CTkButton(
+            sb, text=_ui_metin(_ui_dili(), "ayarlar"), width=160, height=28,
+            fg_color=C["surface2"], hover_color=C["surface3"],
+            text_color=C["text"], font=ctk.CTkFont(size=11),
+            command=self._ayarlar_penceresi,
+        )
+        self.btn_ayarlar.grid(row=r, column=0, sticky="w", padx=20, pady=(4, 2))
+        r += 1
         # İkinci düğme kaldırıldı: tek düğme yalniz_yerel_var ile yukarıda.
 
         _UI.sep(sb, r)
@@ -15224,7 +15267,7 @@ class App(ctk.CTk):
         except Exception:
             label = ""
         if _yalniz_yerel_aktif():
-            lbl.configure(text="🛡 yalnız-yerel", text_color=C["green"])
+            lbl.configure(text=_ui_metin(_ui_dili(), "rozet_local"), text_color=C["green"])
         else:
             lbl.configure(text=f"☁ {label}", text_color=C["dim"])
 
@@ -15924,6 +15967,96 @@ class App(ctk.CTk):
                         or os.environ.get("GROQ_API_KEY"))
         except Exception:
             return bool(os.environ.get("GROQ_API_KEY"))
+
+    def _ui_metni_yenile(self) -> None:
+        """aday-165: görünen düğme/etiket metinlerini etkin dile çevir."""
+        dil = _ui_dili()
+        for attr, key in (
+            ("btn_yalniz_yerel", "yalnız_yerel"),
+            ("key_check_btn", "kontrol"),
+            ("key_doctor_btn", "tümü"),
+            ("btn_ayarlar", "ayarlar"),
+        ):
+            w = getattr(self, attr, None)
+            if w is not None:
+                try:
+                    w.configure(text=_ui_metin(dil, key))
+                except Exception:
+                    pass
+        w = getattr(self, "provider_chain_toggle_btn", None)
+        if w is not None:
+            key = "sıralama_gizle" if getattr(self, "provider_chain_visible", False) else "sıralama_göster"
+            try:
+                w.configure(text=_ui_metin(dil, key))
+            except Exception:
+                pass
+        self._yalniz_yerel_rozet_guncelle()
+
+    def _ui_dil_sec(self, secilen: str) -> None:
+        """aday-165: dili kalıcı yaz ve görünen metinlere hemen yansıt."""
+        dil = _ui_dil_oku(secilen)
+        if not _ui_dil_yaz(dil):
+            self._set_status("err", "⚠ Dil ayarı kaydedilemedi; önceki değer korundu.")
+            return
+        self._ui_metni_yenile()
+
+    def _ayarlar_penceresi(self) -> None:
+        """aday-165: Genel/Sağlayıcılar/Araçlar/Hakkında sekmeli ayarlar."""
+        dil = _ui_dili()
+        win = ctk.CTkToplevel(self)
+        win.title(_ui_metin(dil, "ayarlar"))
+        win.geometry("620x420")
+        win.configure(fg_color=C["surface"])
+        self._ayarlar_win = win
+        self._ayarlar_sekmeler = {}
+        tabs = ctk.CTkTabview(win, fg_color=C["surface2"])
+        tabs.pack(fill="both", expand=True, padx=12, pady=(12, 4))
+        tab_genel = tabs.add(_ui_metin(dil, "genel"))
+        tab_sag = tabs.add(_ui_metin(dil, "sağlayıcılar"))
+        tab_arac = tabs.add(_ui_metin(dil, "araçlar"))
+        tab_hak = tabs.add(_ui_metin(dil, "hakkında"))
+        self._ayarlar_sekmeler = {
+            "genel": tab_genel, "sağlayıcılar": tab_sag,
+            "araçlar": tab_arac, "hakkında": tab_hak,
+        }
+        win._ayarlar_tabview = tabs
+        # Genel: dil seçimi (canlı + kalıcı)
+        ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil"), anchor="w",
+                     font=ctk.CTkFont(size=12, weight="bold")).pack(fill="x", padx=14, pady=(14, 4))
+        self._ayarlar_dil_var = ctk.StringVar(
+            value="English" if dil == "en" else "Türkçe")
+        ctk.CTkOptionMenu(
+            tab_genel, values=["Türkçe", "English"], variable=self._ayarlar_dil_var,
+            command=lambda v: self._ui_dil_sec("en" if v == "English" else "tr"),
+        ).pack(fill="x", padx=14, pady=(0, 6))
+        win._ayarlar_dil_secimi = self._ayarlar_dil_var
+        ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "dil_notu"), anchor="w",
+                     justify="left", wraplength=540).pack(fill="x", padx=14)
+        # Sağlayıcılar: mevcut anahtar kontrollerine kısayol
+        ctk.CTkButton(tab_sag, text=_ui_metin(dil, "kontrol"), width=140, height=32,
+                      command=self._check_selected_key).pack(anchor="w", padx=14, pady=(16, 6))
+        ctk.CTkButton(tab_sag, text=_ui_metin(dil, "tümü"), width=140, height=32,
+                      command=self._anahtar_doktoru_penceresi).pack(anchor="w", padx=14)
+        # Araçlar: mevcut sağlık penceresine kısayol
+        ctk.CTkButton(tab_arac, text=_ui_metin(dil, "araçlar"), width=180, height=32,
+                      command=self._saglik_penceresi).pack(anchor="w", padx=14, pady=(16, 6))
+        # Hakkında: sürüm bilgileri
+        satirlar = (
+            (_ui_metin(dil, "sürüm"), APP_VERSION),
+            (_ui_metin(dil, "derleme"), _build_commit()),
+            (_ui_metin(dil, "python"), sys.version.split()[0]),
+            (_ui_metin(dil, "veri_klasörü"), DATA_DIR),
+        )
+        for i, (ad, deger) in enumerate(satirlar):
+            ctk.CTkLabel(tab_hak, text=ad, anchor="w", width=120).grid(
+                row=i, column=0, sticky="w", padx=14, pady=(10 if i == 0 else 2, 2))
+            ctk.CTkLabel(tab_hak, text=deger, anchor="w", justify="left",
+                         wraplength=420).grid(row=i, column=1, sticky="w", pady=(10 if i == 0 else 2, 2))
+        ctk.CTkButton(win, text=_ui_metin(dil, "kapat"), width=80, height=28,
+                      fg_color="transparent", hover_color=C["surface3"],
+                      text_color=C["muted"], command=win.destroy).pack(
+            side="bottom", anchor="e", padx=14, pady=10)
+        win.after(150, lambda: self._safe_grab(win))
 
     def _hakkinda_penceresi(self) -> None:
         """Hakkında: sürüm, kısa commit, Python ve veri klasörü (ağ yok)."""
@@ -17305,10 +17438,10 @@ class App(ctk.CTk):
             except Exception:
                 self.provider_chain_lbl.configure(text="")
             self.provider_chain_lbl.grid()
-            self.provider_chain_toggle_btn.configure(text="Sağlayıcı sırasını gizle")
+            self.provider_chain_toggle_btn.configure(text=_ui_metin(_ui_dili(), "sıralama_gizle"))
         else:
             self.provider_chain_lbl.grid_remove()
-            self.provider_chain_toggle_btn.configure(text="Sağlayıcı sırasını göster")
+            self.provider_chain_toggle_btn.configure(text=_ui_metin(_ui_dili(), "sıralama_göster"))
 
     def _update_provider_privacy_status(self) -> None:
         self._update_local_only_toggle_state()
