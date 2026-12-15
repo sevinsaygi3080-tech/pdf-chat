@@ -90,34 +90,13 @@ METINLER: dict[str, dict[str, str]] = {
         "tr": "Keyring kilitli veya yok; anahtarlar güvenli depoda saklanamaz.",
         "en": "Keyring is locked or missing; keys cannot be kept in secure storage.",
     },
-    "keyring_bos": {
-        "tr": "Keyring kilitli veya bos; anahtarlar guvenli depoda saklanamaz.",
-        "en": "Keyring is locked or empty; keys cannot be kept in secure storage.",
-    },
-    "dogrulama_yaniti_anlasilmadi": {
-        "tr": "⚠ Doğrulama yanıtı anlaşılmadı",
-        "en": "⚠ The verification response was not understood",
-    },
     "dogrulama_yapilamadi": {
         "tr": "⚠ {etiket} doğrulama yapılamadı (HTTP {kod})",
         "en": "⚠ {etiket} verification failed (HTTP {kod})",
     },
-    "dogrulanamadi_ag": {
-        "tr": "⚠ Doğrulanamadı: ağ bağlantısını kontrol edin",
-        "en": "⚠ Could not verify: check your network connection",
-    },
     "anahtar_gecerli": {
         "tr": "✓ {etiket} anahtarı geçerli",
         "en": "✓ {etiket} key is valid",
-    },
-    "anahtar_402_ipucu": {"tr": " — ollama.com/plans", "en": " — ollama.com/plans"},
-    "anahtar_etiketli_yaniti": {
-        "tr": "⚠ {etiket} doğrulama yanıtı anlaşılmadı",
-        "en": "⚠ The {etiket} verification response was not understood",
-    },
-    "anahtar_etiketli_dogrulanamadi": {
-        "tr": "⚠ {etiket} doğrulanamadı: ağ bağlantısını kontrol edin",
-        "en": "⚠ {etiket} could not be verified: check your network connection",
     },
     "anahtar_401": {
         "tr": "✗ {etiket} anahtarı geçersiz veya süresi dolmuş (401)",
@@ -247,13 +226,21 @@ METINLER: dict[str, dict[str, str]] = {
         "tr": " | TPM bütçesi: {limit}/dk",
         "en": " | TPM budget: {limit}/min",
     },
-    "istatistik_sayfa": {"tr": "Sayfa", "en": "Page"},
-    "istatistik_kelime": {"tr": "Kelime", "en": "Word"},
-    "istatistik_karakter": {"tr": "Karakter", "en": "Character"},
-    "istatistik_mesaj": {"tr": "Mesaj", "en": "Message"},
     "anahtar_yer_tutucu": {
         "tr": "API anahtarınız...",
         "en": "Your API key...",
     },
     "yukleniyor": {"tr": "Yükleniyor...", "en": "Loading..."},
+    "dogrulama_yaniti": {
+        "tr": "⚠ {etiket} doğrulama yanıtı anlaşılmadı",
+        "en": "⚠ The {etiket} verification response was not understood",
+    },
+    "dogrulanamadi": {
+        "tr": "⚠ {etiket} doğrulanamadı: ağ bağlantısını kontrol edin",
+        "en": "⚠ {etiket} could not be verified: check your network connection",
+    },
+    "sayfa": {"tr": "Sayfa", "en": "Page"},
+    "kelime": {"tr": "Kelime", "en": "Word"},
+    "karakter": {"tr": "Karakter", "en": "Character"},
+    "mesaj": {"tr": "Mesaj", "en": "Message"},
 }

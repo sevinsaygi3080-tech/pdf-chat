@@ -3907,7 +3907,7 @@ def _keyring_durumu() -> tuple[bool, str]:
             pass  # aday-161: sondaj anahtari zaten yoksa silme hatasi zararsiz
         if ok_deger == "x":
             return True, ""
-        return False, _ui_metin(_ui_dili(), "keyring_bos")
+        return False, _ui_metin(_ui_dili(), "keyring_yok")
     except Exception as e:
         log.debug("Keyring sondaji basarisiz: %s", type(e).__name__)
         return False, _ui_metin(_ui_dili(), "keyring_yok")
@@ -4877,9 +4877,9 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
                 try:
                     payload = response.json()
                 except ValueError:
-                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti_anlasilmadi")
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="Ollama")
                 if not isinstance(payload, dict) or not isinstance(payload.get("totals"), dict) or "error" in payload:
-                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti_anlasilmadi")
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="Ollama")
                 return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket='Ollama')
             # aday-164: 401/402/403/429 metni tek yerde (_anahtar_durum_metni);
             # Ollama yalnız 402'ye kredi sayfası ipucunu ekler. Aday 18:
@@ -4887,13 +4887,13 @@ def _check_ollama_cloud_key_ag(api_key: str) -> tuple[str, str]:
             ortak = _anahtar_durum_metni("Ollama", code)
             if ortak is not None:
                 if code == 402:
-                    return ortak[0], ortak[1] + _ui_metin(_ui_dili(), "anahtar_402_ipucu")
+                    return ortak[0], ortak[1] + " — ollama.com/plans"
                 return ortak
             return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket='Ollama', kod=code)
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi_ag")
+        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi").format(etiket="Ollama")
 
 
 
@@ -5045,12 +5045,12 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
                 try:
                     data = response.json()
                 except ValueError:
-                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
                 if not isinstance(data, dict) or "error" in data:
-                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
                 gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
                 if not gecerli:
-                    return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_yaniti").format(etiket=label)
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
                 return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket=label)
             ortak = _anahtar_durum_metni(label, code)
             if ortak is not None:
@@ -5059,7 +5059,7 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket=label)
+        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi").format(etiket=label)
 
 
 def _check_groq_cloud_key(api_key: str) -> tuple[str, str]:
@@ -5108,10 +5108,10 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
                 try:
                     data = response.json()
                 except ValueError:
-                    return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="OpenRouter")
                 ic = data.get("data") if isinstance(data, dict) else None
                 if not isinstance(ic, dict) or "error" in data:
-                    return "warn", "⚠ OpenRouter doğrulama yanıtı anlaşılmadı"
+                    return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="OpenRouter")
                 # aday-158: yanita kalan/bugun eklenir; anahtar etiketi okunmaz
                 return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket='OpenRouter') + _openrouter_kalan_metni(ic)
             ortak = _anahtar_durum_metni("OpenRouter", code)
@@ -5121,7 +5121,7 @@ def _check_openrouter_key_auth(api_key: str) -> tuple[str, str]:
         finally:
             response.close()
     except (requests.RequestException, ValueError):
-        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket='OpenRouter')
+        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi").format(etiket="OpenRouter")
 
 
 def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
@@ -5139,11 +5139,11 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
             timeout=(5, 10), allow_redirects=False)
         try:
             if katalog.status_code != 200:
-                return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {katalog.status_code})"
+                return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket="NVIDIA", kod=katalog.status_code)
             try:
                 veri = katalog.json()
             except ValueError:
-                return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="NVIDIA")
             kayitlar = veri.get("data") if isinstance(veri, dict) else None
             model_idleri = [k.get("id") for k in kayitlar if isinstance(k, dict) and isinstance(k.get("id"), str)] if isinstance(kayitlar, list) else []
         finally:
@@ -5167,19 +5167,19 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
                     try:
                         data = response.json()
                     except ValueError:
-                        return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                        return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="NVIDIA")
                     secimler = data.get("choices") if isinstance(data, dict) else None
                     if not isinstance(secimler, list) or not secimler:
-                        return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
-                    return "ok", "✓ NVIDIA anahtarı geçerli"
+                        return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket="NVIDIA")
+                    return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket="NVIDIA")
                 ortak = _anahtar_durum_metni("NVIDIA", code)
                 if ortak is not None:
                     return ortak
             finally:
                 response.close()
-        return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {son_kod})"
+        return "warn", _ui_metin(_ui_dili(), "dogrulama_yapilamadi").format(etiket="NVIDIA", kod=son_kod)
     except (requests.RequestException, ValueError):
-        return "warn", _ui_metin(_ui_dili(), "anahtar_etiketli_dogrulanamadi").format(etiket='NVIDIA')
+        return "warn", _ui_metin(_ui_dili(), "dogrulanamadi").format(etiket="NVIDIA")
 
 
 def _check_openrouter_cloud_key(api_key: str) -> tuple[str, str]:   # aday-109
@@ -14728,14 +14728,12 @@ class App(ctk.CTk):
         sf.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
         self.stats: dict[str, ctk.CTkLabel] = {}
-        for i, (k, lbl) in enumerate(
-            [
-                ("pages", _ui_metin(_ui_dili(), "istatistik_sayfa")),
-                ("words", _ui_metin(_ui_dili(), "istatistik_kelime")),
-                ("chars", _ui_metin(_ui_dili(), "istatistik_karakter")),
-                ("msgs", _ui_metin(_ui_dili(), "istatistik_mesaj")),
-            ]
+        self._stats_lbl_keys = {"pages": "sayfa", "words": "kelime", "chars": "karakter", "msgs": "mesaj"}
+        self._stats_alts: dict[str, ctk.CTkLabel] = {}
+        for i, (k, lbl_key) in enumerate(
+            [("pages", "sayfa"), ("words", "kelime"), ("chars", "karakter"), ("msgs", "mesaj")]
         ):
+            lbl = _ui_metin(_ui_dili(), lbl_key)
             card = ctk.CTkFrame(sf, fg_color=C["surface2"], corner_radius=8, height=10)
             card.grid(row=0, column=i, padx=2, sticky="ew")
             # aday-84b: CTkLabel varsayılanı height=28 (kaynak: ctk_label.py
@@ -14753,7 +14751,7 @@ class App(ctk.CTk):
             )
             alt.pack(pady=(0, 3))
             self.stats[k] = v
-            self.stats[f"{k}_lbl"] = alt
+            self._stats_alts[k] = alt
 
 
     # ══════════════════════════════════════════════════════════════
@@ -16003,23 +16001,15 @@ class App(ctk.CTk):
             prog = getattr(self, "prog_lbl", None)
             if prog is not None and prog.winfo_exists():
                 _mevcut = prog.cget("text")
-                if _mevcut in {
-                    _ui_metin("tr", "pdf_okunuyor"), _ui_metin("en", "pdf_okunuyor"),
-                }:
-                    prog.configure(text=_ui_metin(dil, "pdf_okunuyor"))
-                elif _mevcut in {
-                    _ui_metin("tr", "yukleniyor"), _ui_metin("en", "yukleniyor"),
-                }:
-                    prog.configure(text=_ui_metin(dil, "yukleniyor"))
+                for _k in ("pdf_okunuyor", "yukleniyor"):
+                    if _mevcut in {_ui_metin("tr", _k), _ui_metin("en", _k)}:
+                        prog.configure(text=_ui_metin(dil, _k))
+                        break
         except Exception:
             pass
         try:
-            altlar = getattr(self, "stats", {}) if isinstance(getattr(self, "stats", None), dict) else {}
-            for ad, anahtar in (
-                ("pages_lbl", "istatistik_sayfa"), ("words_lbl", "istatistik_kelime"),
-                ("chars_lbl", "istatistik_karakter"), ("msgs_lbl", "istatistik_mesaj"),
-            ):
-                w = altlar.get(ad)
+            for k, anahtar in getattr(self, "_stats_lbl_keys", {}).items():
+                w = getattr(self, "_stats_alts", {}).get(k)
                 if w is not None:
                     w.configure(text=_ui_metin(dil, anahtar))
         except Exception:

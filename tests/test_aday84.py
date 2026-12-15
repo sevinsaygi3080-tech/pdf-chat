@@ -59,7 +59,7 @@ def test_b2b_84b_kart_etiketleri_kompakt_height():
     assert 'text_color=C["accent"], height=15,' in V44SRC
     assert 'text_color=C["muted"], height=10' in V44SRC
     assert "v.pack(pady=(3, 0))" in V44SRC
-    assert ").pack(pady=(0, 3))" in V44SRC
+    assert "alt.pack(pady=(0, 3))" in V44SRC
 
 
 GUI = pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="X11 gerekli")
