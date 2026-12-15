@@ -9,7 +9,10 @@ import pytest
 
 import pdf_chat_app_v44 as app
 
-KATALOG = {"object": "list", "data": [{"id": "nvidia/nemotron-3.5-bolt-e4b"}, {"id": "baska/model"}]}
+KATALOG = {"object": "list", "data": [{"id": "nvidia/nemotron-3.5-bolt-e4b"},
+                                       {"id": "minimaxai/minimax-m3.1-flash"},
+                                       {"id": "nvidia/nemotron-3.5-lightning-30b-a3b"},
+                                       {"id": "baska/model"}]}
 
 
 class _Yanit:
@@ -27,8 +30,9 @@ class _Yanit:
         self.kapandi = True
 
 
-def _kur(monkeypatch, kaydet, sohbet=None, katalog=None):
-    """GET: katalog (NVIDIA) ya da auth/key (OpenRouter) yanıtı; POST: sohbet."""
+def _kur(monkeypatch, kaydet, sohbet=None, katalog=None, sohbet_modelleri=None):
+    """GET: katalog (NVIDIA) ya da auth/key (OpenRouter) yanıtı; POST: sohbet.
+    sohbet_modelleri: {model: _Yanit} — model bazlı POST yanıtı (fallback testi)."""
     def fake_get(url, **kw):
         kaydet.append(("GET", url, kw))
         if "integrate.api.nvidia.com" in url:
@@ -37,6 +41,8 @@ def _kur(monkeypatch, kaydet, sohbet=None, katalog=None):
 
     def fake_post(url, **kw):
         kaydet.append(("POST", url, kw))
+        if sohbet_modelleri is not None:
+            return sohbet_modelleri[kw["json"]["model"]]
         return sohbet
 
     monkeypatch.setattr(app.requests, "get", fake_get)
@@ -95,6 +101,34 @@ def test_152_nvidia_bos_choices_ok_degildir(monkeypatch):
     cagri = []
     _kur(monkeypatch, cagri, sohbet=_Yanit(200, {"choices": []}))
     assert app._check_models_cloud_key("nvidia", "nvapi-x")[0] == "warn"
+
+
+def test_152_nvidia_bozuk_modelden_calisana_duser(monkeypatch):
+    """Canlı kanıt 2026-12-15: ilk deneme modeli HTTP 400 DEGRADED veriyor.
+    Denetim sıradaki katalog modelini dener; çalışan model ok verir."""
+    cagri = []
+    _kur(monkeypatch, cagri, sohbet_modelleri={
+        "nvidia/nemotron-3.5-bolt-e4b": _Yanit(400, {"status": 400, "title": "Bad Request",
+                                                    "detail": "DEGRADED function cannot be invoked"}),
+        "minimaxai/minimax-m3.1-flash": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
+        "nvidia/nemotron-3.5-lightning-30b-a3b": _Yanit(200, {"choices": [{"message": {"content": "Selam"}}]}),
+    })
+    durum, mesaj = app._check_models_cloud_key("nvidia", "nvapi-x")
+    assert durum == "ok" and "doğrulandı" in mesaj
+    post_modelleri = [kw["json"]["model"] for metod, _url, kw in cagri if metod == "POST"]
+    assert post_modelleri == ["nvidia/nemotron-3.5-bolt-e4b", "minimaxai/minimax-m3.1-flash"]
+
+
+def test_152_nvidia_tum_deneme_modelleri_bozuksa_warn(monkeypatch):
+    cagri = []
+    _kur(monkeypatch, cagri, sohbet_modelleri={
+        "nvidia/nemotron-3.5-bolt-e4b": _Yanit(400, {}),
+        "minimaxai/minimax-m3.1-flash": _Yanit(400, {}),
+        "nvidia/nemotron-3.5-lightning-30b-a3b": _Yanit(400, {}),
+    })
+    durum, mesaj = app._check_models_cloud_key("nvidia", "nvapi-x")
+    assert durum == "warn" and "400" in mesaj
+    assert [c[0] for c in cagri] == ["GET", "POST", "POST", "POST"]
 
 
 def test_152_nvidia_model_katalogda_yoksa_deneme_yok(monkeypatch):

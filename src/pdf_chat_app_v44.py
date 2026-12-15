@@ -5120,7 +5120,10 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
     """aday-152: NVIDIA kimlik uçsuzdur; /models public katalogdur. Önce katalogdan
     hâlâ listeli bir model seçilir, sonra kimlikli küçük sohbet denemesi yapılır.
     Kötü anahtarla bilinmeyen model 401 yerine 404 verir (canlı kanıt) — o yüzden
-    katalogsuz deneme anahtar hakkında hiçbir şey söylemez. Model yoksa: belirsiz."""
+    katalogsuz deneme anahtar hakkında hiçbir şey söylemez. Model yoksa: belirsiz.
+    Canlı kanıt 2026-12-15: bolt modeli HTTP 400 DEGRADED veriyor. Deneme ilk
+    modele saplanmaz; katalogda olan sıradaki modele düşer. 401/402/403'te
+    durur: bu kodlar anahtar ya da erişim hatasıdır, model hatası değildir."""
     try:
         katalog = requests.get(
             "https://integrate.api.nvidia.com/v1/models",
@@ -5137,32 +5140,36 @@ def _check_nvidia_key_probe(api_key: str) -> tuple[str, str]:
             model_idleri = [k.get("id") for k in kayitlar if isinstance(k, dict) and isinstance(k.get("id"), str)] if isinstance(kayitlar, list) else []
         finally:
             katalog.close()
-        model = next((m for m in ("nvidia/nemotron-3.5-bolt-e4b",) if m in model_idleri), None)
-        if model is None:
+        deneme_modelleri = [m for m in PROVIDERS["nvidia"]["models"]
+                           if m in model_idleri]
+        if not deneme_modelleri:
             return "warn", "⚠ NVIDIA doğrulama yapılamadı: katalogda deneme modeli bulunamadı"
-        response = requests.post(
-            "https://integrate.api.nvidia.com/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
-            json={"model": model, "messages": [{"role": "user", "content": "Selam yaz."}],
-                  "max_tokens": 8, "temperature": 0.5, "stream": False},
-            timeout=(5, 30), allow_redirects=False)
-        try:
-            code = response.status_code
-            if code == 200:
-                try:
-                    data = response.json()
-                except ValueError:
-                    return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
-                secimler = data.get("choices") if isinstance(data, dict) else None
-                if not isinstance(secimler, list) or not secimler:
-                    return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
-                return "ok", "✓ NVIDIA anahtarı doğrulandı"
-            ortak = _anahtar_durum_metni("NVIDIA", code)
-            if ortak is not None:
-                return ortak
-            return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {code})"
-        finally:
-            response.close()
+        son_kod = None
+        for model in deneme_modelleri:
+            response = requests.post(
+                "https://integrate.api.nvidia.com/v1/chat/completions",
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json", "Accept": "application/json"},
+                json={"model": model, "messages": [{"role": "user", "content": "Selam yaz."}],
+                      "max_tokens": 8, "temperature": 0.5, "stream": False},
+                timeout=(5, 30), allow_redirects=False)
+            try:
+                code = response.status_code
+                son_kod = code
+                if code == 200:
+                    try:
+                        data = response.json()
+                    except ValueError:
+                        return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                    secimler = data.get("choices") if isinstance(data, dict) else None
+                    if not isinstance(secimler, list) or not secimler:
+                        return "warn", "⚠ NVIDIA doğrulama yanıtı anlaşılmadı"
+                    return "ok", "✓ NVIDIA anahtarı doğrulandı"
+                ortak = _anahtar_durum_metni("NVIDIA", code)
+                if ortak is not None:
+                    return ortak
+            finally:
+                response.close()
+        return "warn", f"⚠ NVIDIA doğrulama yapılamadı (HTTP {son_kod})"
     except (requests.RequestException, ValueError):
         return "warn", "⚠ NVIDIA doğrulanamadı: ağ bağlantısını kontrol edin"
 
