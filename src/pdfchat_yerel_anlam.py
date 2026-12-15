@@ -307,9 +307,9 @@ def _cumle_skoru(cumle: str, anlam: Anlam, lemmatizer=None,
     if anlam.tip is SoruTipi.KAC and (_YUZDE.search(cumle) or _SAYI.search(cumle)):
         skor += 2.5
     if anlam.tip is SoruTipi.NEDEN and re.search(r"\b(bu\s+yüzden|bu\s+nedenle|çünkü|nedeniyle|sebebiyle|dolayı|kaynaklı|yüzünden)\b", dusuk):
-        # İşaret tek başına yetmez: kök örtüşmesiyle orantılı bonus.
-        # İlgisiz "çünkü" cümlesi (örtüşme 0,6) ilgili cümlenin (2 kök) altına iner.
-        skor += 0.5 * ortus + 1.0
+        # Neden işareti kök puanını ikiye katlar; tek başına puan vermez.
+        # Böylece ilgisiz "çünkü" cümlesi ilgili cümlenin üstüne çıkamaz.
+        skor += ortus
     if anlam.tip is SoruTipi.KIM and re.search(r"\b(Dr|Prof|Doç|Av|Müh)\.?\s+[A-ZÇĞİÖŞÜ]", cumle):
         skor += 2.0
     if anlam.tip is SoruTipi.NEDIR and re.search(r"\bbir\b[^.!?]{2,60}\b(dir|dır|tir|tır|dur|dür)\b", dusuk):
