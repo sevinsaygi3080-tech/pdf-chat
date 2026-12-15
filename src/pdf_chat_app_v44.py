@@ -7867,6 +7867,10 @@ def _gecici_saglayici_hatasi(exc: BaseException) -> bool:
 def _zincir_halkalari(provider: str, api_key: str, model: str):
     """(sağlayıcı, anahtar, model) üretir: ilk halka girdi; yedekler ayarlarda.
 
+    zincir-bozuk-model: ilk sağlayıcıda kayıtlı model bozuksa aynı
+    sağlayıcının listede ilk sağlıklı modeli de halka olur. Sağlıklı
+    demek burada yalnız listedeki ilk model demektir; canlı sağlık
+    denetimi değildir. Yedek sağlayıcılar tek halkalı kalır.
     Ayar okuması bir kez; anahtarsız yedekler elenir. `cancelled` kontrolü
     burada DEĞİL — `_call_economic_summary_once` kendi içinde guard çalıştırır
     ve `strict_exact`/bütçe/kapsam reddi oradan gelir (aday-131); akışsız
@@ -7879,6 +7883,10 @@ def _zincir_halkalari(provider: str, api_key: str, model: str):
     for sira_no, saglayici in enumerate(_provider_chain_sirasi(provider)):
         if sira_no == 0:
             yield saglayici, api_key, model
+            known = PROVIDERS.get(saglayici, {}).get("models", [])
+            saglikli_ilk = next((m for m in known if m != model), "")
+            if saglikli_ilk:
+                yield saglayici, api_key, saglikli_ilk
         else:
             anahtar = _load_api_key_secure(saglayici, ayar)
             if (anahtar or "").strip():

@@ -55,11 +55,13 @@ def test_gecici_hatada_siradakine_gecer(monkeypatch, zincir_ortam):
     metin, neden, saglayici = app._call_economic_summary_chained(
         "groq", "k-girdi", "m-girdi", "soru", "sistem", lambda: False)
     assert (metin, neden, saglayici) == ("yanıt-ollama", "stop", "ollama")
-    assert [c[0] for c in cagrilar] == ["groq", "ollama"]
-    # ilk deneme girdi anahtarı/modeli; yedek kendi ilk modeli + kendi anahtarı
+    assert [c[0] for c in cagrilar] == ["groq", "groq", "ollama"]
+    # ilk deneme girdi anahtarı/modeli; aynı sağlayıcıda ilk model,
+    # sonra yedek kendi ilk modeli + kendi anahtarı
     assert cagrilar[0][1:] == ("k-girdi", "m-girdi")
-    assert cagrilar[1][1] == "ollama-anahtari"
-    assert cagrilar[1][2] == app.PROVIDERS["ollama"]["models"][0]
+    assert cagrilar[1][1:] == ("k-girdi", app.PROVIDERS["groq"]["models"][0])
+    assert cagrilar[2][1] == "ollama-anahtari"
+    assert cagrilar[2][2] == app.PROVIDERS["ollama"]["models"][0]
 
 
 def test_http_5xx_gecici_sayilir(monkeypatch, zincir_ortam):
@@ -106,7 +108,7 @@ def test_anahtarsiz_atlanir_hepsi_geciciyse_son_hata(monkeypatch, zincir_ortam):
     })
     with pytest.raises(app.RetryableAPIError):
         app._call_economic_summary_chained("groq", "k", "m", "soru", "sistem", lambda: False)
-    assert [c[0] for c in cagrilar] == ["groq"]
+    assert [c[0] for c in cagrilar] == ["groq", "groq"]
 
 
 def test_iptal_zinciri_durdurur(monkeypatch, zincir_ortam):

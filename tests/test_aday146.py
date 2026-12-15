@@ -40,7 +40,7 @@ def test_bos_yanit_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam):
     })
     sonuc = app._call_api_chained("openrouter", "k-girdi", "m-girdi", [], "s")
     assert sonuc == "Ankara"
-    assert [c[0] for c in cagrilar] == ["openrouter", "ollama"]
+    assert [c[0] for c in cagrilar] == ["openrouter", "openrouter", "ollama"]
 
 
 def test_yalniz_bosluk_yanit_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam):
@@ -118,7 +118,7 @@ def test_ozet_zincir_belge_baglamini_her_halkaya_tasir(zincir_ortam):
         "groq", "k", "m", "soru", "sistem", lambda: False,
         once_fn=fake_once, privacy_documents=belgeler, chat_id=chat_id)
     assert (metin, sag) == ("Ankara", "ollama")
-    assert cagrilar == [("groq", belgeler, chat_id), ("ollama", belgeler, chat_id)]
+    assert cagrilar == [("groq", belgeler, chat_id), ("groq", belgeler, chat_id), ("ollama", belgeler, chat_id)]
 
 
 def test_kalici_hata_yine_zinciri_durdurur(monkeypatch, zincir_ortam):

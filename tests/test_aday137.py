@@ -109,9 +109,10 @@ def _kos(monkeypatch, davranis, ortam):
 
 def test_ilk_kelime_oncesi_gecici_hatada_zincire_duser(monkeypatch, ortam):
     cagrilar = _kos(monkeypatch, app.RetryableAPIError("limit", 429, 10), ortam)
-    assert [c[0] for c in cagrilar] == ["groq", "ollama"]
+    assert [c[0] for c in cagrilar] == ["groq", "groq", "ollama"]
     assert cagrilar[0][1:] == ("groq-girdi", "m-girdi")
-    assert cagrilar[1][1] == "ollama-anahtari"
+    assert cagrilar[1][1:] == ("groq-girdi", app.PROVIDERS["groq"]["models"][0])
+    assert cagrilar[2][1] == "ollama-anahtari"
 
 
 def test_token_aktiktan_sonra_zincire_dusmez(monkeypatch, ortam):

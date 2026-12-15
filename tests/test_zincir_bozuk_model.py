@@ -44,7 +44,21 @@ def test_bozuk_model_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam, hata)
     cagrilar = _sahte_call_api(monkeypatch, {
         "groq": hata, "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
     assert app._call_api_chained("groq", "k", "m", [], "s") == "ok"
-    assert [c[0] for c in cagrilar] == ["groq", "ollama"]
+    # aynı sağlayıcının sağlıklı ilk modeli, sonra sıradaki sağlayıcı
+    assert [c[0] for c in cagrilar] == ["groq", "groq", "ollama"]
+    assert cagrilar[1][1:] == ("k", app.PROVIDERS["groq"]["models"][0])
+
+
+def test_kayitli_model_ilk_modelse_ayni_saglayici_atlanir(monkeypatch, zincir_ortam):
+    ilk = app.PROVIDERS["groq"]["models"][0]
+    cagrilar = _sahte_call_api(monkeypatch, {
+        "groq": app.APIError("x", code="MODEL_NOT_FOUND"),
+        "ollama": "ok", "openrouter": "ok", "nvidia": "ok"})
+    assert app._call_api_chained("groq", "k", ilk, [], "s") == "ok"
+    assert cagrilar[0][2] == ilk
+    # Kayıtlı zaten ilk model ise yedek ilk farklı modeldir (ikinci).
+    assert [c[0] for c in cagrilar] == ["groq", "groq", "ollama"]
+    assert cagrilar[1][2] == app.PROVIDERS["groq"]["models"][1]
 
 
 class _Yanit:
@@ -124,4 +138,4 @@ def test_ozet_degraded_siradaki_saglayiciya_gecer(monkeypatch, zincir_ortam):
     metin, neden, sag = app._call_economic_summary_chained(
         "nvidia", "k", "m", "soru", "sistem", lambda: False, once_fn=fake_once)
     assert (metin, sag) == ("ozet", "ollama")
-    assert cagrilar == ["nvidia", "ollama"]
+    assert cagrilar == ["nvidia", "nvidia", "ollama"]
