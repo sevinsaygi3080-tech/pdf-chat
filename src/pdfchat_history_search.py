@@ -19,10 +19,18 @@ import gzip
 try:
     # Tek kaynak (aday 9): tr_lower merged_auxiliary_modules'ta.
     from merged_auxiliary_modules import tr_lower, tr_lower_saf
+    # aday-182: OCR karışım katlaması BM25 ile aynı kök-uzayı — 'Findık'
+    # (OCR ı→i) içeriği 'Fındık' sorgusuyla eşleşsin. Tablo 1:1; konum
+    # haritası hizası korunur.
+    from pdfchat_bm25_compat import OCR_KATLAMA
 except ImportError:  # tek başına çalıştırma yedeği
     def tr_lower(t: str) -> str:
         return (t or '').replace('\u0130', 'i').replace('I', '\u0131').lower().replace('i\u0307', 'i')
     tr_lower_saf = tr_lower
+    OCR_KATLAMA = str.maketrans({
+        "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
+        "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
+    })
 import io
 import tomllib
 from dataclasses import dataclass, field
@@ -81,8 +89,10 @@ def _esle(content: str) -> tuple[str, list[int] | None]:
     """İçeriği küçültüp (özgün-uzay)→(küçük-uzay) indeks tablosu üretir.
 
     tr_lower_saf 'i+U+0307'yi tek harfe indirir; tablo olmadan snippet
-    ofseti kayardı (aday 10). Döndürülen tablo hay[i] harfinin özgün
-    içerikteki indeksini verir; uyumsuzlukta None → eski davranış.
+    ofseti kayardı (aday 10). aday-182: karakter-başına OCR_KATLAMA da
+    uygulanır — tablo 1:1 olduğundan hiza bozulmaz; 'Findık' (OCR ı→i)
+    içeriği 'Fındık' sorgusuyla eşleşir. Döndürülen tablo hay[i] harfinin
+    özgün içerikteki indeksini verir; uyumsuzlukta None → eski davranış.
     """
     parcalar: list[str] = []
     kaynak: list[int] = []
@@ -93,12 +103,12 @@ def _esle(content: str) -> tuple[str, list[int] | None]:
             kaynak.append(i)
             i += 2
             continue
-        parca = tr_lower_saf(content[i])
+        parca = tr_lower_saf(content[i]).translate(OCR_KATLAMA)
         parcalar.append(parca)
         kaynak.extend([i] * len(parca))
         i += 1
     hay = "".join(parcalar)
-    return hay, (kaynak if hay == tr_lower_saf(content) else None)
+    return hay, (kaynak if hay == tr_lower_saf(content).translate(OCR_KATLAMA) else None)
 
 
 def find_in_messages(messages: list[dict], keyword: str) -> list[tuple[int, int, int]]:
@@ -106,7 +116,7 @@ def find_in_messages(messages: list[dict], keyword: str) -> list[tuple[int, int,
 
     Yalnız 'content' alanı str olan mesajlar taranır; rol filtresi uygulanmaz.
     """
-    needle = tr_lower(keyword)
+    needle = tr_lower(keyword).translate(OCR_KATLAMA)  # aday-182: OCR katlaması
     if not needle:
         return []
     found: list[tuple[int, int, int]] = []

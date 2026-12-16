@@ -1543,7 +1543,13 @@ class TurkishNormalizer:
         self._lemmatizer = lemmatizer
 
     def normalize(self, text: str) -> str:
-        """Metni lemmatize edilmis token dizisine cevir."""
+        """Metni lemmatize edilmis token dizisine cevir.
+
+        aday-182: BM25 paritesi onarildi — aday-175/176 katlamasi (OCR_KATLAMA)
+        BM25PageIndexFast._tokenize'da kok CIKTISINA eklenmisti; bu normalizer
+        katlamasiz kalmisti ('fındık' → ['fındık'] vs BM25 ['findik']).
+        Katlama kok çıktısında, stop süzgeci gerçek kökle — BM25 ile aynı sıra.
+        """
         tokens = []
         for word in re.findall(r"\b\w+\b", tr_lower(text)):
             if len(word) < MIN_BM25_TOKEN_LEN:
@@ -1551,7 +1557,7 @@ class TurkishNormalizer:
             stem = self._lemmatizer.get_stem(word)
             if stem in self._STOP_STEMS:
                 continue
-            tokens.append(stem)
+            tokens.append(stem.translate(OCR_KATLAMA))
         return " ".join(tokens)
 
     def tokenize(self, text: str) -> list[str]:

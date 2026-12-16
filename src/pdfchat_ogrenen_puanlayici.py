@@ -19,6 +19,14 @@ from pathlib import Path
 
 import numpy as np
 
+try:
+    # aday-182: küçültme tek kaynaktan — çıl .lower() 'İ'yi 'i̇'ye (U+0307)
+    # bölüyor, 'NEDENİYLE' yüzeyinde neden_isareti desenini kırıyordu.
+    from merged_auxiliary_modules import tr_lower
+except ImportError:  # tek başına çalıştırma yedeği (aday 9 formülü)
+    def tr_lower(t: str) -> str:
+        return (t or '').replace('İ', 'i').replace('I', 'ı').lower().replace('i̇', 'i')
+
 # Özellik adları ağırlık dosyasıyla aynı sırada kalmalıdır.
 OZELLIK_ADLARI = (
     "sapma",          # kurallı skor (pdfchat_yerel_anlam._cumle_skoru)
@@ -38,7 +46,7 @@ OZELLIK_ADLARI = (
 def ozellikler(cumle: str, anlam, skor: float, ortusme: float,
                tarih_var: bool = False) -> list[float]:
     """Tek aday cümleden sabit sıra özellik vektörü kurar."""
-    dusuk = cumle.lower()
+    dusuk = tr_lower(cumle)  # aday-182: .lower() değil — İ/I Türkçe kuralıyla
     kelime_sayisi = len(re.findall(r"\w+", cumle))
     tip = getattr(anlam, "tip", None)
     tip_adi = getattr(tip, "name", str(tip))
