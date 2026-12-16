@@ -191,12 +191,16 @@ _ci_kos duman \
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
 # retrieval gerilemelerini CI kırmızı yapar. Eşikler benchmark dosyalarında.
 # Gerçek-derlem kapısı kullanıcı-PDF'lerine bağlı; USB/dizin yoksa ATLANDI.
-echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü + gerçek-derlem)"
+# Fusion kapısı (2026-12-16): kullanıcı-görü BM25+FastEmbed birleşimi;
+# --gate-onbellek-ister ile soğuk vektör-önbelleğinde ATLANIR (sıcak koşum
+# ~2 dk; soğuk koşum ~75 dk gömme olurdu — ısıtma tek seferlik, mesajda).
+echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü + gerçek-derlem + fusion)"
 _ci_adim_basla
 if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_ocr_gurultu.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
-   && "$PDFCHAT_PYTHON" tests/benchmark_gercek_derlem.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
+   && "$PDFCHAT_PYTHON" tests/benchmark_gercek_derlem.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+   && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_fusion.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
   _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
 else
   _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1

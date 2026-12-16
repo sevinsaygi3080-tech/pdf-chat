@@ -207,7 +207,8 @@ def _semantik_indeks_kur(anahtar: str, text: str, taze: bool = False):
     return sem, {"kaynak": "yeni-gomme", "parca": len(parcalar)}
 
 
-def run_benchmark(kitap_suzgeci: set[str] | None = None, taze: bool = False) -> dict:
+def run_benchmark(kitap_suzgeci: set[str] | None = None, taze: bool = False,
+                  onbellek_ister: bool = False) -> dict:
     import tomllib
     toml = tomllib.loads(bg.CIFT_DOSYASI.read_text(encoding="utf-8"))
     ciftler = toml["cift"]
@@ -229,6 +230,10 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None, taze: bool = False) -> 
     olculen = [c for c in ciftler if c["kitap"] in metinler]
     if not olculen:
         return {"atlandi": True, "atlanan": atlanan}
+    if onbellek_ister:
+        eksik = _onbellek_eksik(metinler)
+        if eksik:
+            return {"atlandi_onbellek": eksik, "cift_sayisi": len(olculen)}
 
     indeksler: dict[str, tuple[object, object]] = {}
     sem_bilgi: dict[str, dict] = {}
@@ -288,16 +293,42 @@ def _satir(ad: str, m: dict) -> str:
             f"pair@5={m['pair_at_5']:>6.1%}  MRR={m['mrr']:.3f}")
 
 
+def _onbellek_eksik(metinler: dict[str, str]) -> list[str]:
+    """Vektör önbelleği olmayan kitaplar (chunking-çıkışı SHA'sıyla kontrol).
+
+    Kapının CI-yolunda kullanılır: soğuk önbellek = ~75 dk gömme sürprizi
+    olmamalı; o durumda kapı ATLANIR (USB-yok kuralıyla aynı töre).
+    """
+    from pdfchat_chunking import split_document_with_metadata
+    eksik = []
+    for anahtar, text in sorted(metinler.items()):
+        parcalar, _pm, _m = split_document_with_metadata(text)
+        if not parcalar:
+            continue
+        sha = _chunk_sha(parcalar)
+        if not (VEKTOR_OZBELLEK / f"{anahtar}_{sha[:12]}.npz").is_file():
+            eksik.append(anahtar)
+    return eksik
+
+
 def main() -> None:
     args = sys.argv[1:]
     taze = "--taze" in args
+    onbellek_ister = "--gate-onbellek-ister" in args
     kitap_suzgeci = None
     if "--kitap" in args:
         i = args.index("--kitap")
         kitap_suzgeci = set(args[i + 1:])
-    rapor = run_benchmark(kitap_suzgeci=kitap_suzgeci, taze=taze)
+    rapor = run_benchmark(kitap_suzgeci=kitap_suzgeci, taze=taze,
+                          onbellek_ister=onbellek_ister)
     if rapor.get("atlandi"):
         print("ATLANDI: ölçülecek kitap yok (USB takılı değil?)")
+        return
+    if rapor.get("atlandi_onbellek"):
+        print("FUSION KAPISI ATLANDI — vektör önbelleği soğuk: "
+              + ", ".join(rapor["atlandi_onbellek"]))
+        print("  Isıtma (tek seferlik ~75 dk): "
+              "PDFCHAT_EMBED_ISLEM=yerel .venv/bin/python tests/benchmark_fusion.py")
         return
 
     katman = rapor["katmanlar"]
@@ -328,15 +359,25 @@ def main() -> None:
         print(f"\nJSON rapor: {jyol}")
 
     if "--gate" in args:
-        # CI kapısı: yansıtılan fusion katmanı, yansıtılan BM25 katmanını
-        # belirgin biçimde düşürmemeli (kullanıcı-görü gerileme koruması).
-        # Eşikler ilk ölçümde (2026-12-16) sabitlenir; ölçüm sonrası
-        # taban − marj olarak netleştirilir.
-        floor_fusion_pair1 = 0.60      # taban ölçümünden sonra netleşir
-        gerileme_marji = 0.05          # fusion, BM25'ten en çok bu kadar düşebilir
-        broken = []
-        if katman["fusion"]["pair_at_1"] + 1e-9 < floor_fusion_pair1:
-            broken.append(f"fusion_pair_at_1 {katman['fusion']['pair_at_1']:.3f} < {floor_fusion_pair1}")
+        # CI kapısı (2026-12-16, ilk ölçüm: 93 çift):
+        #   bm25     pair@1=67.7% pair@5=90.3% MRR=0.783  (gerçek-derlem tabanıyla birebir)
+        #   semantic pair@1=53.8% pair@5=80.6% MRR=0.665
+        #   fusion   pair@1=77.4% pair@5=98.9% MRR=0.867  (+9.7 puan pair@1)
+        # Eşikler tabanın güvenli altında sabitlenir; gerileme = KIRMIZI.
+        # Ayrıca fusion, BM25'i 3 puandan fazla düşürmemeli (kullanıcı-görü
+        # birleşim, tek kaynağı köreltip yerini tutmamalı).
+        floor = {
+            "fusion_pair_at_1": 0.70,
+            "fusion_pair_at_5": 0.95,
+            "fusion_mrr": 0.82,
+        }
+        actual = {
+            "fusion_pair_at_1": katman["fusion"]["pair_at_1"],
+            "fusion_pair_at_5": katman["fusion"]["pair_at_5"],
+            "fusion_mrr": katman["fusion"]["mrr"],
+        }
+        gerileme_marji = 0.03   # fusion, BM25'ten en çok bu kadar düşebilir
+        broken = [k for k, want in floor.items() if actual[k] + 1e-9 < want]
         if katman["bm25"]["count"] and katman["fusion"]["count"] and (
                 katman["fusion"]["pair_at_1"] < katman["bm25"]["pair_at_1"] - gerileme_marji):
             broken.append(f"fusion gerilemesi: {katman['fusion']['pair_at_1']:.3f} < "
