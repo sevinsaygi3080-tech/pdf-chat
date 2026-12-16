@@ -68,12 +68,15 @@ def test_app_goruntuleyici_kaynak_duzeyinde():
     assert "_re.escape(sorgu)" in src
     assert "highlight_all=True" in src
     assert 'html_frame.find_text("")' in src
-    assert "eşleşme · " in src
+    from pdfchat_ui_text import METINLER
+    assert METINLER["eslesme_konum"]["tr"].startswith("{adet} eşleşme · ")
+    assert '"eslesme_konum"' in src
     # Sayfaya git: "Sayfa N / M" başlığı üzerinden, clamp'li
     # aday-69: çift-desen fallback (Sayfa / SAYFA) — eski tek-desen pini
     # güncellendi (arayüz değişti; davranış testi test_aday69'da)
     assert 'f"Sayfa {hedef} / {toplam_sayfa}", f"SAYFA {hedef} / {toplam_sayfa}"' in src
-    assert "1..{toplam_sayfa} arası" in src
+    assert METINLER["sayfa_izi_aralik"]["tr"] == "1..{toplam} arası"
+    assert '"sayfa_izi_aralik"' in src
     # Klavye: Ctrl+F bul çubuğuna odaklanır
     assert 'win.bind("<Control-f>", _ctrl_f)' in src
     assert 'win.bind("<Control-F>", _ctrl_f)' in src

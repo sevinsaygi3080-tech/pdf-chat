@@ -26362,7 +26362,7 @@ class App(ctk.CTk):
         self._last_viewer_page = 0
         self._aday70_sayfa_pin = None
         win = ctk.CTkToplevel(self)
-        win.title(f"PDF HTML Görünümü - {Path(pdf_path).name}")
+        win.title(_ui_metin(_ui_dili(), "html_gorunum_baslik").format(ad=Path(pdf_path).name))
         win.geometry("1000x800")
         # aday-90a: alt-sınır — reflow daralmeda-düğmeleri-2.-satıra-akıtır;
         # bu-sınır-onun-altındaki-anlamsız-küçülmeyi-engeller
@@ -26385,7 +26385,8 @@ class App(ctk.CTk):
         _gosterilen_sayfa = int(getattr(self, "_last_html_page_count", 0) or 0)
         ctk.CTkLabel(
             info,
-            text=(f"{_gosterilen_sayfa} sayfa | {file_size:.1f} KB"
+            text=(_ui_metin(_ui_dili(), "html_info_sayfa").format(
+                      sayfa=_gosterilen_sayfa, kb=f"{file_size:.1f}")
                   if _gosterilen_sayfa else f"{file_size:.1f} KB"),
             font=ctk.CTkFont(size=10),
             text_color=C["dim"]
@@ -26461,7 +26462,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             toolbar,
-            text="✕ Kapat",
+            text=_ui_metin(_ui_dili(), "kapat_x"),
             command=close_and_cleanup,
             fg_color="#E53935",
             hover_color="#C62828",
@@ -26482,18 +26483,18 @@ class App(ctk.CTk):
         # dışında-drag-tamamen-sessiz (gecikme-yok); satır2-slotu-90f-rezervi
         # (yükseklik-1↔40, pack_forget-yok); hizalama-her-modda-sağa-sabit.
         _tb_spec: list[tuple[str, Any, int, tuple[int, int]]] = [
-            ("✎ Not ekle", lambda: _not_ekle_diyalogu(), 100, (0, 10)),
-            ("▣ Notlarım", lambda: _notlar_listesi(), 100, (0, 8)),
-            ("◆ Vurgula", lambda: _not_vurgula(1), 92, (0, 8)),
-            ("⚡ Seç-Çevir", lambda: _sec_cevir(), 104, (0, 8)),
-            ("❖ Yer İmi", lambda: _im_diyalogu(), 92, (0, 8)),
-            ("❖ Yer İmleri", lambda: _imler_penceresi(), 104, (0, 8)),
-            ("⊕ Çevir", lambda: self._viewer_ceviri_penceresi(pdf_path, toplam_sayfa, page_entry), 90, (0, 10)),
+            (_ui_metin(_ui_dili(), "tb_not_ekle"), lambda: _not_ekle_diyalogu(), 100, (0, 10)),
+            (_ui_metin(_ui_dili(), "tb_notlarim"), lambda: _notlar_listesi(), 100, (0, 8)),
+            (_ui_metin(_ui_dili(), "tb_vurgula"), lambda: _not_vurgula(1), 92, (0, 8)),
+            (_ui_metin(_ui_dili(), "tb_sec_cevir"), lambda: _sec_cevir(), 104, (0, 8)),
+            (_ui_metin(_ui_dili(), "tb_yer_imi"), lambda: _im_diyalogu(), 92, (0, 8)),
+            (_ui_metin(_ui_dili(), "tb_yer_imleri"), lambda: _imler_penceresi(), 104, (0, 8)),
+            (_ui_metin(_ui_dili(), "tb_cevir"), lambda: self._viewer_ceviri_penceresi(pdf_path, toplam_sayfa, page_entry), 90, (0, 10)),
         ]
         if _okuma_kayit and int(_okuma_kayit.get("sayfa", 1)) > 1:
             # aday-70: metin netleşti — bu buton kısayoldur, anlık konum değil
             _tb_spec.insert(4, (
-                f"⌂ Son okunan: s.{_okuma_kayit['sayfa']}",
+                _ui_metin(_ui_dili(), "tb_son_okunan").format(sayfa=_okuma_kayit['sayfa']),
                 lambda s=int(_okuma_kayit['sayfa']): _sayfaya_git(s),
                 128, (0, 8)))
         _tb_toplam = sum(g + p0 + p1 for _, _, g, (p0, p1) in _tb_spec)
@@ -26587,10 +26588,10 @@ class App(ctk.CTk):
         import re as _re
 
         ctk.CTkLabel(
-            findbar, text="Bul:", font=ctk.CTkFont(size=11), text_color=C["text"]
+            findbar, text=_ui_metin(_ui_dili(), "bul_etiketi"), font=ctk.CTkFont(size=11), text_color=C["text"]
         ).pack(side="left", padx=(15, 4), pady=8)
         find_entry = ctk.CTkEntry(
-            findbar, width=220, height=28, placeholder_text="Belgede ara…"
+            findbar, width=220, height=28, placeholder_text=_ui_metin(_ui_dili(), "belgede_ara")
         )
         find_entry.pack(side="left", padx=(0, 2), pady=8)
         find_label = ctk.CTkLabel(
@@ -26640,7 +26641,8 @@ class App(ctk.CTk):
             adet = int(bul_state["adet"])
             if adet:
                 find_label.configure(
-                    text=f"{adet} eşleşme · {bul_state['konum']}/{adet}",
+                    text=_ui_metin(_ui_dili(), "eslesme_konum").format(
+                        adet=adet, konum=bul_state['konum']),
                     text_color=C["green"])
             else:
                 find_label.configure(text=_ui_metin(_ui_dili(), "sonuc_yok"), text_color=C["err"])
@@ -26658,7 +26660,7 @@ class App(ctk.CTk):
 
         toplam_sayfa = int(getattr(self, "_last_html_page_count", 0) or 0)
         ctk.CTkLabel(
-            findbar, text="Sayfa:", font=ctk.CTkFont(size=11), text_color=C["text"]
+            findbar, text=_ui_metin(_ui_dili(), "sayfa_etiketi"), font=ctk.CTkFont(size=11), text_color=C["text"]
         ).pack(side="left", padx=(0, 4))
         page_entry = ctk.CTkEntry(findbar, width=64, height=28, placeholder_text="1")
         page_entry.pack(side="left", padx=(0, 4), pady=8)
@@ -26685,7 +26687,8 @@ class App(ctk.CTk):
                 return
             hedef = int(ham)
             if toplam_sayfa and not 1 <= hedef <= toplam_sayfa:
-                sayfa_label.configure(text=f"1..{toplam_sayfa} arası")
+                sayfa_label.configure(text=_ui_metin(_ui_dili(), "sayfa_izi_aralik").format(
+                    toplam=toplam_sayfa))
                 return
             # aday-69: çift-desen fallback (aday-67-kurbanı-olsun-eski-HTML'ler)
             desenler = [_re.escape(k) for k in (
@@ -26702,7 +26705,8 @@ class App(ctk.CTk):
                     break
             if adet:
                 sayfa_label.configure(text="")
-                find_label.configure(text=f"Sayfa {hedef}", text_color=C["green"])
+                find_label.configure(text=_ui_metin(_ui_dili(), "sayfa_gidildi").format(
+                    hedef=hedef), text_color=C["green"])
                 page_entry.delete(0, "end")
                 page_entry.insert(0, str(hedef))  # aday-70: kutu da izlesin
                 self._last_viewer_page = hedef  # numarasız 'sayfayı çevir' bu sayfayı kullanır
@@ -26713,10 +26717,11 @@ class App(ctk.CTk):
                     pass  # yview okunamadıysa pin'siz devam; izleyici tahmini zararsız
                 self._okuma_konumu_yaz(pdf_path, hedef)  # 2026-11-09 aday 6
             else:
-                sayfa_label.configure(text=f"Sayfa {hedef} başlığı bulunamadı")
+                sayfa_label.configure(text=_ui_metin(_ui_dili(), "sayfa_basligi_bulunamadi").format(
+                    hedef=hedef))
 
         ctk.CTkButton(
-            findbar, text="Git", width=44, height=28, command=_sayfaya_git,
+            findbar, text=_ui_metin(_ui_dili(), "git"), width=44, height=28, command=_sayfaya_git,
             fg_color=C["surface2"], hover_color=C["surface3"], text_color=C["dim"],
         ).pack(side="left", padx=(0, 4), pady=8)
 
@@ -26790,7 +26795,7 @@ class App(ctk.CTk):
             """Aktif görüntüleyici sayfasına yer imi (etiket isteğe bağlı)."""
             sayfa_n = int(getattr(self, "_last_viewer_page", 0) or 1)
             dlg = ctk.CTkToplevel(win)
-            dlg.title("Yer imi ekle")
+            dlg.title(_ui_metin(_ui_dili(), "yer_imi_ekle_baslik"))
             dlg.geometry("430x190")
             dlg.configure(fg_color=C["bg"])
             dlg.transient(win)
@@ -26809,7 +26814,7 @@ class App(ctk.CTk):
                 self._set_status("ok", _ui_metin(_ui_dili(), "yer_imi_eklendi").format(sayfa=kayit['sayfa'], etiket=kayit['etiket']))
                 dlg.destroy()
 
-            kaydet_btn = ctk.CTkButton(dlg, text="Kaydet", width=110,
+            kaydet_btn = ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet"), width=110,
                                        command=_kaydet)
             kaydet_btn.pack(padx=14, pady=(0, 12), anchor="e")
             dlg._im_etiket_e = etiket_e
@@ -26818,7 +26823,7 @@ class App(ctk.CTk):
 
         def _imler_penceresi():
             lwin = ctk.CTkToplevel(win)
-            lwin.title(f"Yer imleri — {Path(pdf_path).name}")
+            lwin.title(_ui_metin(_ui_dili(), "yer_imleri_baslik").format(ad=Path(pdf_path).name))
             lwin.geometry("540x440")
             lwin.configure(fg_color=C["bg"])
             lwin.transient(win)
@@ -26856,7 +26861,7 @@ class App(ctk.CTk):
                     c.destroy()
                 lwin._im_satirlar.clear()
                 imler2 = _yer_imleri_oku(DATA_DIR, Path(pdf_path).name)
-                baslik.configure(text=f"❖ {len(imler2)} yer imi")
+                baslik.configure(text=_ui_metin(_ui_dili(), "yer_imi_sayi_baslik").format(n=len(imler2)))
                 if not imler2:
                     ctk.CTkLabel(govde, text=_ui_metin(_ui_dili(), "yer_imi_yok"),
                                  justify="left", text_color=C["dim"]
@@ -26881,7 +26886,7 @@ class App(ctk.CTk):
                         text=(f"— {im.get('etiket') or ''}"
                               ).rstrip()).pack(side="left", padx=6)
                     git_btn = ctk.CTkButton(
-                        sag, text="Git", width=56, height=24,
+                        sag, text=_ui_metin(_ui_dili(), "git"), width=56, height=24,
                         command=lambda e=sayfa_e, i=im['id'], n=im['sayfa']:
                             _im_git(e, i, n))
                     git_btn.pack(side="left", padx=(0, 4))
@@ -26899,9 +26904,9 @@ class App(ctk.CTk):
 
             def _tumunu_sil() -> None:
                 if not messagebox.askyesno(
-                        "Yer imlerini temizle",
-                        f"{Path(pdf_path).name} belgesinin TÜM yer imleri "
-                        "silinsin mi?"):
+                        _ui_metin(_ui_dili(), "yer_imlerini_temizle_baslik"),
+                        _ui_metin(_ui_dili(), "yer_imlerini_temizle_soru").format(
+                            ad=Path(pdf_path).name)):
                     return
                 _yer_imleri_temizle(DATA_DIR, Path(pdf_path).name)
                 _doldur()
@@ -26912,7 +26917,7 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["err"], command=_tumunu_sil
                           ).pack(side="left")
-            ctk.CTkButton(alt, text="Kapat", width=80, height=28,
+            ctk.CTkButton(alt, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=28,
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["dim"], command=lwin.destroy
                           ).pack(side="right")
@@ -27047,13 +27052,13 @@ class App(ctk.CTk):
             except Exception:
                 secim = ""
             dlg = ctk.CTkToplevel(win)
-            dlg.title("Not ekle")
+            dlg.title(_ui_metin(_ui_dili(), "not_ekle_baslik"))
             dlg.geometry("620x430")
             dlg.configure(fg_color=C["surface"])
             dlg.after(150, lambda: self._safe_grab(dlg))
             sati1 = ctk.CTkFrame(dlg, fg_color="transparent")
             sati1.pack(fill="x", padx=14, pady=(14, 2))
-            ctk.CTkLabel(sati1, text="Sayfa:", font=ctk.CTkFont(size=12),
+            ctk.CTkLabel(sati1, text=_ui_metin(_ui_dili(), "sayfa_etiketi"), font=ctk.CTkFont(size=12),
                          text_color=C["text"]).pack(side="left")
             _varsayilan = page_entry.get().strip()
             if not _varsayilan.isdigit():
@@ -27064,7 +27069,7 @@ class App(ctk.CTk):
             hata = ctk.CTkLabel(dlg, text="", text_color=C["err"],
                                 font=ctk.CTkFont(size=11))
             hata.pack(anchor="w", padx=14)
-            ctk.CTkLabel(dlg, text="Vurgulanacak metin:",
+            ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "vurgulanacak_metin"),
                          font=ctk.CTkFont(size=12, weight="bold"),
                          text_color=C["text"]).pack(anchor="w", padx=14, pady=(8, 0))
             metin_t = ctk.CTkTextbox(dlg, height=120)
@@ -27075,7 +27080,7 @@ class App(ctk.CTk):
                          font=ctk.CTkFont(size=12, weight="bold"),
                          text_color=C["text"]).pack(anchor="w", padx=14)
             not_e = ctk.CTkEntry(dlg, height=30,
-                                 placeholder_text="bu pasaja dair notunuz…")
+                                 placeholder_text=_ui_metin(_ui_dili(), "not_ipucu"))
             not_e.pack(fill="x", padx=14, pady=4)
 
             def _kaydet() -> None:
@@ -27091,11 +27096,11 @@ class App(ctk.CTk):
                 self._set_status("ok", _ui_metin(_ui_dili(), "not_eklendi").format(sayfa=kayit['sayfa']))
                 _not_vurgula(1)
 
-            kaydet_btn = ctk.CTkButton(dlg, text="✓ Kaydet", width=110, height=30,
+            kaydet_btn = ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet_tik"), width=110, height=30,
                                        command=_kaydet, fg_color=C["green"],
                                        hover_color=C["green_h"])
             kaydet_btn.pack(side="right", padx=14, pady=10)
-            ctk.CTkButton(dlg, text="Kapat", width=80, height=30,
+            ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=30,
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["muted"], command=dlg.destroy
                           ).pack(side="right", pady=10)
@@ -27106,7 +27111,7 @@ class App(ctk.CTk):
 
         def _notlar_listesi() -> None:
             lwin = ctk.CTkToplevel(win)
-            lwin.title(f"Notlar — {Path(pdf_path).name}")
+            lwin.title(_ui_metin(_ui_dili(), "notlar_baslik").format(ad=Path(pdf_path).name))
             lwin.geometry("680x520")
             lwin.configure(fg_color=C["surface"])
             lwin.after(150, lambda: self._safe_grab(lwin))
@@ -27142,8 +27147,9 @@ class App(ctk.CTk):
 
             def _tumunu_sil() -> None:
                 if not messagebox.askyesno(
-                        "Notları temizle",
-                        f"{Path(pdf_path).name} belgesinin TÜM notları silinsin mi?"):
+                        _ui_metin(_ui_dili(), "notlari_temizle_baslik"),
+                        _ui_metin(_ui_dili(), "notlari_temizle_soru").format(
+                            ad=Path(pdf_path).name)):
                     return
                 _notlari_temizle(DATA_DIR, Path(pdf_path).name)
                 self._set_status("ok", _ui_metin(_ui_dili(), "tum_notlar_silindi"))
@@ -27156,7 +27162,7 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["err"], command=_tumunu_sil
                           ).pack(side="left")
-            ctk.CTkButton(alt, text="Kapat", width=80, height=28,
+            ctk.CTkButton(alt, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=28,
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["muted"], command=lwin.destroy
                           ).pack(side="right")
@@ -27636,13 +27642,14 @@ class App(ctk.CTk):
             hist_snap = list(self.history)
 
         if not hist_snap:
-            messagebox.showinfo("Dışa Aktar", "Dışa aktarılacak mesaj yok.")
+            messagebox.showinfo(_ui_metin(_ui_dili(), "disa_aktar_baslik"),
+                                _ui_metin(_ui_dili(), "disa_aktarilacak_yok"))
             return
 
         path = filedialog.asksaveasfilename(
             defaultextension=".txt",
             filetypes=[
-                ("Metin", "*.txt"),
+                (_ui_metin(_ui_dili(), "dosya_turu_metin"), "*.txt"),
                 ("TOML", "*.toml"),
                 ("Markdown", "*.md"),
                 ("HTML", "*.html"),
@@ -27710,7 +27717,7 @@ class App(ctk.CTk):
             # OSError: dosya yazma; ValueError/TypeError: tomli_w veri;
             # UnicodeError: encoding hatası.
             log.exception("Dışa aktarma hatası: %s", e)
-            messagebox.showerror("Hata", str(e))
+            messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"), str(e))
 
     def _copy_to_clipboard(self, text: str) -> None:
         try:

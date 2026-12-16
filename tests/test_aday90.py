@@ -90,8 +90,10 @@ def _harness_kur(tmp_path, okuma=None):
                           command=lambda: None)
     kapat.pack(side="right", padx=10, pady=6)
 
+    from pdfchat_ui_text import metin as _ui_metin
     ctx: dict = dict(
         Any=object, ctk=ctk, tk=tk, log=logging.getLogger("aday90-harness"),
+        _ui_metin=_ui_metin, _ui_dili=lambda: "tr",
         win=win, toolbar=toolbar, _tb_ipucu=_tb_ipucu, _tb_row2=_tb_row2,
         C={"surface2": "#2b2b2b"},
         DATA_DIR=str(tmp_path), Path=pathlib.Path, pdf_path="x.pdf",

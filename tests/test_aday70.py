@@ -54,8 +54,10 @@ def test_aday70_v44_pinleri():
     assert '_yer_imi_duzenle(DATA_DIR, Path(pdf_path).name, im_id, n)' in src
     # (d) kapanışta kutu boşsa izlenen sayfaya düşer
     assert 'str(int(getattr(self, "_last_viewer_page", 0) or 0))' in src
-    # (e) buton metni kısayol olduğunu söylüyor
-    assert '⌂ Son okunan: s.' in src
+    # (e) buton metni kısayol olduğunu söylüyor (sözlükten)
+    from pdfchat_ui_text import metin
+    assert metin("tr", "tb_son_okunan").startswith("⌂ Son okunan: s.")
+    assert '_ui_metin(_ui_dili(), "tb_son_okunan")' in src
 
 
 def test_aday70_okuma_modulu_duzenle_var():

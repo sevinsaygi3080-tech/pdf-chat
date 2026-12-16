@@ -359,8 +359,10 @@ def test_v44_gonderim_yolu_yerel_motora_bagli():
     assert "def _start_local_translation_worker(" in src
     assert "def _viewer_aktif_sayfa(" in src
     assert 'name="local_translation_worker"' in src
-    # görüntüleyici düğmesi ve penceresi
-    assert '"⊕ Çevir"' in src
+    # görüntüleyici düğmesi ve penceresi (metin sözlükten)
+    from pdfchat_ui_text import METINLER
+    assert METINLER["tb_cevir"]["tr"] == "⊕ Çevir"
+    assert '_ui_metin(_ui_dili(), "tb_cevir")' in src
     assert "_viewer_ceviri_penceresi(pdf_path, toplam_sayfa, page_entry)" in src
     # Git başarısında son sayfa kaydı
     assert 'self._last_viewer_page = hedef' in src
