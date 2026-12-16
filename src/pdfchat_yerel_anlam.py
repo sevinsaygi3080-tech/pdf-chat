@@ -468,6 +468,26 @@ _VEKTOR_PARCA_ADEDI = 10      # kanalın havuza soktuğu en-yakın parça sayıs
 _VEKTOR_PARCA_BENZ_TABANI = 0.30  # parça-kosinüsü bu tabanın altındaysa parça gelmez
 _VEKTOR_CUMLE_KESITI = 8      # sinyal kesitine eklenen en fazla vektör-adayı cümle
 
+# ── aday-180: skor-0 tamamlama (kural-A) ──
+# 4e teşhisinin kosu-tumu-elisti sınıfı (7 çift): çapa-parçası top-40'ta AMA
+# çapayı oluşturan cümlelerin tamamı skor=0 — `skor > 0` şartı onları havuza
+# sokmuyor. Kural-A: sorgu parçayı sözcüksel olarak bulduysa (parçada ≥1
+# pozitif cümle), o parçanın skor-0 cümleleri de aday olur; sırayı aday-178
+# sinyali taşır. Aday-179 dersi: ilgisiz parçalardan gelen skor-0 adaylar
+# zarar veriyor — burada parça zaten sorguya sözcüksel olarak yakın.
+_HAVUZ_SKOR0_VARSAYILAN = False  # ölçüm (benchmark_skor0_tamamla) sonrası sabitlenir
+_SKOR0_CUMLE_KESITI = 8       # sinyal kesitine eklenen en fazla skor-0 cümle
+
+
+def _havuz_skor0_istek() -> bool:
+    """PDFCHAT_HAVUZ_SKOR0: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_HAVUZ_SKOR0", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _HAVUZ_SKOR0_VARSAYILAN
+
 
 def _havuz_vektor_istek() -> bool:
     """PDFCHAT_HAVUZ_VEKTOR: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
@@ -691,23 +711,44 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         return None
     budce = max(400, int(max_chars))
     adaylar: list[tuple[float, str, int]] = []  # (skor, cümle, sayfa_no)
+    skor0_baslangic = 0
+    skor0_aday_adedi = 0
     if bm25_index is not None:
         try:
             satirlar = bm25_index.get_top_chunks(anlam.sorgu, 40)
         except Exception:
             satirlar = []
+        # aday-180: kural-A — parça-bazlı skor-0 toplama (kuyruğa eklenecek)
+        skor0_toplanan: list[tuple[float, str, int]] = []
         for satir in satirlar:
             sayfa_no = int(satir[1]) + 1  # 0-tabanlı sayfa indeksi → fiziksel no
+            pozitif_var = False
+            parca_skor0: list[tuple[float, str, int]] = []
             for cumle in cumlelere_bol(str(satir[3])):
                 skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
                 if skor > 0:
                     adaylar.append((skor, cumle, sayfa_no))
+                    pozitif_var = True
+                elif _havuz_skor0_istek() and _cumle_uygun_mu(_cumle_temizle(cumle)):
+                    parca_skor0.append((skor, cumle, sayfa_no))
+            if pozitif_var:
+                skor0_toplanan.extend(parca_skor0)
+        if skor0_toplanan:
+            gorunen = {(sayfa, _cumle_temizle(c)) for _s, c, sayfa in adaylar}
+            skor0_baslangic = len(adaylar)
+            for skor, cumle, sayfa_no in skor0_toplanan:
+                if (sayfa_no, _cumle_temizle(cumle)) in gorunen:
+                    continue  # parça-içi yinelenen cümle tek aday
+                gorunen.add((sayfa_no, _cumle_temizle(cumle)))
+                adaylar.append((skor, cumle, sayfa_no))
+                skor0_aday_adedi += 1
     # aday-179: havuza vektör-kanalı — BM25'in sıralayamadığı sözcüksel-
     # boşluk parçalarını soru↔parça kosinüsüyle havuza sokar. BM25 adayları
     # önce puanlanır (bütçe-sırası korunur); kanal adayları skor=0 ile de
     # girer, sırayı aday-178 sinyali (W·kosinüs) taşır. Yinelenen cümleler
     # (aynı sayfa+metin) BM25 lehine elenir.
     vektor_aday_adedi = 0
+    vektor_baslangic = len(adaylar)
     if bm25_index is not None and _havuz_vektor_istek():
         try:
             vektor_parcalar = _vektor_parcalar(bm25_index, anlam)
@@ -750,17 +791,24 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     benzerlikler = None
     if _semantik_istek():
         try:
-            # aday-179: vektör-kanalı adayları havuzun sonunda; ilk-N kesiti
-            # onları hiç göremezdi → kesit önceliği: BM25 ilk-N + kanal
-            # adayları (en fazla _VEKTOR_CUMLE_KESITI).
+            # aday-179/180: kuyruk-kanalı adayları (skor-0 tamamlama, vektör-
+            # kanalı) havuzun sonunda; ilk-N kesiti onları hiç göremezdi →
+            # kesit önceliği: pozitif ilk-N + her kuyruk-grubundan ilk-K.
             oncelik = None
+            kuyruk_gruplari = []
+            if _havuz_skor0_istek() and skor0_aday_adedi:
+                kuyruk_gruplari.append((skor0_baslangic, skor0_aday_adedi,
+                                        _SKOR0_CUMLE_KESITI))
             if _havuz_vektor_istek() and vektor_aday_adedi:
-                bm25_adedi = len(adaylar) - vektor_aday_adedi
-                oncelik = (list(range(min(_SEMANTIK_EN_COK
-                                          if _SEMANTIK_EN_COK is not None
-                                          else bm25_adedi, bm25_adedi)))
-                           + list(range(bm25_adedi, len(adaylar))
-                                  [:_VEKTOR_CUMLE_KESITI]))
+                kuyruk_gruplari.append((vektor_baslangic, vektor_aday_adedi,
+                                        _VEKTOR_CUMLE_KESITI))
+            if kuyruk_gruplari:
+                pozitif_toplam = len(adaylar) - (skor0_aday_adedi + vektor_aday_adedi)
+                oncelik = list(range(min(_SEMANTIK_EN_COK
+                                         if _SEMANTIK_EN_COK is not None
+                                         else pozitif_toplam, pozitif_toplam)))
+                for bas, adet, kesit in kuyruk_gruplari:
+                    oncelik += list(range(bas, bas + adet))[:kesit]
             benzerlikler = _semantik_benzerlikler(
                 anlam.sorgu, [_cumle_temizle(a[1]) for a in adaylar],
                 oncelik=oncelik)
