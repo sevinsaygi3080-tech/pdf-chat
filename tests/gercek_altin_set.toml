@@ -1,0 +1,204 @@
+# Gerçek-derlem altın seti — soru→kanıt-sayfa çiftleri.
+# Her çiftin capa alanı kanıt sayfadan HARFİYEN alıntıdır;
+# benchmark_gercek_derlem.py çapaları koşum başında doğrular.
+# Kaynak: kullanıcının uygulama-veri PDF'leri (kitap1: Dirençlilikten
+# Nefret Ediyorum, 61 s.; kitap2: Kur'an'da Geçen Gruplar, 8 s.).
+# Yazar: altin-yazar alt-ajanı (aday-176 günü), denetim: çapa-kontrolü.
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 3
+soru = "Yazara g\u00f6re ya\u015famak ne demektir?"
+capa = "ya\u015famak, d\u00fcnyay\u0131 her g\u00fcn kendi d\u00fc\u015f\u00fcncelerimiz ve eylemlerimizle de\u011fi\u015ftirmek i\u00e7in \u00e7aba harcamak demektir"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 5
+soru = "Diren\u00e7li ile direni\u015f\u00e7i aras\u0131ndaki fark nas\u0131l a\u00e7\u0131klan\u0131yor?"
+capa = "direni\u015f\u00e7inin [resistente] aksine, diren\u00e7li [resiliente], \u00f6yle oldu\u011funu bilmeyen ve \u00fczerindeki zincirlerin varl\u0131\u011f\u0131ndan habersiz olan"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 7
+soru = "Fichte'nin dedi\u011fi gibi diren\u00e7li ki\u015fi ger\u00e7eklikle \u00e7at\u0131\u015ft\u0131\u011f\u0131nda neyi tercih eder?"
+capa = "-Johann Gottlieb Fichte'nin dedi\u011fi gibi- benli\u011fin [Io] de\u011fi\u015fimini tercih eder"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 9
+soru = "S\u00f6ylemin efendileri aras\u0131nda diren\u00e7lili\u011fe y\u00f6nelik be\u011feni oran\u0131 neden y\u00fcksektir?"
+capa = "\"de\u011fi\u015fimi i\u00e7selle\u015ftirerek s\u00fcrekli bir varolu\u015fa yol a\u00e7ma kapasitesi\" olan diren\u00e7lili\u011fe [resilience] y\u00f6nelik y\u00fcksek be\u011feni oran\u0131"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 10
+soru = "Diren\u00e7lilik teriminin teknik anlam\u0131 nedir?"
+capa = "\u00f6ncelikle malzemelerin k\u0131r\u0131lmadan darbelere dayanma \u00f6zelli\u011fine i\u015faret eder"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 12
+soru = "Neoliberal ak\u0131l i\u00e7in insan\u0131n en \u00e7ok takdir edilen yetene\u011fi nedir?"
+capa = "d\u0131\u015far\u0131dan gelen darbelere ve g\u00fc\u00e7lere hizmet etmeyi b\u0131rakmadan dayanma kapasitesidir"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 13
+soru = "Descartes, 'rebondir' kelimesini hangi tarihte ve kime yazd\u0131\u011f\u0131 mektupta kullanm\u0131\u015ft\u0131r?"
+capa = "Marin Mersenne ile yaz\u0131\u015fmalar\u0131nda, 25 \u015eubat 1630 tarihli bir mektupta"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 15
+soru = "Diren\u00e7lilik terimi 'Corriere della Sera' gazetesinde ka\u00e7 kez ve hangi y\u0131llar aras\u0131nda yer alm\u0131\u015ft\u0131r?"
+capa = "1992 ile 2014 y\u0131llar\u0131 aras\u0131nda ise \"Corriere della Sera\"n\u0131n sayfalar\u0131nda 72 kez yer alm\u0131\u015ft\u0131r"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 18
+soru = "Draghi, 17 \u015eubat 2021'deki Senato konu\u015fmas\u0131nda hangi plan\u0131 sunmu\u015ftur?"
+capa = "yeni Orwellyen \"Ulusal \u0130yile\u015fme ve Diren\u00e7lilik Plan\u0131\"n\u0131 (kod ad\u0131: Pnrr) da sundu"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 19
+soru = "Allostaz terimi neyi ifade eder?"
+capa = "bu terim, fizyolojik sistemlerin kendini de\u011fi\u015ftirerek bir denge hali koruma yetene\u011fini ifade eder"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 21
+soru = "Olumsuzluklara ra\u011fmen fark\u0131na var\u0131lmas\u0131 \u00f6nerilen olumlu \u015feyleri listeleyebilir misin?"
+capa = "\u00e7i\u00e7ekler ve g\u00fcne\u015f, insanlar\u0131n nezaketi, temiz su, bilgiye ve bilgeli\u011fe kolay eri\u015fim"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 23
+soru = "Yazar\u0131n 'kendi giri\u015fimcisi' mitine getirdi\u011fi ele\u015ftiriyi \u00f6zetler misin?"
+capa = "s\u00f6m\u00fcr\u00fcy\u00fc g\u00f6r\u00fcnmez k\u0131larak, bireyleri sistemin yaratt\u0131\u011f\u0131 sorunlara kar\u015f\u0131 ki\u015fisel \u00e7\u00f6z\u00fcmler bulmaya y\u00f6nlendiriyor"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 24
+soru = "'Ya\u015fam, gezegendeki en y\u00fcksek diren\u00e7lilik bi\u00e7imidir' ifadesi hangi ideolojinin en \u00fcst d\u00fczeyi olarak sunuluyor?"
+capa = "var olan\u0131 kaderci bir \u015fekilde do\u011falla\u015ft\u0131rma ideolojisinin en \u00fcst d\u00fczeyi"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 26
+soru = "Cyrulnik ve Malaguti'ye g\u00f6re diren\u00e7lilik ne olas\u0131l\u0131\u011f\u0131na i\u015faret eder?"
+capa = "\"kritik ve dengesizle\u015ftirici bir olay\u0131 ki\u015fisel bir aray\u0131\u015f\u0131n motoruna d\u00f6n\u00fc\u015ft\u00fcrme olas\u0131l\u0131\u011f\u0131na\"^64"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 28
+soru = "Kapitalist \u00fcretim tarz\u0131n\u0131n tez a\u015famas\u0131 hangi y\u00fczy\u0131llar aras\u0131nda konumland\u0131r\u0131l\u0131yor?"
+capa = "15. y\u00fczy\u0131ldan 18. y\u00fczy\u0131la kadar uzanan zaman diliminde"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 31
+soru = "Egemen se\u00e7kinler ile ulusal kitleler aras\u0131ndaki mesafenin b\u00fcy\u00fcd\u00fc\u011f\u00fcne hangi imge \u00f6rnek g\u00f6steriliyor?"
+capa = "Jeff Bezos ve Elon Musk gibi pl\u00fctokratlar\u0131n kesinlikle \u00f6zel u\u00e7u\u015flarla uzay yar\u0131\u015f\u0131na girmelerinde"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 34
+soru = "Candide, d\u00fcnyan\u0131n m\u00fcmk\u00fcn olan en k\u00f6t\u00fc d\u00fcnya oldu\u011funa vard\u0131ktan sonra ne yapmay\u0131 se\u00e7er?"
+capa = "Stoac\u0131 bir \u015fekilde katlanmaya karar verir ve kendi bah\u00e7esinin minyat\u00fcr \u00fctopyas\u0131na \u00e7ekilir.^20"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 36
+soru = "Hume'a g\u00f6re s\u0131v\u0131la\u015ft\u0131r\u0131lm\u0131\u015f Benlik ne olarak tan\u0131mlan\u0131yor?"
+capa = "Hume'un hat\u0131rlatt\u0131\u011f\u0131 gibi salt bir \"alg\u0131lar demeti\""
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 38
+soru = "Jameson'a g\u00f6re as\u0131l felaket nedir?"
+capa = "As\u0131l felaket bir d\u00fc\u015fman\u0131n varl\u0131\u011f\u0131 de\u011fil, bu e\u011filimin geri d\u00f6nd\u00fcr\u00fclemezli\u011fine dair evrensel inan\u00e7"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 41
+soru = "G\u00fcn\u00fcm\u00fcz\u00fcn 'son insanlar\u0131n\u0131n' ya\u015famlar\u0131nda yer eden duygusal durumlar hangi kavramla adland\u0131r\u0131l\u0131yor?"
+capa = "\"h\u00fcz\u00fcnl\u00fc tutkular\" [passioni tristi] olarak adland\u0131raca\u011f\u0131m\u0131z \u015feylere"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 44
+soru = "'Seyirciyle birlikte gemi enkaz\u0131' anlat\u0131s\u0131n\u0131 hangi d\u00fc\u015f\u00fcn\u00fcr incelemi\u015ftir?"
+capa = "Hans Blumenberg'in inceledi\u011fi \u00abseyirciyle birlikte gemi enkaz\u0131\u00bb"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 46
+soru = "Foucault'nun deyimiyle dayan\u0131kl\u0131l\u0131k \u00e7al\u0131\u015fmas\u0131 hangi kavram olarak tan\u0131mlan\u0131yor?"
+capa = "bir kendilik teknolojisi [technique de soi: felsefe terimi: bireyin kendisi \u00fczerinde ger\u00e7ekle\u015ftirdi\u011fi d\u00f6n\u00fc\u015ft\u00fcr\u00fcc\u00fc pratikler]"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 48
+soru = "Odisseas hangi cesaret t\u00fcr\u00fcyle \u00f6ne \u00e7\u0131kar?"
+capa = "\u00abtahamm\u00fcl cesareti\u00bb anlam\u0131na gelen \u03c4\u03bb\u03b7\u03bc\u03bf\u03c3\u03cd\u03bd\u03b7 ile \u00f6ne \u00e7\u0131kar"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 51
+soru = "Vakvak Amca hangi eserin kahraman\u0131n\u0131n ikonik \u00e7e\u015fitlemesi olarak an\u0131l\u0131yor?"
+capa = "t\u0131pk\u0131 Voltaire'in Candide'inin ikonik bir \u00e7e\u015fitlemesi olan Vakvak Amca gibi"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 53
+soru = "Camus'ye g\u00f6re Sisifos nas\u0131l hayal edilmelidir?"
+capa = "Sisifos'u mutlu hayal etmek gerekir [il faut imaginer Sisyphe heureux]"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 58
+soru = "Hegel'e g\u00f6re k\u00f6lenin zincirlerini k\u0131rma hakk\u0131 i\u00e7in ne s\u00f6yleniyor?"
+capa = "K\u00f6lenin zincirlerini k\u0131rma hakk\u0131 her zaman vard\u0131r"
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 2
+soru = "Toplumsal sapman\u0131n do\u011fmas\u0131nda merkezde yer alan \u00fc\u00e7 unsur hangileridir?"
+capa = "\u00fc\u00e7 unsur vard\u0131r: Kibir Al\u0131\u015fkanl\u0131\u011fa k\u00f6r ba\u011fl\u0131l\u0131k Uyar\u0131ya kapanma"
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 3
+soru = "Kriz an\u0131nda m\u00fcmin grupta g\u00f6r\u00fclen \u00fc\u00e7 a\u015fama hangileridir?"
+capa = "\u00fc\u00e7 a\u015fama g\u00f6r\u00fcl\u00fcr: 1. Sars\u0131lma 2. Da\u011f\u0131lma tehlikesi 3. Merkeze d\u00f6nerek yeniden toparlanma"
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 4
+soru = "Yusuf k\u0131ssas\u0131nda karde\u015flerin ortak su\u00e7a gidi\u015f s\u00fcreci nas\u0131l i\u015fliyor?"
+capa = "\u015fu \u015fekilde i\u015fler: \u00d6nce k\u0131yas Sonra haset Sonra i\u00e7 gerek\u00e7elendirme Sonra ortak su\u00e7 karar\u0131"
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 5
+soru = "Ash\u00e2b-\u0131 Kehf'in ruhsal yap\u0131s\u0131nda \u00f6ne \u00e7\u0131kan \u00fc\u00e7 \u00f6zellik nedir?"
+capa = "\u00fc\u00e7 \u00f6zellik \u00f6ne \u00e7\u0131kar: \u0130\u00e7 sadakat D\u0131\u015f bask\u0131ya ra\u011fmen sebat Hakikati konforun \u00f6n\u00fcne koyma"
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 6
+soru = "Hz. \u0130sa k\u0131ssas\u0131ndaki \u00fc\u00e7l\u00fc yap\u0131 hangi gruplardan olu\u015fur?"
+capa = "\u00fc\u00e7l\u00fc bir yap\u0131 \u00e7\u0131kar: inanm\u0131\u015f yard\u0131mc\u0131 grup, kar\u015f\u0131 \u00e7\u0131kan otorite grubu ve karars\u0131z halk kitlesi."
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 7
+soru = "Muhacirler ile Ensar aras\u0131ndaki ili\u015fki neye dayan\u0131r?"
+capa = "Aralar\u0131ndaki ili\u015fki kan ba\u011f\u0131na de\u011fil, ortak inanca ve fedak\u00e2rl\u0131\u011fa dayan\u0131r."
+
+[[cift]]
+kitap = "kitap2"
+sayfa = 8
+soru = "Olumlu grup d\u00fc\u015f\u00fcnmesine \u00f6rnek g\u00f6sterilen davran\u0131\u015flar hangileridir?"
+capa = "Hakk\u0131 birlikte hat\u0131rlama Krizde \u00e7\u00f6z\u00fclmeyip toparlanma Delil kar\u015f\u0131s\u0131nda saf de\u011fi\u015ftirebilme"
