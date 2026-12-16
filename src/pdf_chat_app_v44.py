@@ -16235,7 +16235,6 @@ class App(ctk.CTk):
         }
         win.protocol("WM_DELETE_WINDOW", self._ayarlar_kapat)
         win.bind("<Escape>", lambda _e: self._ayarlar_kapat())
-        win.withdraw()
 
     def _ayarlar_kapat(self) -> None:
         """Ayarlar penceresini yok etmeden gizler; widget'lar yeniden kullanılır."""
@@ -27092,74 +27091,12 @@ class App(ctk.CTk):
                 return 0
         self._viewer_not_vurgula = _not_vurgula
 
-        def _not_ekle_diyalogu() -> None:
-            secim = ""
-            try:
-                secim = (html_frame.get_selection() or "").strip()
-            except Exception:
-                secim = ""
+        def _not_form_diyalogu(*, baslik_anahtar: str, sayfa: str, kaydet_fn,
+                               metin: str = "", not_metni: str = "",
+                               on_saved=None, duzenle: bool = False) -> None:
+            """Not ekleme/düzenleme formu; kaydet_fn(sayfa, metin, not) -> bool."""
             dlg = ctk.CTkToplevel(win)
-            dlg.title(_ui_metin(_ui_dili(), "not_ekle_baslik"))
-            dlg.geometry("620x430")
-            dlg.configure(fg_color=C["surface"])
-            dlg.after(150, lambda: self._safe_grab(dlg))
-            sati1 = ctk.CTkFrame(dlg, fg_color="transparent")
-            sati1.pack(fill="x", padx=14, pady=(14, 2))
-            ctk.CTkLabel(sati1, text=_ui_metin(_ui_dili(), "sayfa_etiketi"), font=ctk.CTkFont(size=12),
-                         text_color=C["text"]).pack(side="left")
-            _varsayilan = page_entry.get().strip()
-            if not _varsayilan.isdigit():
-                _varsayilan = str(getattr(self, "_last_viewer_page", 0) or 1)
-            sayfa_e = ctk.CTkEntry(sati1, width=80, height=28)
-            sayfa_e.insert(0, _varsayilan)
-            sayfa_e.pack(side="left", padx=8)
-            hata = ctk.CTkLabel(dlg, text="", text_color=C["err"],
-                                font=ctk.CTkFont(size=11))
-            hata.pack(anchor="w", padx=14)
-            ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "vurgulanacak_metin"),
-                         font=ctk.CTkFont(size=12, weight="bold"),
-                         text_color=C["text"]).pack(anchor="w", padx=14, pady=(8, 0))
-            metin_t = ctk.CTkTextbox(dlg, height=120)
-            metin_t.pack(fill="x", padx=14, pady=4)
-            if secim:
-                metin_t.insert("1.0", secim[:500])
-            ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "not_istege_bagli"),
-                         font=ctk.CTkFont(size=12, weight="bold"),
-                         text_color=C["text"]).pack(anchor="w", padx=14)
-            not_e = ctk.CTkEntry(dlg, height=30,
-                                 placeholder_text=_ui_metin(_ui_dili(), "not_ipucu"))
-            not_e.pack(fill="x", padx=14, pady=4)
-
-            def _kaydet() -> None:
-                metin = metin_t.get("1.0", "end-1c").strip()
-                if not metin:
-                    hata.configure(text=_ui_metin(_ui_dili(), "vurgu_metni_bos"))
-                    return
-                syf = sayfa_e.get().strip()
-                kayit = _not_ekle(DATA_DIR, Path(pdf_path).name,
-                                  int(syf) if syf.isdigit() else 1,
-                                  metin, not_e.get().strip())
-                dlg.destroy()
-                self._set_status("ok", _ui_metin(_ui_dili(), "not_eklendi").format(sayfa=kayit['sayfa']))
-                _not_vurgula(1)
-
-            kaydet_btn = ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet_tik"), width=110, height=30,
-                                       command=_kaydet, fg_color=C["green"],
-                                       hover_color=C["green_h"])
-            kaydet_btn.pack(side="right", padx=14, pady=10)
-            ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=30,
-                          fg_color="transparent", hover_color=C["surface3"],
-                          text_color=C["muted"], command=dlg.destroy
-                          ).pack(side="right", pady=10)
-            dlg._not_sayfa_e = sayfa_e
-            dlg._not_metin_t = metin_t
-            dlg._not_not_e = not_e
-            dlg._not_kaydet_btn = kaydet_btn
-
-        def _not_duzenle_diyalogu(not_kaydi: dict, yenile=None) -> None:
-            """Var olan notun sayfa, metin ve notunu düzenler."""
-            dlg = ctk.CTkToplevel(win)
-            dlg.title(_ui_metin(_ui_dili(), "not_duzenle_baslik"))
+            dlg.title(_ui_metin(_ui_dili(), baslik_anahtar))
             dlg.geometry("620x430")
             dlg.configure(fg_color=C["surface"])
             dlg.after(150, lambda: self._safe_grab(dlg))
@@ -27168,7 +27105,7 @@ class App(ctk.CTk):
             ctk.CTkLabel(sati1, text=_ui_metin(_ui_dili(), "sayfa_etiketi"),
                          font=ctk.CTkFont(size=12), text_color=C["text"]).pack(side="left")
             sayfa_e = ctk.CTkEntry(sati1, width=80, height=28)
-            sayfa_e.insert(0, str(not_kaydi.get("sayfa", 1) or 1))
+            sayfa_e.insert(0, sayfa)
             sayfa_e.pack(side="left", padx=8)
             hata = ctk.CTkLabel(dlg, text="", text_color=C["err"],
                                 font=ctk.CTkFont(size=11))
@@ -27178,33 +27115,31 @@ class App(ctk.CTk):
                          text_color=C["text"]).pack(anchor="w", padx=14, pady=(8, 0))
             metin_t = ctk.CTkTextbox(dlg, height=120)
             metin_t.pack(fill="x", padx=14, pady=4)
-            metin_t.insert("1.0", str(not_kaydi.get("metin") or ""))
+            if metin:
+                metin_t.insert("1.0", metin[:500])
             ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "not_istege_bagli"),
                          font=ctk.CTkFont(size=12, weight="bold"),
                          text_color=C["text"]).pack(anchor="w", padx=14)
             not_e = ctk.CTkEntry(dlg, height=30,
                                  placeholder_text=_ui_metin(_ui_dili(), "not_ipucu"))
-            not_e.insert(0, str(not_kaydi.get("not") or ""))
+            if not_metni:
+                not_e.insert(0, not_metni)
             not_e.pack(fill="x", padx=14, pady=4)
 
             def _kaydet() -> None:
-                metin = metin_t.get("1.0", "end-1c").strip()
-                if not metin:
+                yeni_metin = metin_t.get("1.0", "end-1c").strip()
+                if not yeni_metin:
                     hata.configure(text=_ui_metin(_ui_dili(), "vurgu_metni_bos"))
                     return
                 syf = sayfa_e.get().strip()
-                ok = _not_guncelle(
-                    DATA_DIR, Path(pdf_path).name, str(not_kaydi.get("id") or ""),
-                    sayfa=int(syf) if syf.isdigit() else 1,
-                    metin=metin, not_metni=not_e.get().strip())
-                if not ok:
+                if not kaydet_fn(int(syf) if syf.isdigit() else 1,
+                                 yeni_metin, not_e.get().strip()):
                     hata.configure(text=_ui_metin(_ui_dili(), "not_bulunamadi"))
                     return
                 dlg.destroy()
-                self._set_status("ok", _ui_metin(_ui_dili(), "not_guncellendi"))
                 _not_vurgula(1)
-                if callable(yenile):
-                    yenile()
+                if callable(on_saved):
+                    on_saved()
 
             kaydet_btn = ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet_tik"),
                                        width=110, height=30, command=_kaydet,
@@ -27214,10 +27149,50 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["muted"], command=dlg.destroy
                           ).pack(side="right", pady=10)
-            dlg._not_duzenle_sayfa_e = sayfa_e
-            dlg._not_duzenle_metin_t = metin_t
-            dlg._not_duzenle_not_e = not_e
-            dlg._not_duzenle_kaydet_btn = kaydet_btn
+            dlg._not_sayfa_e = sayfa_e
+            dlg._not_metin_t = metin_t
+            dlg._not_not_e = not_e
+            dlg._not_kaydet_btn = kaydet_btn
+            if duzenle:
+                dlg._not_duzenle_sayfa_e = sayfa_e
+                dlg._not_duzenle_metin_t = metin_t
+                dlg._not_duzenle_not_e = not_e
+                dlg._not_duzenle_kaydet_btn = kaydet_btn
+
+        def _not_ekle_diyalogu() -> None:
+            secim = ""
+            try:
+                secim = (html_frame.get_selection() or "").strip()
+            except Exception:
+                secim = ""
+            _varsayilan = page_entry.get().strip()
+            if not _varsayilan.isdigit():
+                _varsayilan = str(getattr(self, "_last_viewer_page", 0) or 1)
+
+            def _ekle(syf: int, metin: str, notu: str) -> bool:
+                kayit = _not_ekle(DATA_DIR, Path(pdf_path).name, syf, metin, notu)
+                self._set_status("ok", _ui_metin(_ui_dili(), "not_eklendi").format(sayfa=kayit['sayfa']))
+                return True
+
+            _not_form_diyalogu(baslik_anahtar="not_ekle_baslik", sayfa=_varsayilan,
+                               metin=secim, kaydet_fn=_ekle)
+
+        def _not_duzenle_diyalogu(not_kaydi: dict, yenile=None) -> None:
+            """Var olan notun sayfa, metin ve notunu düzenler."""
+            def _guncelle(syf: int, metin: str, notu: str) -> bool:
+                ok = _not_guncelle(
+                    DATA_DIR, Path(pdf_path).name, str(not_kaydi.get("id") or ""),
+                    sayfa=syf, metin=metin, not_metni=notu)
+                if ok:
+                    self._set_status("ok", _ui_metin(_ui_dili(), "not_guncellendi"))
+                return ok
+
+            _not_form_diyalogu(
+                baslik_anahtar="not_duzenle_baslik",
+                sayfa=str(not_kaydi.get("sayfa", 1) or 1),
+                metin=str(not_kaydi.get("metin") or ""),
+                not_metni=str(not_kaydi.get("not") or ""),
+                kaydet_fn=_guncelle, on_saved=yenile, duzenle=True)
 
         def _notlar_listesi() -> None:
             lwin = ctk.CTkToplevel(win)
@@ -27285,6 +27260,11 @@ class App(ctk.CTk):
                                   command=lambda syf=n.get("sayfa", 1): _git(syf)
                                   ).pack(side="right", padx=2)
 
+            def _geri_al_hazirla(kayitlar) -> None:
+                geri_al_kayitlari.clear()
+                geri_al_kayitlari.extend(kayitlar)
+                geri_al_btn.configure(state="normal" if geri_al_kayitlari else "disabled")
+
             def _sil(nid) -> None:
                 if not nid:
                     return
@@ -27292,9 +27272,7 @@ class App(ctk.CTk):
                               if str(n.get("id")) == str(nid)), None)
                 if _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
                     if kayit is not None:
-                        geri_al_kayitlari.clear()
-                        geri_al_kayitlari.append(kayit)
-                        geri_al_btn.configure(state="normal")
+                        _geri_al_hazirla([kayit])
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_silindi"))
                     _doldur()
                     _not_vurgula(1)
@@ -27308,9 +27286,7 @@ class App(ctk.CTk):
                 notlar = _notlar_oku()
                 _notlari_temizle(DATA_DIR, Path(pdf_path).name)
                 if notlar:
-                    geri_al_kayitlari.clear()
-                    geri_al_kayitlari.extend(notlar)
-                    geri_al_btn.configure(state="normal")
+                    _geri_al_hazirla(notlar)
                 self._set_status("ok", _ui_metin(_ui_dili(), "tum_notlar_silindi"))
                 _doldur()
                 _not_vurgula(1)
@@ -27320,8 +27296,7 @@ class App(ctk.CTk):
                     return
                 adet = _notlari_geri_yukle(
                     DATA_DIR, Path(pdf_path).name, list(geri_al_kayitlari))
-                geri_al_kayitlari.clear()
-                geri_al_btn.configure(state="disabled")
+                _geri_al_hazirla(())
                 if adet:
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_geri_alindi"))
                 _doldur()
@@ -27347,7 +27322,6 @@ class App(ctk.CTk):
             lwin._not_liste = liste
             lwin._not_doldur = _doldur
             lwin._not_geri_al_btn = geri_al_btn
-            lwin._not_geri_al_kayitlari = geri_al_kayitlari
             _doldur()
 
         # Açılışta mevcut notları vurgula (HTML yüklenene dek birkaç deneme)
