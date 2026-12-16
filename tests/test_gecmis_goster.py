@@ -156,12 +156,14 @@ def test_html_export_includes_notes_and_highlights(tmp_path):
     yol = tmp_path / "notlu.html"
     app.export_chat_to_html(
         [{"role": "user", "content": "Soru"}], str(yol), pdf_name="deneme.pdf",
-        notes=[{"sayfa": 3, "metin": "önemli <script>", "not": "yorum metni"}],
+        notes=[{"sayfa": 3, "metin": "önemli <script>", "not": "yorum metni"},
+               {"sayfa": 4, "metin": "başka vurgu", "belge": "diger.pdf"}],
     )
     html = yol.read_text(encoding="utf-8")
     assert "Notlar ve vurgular" in html
     assert "S.3" in html
     assert "önemli &lt;script&gt;" in html
     assert "yorum metni" in html
+    assert "diger.pdf" in html and "S.4" in html
     assert "<script>alert" not in html
     assert "{notes_html}" not in html

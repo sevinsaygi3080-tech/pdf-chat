@@ -4564,7 +4564,8 @@ def _chat_history_to_markdown(
             sayfa = _markdown_export_escape_metadata(note.get("sayfa", "?"))
             vurgu = _markdown_export_escape_metadata(note.get("metin") or "")
             notu = _markdown_export_escape_metadata(note.get("not") or "")
-            parca = f"- S.{sayfa}"
+            belge = _markdown_export_escape_metadata(note.get("belge") or "")
+            parca = f"- {belge} · S.{sayfa}" if belge else f"- S.{sayfa}"
             if vurgu:
                 parca += f' — "{vurgu}"'
             if notu:
@@ -4706,7 +4707,8 @@ def export_chat_to_html(
             sayfa = _html.escape(str(note.get("sayfa", "?")))
             vurgu = _html.escape(str(note.get("metin") or ""))
             notu = _html.escape(str(note.get("not") or ""))
-            parca = f"<li><strong>S.{sayfa}</strong>"
+            belge = _html.escape(str(note.get("belge") or ""))
+            parca = f"<li><strong>{belge}</strong> · <strong>S.{sayfa}</strong>" if belge else f"<li><strong>S.{sayfa}</strong>"
             if vurgu:
                 parca += f' <span class="note-quote">{vurgu}</span>'
             if notu:
@@ -27977,9 +27979,18 @@ class App(ctk.CTk):
                 pdf_info = self.pdfs.get(active, {})
                 pdf_name = str(pdf_info.get("name", "") or "")
                 pdf_pages = pdf_info.get("pages", 0)
-            notlar = _notlari_oku(
-                DATA_DIR, Path(pdf_name).name,
-                kimlik=self._not_kimligi(active)) if pdf_name else []
+                pdf_kayitlari = list(self.pdfs.items())
+            notlar = []
+            for _yol, _bilgi in pdf_kayitlari:
+                _ad = str((_bilgi or {}).get("name") or Path(_yol).name)
+                for _n in _notlari_oku(
+                        DATA_DIR, _ad, kimlik=self._not_kimligi(_yol)):
+                    if isinstance(_n, dict):
+                        notlar.append(dict(_n, belge=_ad))
+            _belgeler = {n.get("belge") for n in notlar}
+            if len(_belgeler) <= 1:
+                for _n in notlar:
+                    _n.pop("belge", None)
 
             if ext == ".toml":
                 if tomli_w is None:
@@ -28030,7 +28041,8 @@ class App(ctk.CTk):
                         for n in notlar:
                             if not isinstance(n, dict):
                                 continue
-                            satir = f"[S.{n.get('sayfa', '?')}] {n.get('metin') or ''}".rstrip()
+                            _ns = f"{n.get('belge')} · S.{n.get('sayfa', '?')}" if n.get("belge") else f"S.{n.get('sayfa', '?')}"
+                            satir = f"[{_ns}] {n.get('metin') or ''}".rstrip()
                             if n.get("not"):
                                 satir += f" — {n.get('not')}"
                             fh_text.write(satir + "\n\n")
