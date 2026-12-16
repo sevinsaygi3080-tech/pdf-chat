@@ -687,4 +687,58 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Wartungswerkzeuge: Komponentenstatus, Reparatur und Sicherung.",
     },
     "bilgiyi_kopyala": {"tr": "Bilgileri kopyala", "en": "Copy info", "de": "Infos kopieren"},
+    # Yedekleme paneli (aday-178)
+    "yedek_arsivi": {"tr": "Yedek arşivi", "en": "Backup archive", "de": "Sicherungsarchiv"},
+    "yedek_baslik": {"tr": "Yedekleme", "en": "Backup", "de": "Sicherung"},
+    "yedek_son_metin": {
+        "tr": "Son yedek: {zaman} · {dosya} dosya · {ad}",
+        "en": "Last backup: {zaman} · {dosya} files · {ad}",
+        "de": "Letzte Sicherung: {zaman} · {dosya} Dateien · {ad}",
+    },
+    "yedek_henuz_yok": {
+        "tr": "Bu veri klasörü için henüz yedek alınmamış.",
+        "en": "No backup has been taken for this data folder yet.",
+        "de": "Für diesen Datenordner wurde noch keine Sicherung erstellt.",
+    },
+    "yedek_bilgi_ozet": {
+        "tr": "{sayi} dosya · {mb} MB hazır.\nKapsam: notlar, sohbet oturumları, belge kopyaları, belge çevirileri.\n{son}",
+        "en": "{sayi} files · {mb} MB ready.\nScope: notes, chat sessions, document copies, document translations.\n{son}",
+        "de": "{sayi} Dateien · {mb} MB bereit.\nUmfang: Notizen, Chat-Sitzungen, Dokumentkopien, Dokumentübersetzungen.\n{son}",
+    },
+    "yedek_olusturuldu": {
+        "tr": "✓ Yedek oluşturuldu: {sayi} dosya → {yol}",
+        "en": "✓ Backup created: {sayi} files → {yol}",
+        "de": "✓ Sicherung erstellt: {sayi} Dateien → {yol}",
+    },
+    "yedek_tamam_iletisi": {
+        "tr": "Yedek tamamlandı.\n{sayi} dosya\n{yol}",
+        "en": "Backup complete.\n{sayi} files\n{yol}",
+        "de": "Sicherung abgeschlossen.\n{sayi} Dateien\n{yol}",
+    },
+    "yedek_gecersiz": {
+        "tr": "Bu dosyadan geçerli bir yedek okunamadı (manifest eksik olabilir).",
+        "en": "No valid backup could be read from this file (the manifest may be missing).",
+        "de": "Aus dieser Datei konnte keine gültige Sicherung gelesen werden (das Manifest fehlt möglicherweise).",
+    },
+    "yedek_zaman_bilinmiyor": {"tr": "bilinmiyor", "en": "unknown", "de": "unbekannt"},
+    "yedek_geri_yukle_onay": {
+        "tr": "{sayi} dosya geri yüklenecek (yedek zamanı: {zaman}).\nMevcut aynı adlı dosyaların ÜZERİNE yazılır.\n\nKaynak: {kaynak}\n\nDevam edilsin mi?",
+        "en": "{sayi} files will be restored (backup time: {zaman}).\nExisting files with the same name are OVERWRITTEN.\n\nSource: {kaynak}\n\nContinue?",
+        "de": "{sayi} Dateien werden wiederhergestellt (Sicherungszeit: {zaman}).\nVorhandene Dateien mit gleichem Namen werden ÜBERSCHRIEBEN.\n\nQuelle: {kaynak}\n\nFortfahren?",
+    },
+    "yedek_onaylanmadi": {
+        "tr": "Geri yükleme onaylanmadı; verilere dokunulmadı.",
+        "en": "Restore was not approved; data was not changed.",
+        "de": "Wiederherstellung nicht bestätigt; Daten wurden nicht verändert.",
+    },
+    "yedek_geri_yukle_tamam": {
+        "tr": "✓ Geri yükleme tamamlandı: {sayi} dosya. Sohbet oturumları uygulamayı yeniden başlattığınızda tam görünür.",
+        "en": "✓ Restore complete: {sayi} files. Chat sessions become fully visible when you restart the app.",
+        "de": "✓ Wiederherstellung abgeschlossen: {sayi} Dateien. Chat-Sitzungen werden nach einem Neustart der App vollständig sichtbar.",
+    },
+    "yedek_geri_yukle_bilgi": {
+        "tr": "{sayi} dosya geri yüklendi.\nOturumlar için uygulamayı yeniden başlatmanız önerilir.",
+        "en": "{sayi} files restored.\nRestarting the app is recommended for sessions.",
+        "de": "{sayi} Dateien wiederhergestellt.\nFür Sitzungen wird ein Neustart der App empfohlen.",
+    },
 }

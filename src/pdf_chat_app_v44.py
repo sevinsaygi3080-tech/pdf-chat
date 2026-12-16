@@ -17216,13 +17216,12 @@ class App(ctk.CTk):
                         # aday-66 (dr9-S1): boyut-sessiz-düşmez (yarış-rare).
                         log.warning("Yedek-boyut sayımında dosya atlandı: %s", exc)
             son = _son_yedek_oku(DATA_DIR)
-            son_metin = (f"Son yedek: {son['zaman']} · {son['dosya']} dosya · "
-                         f"{Path(son['yol']).name}"
-                         if son else "Bu veri klasörü için henüz yedek alınmamış.")
+            son_metin = (_ui_metin(_ui_dili(), "yedek_son_metin").format(
+                             zaman=son['zaman'], dosya=son['dosya'], ad=Path(son['yol']).name)
+                         if son else _ui_metin(_ui_dili(), "yedek_henuz_yok"))
             bilgi_lbl.configure(
-                text=f"{sayi} dosya · {bayt / (1024 * 1024):.1f} MB hazır.\n"
-                     f"Kapsam: notlar, sohbet oturumları, belge kopyaları, "
-                     f"belge çevirileri.\n{son_metin}")
+                text=_ui_metin(_ui_dili(), "yedek_bilgi_ozet").format(
+                    sayi=sayi, mb=f"{bayt / (1024 * 1024):.1f}", son=son_metin))
 
         def _olustur_tik() -> None:
             ts = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -17230,43 +17229,43 @@ class App(ctk.CTk):
                 parent=win, title=_ui_metin(_ui_dili(), "yedek_sec_kaydet"),
                 initialfile=f"pdf-chat-yedek-{ts}.zip",
                 defaultextension=".zip",
-                filetypes=[("Yedek arşivi", "*.zip")])
+                filetypes=[(_ui_metin(_ui_dili(), "yedek_arsivi"), "*.zip")])
             if not hedef:
                 return
             ok, yol, sayi = _yedek_olustur(DATA_DIR, hedef)
             if not ok:
-                messagebox.showerror("Yedekleme", yol, parent=win)
+                messagebox.showerror(_ui_metin(_ui_dili(), "yedek_baslik"), yol, parent=win)
                 return
             _son_yedek_yaz(DATA_DIR, yol,
                            datetime.now().strftime("%Y-%m-%d %H:%M:%S"), sayi)
             _bilgi_yaz()
             self._append_local_assistant_notice(
-                f"✓ Yedek oluşturuldu: {sayi} dosya → {yol}")
+                _ui_metin(_ui_dili(), "yedek_olusturuldu").format(sayi=sayi, yol=yol))
             messagebox.showinfo(
-                "Yedekleme", f"Yedek tamamlandı.\n{sayi} dosya\n{yol}",
+                _ui_metin(_ui_dili(), "yedek_baslik"),
+                _ui_metin(_ui_dili(), "yedek_tamam_iletisi").format(sayi=sayi, yol=yol),
                 parent=win)
 
         def _geri_yukle_tik() -> None:
             kaynak = filedialog.askopenfilename(
                 parent=win, title=_ui_metin(_ui_dili(), "yedek_sec_ac"),
-                filetypes=[("Yedek arşivi", "*.zip")])
+                filetypes=[(_ui_metin(_ui_dili(), "yedek_arsivi"), "*.zip")])
             if not kaynak:
                 return
             bilgi = _yedek_bilgi(kaynak)
             if not bilgi["dosya"] or bilgi["manifest"] is None:
                 messagebox.showerror(
-                    "Geri yükleme",
-                    "Bu dosyadan geçerli bir yedek okunamadı "
-                    "(manifest eksik olabilir).", parent=win)
+                    _ui_metin(_ui_dili(), "geri_yukleme_baslik"),
+                    _ui_metin(_ui_dili(), "yedek_gecersiz"), parent=win)
                 return
-            zaman = (bilgi["manifest"] or {}).get("zaman", "bilinmiyor")
+            zaman = (bilgi["manifest"] or {}).get(
+                "zaman", _ui_metin(_ui_dili(), "yedek_zaman_bilinmiyor"))
             if not messagebox.askyesno(
-                    "Geri yükleme",
-                    f"{bilgi['dosya']} dosya geri yüklenecek (yedek zamanı: "
-                    f"{zaman}).\nMevcut aynı adlı dosyaların ÜZERİNE yazılır.\n\n"
-                    f"Kaynak: {kaynak}\n\nDevam edilsin mi?", parent=win):
+                    _ui_metin(_ui_dili(), "geri_yukleme_baslik"),
+                    _ui_metin(_ui_dili(), "yedek_geri_yukle_onay").format(
+                        sayi=bilgi['dosya'], zaman=zaman, kaynak=kaynak), parent=win):
                 self._append_local_assistant_notice(
-                    "Geri yükleme onaylanmadı; verilere dokunulmadı.")
+                    _ui_metin(_ui_dili(), "yedek_onaylanmadi"))
                 return
             ok, ileti, sayi = _yedekten_geri_yukle(kaynak, DATA_DIR)
             if not ok:
@@ -17278,12 +17277,10 @@ class App(ctk.CTk):
             except Exception:
                 log.debug("Yedek sonrası vurgu yenileme atlandı", exc_info=True)
             self._append_local_assistant_notice(
-                f"✓ Geri yükleme tamamlandı: {sayi} dosya. Sohbet oturumları "
-                "uygulamayı yeniden başlattığınızda tam görünür.")
+                _ui_metin(_ui_dili(), "yedek_geri_yukle_tamam").format(sayi=sayi))
             messagebox.showinfo(
-                "Geri yükleme",
-                f"{sayi} dosya geri yüklendi.\nOturumlar için uygulamayı "
-                "yeniden başlatmanız önerilir.", parent=win)
+                _ui_metin(_ui_dili(), "geri_yukleme_baslik"),
+                _ui_metin(_ui_dili(), "yedek_geri_yukle_bilgi").format(sayi=sayi), parent=win)
 
         satir = ctk.CTkFrame(win, fg_color="transparent")
         satir.pack(fill="x", padx=16, pady=(4, 6))
