@@ -19,6 +19,7 @@ Tasarım sabitleri:
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from enum import Enum
@@ -367,6 +368,76 @@ def _ortusme_vektor(cumle: str, anlam: Anlam) -> float:
     return ortus
 
 
+# ── aday-177: ayırt-edici kök sıralaması ────────────────────────────
+# Gerçek-set teşhisi (dogrulama/puanlayici-gercek-katki-20261216.md):
+# 25 çiftte çapa cümlesi aday kümesinde ama geride sıralanıyor; sorudaki
+# genel kökler ('gör', 'iki', 'kitab') sıramayı bulandırıyor. Çözüm:
+# nadir kökler ağırlıklanır (aday kümesi-üstü IDF), tırnak içi deyim
+# ('kapalı sistem') ayrıca ödüllendirilir. Kurallı skor özellik olarak
+# KORUNUR (puanlayıcı girdisi değişmez); yalnız sıra değişir.
+
+_TIRNAK = re.compile(r"[\"'“”‘’]([^\"'“”‘’]{3,})[\"'“”‘’]")
+
+
+def _kok_cumlede_mi(tokenlar: set[str], kok: str) -> bool:
+    """Kök cümlede geçiyor mu (ucuz yol: birebir veya 5-önek kardeşi)."""
+    if kok in tokenlar:
+        return True
+    if len(kok) < 5:
+        return False
+    for onek in _onek_kardesleri(kok[:5]):
+        if any(t.startswith(onek) for t in tokenlar):
+            return True
+    return False
+
+
+def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
+                        anlam: Anlam) -> list[tuple[float, str, int]]:
+    """Nadir kökleri ağırlıklandırıp adayları bileşik skorla sıralar.
+
+    Bileşik = kurallı skor + 3·(ağırlıklı örtüşme oranı) + 2,5·tırnak-deyim
+    (en çok 2 deyim). Ağırlık = log2(1 + N/(1+df)); df = kökün aday
+    kümesindeki görülme adedi. Tamamen yerel ve deterministiktir; eşitlik
+    bozumu sayfa numarasıdır (eski düzende olduğu gibi).
+    """
+    kokler = [k for k in anlam.kokler if len(k) >= 3]
+    tokenlar_listesi = [
+        set(re.findall(r"[a-zçğıöşü0-9]+", tr_lower(cumle)))
+        for _skor, cumle, _sayfa in adaylar
+    ]
+    if not kokler:
+        adaylar.sort(key=lambda x: (-x[0], x[2]))
+        return adaylar
+    adet = len(adaylar)
+    agirliklar = []
+    for kok in kokler:
+        df = sum(1 for tk in tokenlar_listesi if _kok_cumlede_mi(tk, kok))
+        agirliklar.append(math.log2(1.0 + adet / (1.0 + df)))
+    toplam_agirlik = sum(agirliklar) or 1.0
+    deyimler = []
+    for ham in _TIRNAK.findall(anlam.sorgu):
+        kelimeler = [w for w in re.findall(r"[a-zçğıöşü0-9]+", tr_lower(ham))
+                     if len(w) >= 3]
+        if kelimeler:
+            deyimler.append(kelimeler)
+    yenilenen: list[tuple[float, int, float, str]] = []
+    for (skor, cumle, sayfa_no), tokenlar in zip(adaylar, tokenlar_listesi,
+                                                 strict=True):
+        agirlikli = 0.0
+        for kok, agirlik in zip(kokler, agirliklar, strict=True):
+            if _kok_cumlede_mi(tokenlar, kok):
+                agirlikli += agirlik
+        deyim = 0
+        for kelimeler in deyimler:
+            if all(any(t.startswith(k[:5]) for t in tokenlar)
+                   for k in kelimeler):
+                deyim += 1
+        bilesik = skor + 3.0 * (agirlikli / toplam_agirlik) + 2.5 * min(deyim, 2)
+        yenilenen.append((bilesik, sayfa_no, skor, cumle))
+    yenilenen.sort(key=lambda x: (-x[0], x[1]))
+    return [(skor, cumle, sayfa) for _bilesik, sayfa, skor, cumle in yenilenen]
+
+
 def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                 bm25_index=None, max_chars: int = 2400, lemmatizer=None
                 ) -> tuple[str, list[int]] | None:
@@ -415,24 +486,33 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         ilgili = [a for a in adaylar if _NEDEN_ISARETI.search(tr_lower(a[1]))]
         if ilgili:
             adaylar = ilgili
-    adaylar.sort(key=lambda x: (-x[0], x[2]))
+    # aday-177: aday kümesi yeterince büyükse (≥8) ayırt-edici kök
+    # sıralaması uygulanır; küçük derlemlerde eski kuralı sıra korunur.
+    if len(adaylar) >= 8 and len(anlam.kokler) >= 2:
+        adaylar = _ayirt_edici_sirala(adaylar, anlam)
+    else:
+        adaylar.sort(key=lambda x: (-x[0], x[2]))
     if _PUANLAYICI is not None and _ozellikler is not None:
         # Öğrenen puanlayıcı aday sırasını yeniden kurar; kurallı skor
         # özellik olarak kalır. Puanlayıcı bozuksa sıra değişmez.
+        # aday-177: p 0,2-kovalara kovulanır; kova içi ayırt-edici sıra
+        # korunur — gerçek-set ölçümü modeli nötr bulduğu için küçük p
+        # farklarının kurallı sırayı bozması engellenir.
         try:
             tarih_re = _TARIH.search
             yil_re = _YIL.search
-            yeniden: list[tuple[float, str, int]] = []
-            for skor, cumle, sayfa_no in adaylar:
+            yeniden: list[tuple[float, str, int, int]] = []
+            for bileşik_sira, (skor, cumle, sayfa_no) in enumerate(adaylar):
                 ortus = _ortusme_vektor(cumle, anlam)
                 v = _ozellikler(
                     cumle, anlam, skor, ortus,
                     tarih_var=bool(tarih_re(cumle) or yil_re(cumle)))
                 v = _erken_sayfa(v, sayfa_no)
                 p = _PUANLAYICI.puan(v)
-                yeniden.append((p, cumle, sayfa_no))
-            yeniden.sort(key=lambda x: (-x[0], x[2]))
-            adaylar = yeniden
+                yeniden.append((p, cumle, sayfa_no, bileşik_sira))
+            yeniden.sort(key=lambda x: (-int(x[0] * 5), x[3]))
+            adaylar = [(p, cumle, sayfa_no)
+                       for p, cumle, sayfa_no, _sira in yeniden]
         except Exception:
             pass  # puanlayıcı bozuksa adaylar ham skorla devam eder (aday-66)
     secilen: list[tuple[str, int]] = []  # (temiz_cümle, sayfa_no)
