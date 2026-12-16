@@ -12,6 +12,9 @@ ci-sonuclari/
 .pip-cache/
 .fusion_vektor_cache/
 
+# aday-178: anlam-semantic ölçüm vektör-önbelleği (metin-SHA'lı, gitignore)
+tests/.anlam_vektor_cache/
+
 # 2026-12-16 olayı: repo köküne keyring-dökümü settings.toml yazıldı (dış
 # süreç). Anahtarlar keyring'de yaşar (aday-90t); kökteki döküm ASLA izlenmez
 # ve ci_yerel başıboş-gizli-dosya kapısıyla yakalar.

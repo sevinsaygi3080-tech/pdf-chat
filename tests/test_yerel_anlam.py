@@ -236,3 +236,113 @@ def test_hizala_belge_tarafi_yumusama():
     r2 = ya.hizala_cevap(anlam, metin + " İlgisiz kısa cümle.", 1, lemmatizer=Sahte())
     assert r2 is not None and "kitabımızdakilerden" in r2[0]  # belge kökü tam eşleşme
     assert ya.hizala_cevap(anlam, "Tamamen ilgisiz cümle burada.", 1) is None
+
+
+# ── aday-178: cümle-seviyesi semantic benzerlik ─────────────────────
+# Sözleşme: env kapalıyken davranış birebir aynı; sinyal yalnız SIRA
+# değiştirir (puanlayıcı özellikleri korunur); motor bozuksa kurallı
+# sıraya sessizce dönülür (aday-66 ruhu).
+
+_MINI_BELGE = (
+    "Fındık Karadeniz'in en önemli tarım ürünüdür. "
+    "Giresun fındığı 624 bin ton üretimle zirvededir. "
+    "Zeytin üretimi Ege'de yoğunlaşmıştır ve zeytinyağı kalitesiyle bilinir. "
+    "Fındık ihracatı ülke ekonomisine önemli döviz girdisi sağlar. "
+    "Tarım politikaları son yıllarda fındık ve zeytin üretimini desteklemektedir. "
+    "Fındık bahçelerinde gübreleme programı uygulanmaktadır. "
+    "Zeytin hasadı ekim ayında başlar kasımda biter. "
+    "Fındık fiyatları dünya piyasalarında belirlenmektedir. "
+    "Kooperatifler fındık alımında üreticiye destek olmaktadır."
+)
+
+
+def test_semantik_env_kapali_olcer_cagirilmaz(monkeypatch):
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    cagri = []
+    monkeypatch.setattr(ya, "_semantik_benzerlikler",
+                        lambda *a, **k: cagri.append(a) or None)
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    assert cagri == []  # env kapalı: sinyal katmanına hiç girilmez
+
+
+def test_semantik_env_unset_varsayilan_acik_env0_kapali(monkeypatch):
+    # aday-178: varsayılan AÇIK (ölçüm: tüm metrikler kesin-iyi, 0,06 sn/sorgu);
+    # PDFCHAT_ANLAM_SEMANTIK=0 ile kapatılır; model-yok kapısı ayrı çalışır.
+    monkeypatch.delenv("PDFCHAT_ANLAM_SEMANTIK", raising=False)
+    assert ya._semantik_istek() is True
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    assert ya._semantik_istek() is False
+
+
+def test_yerel_model_var_kapisi_bos_onbellek(monkeypatch, tmp_path):
+    # Ağ-yok sözleşmesi: önbellek boşsa ve gömülü kopya yoksa kapı False.
+    monkeypatch.delenv("PDFCHAT_BUNDLED_FASTEMBED", raising=False)
+    import pdfchat_models as pm
+    monkeypatch.setattr(pm, "fastembed_dir", lambda: tmp_path)
+    assert ya._yerel_model_var() is False
+    (tmp_path / "models--qdrant--test").mkdir()
+    assert ya._yerel_model_var() is True
+
+
+def test_semantik_olcer_siralamayi_degistirir(monkeypatch):
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    taban = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    # Sahte ölçer: ilk aday cümleye tam, diğerlerine 0 benzerlik der.
+    # blend: bilesik + W·benz → ilk cümle mutlaka ilk madde olmalı.
+    def _sahte(sorgu, cumleler):
+        return [1.0 if "624 bin ton" in c else 0.0 for c in cumleler]
+    monkeypatch.setattr(ya, "_semantik_benzerlikler", _sahte)
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    acik = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    assert taban is not None and acik is not None
+    ilk_taban = taban[0].split("\n\n")[0]
+    ilk_acik = acik[0].split("\n\n")[0]
+    assert "624 bin ton" in ilk_acik
+    # sinyal gerçekten etkili: taban sırasından farklıysa bileşik değişmiştir
+    assert ilk_acik != ilk_taban or "624 bin ton" in ilk_taban
+
+
+def test_semantik_olcer_bozulse_kuralli_sira_korunur(monkeypatch):
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    taban = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+
+    def _patla(sorgu, cumleler):
+        raise InterruptedError("havuz bayat")
+    monkeypatch.setattr(ya, "_semantik_benzerlikler", _patla)
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    acik = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    assert acik == taban  # motor bozuk: birebir kurallı çıktı
+
+
+def test_semantik_uzunluk_uyusmazsa_sinyal_yok(monkeypatch):
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    taban = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    monkeypatch.setattr(ya, "_semantik_benzerlikler",
+                        lambda sorgu, cumleler: [0.9] * (len(cumleler) + 1))
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    acik = ya.hizala_cevap(anlam, _MINI_BELGE, 1)
+    assert acik == taban  # bozuk sinyal (uzunluk) tamamen yok sayılır
+
+
+def test_ayirt_edici_sirala_benzerlik_bilesige_eklenir():
+    adaylar = [(3.0, "bir cümle burada", 1), (1.0, "öteki cümle şurada", 2)]
+    anlam = ya.Anlam(sorgu="cümle", tip=SoruTipi.GENEL,
+                     kokler=["cümle"], slot={}, cumleler=[])
+    benzersiz = ya._ayirt_edici_sirala([tuple(a) for a in adaylar], anlam)
+    benzerlikli = ya._ayirt_edici_sirala(
+        [tuple(a) for a in adaylar], anlam, [0.0, 1.0])
+    assert [a[2] for a in benzerlikli] == [2, 1]  # yüksek benzerlik öne geçti
+    assert [a[2] for a in benzersiz] == [1, 2]    # sinyalsiz eski düzen
+
+
+def test_vektorle_dikişi_toplu_doner():
+    class _SahteMotor:
+        def embed(self, metinler):
+            for m in metinler:
+                yield [float(len(m)), 1.0]
+    cikti = ya._vektorle(_SahteMotor(), ["ab", "cde"])
+    assert cikti == [[2.0, 1.0], [3.0, 1.0]]

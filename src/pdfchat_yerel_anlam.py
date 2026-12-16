@@ -392,13 +392,16 @@ def _kok_cumlede_mi(tokenlar: set[str], kok: str) -> bool:
 
 
 def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
-                        anlam: Anlam) -> list[tuple[float, str, int]]:
+                        anlam: Anlam,
+                        benzerlikler: list[float] | None = None
+                        ) -> list[tuple[float, str, int]]:
     """Nadir kökleri ağırlıklandırıp adayları bileşik skorla sıralar.
 
     Bileşik = kurallı skor + 3·(ağırlıklı örtüşme oranı) + 2,5·tırnak-deyim
-    (en çok 2 deyim). Ağırlık = log2(1 + N/(1+df)); df = kökün aday
-    kümesindeki görülme adedi. Tamamen yerel ve deterministiktir; eşitlik
-    bozumu sayfa numarasıdır (eski düzende olduğu gibi).
+    (en çok 2 deyim) + aday-178'de W·semantic-benzerlik (verilirse).
+    Ağırlık = log2(1 + N/(1+df)); df = kökün aday kümesindeki görülme
+    adedi. Tamamen yerel ve deterministiktir; eşitlik bozumu sayfa
+    numarasıdır (eski düzende olduğu gibi).
     """
     kokler = [k for k in anlam.kokler if len(k) >= 3]
     tokenlar_listesi = [
@@ -421,8 +424,8 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
         if kelimeler:
             deyimler.append(kelimeler)
     yenilenen: list[tuple[float, int, float, str]] = []
-    for (skor, cumle, sayfa_no), tokenlar in zip(adaylar, tokenlar_listesi,
-                                                 strict=True):
+    for i, ((skor, cumle, sayfa_no), tokenlar) in enumerate(
+            zip(adaylar, tokenlar_listesi, strict=True)):
         agirlikli = 0.0
         for kok, agirlik in zip(kokler, agirliklar, strict=True):
             if _kok_cumlede_mi(tokenlar, kok):
@@ -433,9 +436,130 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
                    for k in kelimeler):
                 deyim += 1
         bilesik = skor + 3.0 * (agirlikli / toplam_agirlik) + 2.5 * min(deyim, 2)
+        if benzerlikler is not None:
+            bilesik += _SEMANTIK_AGIRLIK * benzerlikler[i]
         yenilenen.append((bilesik, sayfa_no, skor, cumle))
     yenilenen.sort(key=lambda x: (-x[0], x[1]))
     return [(skor, cumle, sayfa) for _bilesik, sayfa, skor, cumle in yenilenen]
+
+
+# ── aday-178: cümle-seviyesi semantic benzerlik (yerel, env-kapılı) ──
+# Gerçek-set teşhisi (dogrulama/ilk-madde-aday177-20261216.md): kalan
+# sıralama-kaçıntıları sözcüksel-boşluk sınıfı — çapanın ayırt-edici
+# içeriği soruda geçmediği için kök-örtüşmesi onu öne alamıyor. Sinyal:
+# soru ↔ aday-cümle kosinüsü (yerel MiniLM; motor embedding havuzundan
+# paylaşılır). Model gelmezse/bozulursa sıralama bugünkü hâliyle birebir
+# sürer (aday-66 ruhu). Ölçüm: tests/benchmark_anlam_semantik.py
+# (KAPALI/AÇIK, 93 çiftlik gerçek altın set); ağırlık ölçümle sabitlendi.
+
+_SEMANTIK_AGIRLIK = 4.0  # bileşiğe eklenen W·kosinüs (tarama: 4-5 eş-en-iyi, ≥8 geriliyor)
+_SEMANTIK_VARSAYILAN = True  # ölçüm: tüm metrikler kesin-iyi, sıcak 0,06 sn/sorgu
+_SEMANTIK_EN_COK = 12  # en çok ilk N adaya sinyal (gecikme-kesiti; None=tümü)
+
+
+def _yerel_model_var() -> bool:
+    """Yerel embedding modeli indirilebilir mi? Ağ-erişimi ASLA başlatmaz.
+
+    Kapı: fastembed önbelleğinde models--* dizini veya AppImage gömülü
+    kopyası. Yoksa motor hiç kurulmaz — offline yolun ağ-yok sözleşmesi
+    korunur (fastembed'in sessiz-indirme denemesi devreye girmez).
+    """
+    try:
+        if _os.environ.get("PDFCHAT_BUNDLED_FASTEMBED"):
+            return True
+        from pdfchat_models import fastembed_dir
+        return any(fastembed_dir().glob("models--*"))
+    except Exception:
+        return False
+
+_OLCER_KUTUSU: list = [None, False]  # [paylaşımlı motor|None, denendi-mi]
+
+
+def _semantik_istek() -> bool:
+    """PDFCHAT_ANLAM_SEMANTIK: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_ANLAM_SEMANTIK", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _SEMANTIK_VARSAYILAN
+
+
+def _semantik_olcer():
+    """Paylaşımlı yerel embedding motoru; kurulamazsa None (tembel, tek kurulum).
+
+    Kapı her çağrıda yeniden bakılır (ucuz stat): model semantic indeks
+    tarafından SONRA yüklenirse sinyal o oturumda da devreye girer. Kurulum
+    başarısızlığı (paket yok vb.) bir kez önbelleklenir — sorgu başına
+    yeniden-deneme fırtınası olmaz.
+    """
+    if not _semantik_istek() or not _yerel_model_var():
+        return None
+    if _OLCER_KUTUSU[1]:
+        return _OLCER_KUTUSU[0]
+    _OLCER_KUTUSU[1] = True
+    try:
+        from pdfchat_models import fastembed_kwargs
+        from pdfchat_embedding_pool import acquire_embedding
+        from pdfchat_semantic_compat import embedding_identity
+        from fastembed import TextEmbedding
+
+        # Uygulama yüklüyse aynı thread ayarı → aynı havuz anahtarı →
+        # semantic indeksle TEK model kopyası paylaşılır.
+        threads = None
+        try:
+            from pdf_chat_app_v44 import _embedding_settings
+            threads = _embedding_settings()[0]
+        except Exception:
+            threads = None
+        motor, _kimlik = acquire_embedding(
+            TextEmbedding, fastembed_kwargs(threads=threads),
+            lambda m: embedding_identity(m, recipe_source="aday178-anlam"))
+        _OLCER_KUTUSU[0] = motor
+    except Exception:
+        _OLCER_KUTUSU[0] = None  # fastembed yok/bozuk: kurallı yol sessizce sürer
+    return _OLCER_KUTUSU[0]
+
+
+def _vektorle(motor, metinler: list[str]) -> list:
+    """Motorun toplu gömmesi; test dikişi (benchmark disk-önbelleği sarar)."""
+    return list(motor.embed(metinler))
+
+
+def _birim_vektor(v):
+    import numpy as np
+    d = float(np.linalg.norm(v))
+    return v / d if d > 0.0 else v
+
+
+def _semantik_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | None:
+    """Soru ↔ cümle kosinüsleri (0'a kırpılmış); motor yoksa/bozuksa None.
+
+    Gecikme-kesiti: yalnız ilk _SEMANTIK_EN_COK aday gömülür (kalanlar 0
+    alır — sıralamada etiketsiz kalır, öne çıkmaz). Sinyal başlığı
+    düzeltir; kuyruğa model-yükü bindirmez.
+    """
+    if not cumleler:
+        return None
+    motor = _semantik_olcer()
+    if motor is None:
+        return None
+    try:
+        kesit = (len(cumleler) if _SEMANTIK_EN_COK is None
+                 else min(_SEMANTIK_EN_COK, len(cumleler)))
+        vektorler = _vektorle(motor, [sorgu] + list(cumleler[:kesit]))
+        sorgu_v = _birim_vektor(vektorler[0])
+        sonuc = [0.0] * len(cumleler)
+        for i, v in enumerate(vektorler[1:]):
+            benzerlik = float(_birim_vektor(v) @ sorgu_v)
+            sonuc[i] = benzerlik if benzerlik > 0.0 else 0.0
+        return sonuc
+    except Exception:
+        # Motor bayatlamış olabilir (havuz boşaltması): kutuyu boşalt; bir
+        # sonraki çağrı yeniden kursun. Bu çağrı kurallı sırayla sürer.
+        _OLCER_KUTUSU[0] = None
+        _OLCER_KUTUSU[1] = False
+        return None
 
 
 def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
@@ -486,10 +610,29 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         ilgili = [a for a in adaylar if _NEDEN_ISARETI.search(tr_lower(a[1]))]
         if ilgili:
             adaylar = ilgili
+    # aday-178: cümle-seviyesi semantic sinyal (env-kapılı; motor yoksa
+    # None → sıralama bugünkü hâliyle birebir). aday-177 ile aynı ilke:
+    # yalnız SIRA değişir, puanlayıcı özellikleri korunur.
+    benzerlikler = None
+    if _semantik_istek():
+        try:
+            benzerlikler = _semantik_benzerlikler(
+                anlam.sorgu, [_cumle_temizle(a[1]) for a in adaylar])
+        except Exception:
+            benzerlikler = None  # sinyal katmanı asla hizalamayı çökertmez
+        if benzerlikler is not None and len(benzerlikler) != len(adaylar):
+            benzerlikler = None  # savunma: uzunluk uyuşmazsa sinyal yok
     # aday-177: aday kümesi yeterince büyükse (≥8) ayırt-edici kök
     # sıralaması uygulanır; küçük derlemlerde eski kuralı sıra korunur.
     if len(adaylar) >= 8 and len(anlam.kokler) >= 2:
-        adaylar = _ayirt_edici_sirala(adaylar, anlam)
+        adaylar = _ayirt_edici_sirala(adaylar, anlam, benzerlikler)
+    elif benzerlikler is not None:
+        esli = [(skor + _SEMANTIK_AGIRLIK * benz, sayfa_no, cumle)
+                for (skor, cumle, sayfa_no), benz
+                in zip(adaylar, benzerlikler, strict=True)]
+        esli.sort(key=lambda x: (-x[0], x[1]))
+        adaylar = [(skor, cumle, sayfa_no)
+                   for skor, sayfa_no, cumle in esli]
     else:
         adaylar.sort(key=lambda x: (-x[0], x[2]))
     if _PUANLAYICI is not None and _ozellikler is not None:
@@ -498,6 +641,8 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         # aday-177: p 0,2-kovalara kovulanır; kova içi ayırt-edici sıra
         # korunur — gerçek-set ölçümü modeli nötr bulduğu için küçük p
         # farklarının kurallı sırayı bozması engellenir.
+        # aday-178 süpürmesi: kova gevşetme (0,3/0,5/tam-yetki) ölçüldü —
+        # hiçbir kova ilk-maddeyi kımıldatmadı → 0,2 sabitine dönüldü.
         try:
             tarih_re = _TARIH.search
             yil_re = _YIL.search
