@@ -22,6 +22,20 @@ def _feed(h, value):
     h.update(value)
 
 
+# aday-176: OCR karışım katlaması — BM25 kök ÇIKTISINA uygulanır (aday-175
+# ı→i'nin genişlemesi). Her karışım sınıfı tek kanonik karaktere iner:
+# Türkçe-özgü harfler ASCII tabana (ş→s, ğ→g, ç→c, ö→o, ü→u); rakamlar
+# OCR-şaşması harfe (0→o, 1→l, 5→s, 6→b, 8→b). Sorgu ve derlem aynı
+# katlamalı kök uzayında buluşur ('fındık'/'findık' → 'findik',
+# 'yağ'/'yag' → 'yag', '2021'/'2O2l' → '2o2l'). Tablo pipeline_signature'a
+# _tokenize kaynağı üzerinden yansır; değişiklik indeks-önbelleğini
+# geçersiz kılar.
+OCR_KATLAMA = str.maketrans({
+    "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
+    "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
+})
+
+
 # Sözlük satır baytları önbelleği: anahtar satırın kendi değerleridir
 # (refs dahil); bir alan değişince anahtar da değişir ve baytlar
 # yeniden kurulur. İşlem sırası ve baytlar eski akışla birebir aynı.

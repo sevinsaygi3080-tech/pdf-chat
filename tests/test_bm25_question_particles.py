@@ -24,11 +24,11 @@ def test_real_question_particle_forms_are_filtered(index,word):
 
 @pytest.mark.parametrize('word',['müdür','müdürü','müdürün','müdürler','müdürlük'])
 def test_real_director_forms_share_a_searchable_noun(index,word):
-    assert index._tokenize(word)==['müdür']
+    assert index._tokenize(word)==['mudur']  # aday-176: ü→u katlaması
 
 
 @pytest.mark.parametrize('word,root',[('mum','mum'),('mumlar','mum'),('mısır','misir'),  # aday-175: ı→i katlaması
-                                     ('müzik','müzik'),('müze','müze'),('denizde','deniz')])
+                                     ('müzik','muzik'),('müze','muze'),('denizde','deniz')])  # aday-176: ü→u
 def test_other_content_is_retained(index,word,root):
     assert index._tokenize(word)==[root]
 
@@ -52,7 +52,7 @@ def test_generic_lemma_remains_usable(fallback_class):
     class Stub:
         def get_stem(self,word):return word
     for cls in (aux.BM25PageIndexFast,fallback_class):
-        assert cls(Stub())._tokenize('mu mü müdür mum')==['müdür','mum']
+        assert cls(Stub())._tokenize('mu mü müdür mum')==['mudur','mum']  # aday-176: ü→u
 
 
 def test_question_root_change_invalidates_persisted_bm25(lemma,monkeypatch):

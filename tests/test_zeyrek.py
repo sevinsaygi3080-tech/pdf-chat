@@ -43,8 +43,8 @@ def test_turkish_case_in_bm25_tokenizer():
         def get_stem(self, word):
             return word
     index = aux.BM25PageIndexFast(Echo())
-    # aday-175: ı→i katlaması yüzünden 'IĞDIR' → 'ığdır' → 'iğdir'
-    assert index._tokenize('İSTANBUL IĞDIR') == ['istanbul', 'iğdir']
+    # aday-175/176 katlaması: 'IĞDIR' → 'ığdır' → 'igdir' (ı→i, ğ→g)
+    assert index._tokenize('İSTANBUL IĞDIR') == ['istanbul', 'igdir']
 
 
 def test_bm25_cache_roundtrip_and_old_cache_invalidation():

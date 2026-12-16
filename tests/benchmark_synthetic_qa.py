@@ -18,6 +18,7 @@ os.environ["PDFCHAT_AUTO_DOWNLOAD"] = "0"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import pdf_chat_app_v44 as app
+from pdfchat_bm25_compat import OCR_KATLAMA  # aday-176: OCR katlama tablosu
 
 
 TOPICS = [
@@ -110,8 +111,10 @@ class _StandardLibraryBM25:
 
     @staticmethod
     def _tokenize(text):
+        # aday-176: uygulama BM25 yolunun katlamasını yansıt (bakınız
+        # pdfchat_bm25_compat.OCR_KATLAMA) — iki backend aynı kök uzayında.
         return [
-            app._lemmatizer._suffix_fallback(word)
+            app._lemmatizer._suffix_fallback(word).translate(OCR_KATLAMA)
             for word in re.findall(r"\b\w+\b", app.tr_lower(text))
             if len(word) >= 3
         ]

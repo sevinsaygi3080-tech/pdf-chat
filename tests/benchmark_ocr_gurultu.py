@@ -1,6 +1,6 @@
 """Deterministic, offline OCR-noise retrieval benchmark; no model or network calls.
 
-Run with: ``python tests/benchmark_ocr_gurultu.py``
+Run with: ``python tests/benchmark_ocr_gurultu.py`` (CI: ``--gate``)
 
 Extends the aday-175 (i/ı fold) evaluation from 2 hand-picked cases to a
 seeded, template-generated suite: every case has a clean decoy page and an
@@ -10,9 +10,12 @@ OCR-corrupted evidence page. Confusion families:
 - ``rakam`` : digit/letter confusions (0↔O, 1↔l, 5↔S, 6↔b, 8↔B)
 - ``karma`` : both applied
 
-Fold (aday-175) only absorbs the ı↔i slice; the other families are expected
-gaps — this benchmark measures them instead of hand-picking examples. Not a
-CI gate yet: record baselines in dogrulama/ first.
+aday-176 (``pdfchat_bm25_compat.OCR_KATLAMA``) folds every confusion class on
+the stem output, so both engines rank the evidence page inside the top-5
+(pair@5=100%); the remaining top-1 gap is the clean decoy out-scoring the
+corrupted evidence (exact-match preference). CI gate floors sit at the level
+all three engines (bm25s, rank_bm25-fallback, stdlib) provide; baseline and
+evidence: dogrulama/ocr-gurultu-benchmarki-20261216.md.
 """
 from collections import Counter
 import random
@@ -177,10 +180,33 @@ def main() -> None:
         print("@5 kaçırılan vakalar:")
         for k in hatalar:
             print(f"  {k['source']} (rank={k['rank']})")
+    if "--gate" in sys.argv[1:]:
+        # CI kapısı (aday-176): eşikler üç motorun (bm25s, rank_bm25-fallback,
+        # stdlib) ortak sağladığı kanıtlanmış seviyede sabitlenir; gerileme =
+        # KIRMIZI. Taban çizgisi: dogrulama/ocr-gurultu-benchmarki-20261216.md.
+        floor = {
+            "overall_pair_at_1": 0.30,
+            "overall_pair_at_5": 1.0,
+            "overall_mrr": 0.60,
+        }
+        actual = {
+            "overall_pair_at_1": overall["page_source_pair_at_1"],
+            "overall_pair_at_5": overall["page_source_pair_at_5"],
+            "overall_mrr": overall["mrr"],
+        }
+        broken = [key for key, want in floor.items() if actual[key] + 1e-9 < want]
+        if broken:
+            print("GATE FAIL — eşik altı metrikler:")
+            for key in broken:
+                print(f"  {key}: {actual[key]:.3f} < {floor[key]:.3f}")
+            raise SystemExit(1)
+        print("GATE OK — OCR gürültü eşikleri sağlanıyor.")
+
     print(
         "Deterministik ve çevrimdışı; kanıt sayfası yapay OCR ile bozuk, "
-        "decoy temiz. aday-175 fold yalnız ı/i dilimini emer; 'harf' "
-        "ailesindeki ş/s, ğ/g dilimi ve 'rakam' ailesi bilinen boşluktur."
+        "decoy temiz. aday-176 katlaması harf/rakam sınıflarını emer; kalan "
+        "pair@1 boşluğu temiz decoy'un bozuk kanıtı geçmesidir "
+        "(birebir-eşleşme tercihi) — kapı bu yüzden pair@5/MRR tabanlıdır."
     )
 
 

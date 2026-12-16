@@ -190,10 +190,11 @@ _ci_kos duman \
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
 # retrieval gerilemelerini CI kırmızı yapar. Eşikler benchmark dosyalarında.
-echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi)"
+echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü)"
 _ci_adim_basla
 if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
-   && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
+   && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+   && "$PDFCHAT_PYTHON" tests/benchmark_ocr_gurultu.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
   _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
 else
   _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1

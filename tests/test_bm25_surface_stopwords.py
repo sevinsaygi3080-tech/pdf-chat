@@ -21,7 +21,7 @@ def test_exact_function_words_and_question_particle(index,word):
 
 
 @pytest.mark.parametrize('word,root',[
-    ('iç','iç'),('içi','iç'),('içindeki','iç'),('içmek','iç'),
+    ('iç','ic'),('içi','ic'),('içindeki','ic'),('içmek','ic'),  # aday-176: ç→c katlaması
     ('il','il'),('İL','il'),('iller','il'),('ilde','il'),('mısır','misir'),  # aday-175: ı→i katlaması
     ('denizde','deniz'),('su','su'),('şu',None),
 ])
@@ -47,7 +47,7 @@ def test_custom_lemma_works_without_extra_methods(fallback_class):
     class Stub:
         def get_stem(self,word):return word
     for cls in (aux.BM25PageIndexFast,fallback_class):
-        assert cls(Stub())._tokenize('il ile iç için')==['il','iç']
+        assert cls(Stub())._tokenize('il ile iç için')==['il','ic']  # aday-176: ç→c
 
 
 def test_surface_stop_config_is_in_cache_identity(lemma,monkeypatch):

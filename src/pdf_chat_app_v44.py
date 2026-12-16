@@ -11978,11 +11978,12 @@ else:
             Stop word filtresi kök form (stem) üzerinden yapılır.
             TurkishLemmatizer zaten kısa kelimeleri farklı köklere ayırabilir,
             bu yüzden filtre stem sonrasına uygulanır.
-            aday-175: OCR i/ı karışıklığına tolerans — ı→i katlaması kök
-            ÇIKTISINA uygulanır (girdiye değil): kökleyici gerçek Türkçe
-            yüzeyi görür, ek desenleri bozulmaz; sorgu ve derlem aynı
+            aday-175/176: OCR i/ı ve harf/rakam karışıklığına tolerans —
+            katlama kök ÇIKTISINA uygulanır (girdiye değil): kökleyici gerçek
+            Türkçe yüzeyi görür, ek desenleri bozulmaz; sorgu ve derlem aynı
             katlamalı kök uzayında buluşur.
             """
+            from pdfchat_bm25_compat import OCR_KATLAMA
             tokens = []
             for word in re.findall(r"\b\w+\b", tr_lower(text)):
                 if len(word) < MIN_BM25_TOKEN_LEN or word in self._STOP_SURFACE:
@@ -11994,7 +11995,7 @@ else:
                         stem = rescue(word, stem, self._STOP_STEMS)
                 if stem in self._STOP_STEMS:
                     continue
-                tokens.append(stem.replace("ı", "i"))
+                tokens.append(stem.translate(OCR_KATLAMA))
             return tokens
 
         @staticmethod

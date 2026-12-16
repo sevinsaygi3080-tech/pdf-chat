@@ -37,6 +37,9 @@ from typing import Any, Callable, Dict, TypedDict
 import pdfchat_fitz_compat as _fitz_compat
 _fitz_compat.uygula()
 
+# aday-176: OCR karışım katlaması — yaprak modüldeki paylaşımlı tablo.
+from pdfchat_bm25_compat import OCR_KATLAMA
+
 # requests opsiyonel bağımlılık — ağ erişimi gerektiren exception tipleri için
 try:
     import requests
@@ -2238,10 +2241,11 @@ class BM25PageIndexFast:
     def _tokenize(self, text: str, memo: dict[str, str] | None = None) -> list[str]:
         """Kökleri bul; tek indeks kurulumunda yinelenen kelimeleri tekrar çözümleme.
 
-        aday-175: OCR i/ı karışıklığına tolerans — ı→i katlaması kök ÇIKTISINA
-        uygulanır (girdiye değil): kökleyici gerçek Türkçe yüzeyi görür,
-        '-lığı/-lar' gibi ek desenleri bozulmaz; sorgu ve derlem aynı
-        katlamalı kök uzayında buluşur ('fındık'/'findık' → 'findik').
+        aday-175/176: OCR i/ı ve harf/rakam karışıklığına tolerans — katlama
+        kök ÇIKTISINA uygulanır (girdiye değil): kökleyici gerçek Türkçe
+        yüzeyi görür, '-lığı/-lar' gibi ek desenleri bozulmaz; sorgu ve
+        derlem aynı katlamalı kök uzayında buluşur ('fındık'/'findık' →
+        'findik', 'yağ'/'yag' → 'yag', '2021'/'2O2l' → '2o2l').
         """
         tokens = []
         for word in re.findall(r"\b\w+\b", tr_lower(text)):
@@ -2257,8 +2261,8 @@ class BM25PageIndexFast:
                         lemma = rescue(word, lemma, self._STOP_STEMS)
                 if lemma in self._STOP_STEMS:
                     continue  # stop kök: token yok, memo'ya yazma
-                # aday-175: katlama kök çıktısında; stop süzgeci gerçek kökle yapıldı.
-                lemma = lemma.replace("ı", "i")
+                # aday-175/176: katlama kök çıktısında; stop süzgeci gerçek kökle yapıldı.
+                lemma = lemma.translate(OCR_KATLAMA)
                 if memo is not None and len(memo) < 100_000:
                     memo[word] = lemma
             tokens.append(lemma)
