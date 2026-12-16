@@ -16,6 +16,7 @@ import pytest
 
 import pdf_chat_app_v44 as app
 import pdfchat_notlar as nmod
+from pdfchat_ui_text import metin as ui_metin
 
 GUI = pytest.mark.skipif(not os.environ.get('DISPLAY'), reason='X11 gerekli')
 
@@ -338,5 +339,156 @@ def test_goruntuleyici_not_vurgulama_ve_diyalog(monkeypatch, tmp_path):
         win.destroy()
         w.update()
         assert getattr(w, '_viewer_not_vurgula', 'yok') is None  # temizlik
+    finally:
+        w.destroy()
+
+
+def test_not_guncelle_deposu(tmp_path):
+    d = nmod.not_ekle(tmp_path, 'Rapor 2026.pdf', 1, 'ilk metin', 'ilk not')
+    assert nmod.not_guncelle(
+        tmp_path, 'Rapor 2026.pdf', d['id'],
+        sayfa=4, metin='  yeni   metin  ', not_metni='  yeni   not  ') is True
+    ns = nmod.notlari_oku(tmp_path, 'Rapor 2026.pdf')
+    assert len(ns) == 1 and ns[0]['id'] == d['id']
+    assert ns[0]['sayfa'] == 4
+    assert ns[0]['metin'] == 'yeni metin'
+    assert ns[0]['not'] == 'yeni not'
+    assert nmod.not_guncelle(tmp_path, 'Rapor 2026.pdf', 'yok', sayfa=2) is False
+    assert nmod.not_guncelle(tmp_path, 'Rapor 2026.pdf', d['id'], sayfa=0) is True
+    assert nmod.notlari_oku(tmp_path, 'Rapor 2026.pdf')[0]['sayfa'] == 1
+
+
+def _dugmeleri_bul(widget, etiket=None):
+    bulunan = []
+    for c in widget.winfo_children():
+        try:
+            metin = str(c.cget('text'))
+            if etiket is None or metin == etiket:
+                bulunan.append(c)
+        except Exception:
+            pass
+        bulunan.extend(_dugmeleri_bul(c, etiket))
+    return bulunan
+
+
+def _goruntuleyici_kur(monkeypatch, tmp_path, aramalar=None):
+    import tkinterweb
+    monkeypatch.setenv('PDFCHAT_SYSTEM_DIR', str(tmp_path / 'system'))
+    monkeypatch.setattr(app, 'DATA_DIR', str(tmp_path / 'user'), raising=False)
+    (tmp_path / 'user').mkdir(parents=True, exist_ok=True)
+    pdf = tmp_path / 'not-deneme.pdf'
+    _kucuk_pdf(pdf)
+
+    class _AraHtmlFrame(_SahteHtmlFrame):
+        def find_text(self, kalip, *a, **k):
+            if aramalar is not None:
+                aramalar.append(kalip)
+            return 1
+
+        def get_selection(self):
+            return ""
+
+    monkeypatch.setattr(tkinterweb, 'HtmlFrame', _AraHtmlFrame)
+    monkeypatch.setattr(app.App, '_async_preload_system_data', lambda self: None)
+    monkeypatch.setattr(app.App, '_startup_load', lambda self: None)
+    monkeypatch.setattr(app.App, '_preload_lemmatizer', lambda self: None)
+    w = app.App()
+    monkeypatch.setattr(w, '_autosave_async', lambda: None)
+    w._open_html_viewer(str(pdf))
+    win = next(c for c in w.winfo_children() if hasattr(c, '_not_vurgula'))
+    win.update()
+    return w, win
+
+
+@GUI
+def test_goruntuleyici_not_listesi_arama_ve_duzenleme(monkeypatch, tmp_path):
+    nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 1, 'alpha metin', 'ilk not')
+    nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 2, 'beta metin', 'ikinci not')
+    w, win = _goruntuleyici_kur(monkeypatch, tmp_path)
+    try:
+        win._notlar_listesi()
+        win.update()
+        lwin = next(c for c in win.winfo_children() if hasattr(c, '_not_ara_e'))
+        assert len(lwin._not_liste.winfo_children()) == 2
+
+        # Arama: metin alanında eşleşen tek not kalır.
+        lwin._not_ara_e.insert(0, 'beta')
+        lwin._not_doldur()
+        lwin.update()
+        satirlar = lwin._not_liste.winfo_children()
+        assert len(satirlar) == 1
+        metinler = [str(x.cget('text')) for x in _dugmeleri_bul(satirlar[0])]
+        assert any('beta metin' in m for m in metinler)
+
+        # Eşleşme yoksa uyarı etiketi gösterilir.
+        lwin._not_ara_e.delete(0, 'end')
+        lwin._not_ara_e.insert(0, 'olmayan-kelime')
+        lwin._not_doldur()
+        lwin.update()
+        bos = lwin._not_liste.winfo_children()
+        assert len(bos) == 1
+        assert 'eşleşen not yok' in str(bos[0].cget('text'))
+
+        # Not alanıyla filtrele ve düzenleme diyaloğunu aç.
+        lwin._not_ara_e.delete(0, 'end')
+        lwin._not_ara_e.insert(0, 'ikinci not')
+        lwin._not_doldur()
+        lwin.update()
+        satir = lwin._not_liste.winfo_children()[0]
+        duzenle_etiket = ui_metin(app._ui_dili(), 'not_duzenle')
+        duzenle = next(b for b in _dugmeleri_bul(satir)
+                       if str(b.cget('text')) == duzenle_etiket)
+        duzenle.invoke()
+        win.update()
+        dlg = next(c for c in win.winfo_children()
+                   if hasattr(c, '_not_duzenle_kaydet_btn'))
+        assert dlg._not_duzenle_metin_t.get('1.0', 'end-1c') == 'beta metin'
+        assert dlg._not_duzenle_sayfa_e.get() == '2'
+        assert dlg._not_duzenle_not_e.get() == 'ikinci not'
+
+        dlg._not_duzenle_metin_t.delete('1.0', 'end')
+        dlg._not_duzenle_metin_t.insert('1.0', 'beta güncel metin')
+        dlg._not_duzenle_sayfa_e.delete(0, 'end')
+        dlg._not_duzenle_sayfa_e.insert(0, '3')
+        dlg._not_duzenle_not_e.delete(0, 'end')
+        dlg._not_duzenle_not_e.insert(0, 'güncel not')
+        # Kaydetmeden önce filtreyi metin alanına al; güncel metin eşleşsin.
+        lwin._not_ara_e.delete(0, 'end')
+        lwin._not_ara_e.insert(0, 'beta')
+        dlg._not_duzenle_kaydet_btn.invoke()
+        lwin.update()
+
+        ns = nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf')
+        duzenlenen = [n for n in ns if n['not'] == 'güncel not']
+        assert len(duzenlenen) == 1
+        assert duzenlenen[0]['sayfa'] == 3
+        assert duzenlenen[0]['metin'] == 'beta güncel metin'
+        # Filtre korunur; güncel satır listede yenilenir.
+        satirlar = lwin._not_liste.winfo_children()
+        assert len(satirlar) == 1
+        assert any('beta güncel metin' in m for m in
+                   (str(x.cget('text')) for x in _dugmeleri_bul(satirlar[0])))
+    finally:
+        w.destroy()
+
+
+@GUI
+def test_goruntuleyici_not_listesinden_sayfaya_atlama(monkeypatch, tmp_path):
+    nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 2, 'ikinci sayfa notu', '')
+    aramalar = []
+    w, win = _goruntuleyici_kur(monkeypatch, tmp_path, aramalar)
+    try:
+        win._notlar_listesi()
+        win.update()
+        lwin = next(c for c in win.winfo_children() if hasattr(c, '_not_ara_e'))
+        satir = lwin._not_liste.winfo_children()[0]
+        git_etiket = ui_metin(app._ui_dili(), 'not_git')
+        git_btn = next(b for b in _dugmeleri_bul(satir)
+                       if str(b.cget('text')) == git_etiket)
+        aramalar.clear()
+        git_btn.invoke()
+        win.update()
+        assert not lwin.winfo_exists()
+        assert any('Sayfa' in p and '2' in p for p in aramalar), aramalar
     finally:
         w.destroy()
