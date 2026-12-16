@@ -1,16 +1,16 @@
 """aday-100: Windows-EXE Docker-yolu (AppImage-gibi; kullanıcı-kararı:
 "Actions/PS1 yok, Docker ile oluşturulacak", 2026-11-17).
 
-Pipeline (sandbox-KANITLI, dis-rapor-aday-100 EXE-SMOKE): wine-10 (Debian) +
-Windows-Python-3.12.8 (burn-MSI-carve → wine-msiexec) + tkinter-IMPORT-OK +
-pip(win-wheels) + numpy-1.26.4-C-ABI-OK (numpy>=2 builtin-ucrtbase-crealf-
-eşiği-ölçüldü → sabit) + PyInstaller-COLLECT-OK + customtkinter-GUI-exe
-(5.3MB) Xvfb+wine-altında EXE-RUN-OK (rc=0).
+Pipeline: Debian-wine + Windows-Python (2026-12-16: python-build-standalone
+PBS-zip → wine-önekine doğrudan açılır; tkinter dahil. Eski burn-MSI-carve →
+wine-msiexec hattı iki wine sürümünde de çöküyordu — bookworm/8.0 stack
+overflow, trixie/10.0 sessiz rc=1; kanıt: dogrulama kaydı) + tkinter-IMPORT-OK +
+pip(win-wheels) + PyInstaller → EXE-ÇALIŞMA.
 
-Teslim: Dockerfile.exe (deb-slim + wine + carve + msiexec + pip + spec-CMD),
-scripts/msi_cikar.py (MSCF-karver; fonksiyonel-kanıtlı 11-MSI),
-scripts/pdfchat_exe.spec (console=False; PyMuPDF-exclude = F6/F7-AGPL-sız),
-requirements-exe.txt (numpy==1.26.4 sabiti), pdf-chat.sh --exe.
+Teslim: Dockerfile.exe (deb-slim + wine + PBS-zip + pip + spec-CMD),
+scripts/msi_cikar.py (MSCF-karver; Dockerfile artık kullanmıyor, fonksiyonel
+testi korunuyor), scripts/pdfchat_exe.spec (console=False; PyMuPDF-exclude =
+F6/F7-AGPL-sız), requirements-exe.txt (numpy==1.26.4 sabiti), pdf-chat.sh --exe.
 """
 import pathlib
 import struct
@@ -23,13 +23,19 @@ KOK = pathlib.Path(__file__).resolve().parents[1]
 def test_100_dockerfile_exe_pini():
     s = (KOK / "Dockerfile.exe").read_text(encoding="utf-8")
     assert "wine" in s and "wine32:i386" in s
-    assert "scripts/msi_cikar.py" in s
-    assert "python-${PYVER}-amd64.exe" in s
-    assert "msiexec" in s and "TARGETDIR='C:\\Python312'" in s
+    # 2026-12-16: PBS-zip hattı — MSI-kurulum yolu tamamen kalktı
+    # (başlıktaki geçmiş-notu yorumuna izin verilir; komut/URL pinlenir).
+    assert "msi_cikar" not in s
+    assert "msiexec /i" not in s
+    assert "python-${PYVER}-amd64.exe" not in s
+    assert "PBS_TAG=20261215" in s
+    assert (
+        "cpython-${PYVER}+${PBS_TAG}-x86_64-pc-windows-msvc-install_only.tar.gz" in s
+    )
+    assert "tar -xzf /opt/python-pbs.tar.gz" in s
+    assert "drive_c/Python312" in s
     assert "import tkinter; print('TK-OK')" in s
     assert "requirements-exe.txt" in s
-    # Test-Suite/Documentation/Launcher-atlaması (case-filtresi)
-    assert "Test" in s and "Launcher" in s
 
 
 def test_100_requirements_exe_numpy_sabiti():

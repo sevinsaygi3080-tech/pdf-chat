@@ -113,6 +113,12 @@ def main() -> None:
         "Deterministik ve çevrimdışı; yalnız tip yönlendirmesi ölçülür, "
         "yanıt kalitesi ölçülmez."
     )
+    if "--gate" in sys.argv[1:]:
+        # CI kapısı: yönlendirme %100 değilse KIRMIZI (2026-12-15 kanıtı).
+        if dogru != toplam:
+            print(f"GATE FAIL — {dogru}/{toplam}; %100 bekleniyor.")
+            raise SystemExit(1)
+        print("GATE OK — yönlendirme %100.")
 
 
 if __name__ == "__main__":

@@ -1,46 +1,39 @@
 # aday-100: Windows-EXE derleme-imajı — AppImage-gibi-Docker-yolu
 # (kullanıcı-kararı: "Actions/PS1 yok, Docker ile oluşturulacak", 2026-11-17).
 # CROSS-COMPILE-YOK-GERÇEĞİ: Windows-exe yalnız Windows-Python ile üretilir;
-# bu imaj Linux-Docker İÇİNDE wine + Windows-Python-3.12.8 koşturur (aday-100
-# kanıtlı-pipeline: wine→msiexec→pip(win-wheels)→PyInstaller→EXE-ÇALIŞMA).
+# bu imaj Linux-Docker İÇİNDE wine + Windows-Python koşturur
+# (aday-100 kanıtı: wine→pip(win-wheels)→PyInstaller→EXE-ÇALIŞMA).
+#
+# 2026-12-16: python-build-standalone (PBS) zip hattı — MSI kaldırıldı.
+# Eski hattın wine→msiexec kurulumu iki wine sürümünde de çöküyordu
+# (bookworm/8.0: 'Unhandled stack overflow'; trixie/10.0: sessiz rc=1;
+# kanıt: dogrulama kaydı). PBS dağıtımı tkinter dahil zip olarak gelir;
+# wine önekine doğrudan açılır, MSI/installer hiç devreye girmez.
 # PyInstaller seçildi (Nuitka wine-altında-Windows-C-derleyicisi-kırılgan).
-# BİLİNEN-SORUN (2026-12-15): bookworm/wine 8.0 msiexec'te 'Unhandled stack
-# overflow' ile çöküyor; trixie/wine 10.0 ise sessiz rc=1. MSI'lar ve
-# wineprefix sağlam; arıza msiexec kurulum-adımında. Aday-100 kanıtı
-# (2026-11-17) aynı hattı geçmişti — kök-cause için etkileşimli wine teşhisi
-# veya gerçek-Windows-koşturucusu gerekli. Dockerfile kanıtlanmış
-# bookworm-yapılandırmasında bırakıldı.
 FROM debian:bookworm-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEPREFIX=/opt/wineprefix \
     WINEDEBUG=-all \
     XDG_RUNTIME_DIR=/tmp/xdg \
-    PYVER=3.12.8
+    PYVER=3.12.16 \
+    PBS_TAG=20261215 \
+    PIP_USE_DEPRECATED=ssl
 
 RUN dpkg --add-architecture i386 && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
         wine wine64 wine32:i386 \
-        curl p7zip-full file ca-certificates python3 && \
+        curl file ca-certificates python3 && \
     rm -rf /var/lib/apt/lists/*
 
-# Python-installer'ı indir + MSI'leri-ayıkla (aday-100: burn-kapsayıcı-karver)
-COPY scripts/msi_cikar.py /opt/msi_cikar.py
-RUN mkdir -p /opt/msi /opt/wineprefix /tmp/xdg && \
-    curl -fsSL -o /opt/python-installer.exe \
-      "https://www.python.org/ftp/python/${PYVER}/python-${PYVER}-amd64.exe" && \
-    python3 /opt/msi_cikar.py /opt/python-installer.exe /opt/msi && \
-    wineboot -u
-
-# Wine-altında Windows-Python kur (core/exe/dev/lib/tcltk/pip)
-RUN set -e; for m in /opt/msi/*.msi; do \
-      case "$(file -b "$m")" in \
-        *Test\ Suite*|*Documentation*|*Launcher*) continue ;; \
-      esac; \
-      wine msiexec /i "Z:$m" /qn \
-        TARGETDIR='C:\Python312' || exit 1; \
-    done && \
+# Windows-Python'u PBS zip'inden doğrudan wine önekine kur — MSI yok.
+RUN mkdir -p /opt/wineprefix/drive_c/Python312 /tmp/xdg && \
+    curl -fsSL -o /opt/python-pbs.tar.gz \
+      "https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}/cpython-${PYVER}+${PBS_TAG}-x86_64-pc-windows-msvc-install_only.tar.gz" && \
+    tar -xzf /opt/python-pbs.tar.gz --strip-components=1 -C /opt/wineprefix/drive_c/Python312 && \
+    rm -f /opt/python-pbs.tar.gz && \
+    wineboot -u && \
     wine 'C:\Python312\python.exe' -V && \
     wine 'C:\Python312\python.exe' -c "import tkinter; print('TK-OK')"
 

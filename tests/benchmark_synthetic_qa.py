@@ -345,6 +345,37 @@ def main():
         "or LLM calls. These are retrieval/citation-candidate metrics, not "
         "generated-answer factuality."
     )
+    if "--gate" in sys.argv[1:]:
+        # CI kapısı: eşikler 2026-12-16 kanıtlanan seviyelerde sabitlenir
+        # (aday-175 fold sonrası). Gerileme = KIRMIZI; iyileşme eşiği
+        # yükseltmeyi gerektirir.
+        floor = {
+            "overall_pair_at_1": 0.90,
+            "overall_pair_at_5": 1.0,
+            "overall_mrr": 0.95,
+            "native_pair_at_1": 1.0,
+            "table_pair_at_1": 1.0,
+            "ocr_pair_at_1": 0.50,
+            "ocr_pair_at_5": 1.0,
+        }
+        actual = {
+            "overall_pair_at_1": overall["page_source_pair_at_1"],
+            "overall_pair_at_5": overall["page_source_pair_at_5"],
+            "overall_mrr": overall["mrr"],
+            "native_pair_at_1": report["by_kind"]["native"]["page_source_pair_at_1"],
+            "table_pair_at_1": report["by_kind"]["table"]["page_source_pair_at_1"],
+            "ocr_pair_at_1": report["by_kind"]["ocr"]["page_source_pair_at_1"],
+            "ocr_pair_at_5": report["by_kind"]["ocr"]["page_source_pair_at_5"],
+        }
+        broken = [
+            key for key, want in floor.items() if actual[key] + 1e-9 < want
+        ]
+        if broken:
+            print("GATE FAIL — eşik altı metrikler:")
+            for key in broken:
+                print(f"  {key}: {actual[key]:.3f} < {floor[key]:.3f}")
+            raise SystemExit(1)
+        print("GATE OK — tüm eşikler sağlanıyor.")
 
 
 if __name__ == "__main__":

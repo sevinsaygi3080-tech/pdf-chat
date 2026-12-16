@@ -1,0 +1,188 @@
+"""Deterministic, offline OCR-noise retrieval benchmark; no model or network calls.
+
+Run with: ``python tests/benchmark_ocr_gurultu.py``
+
+Extends the aday-175 (i/ı fold) evaluation from 2 hand-picked cases to a
+seeded, template-generated suite: every case has a clean decoy page and an
+OCR-corrupted evidence page. Confusion families:
+
+- ``harf``  : Turkish letter confusions (ı↔i, ş↔s, ğ↔g, ç↔c, ö↔o, ü↔u)
+- ``rakam`` : digit/letter confusions (0↔O, 1↔l, 5↔S, 6↔b, 8↔B)
+- ``karma`` : both applied
+
+Fold (aday-175) only absorbs the ı↔i slice; the other families are expected
+gaps — this benchmark measures them instead of hand-picking examples. Not a
+CI gate yet: record baselines in dogrulama/ first.
+"""
+from collections import Counter
+import random
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import benchmark_synthetic_qa as bq  # noqa: E402  (aynı lemmatizer/indeks altyapısı)
+
+TOHUM = 175
+SAYFA_SAYISI = 40
+AILELER = ("harf", "rakam", "karma")
+
+# Türkçe harf karışımları (Tesseract-tr tipik hataları) — i/ı aday-175 fold'una
+# tabi; diğerleri bilinen boşluk.
+HARF_KARISIM = {"ı": "i", "i": "ı", "ş": "s", "s": "ş", "ğ": "g", "g": "ğ",
+                "ç": "c", "c": "ç", "ö": "o", "o": "ö", "ü": "u", "u": "ü"}
+RAKAM_KARISIM = {"0": "O", "O": "0", "1": "l", "l": "1", "5": "S", "S": "5",
+                 "6": "b", "b": "6", "8": "B", "B": "8"}
+BOZULMA_ORANI = 0.12  # uygun harf başına
+
+
+def _boz(metin: str, harita: dict[str, str], tohum: random.Random) -> str:
+    """Metni harita üzerinden olasılıkla boz; deterministik (tohumlu)."""
+    son = []
+    for karakter in metin:
+        if karakter in harita and tohum.random() < BOZULMA_ORANI:
+            son.append(harita[karakter])
+        else:
+            son.append(karakter)
+    return "".join(son)
+
+
+def _vakalar() -> list[dict]:
+    """3 aile x 20 konu = 60 vaka; her vakada bozuk-kanıt + temiz-decoy."""
+    tohum = random.Random(TOHUM)
+    yillar = [2021 + tohum.randrange(4) for _ in bq.TOPICS]
+    vakalar = []
+    for aile in AILELER:
+        for konu_indeks, konu in enumerate(bq.TOPICS):
+            yil = yillar[konu_indeks]
+            miktar = 100 + tohum.randrange(900)
+            birim = "bin ton" if konu_indeks % 2 == 0 else "GWh"
+            kanit = (
+                f"{konu} saha raporu. {yil} yılında {miktar} {birim} "
+                "olarak kaydedilmiştir. Ölçümler bağımsız iki ekipce "
+                "doğrulanmıştır."
+            )
+            decoy = (
+                f"{konu} üretim toplantısı. {yil + 1} yılında "
+                f"{miktar + 37} {birim} hedeflenmiştir. Fiyatlar ayrıca "
+                "değerlendirilmiştir."
+            )
+            if aile == "harf":
+                kanit_bozuk = _boz(kanit, HARF_KARISIM, tohum)
+            elif aile == "rakam":
+                kanit_bozuk = _boz(kanit, RAKAM_KARISIM, tohum)
+            else:
+                kanit_bozuk = _boz(kanit, HARF_KARISIM, tohum)
+                kanit_bozuk = _boz(kanit_bozuk, RAKAM_KARISIM, tohum)
+            vakalar.append({
+                "kind": "ocr",
+                "family": aile,
+                "source": f"ocr-{aile}-{konu_indeks:02d}",
+                "query": f"{konu} {yil} {birim} kaç?",
+                "evidence": kanit_bozuk,
+                "decoy": decoy,
+            })
+    return vakalar
+
+
+def _derlem_olustur():
+    """benchmark_synthetic_qa ile aynı granülarite: arka sayfalar + vaka sayfaları."""
+    pages = [
+        f"--- Sayfa {page} ---\nBölüm {page}: Bu sayfada genel eğitim, "
+        "toplumsal gelişme ve farklı gözlemlerden söz edilir. "
+        + ("Araştırma sonuçları dikkatle incelenmiş ve açıklanmıştır. " * 6)
+        for page in range(1, SAYFA_SAYISI + 1)
+    ]
+    source_by_page = {
+        page: {"source": f"native-background-{page:02d}", "kind": "native"}
+        for page in range(1, len(pages) + 1)
+    }
+    cases = []
+    for vaka in _vakalar():
+        kanit_sayfa = len(pages) + 1
+        pages.append(f"--- Sayfa {kanit_sayfa} ---\n{vaka['evidence']}")
+        source_by_page[kanit_sayfa] = {
+            "source": vaka["source"], "kind": "ocr",
+        }
+        decoy_sayfa = len(pages) + 1
+        pages.append(f"--- Sayfa {decoy_sayfa} ---\n{vaka['decoy']}")
+        source_by_page[decoy_sayfa] = {
+            "source": f"decoy-{vaka['source']}", "kind": "ocr",
+        }
+        cases.append({
+            **vaka,
+            "expected_page": kanit_sayfa,
+        })
+    return "\f".join(pages), cases, source_by_page
+
+
+def _indeks_kur(text: str):
+    """benchmark_synthetic_qa ile aynı backend seçimi: bm25s varsa Fast sınıf."""
+    index = None
+    try:
+        candidate = bq.app.BM25PageIndex(bq._DeterministicLemmatizer())
+        candidate.build(text)
+        if candidate.is_ready:
+            index = candidate
+    except Exception:  # noqa: BLE001  (aday-66: fallback zaten var)
+        index = None
+    if index is None:
+        index = bq._StandardLibraryBM25()
+        index.build(text)
+    return index
+
+
+def run_benchmark() -> dict:
+    text, cases, source_by_page = _derlem_olustur()
+    index = _indeks_kur(text)
+    scored = bq._score_cases(index, cases, source_by_page)
+    aile_metrik = {
+        aile: bq._metrics([k for k in scored if k["family"] == aile])
+        for aile in AILELER
+    }
+    return {
+        "pages": len(source_by_page),
+        "cases": len(cases),
+        "backend": getattr(index, "_engine", None) or type(index).__name__,
+        "overall": bq._metrics(scored),
+        "by_family": aile_metrik,
+        "results": scored,
+    }
+
+
+def main() -> None:
+    report = run_benchmark()
+    overall = report["overall"]
+    print(
+        "OCR gürültü süiti "
+        f"({report['pages']} sayfa, {report['cases']} sorgu; "
+        f"backend={report['backend']}; tohum={TOHUM}, "
+        f"bozulma={BOZULMA_ORANI:.0%})"
+    )
+    print(
+        f"Genel: pair@1={overall['page_source_pair_at_1']:.1%}, "
+        f"pair@5={overall['page_source_pair_at_5']:.1%}, "
+        f"MRR={overall['mrr']:.3f}"
+    )
+    for aile, m in report["by_family"].items():
+        print(
+            f"{aile}: n={m['count']}, "
+            f"pair@1={m['page_source_pair_at_1']:.1%}, "
+            f"pair@5={m['page_source_pair_at_5']:.1%}, "
+            f"MRR={m['mrr']:.3f}"
+        )
+    hatalar = [k for k in report["results"] if not k["hit_at_5"]]
+    if hatalar:
+        print("@5 kaçırılan vakalar:")
+        for k in hatalar:
+            print(f"  {k['source']} (rank={k['rank']})")
+    print(
+        "Deterministik ve çevrimdışı; kanıt sayfası yapay OCR ile bozuk, "
+        "decoy temiz. aday-175 fold yalnız ı/i dilimini emer; 'harf' "
+        "ailesindeki ş/s, ğ/g dilimi ve 'rakam' ailesi bilinen boşluktur."
+    )
+
+
+if __name__ == "__main__":
+    main()

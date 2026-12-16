@@ -122,7 +122,7 @@ _ci_sure() { echo $(( $(date +%s) - _CI_BASLANGIC )); }
 _ci_adim_basla() { _CI_BASLANGIC=$(date +%s); }
 _ci_adim_basla
 
-echo "── [1/4] ruff"
+echo "── [1/5] ruff"
 if "$PDFCHAT_PYTHON" -m ruff check . > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
   _ci_kaydet ruff 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log"
 else
@@ -131,7 +131,7 @@ fi
 rm -rf src/.ruff_cache tests/.ruff_cache .ruff_cache
 _ci_adim_basla
 
-echo "── [2/4] collect-kapısı"
+echo "── [2/5] collect-kapısı"
 if ( cd src && "$PDFCHAT_PYTHON" -m pytest ../tests --collect-only -q -p no:cacheprovider ) > "$_CI_SONUC_DIR/collect.log" 2>&1; then
   _ci_kaydet collect 0 "$(_ci_sure)"; tail -1 "$_CI_SONUC_DIR/collect.log"
 else
@@ -179,7 +179,7 @@ _ci_kos() {  # $1 = etiket, kalanı = pytest komutu
   fi
 }
 
-echo "── [3/4] duman-batch (aynı-process kompozisyonu)"
+echo "── [3/5] duman-batch (aynı-process kompozisyonu)"
 _ci_kos duman \
     ../tests/test_bellek_aday60.py \
     ../tests/test_diskcache_aday64.py \
@@ -188,11 +188,22 @@ _ci_kos duman \
     ../tests/test_core.py \
     --basetemp="$BASTEMP/duman"
 
+# Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
+# retrieval gerilemelerini CI kırmızı yapar. Eşikler benchmark dosyalarında.
+echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi)"
+_ci_adim_basla
+if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+   && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
+  _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
+else
+  _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1
+fi
+
 if [ "${1:-duman}" = "tam" ]; then
-  echo "── [4/4] tam-suite (headless; uzun)"
+  echo "── [5/5] tam-suite (headless; uzun)"
   _ci_kos tam ../tests $_CI_PARALEL --basetemp="$BASTEMP/tam"
 else
-  echo "── [4/4] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
+  echo "── [5/5] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
 fi
 
 # aday-160: derlenmiş AppImage varsa kendi-denemelerini koş (derleme yok).
