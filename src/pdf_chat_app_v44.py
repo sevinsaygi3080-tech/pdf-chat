@@ -17090,25 +17090,24 @@ class App(ctk.CTk):
         belge = Path(self.active_pdf_path).name if self.active_pdf_path else ""
         if not self.active_pdf_path or not self.pdf_text:
             self._append_local_assistant_notice(
-                "✗ Quiz için önce bir PDF yükleyin.")
+                _ui_metin(_ui_dili(), "quiz_once_pdf"))
             return
         if sayfa is not None and getattr(self, "_last_viewer_page", 0):
             pass  # sayfa açıkça verildiyse Viewer sayfasına bakılmaz
         sayfa_metinleri = self._quiz_sayfa_metinleri(sayfa)
         if not sayfa_metinleri:
             self._append_local_assistant_notice(
-                f"✗ {belge}: {sayfa}. sayfa yok; belge farklı sayfa sayısına sahip.")
+                _ui_metin(_ui_dili(), "quiz_belge_sayfa_yok").format(
+                    belge=belge, sayfa=sayfa))
             return
         if sum(len(m) for _n, m in sayfa_metinleri) < _QUIZ_MIN_METIN:
             self._append_local_assistant_notice(
-                "Quiz için metin yetersiz (en az ~300 karakter gerekli); "
-                "daha uzun bir sayfa veya tüm belgeyi deneyin.")
+                _ui_metin(_ui_dili(), "quiz_metin_yetersiz"))
             return
         sorular = _quiz_uret(sayfa_metinleri, adet)
         if not sorular:
             self._append_local_assistant_notice(
-                "Bu metinden quiz sorusu üretilemedi (maskelenecek sözcük "
-                "bulunamadı); başka bir bölüm deneyin.")
+                _ui_metin(_ui_dili(), "quiz_soru_uretilemedi"))
             return
         self._quiz_penceresi(sorular, belge)
 
@@ -19286,8 +19285,8 @@ class App(ctk.CTk):
             _okuma = _okuma_konum_oku(DATA_DIR, info["name"])
             if _okuma and int(_okuma.get("sayfa", 1)) > 1:
                 self._append_local_assistant_notice(
-                    f"▤ {info['name']}: son okuma konumu s.{_okuma['sayfa']} — "
-                    "görüntüleyicideki '⌂ Son' düğmesiyle oradan devam edin.")
+                    _ui_metin(_ui_dili(), "son_okuma_devam").format(
+                        ad=info['name'], sayfa=_okuma['sayfa']))
         except Exception:
             log.debug("Okuma konumu bildirisi verilemedi", exc_info=True)
 
@@ -19583,35 +19582,38 @@ class App(ctk.CTk):
                 self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
                 if not self.active_pdf_path:
                     self._append_local_assistant_notice(
-                        "✗ Yer imi almak için önce bir PDF yükleyin.")
+                        _ui_metin(_ui_dili(), "yer_imi_almak_icin_pdf"))
                     return
                 _im_sayfa = int(getattr(self, "_last_viewer_page", 0) or 1)
                 _im_kayit = _yer_imi_ekle(DATA_DIR, Path(self.active_pdf_path).name,
                                           _im_sayfa, _im_etiket)
                 self._append_local_assistant_notice(
-                    f"✓ Yer imi eklendi (s.{_im_kayit['sayfa']}): "
-                    f"{_im_kayit['etiket']}")
+                    _ui_metin(_ui_dili(), "yer_imi_eklendi").format(
+                        sayfa=_im_kayit['sayfa'], etiket=_im_kayit['etiket']))
                 return
             if _parse_im_sil(query):
                 self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
                 if not self.active_pdf_path:
                     self._append_local_assistant_notice(
-                        "✗ Aktif PDF yok; yer imi temizlenemedi.")
+                        _ui_metin(_ui_dili(), "aktif_pdf_yok_yer_imi"))
                     return
                 _ims_adi = Path(self.active_pdf_path).name
                 if not _yer_imleri_oku(DATA_DIR, _ims_adi):
                     self._append_local_assistant_notice(
-                        f"❖ {_ims_adi}: zaten yer imi yok.")
+                        _ui_metin(_ui_dili(), "yer_imi_zaten_yok").format(
+                            ad=_ims_adi))
                     return
                 if not messagebox.askyesno(
-                        "Yer imlerini temizle",
-                        f"{_ims_adi} belgesinin TÜM yer imleri silinsin mi?"):
+                        _ui_metin(_ui_dili(), "yer_imlerini_temizle_baslik"),
+                        _ui_metin(_ui_dili(), "yer_imlerini_temizle_soru").format(
+                            ad=_ims_adi)):
                     self._append_local_assistant_notice(
-                        "Temizleme onaylanmadı; yer imlerine dokunulmadı.")
+                        _ui_metin(_ui_dili(), "yer_imi_temizleme_onaylanmadi"))
                     return
                 _ims_adet = _yer_imleri_temizle(DATA_DIR, _ims_adi)
                 self._append_local_assistant_notice(
-                    f"✓ {_ims_adi}: {_ims_adet} yer imi silindi.")
+                    _ui_metin(_ui_dili(), "yer_imleri_silindi").format(
+                        ad=_ims_adi, adet=_ims_adet))
                 return
             if _parse_im_goster(query):
                 self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
@@ -19623,8 +19625,7 @@ class App(ctk.CTk):
                     _img_liste = []
                 if not _img_liste:
                     self._append_local_assistant_notice(
-                        "Hiç yer imi yok. Görüntüleyicide '❖ Yer İmi' düğmesiyle "
-                        "veya 'yer imi ekle: <etiket>' ile im koyun.")
+                        _ui_metin(_ui_dili(), "hic_yer_imi_yok"))
                     return
                 self._append_local_assistant_notice(
                     _im_listesi_metni(_img_adi, _img_liste))
@@ -19638,13 +19639,14 @@ class App(ctk.CTk):
                                             _terim_cift[1])
                 except ValueError as _tk_h:
                     self._append_local_assistant_notice(
-                        f"\u2717 Terim eklenemedi: {_tk_h}")
+                        _ui_metin(_ui_dili(), "terim_eklenemedi").format(
+                            hata=_tk_h))
                     return
                 self._append_local_assistant_notice(
-                    f"\u2713 Terim kaydedildi: {_tk_kayit['terim']} = "
-                    f"{_tk_kayit['karsilik']} (s\u00f6zl\u00fckte "
-                    f"{_tk_kayit['adet']} terim; \u00e7evirilerde "
-                    "otomatik uygulan\u0131r)")
+                    _ui_metin(_ui_dili(), "terim_kaydedildi").format(
+                        terim=_tk_kayit['terim'],
+                        karsilik=_tk_kayit['karsilik'],
+                        adet=_tk_kayit['adet']))
                 return
             if _parse_terim_goster(query):
                 self._record_user_message_for_send(query, "yerel",
@@ -19658,23 +19660,24 @@ class App(ctk.CTk):
                                                    self.active_pdf_path)
                 if _terim_sil_istegi is True:
                     if not messagebox.askyesno(
-                            "Terim s\u00f6zl\u00fc\u011f\u00fcn\u00fc temizle",
-                            "S\u00f6zl\u00fckteki T\u00dcM terimler silinsin mi?"):
+                            _ui_metin(_ui_dili(), "terim_sozlugu_temizle_baslik"),
+                            _ui_metin(_ui_dili(), "terim_sozlugu_temizle_soru")):
                         self._append_local_assistant_notice(
-                            "Temizleme onaylanmad\u0131; s\u00f6zl\u00fc\u011fe "
-                            "dokunulmad\u0131.")
+                            _ui_metin(_ui_dili(), "terim_temizleme_onaylanmadi"))
                         return
                     _ts_adet = _terimleri_temizle(DATA_DIR)
                     self._append_local_assistant_notice(
-                        f"\u2713 {_ts_adet} terim silindi; s\u00f6zl\u00fck bo\u015f.")
+                        _ui_metin(_ui_dili(), "terimler_silindi").format(
+                            adet=_ts_adet))
                     return
                 if _terim_sil(DATA_DIR, _terim_sil_istegi):
                     self._append_local_assistant_notice(
-                        f"\u2713 Terim silindi: {_terim_sil_istegi}")
+                        _ui_metin(_ui_dili(), "terim_silindi").format(
+                            terim=_terim_sil_istegi))
                 else:
                     self._append_local_assistant_notice(
-                        f"\u2717 '{_terim_sil_istegi}' s\u00f6zl\u00fckte "
-                        "bulunamad\u0131.")
+                        _ui_metin(_ui_dili(), "terim_bulunamadi").format(
+                            terim=_terim_sil_istegi))
                 return
             if not self.pdf_text and not self._cross_pdf_mode:
                 self._set_status("err", _ui_metin(_ui_dili(), "once_pdf_yukleyin"))

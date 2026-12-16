@@ -1269,4 +1269,95 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "✓ Note added (p.{sayfa}): {ozet}",
         "de": "✓ Notiz hinzugefügt (S.{sayfa}): {ozet}",
     },
+    # Quiz, okuma konumu, yer imi ve terim bildirimleri (aday-186)
+    "quiz_belge_sayfa_yok": {
+        "tr": "✗ {belge}: {sayfa}. sayfa yok; belge farklı sayfa sayısına sahip.",
+        "en": "✗ {belge}: page {sayfa} does not exist; the document has a different page count.",
+        "de": "✗ {belge}: Seite {sayfa} existiert nicht; das Dokument hat eine andere Seitenzahl.",
+    },
+    "quiz_metin_yetersiz": {
+        "tr": "Quiz için metin yetersiz (en az ~300 karakter gerekli); daha uzun bir sayfa veya tüm belgeyi deneyin.",
+        "en": "Not enough text for a quiz (at least ~300 characters needed); try a longer page or the whole document.",
+        "de": "Nicht genug Text für ein Quiz (mindestens ~300 Zeichen nötig); versuchen Sie eine längere Seite oder das ganze Dokument.",
+    },
+    "quiz_soru_uretilemedi": {
+        "tr": "Bu metinden quiz sorusu üretilemedi (maskelenecek sözcük bulunamadı); başka bir bölüm deneyin.",
+        "en": "No quiz question could be generated from this text (no maskable word found); try another section.",
+        "de": "Aus diesem Text konnte keine Quizfrage erzeugt werden (kein maskierbares Wort gefunden); versuchen Sie einen anderen Abschnitt.",
+    },
+    "son_okuma_devam": {
+        "tr": "▤ {ad}: son okuma konumu s.{sayfa} — görüntüleyicideki '⌂ Son' düğmesiyle oradan devam edin.",
+        "en": "▤ {ad}: last reading position p.{sayfa} — continue from there with the '⌂ Last' button in the viewer.",
+        "de": "▤ {ad}: letzte Leseposition S.{sayfa} — setzen Sie mit der Schaltfläche '⌂ Letzte' im Betrachter fort.",
+    },
+    "yer_imi_almak_icin_pdf": {
+        "tr": "✗ Yer imi almak için önce bir PDF yükleyin.",
+        "en": "✗ Load a PDF first to add a bookmark.",
+        "de": "✗ Laden Sie zuerst ein PDF, um ein Lesezeichen hinzuzufügen.",
+    },
+    "aktif_pdf_yok_yer_imi": {
+        "tr": "✗ Aktif PDF yok; yer imi temizlenemedi.",
+        "en": "✗ No active PDF; bookmarks could not be cleared.",
+        "de": "✗ Kein aktives PDF; Lesezeichen konnten nicht gelöscht werden.",
+    },
+    "yer_imi_zaten_yok": {
+        "tr": "❖ {ad}: zaten yer imi yok.",
+        "en": "❖ {ad}: no bookmarks already.",
+        "de": "❖ {ad}: bereits keine Lesezeichen.",
+    },
+    "yer_imi_temizleme_onaylanmadi": {
+        "tr": "Temizleme onaylanmadı; yer imlerine dokunulmadı.",
+        "en": "Clearing was not approved; bookmarks were left untouched.",
+        "de": "Löschen wurde nicht bestätigt; Lesezeichen wurden nicht verändert.",
+    },
+    "yer_imleri_silindi": {
+        "tr": "✓ {ad}: {adet} yer imi silindi.",
+        "en": "✓ {ad}: {adet} bookmarks deleted.",
+        "de": "✓ {ad}: {adet} Lesezeichen gelöscht.",
+    },
+    "hic_yer_imi_yok": {
+        "tr": "Hiç yer imi yok. Görüntüleyicide '❖ Yer İmi' düğmesiyle veya 'yer imi ekle: <etiket>' ile im koyun.",
+        "en": "No bookmarks yet. Use the '❖ Bookmark' button in the viewer or type 'add bookmark: <label>'.",
+        "de": "Noch keine Lesezeichen. Verwenden Sie im Betrachter die Schaltfläche '❖ Lesezeichen' oder geben Sie 'Lesezeichen hinzufügen: <Bezeichnung>' ein.",
+    },
+    "terim_eklenemedi": {
+        "tr": "✗ Terim eklenemedi: {hata}",
+        "en": "✗ Term could not be added: {hata}",
+        "de": "✗ Begriff konnte nicht hinzugefügt werden: {hata}",
+    },
+    "terim_kaydedildi": {
+        "tr": "✓ Terim kaydedildi: {terim} = {karsilik} (sözlükte {adet} terim; çevirilerde otomatik uygulanır)",
+        "en": "✓ Term saved: {terim} = {karsilik} ({adet} terms in dictionary; applied automatically in translations)",
+        "de": "✓ Begriff gespeichert: {terim} = {karsilik} ({adet} Begriffe im Wörterbuch; wird in Übersetzungen automatisch angewendet)",
+    },
+    "terim_sozlugu_temizle_baslik": {
+        "tr": "Terim sözlüğünü temizle",
+        "en": "Clear term dictionary",
+        "de": "Begriffswörterbuch leeren",
+    },
+    "terim_sozlugu_temizle_soru": {
+        "tr": "Sözlükteki TÜM terimler silinsin mi?",
+        "en": "Delete ALL terms in the dictionary?",
+        "de": "ALLE Begriffe im Wörterbuch löschen?",
+    },
+    "terim_temizleme_onaylanmadi": {
+        "tr": "Temizleme onaylanmadı; sözlüğe dokunulmadı.",
+        "en": "Clearing was not approved; the dictionary was left untouched.",
+        "de": "Leeren wurde nicht bestätigt; das Wörterbuch wurde nicht verändert.",
+    },
+    "terimler_silindi": {
+        "tr": "✓ {adet} terim silindi; sözlük boş.",
+        "en": "✓ {adet} terms deleted; dictionary empty.",
+        "de": "✓ {adet} Begriffe gelöscht; Wörterbuch leer.",
+    },
+    "terim_silindi": {
+        "tr": "✓ Terim silindi: {terim}",
+        "en": "✓ Term deleted: {terim}",
+        "de": "✓ Begriff gelöscht: {terim}",
+    },
+    "terim_bulunamadi": {
+        "tr": "✗ '{terim}' sözlükte bulunamadı.",
+        "en": "✗ '{terim}' not found in the dictionary.",
+        "de": "✗ '{terim}' im Wörterbuch nicht gefunden.",
+    },
 }
