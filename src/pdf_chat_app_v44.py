@@ -15993,6 +15993,9 @@ class App(ctk.CTk):
             ("pdf_kutuphane_btn", "pdf_kutuphane"),
             ("saglayici_basligi_lbl", "saglayici_basligi"),
             ("pdf_dosyalari_lbl", "pdf_dosyalari"),
+            ("search_all_btn", "gecmiste_ara"),
+            ("tb_badge", "rozet_pdf_hazir"),
+            ("tb_cross_badge", "rozet_capraz_mod"),
         ):
             w = getattr(self, attr, None)
             if w is not None:
@@ -16045,15 +16048,6 @@ class App(ctk.CTk):
                 w.configure(text=_ui_metin(dil, key))
             except Exception:
                 pass  # kapanmış widget dil yenilemeyi bozmaz (aday-66)
-        for attr, key in (("search_all_btn", "gecmiste_ara"),
-                          ("tb_badge", "rozet_pdf_hazir"),
-                          ("tb_cross_badge", "rozet_capraz_mod")):
-            w = getattr(self, attr, None)
-            if w is not None:
-                try:
-                    w.configure(text=_ui_metin(dil, key))
-                except Exception:
-                    pass  # kapanmış widget dil yenilemeyi bozmaz (aday-66)
         _se = getattr(self, "_search_entry", None)
         if _se is not None:
             try:
@@ -16125,9 +16119,8 @@ class App(ctk.CTk):
                     onceki.deiconify()
                     onceki.lift()
                     onceki.focus_set()
-                    sira = {"hakkında": 3}.get(acilis)
-                    if sira is not None and sira < len(eski["sekme_adlari"]):
-                        eski["tabs"].set(eski["sekme_adlari"][sira])
+                    if acilis == "hakkında":
+                        eski["tabs"].set(eski["sekme_adlari"][3])
                     return
             except Exception:
                 pass  # önceki pencere bu arada kapanmış olabilir (aday-66)
@@ -16187,13 +16180,16 @@ class App(ctk.CTk):
         yedek_btn.pack(anchor="w", padx=14)
         metinler.append((yedek_btn, "baslik_yedekleme"))
         # Hakkında: sürüm bilgileri + panoya kopyala
-        satirlar = (
-            (_ui_metin(dil, "sürüm"), APP_VERSION),
-            (_ui_metin(dil, "derleme"), _build_commit()),
-            (_ui_metin(dil, "python"), sys.version.split()[0]),
-            (_ui_metin(dil, "veri_klasörü"), DATA_DIR),
-        )
-        bilgi_satirlari = []
+        def _bilgi_satirlari() -> tuple[tuple[str, str], ...]:
+            d = _ui_dili()
+            return (
+                (_ui_metin(d, "sürüm"), APP_VERSION),
+                (_ui_metin(d, "derleme"), _build_commit()),
+                (_ui_metin(d, "python"), sys.version.split()[0]),
+                (_ui_metin(d, "veri_klasörü"), DATA_DIR),
+            )
+
+        satirlar = _bilgi_satirlari()
         for i, (ad, deger) in enumerate(satirlar):
             _ad_lbl = ctk.CTkLabel(tab_hak, text=ad, anchor="w", width=120)
             metinler.append((_ad_lbl, ("sürüm", "derleme", "python", "veri_klasörü")[i]))
@@ -16201,18 +16197,17 @@ class App(ctk.CTk):
                 row=i, column=0, sticky="w", padx=14, pady=(10 if i == 0 else 2, 2))
             ctk.CTkLabel(tab_hak, text=deger, anchor="w", justify="left",
                          wraplength=470).grid(row=i, column=1, sticky="w", pady=(10 if i == 0 else 2, 2))
-            bilgi_satirlari.append(f"{ad}: {deger}")
 
         def _bilgi_kopyala() -> None:
             try:
                 self.clipboard_clear()
-                self.clipboard_append("\n".join(bilgi_satirlari))
+                self.clipboard_append("\n".join(f"{ad}: {deger}" for ad, deger in _bilgi_satirlari()))
                 self._set_status("ok", _ui_metin(_ui_dili(), "panoya_kopyalandi"))
             except tk.TclError:
                 pass  # panoya erişim yoksa sessiz kal
 
         kopya_btn = ctk.CTkButton(tab_hak, text=_ui_metin(dil, "bilgiyi_kopyala"), width=180, height=28,
-                                  fg_color=C["surface3"], hover_color=C["accent_deep"],
+                                  fg_color=C["surface2"], hover_color=C["surface3"],
                                   command=_bilgi_kopyala)
         kopya_btn.grid(row=len(satirlar), column=0, columnspan=2, sticky="w", padx=14, pady=(12, 2))
         metinler.append((kopya_btn, "bilgiyi_kopyala"))
@@ -24652,7 +24647,7 @@ class App(ctk.CTk):
                 _ara()
             return "break"
 
-        ara_btn = ctk.CTkButton(bar, text="Ara", width=80, height=30, command=_ara)
+        ara_btn = ctk.CTkButton(bar, text=_ui_metin(_ui_dili(), "ara"), width=80, height=30, command=_ara)
         ara_btn.pack(side="left")
         onceki_btn = ctk.CTkButton(bar, text="▲", width=36, height=30, command=lambda: _atla(-1))
         onceki_btn.pack(side="left", padx=(6, 0))
@@ -25232,7 +25227,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             btn_frame,
-            text="Ara",
+            text=_ui_metin(_ui_dili(), "ara"),
             width=100,
             height=32,
             fg_color=C["accent"],
