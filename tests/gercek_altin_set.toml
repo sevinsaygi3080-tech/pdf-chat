@@ -1,3 +1,42 @@
+[kaynak]
+usb_dir = "/media/elma/Ventoy/usbmart/ventoy/usbekim/Belgeler/Document-reader/pdf"
+
+[kaynak.kitap1]
+dir = "uygulama"
+dosya = "Dirençlilikten Nefret Ediyorum.pdf"
+
+[kaynak.kitap2]
+dir = "uygulama"
+dosya = "ikideniz - Kur’an’da Geçen Gruplar_ Grup Dinamiği, Ruhsal Yapı ve Düşünme Biçimleri Üzerine Bir İnceleme.pdf"
+
+[kaynak.kahneman]
+dir = "usb"
+dosya = "Hızlı ve Yavaş Düşünme (Daniel Kahneman) (z-library.sk, 1lib.sk, z-lib.sk).pdf"
+
+[kaynak.sinirlar]
+dir = "usb"
+dosya = "Sınırlar Hayatınızı Kontrol Etmek İçin Ne Zaman Evet Nasıl Hayır Demelisiniz (John Townsend,  Henry Cloud) (z-library.sk, 1lib.sk, z-lib.sk).pdf"
+
+[kaynak.goswami]
+dir = "usb"
+dosya = "5914-Kendini_Bilen_Evren-Amit_Goswami-2008-318s.pdf"
+
+[kaynak.egilmez]
+dir = "usb"
+dosya = "Yeni Ekonomi - 21. Yüzyıla Özgü Yaklaşımlar (Mahfi Eğilmez) (Z-Library).pdf"
+
+[kaynak.sengor]
+dir = "usb"
+dosya = "Cehaletten Kurtulma Sanatı - Kim Kimdir (A.M. Celal Şengör) (Z-Library).pdf"
+
+[kaynak.deprem]
+dir = "usb"
+dosya = "Deprem Affetmez — Depremden Korunma El Kitabı (Mikdat Kadıoğlu) (Z-Library).pdf"
+
+[kaynak.orgut]
+dir = "usb"
+dosya = "Örgütlerin Psikanalizi.pdf"
+
 # Gerçek-derlem altın seti — soru→kanıt-sayfa çiftleri.
 # Her çiftin capa alanı kanıt sayfadan HARFİYEN alıntıdır;
 # benchmark_gercek_derlem.py çapaları koşum başında doğrular.
@@ -202,3 +241,367 @@ kitap = "kitap2"
 sayfa = 8
 soru = "Olumlu grup d\u00fc\u015f\u00fcnmesine \u00f6rnek g\u00f6sterilen davran\u0131\u015flar hangileridir?"
 capa = "Hakk\u0131 birlikte hat\u0131rlama Krizde \u00e7\u00f6z\u00fclmeyip toparlanma Delil kar\u015f\u0131s\u0131nda saf de\u011fi\u015ftirebilme"
+
+# --- USB-derlem uzatması (2026-12-16, ikinci ölçüm turu) ---
+# 7 kitap: kahneman, sinirlar, goswami, egilmez, sengor, deprem, orgut.
+# Yazarlar: altin-yazar-a (27) + altin-yazar-b (33); canlı çapa-kontrolü: koşum başında.
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 7
+soru = "Kitaba g\u00f6re bir doktorun iyi tan\u0131 koyabilmesi i\u00e7in edinmesi gereken \u015fey nedir?"
+capa = "geni\u015f bir s\u0131n\u0131fland\u0131rma (etiket) dizisi edinmeye"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 55
+soru = "Sopa-top bilmecesinde Harvard, MIT ve Princeton \u00f6\u011frencilerinin y\u00fczde ka\u00e7\u0131 yanl\u0131\u015f yan\u0131t\u0131 vermi\u015fti?"
+capa = "y\u00fczde 50\u2019sinden fazlas\u0131 sezgisel, yani yanl\u0131\u015f yan\u0131t\u0131 vermi\u015fti"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 79
+soru = "Hayali T\u00fcrk \u015firketlerinin performans\u0131n\u0131 de\u011ferlendirme deneyinde g\u00f6zlemciler, iki raporun ortalamas\u0131n\u0131 almak yerine hangi firman\u0131n raporuna daha fazla a\u011f\u0131rl\u0131k verdi?"
+capa = "kolay telaffuz edilen bir isimden (\u00f6rn. Artan)"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 103
+soru = "Yazar, \u00f6\u011frencilerini notland\u0131r\u0131rken hale etkisini t\u00f6rp\u00fclemek i\u00e7in nas\u0131l bir ilke benimsedi?"
+capa = "Hatay\u0131 ilintisizle\u015ftir! Bu ilkenin nas\u0131l i\u015fledi\u011fini"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 151
+soru = "A\u011f\u0131r hava kirlili\u011fi ya\u015fayan Marsilyal\u0131 Frans\u0131zlarla yap\u0131lan \u00e7al\u0131\u015fmada \u00e7\u0131palama etkisi y\u00fczde ka\u00e7\u0131n \u00fcst\u00fcndeydi?"
+capa = "\u00e7al\u0131\u015fmada \u00e7\u0131palama etkisi %50\u2019nin \u00fcst\u00fcndeydi"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 271
+soru = "Apgar testi bir yenido\u011fan\u0131 hangi de\u011fi\u015fkenlere bakarak de\u011ferlendirir, listeleyebilir misin?"
+capa = "de\u011fi\u015fkeni (nab\u0131z, solunum, refleks, kas tonusu ve renk) ve \u00fc\u00e7 sonucu"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 319
+soru = "Kitapta ekonomistler ile psikologlar\u0131n inceledi\u011fi iki farkl\u0131 insan t\u00fcr\u00fc hangi isimlerle adland\u0131r\u0131l\u0131yor?"
+capa = "Thaler\u2019\u0131n sonradan Ekonlar ve \u0130nsanlar diye adland\u0131rd\u0131\u011f\u0131 farkl\u0131"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 439
+soru = "Asya hastal\u0131\u011f\u0131 probleminde Program A benimsenirse ka\u00e7 ki\u015finin kurtulaca\u011f\u0131 tahmin ediliyor?"
+capa = "Program A benimsenirse, 200 ki\u015fi kurtulacak."
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 511
+soru = "Kitapta 'bulunabilirlik' yarg\u0131 k\u0131sa yolu nas\u0131l tan\u0131mlan\u0131yor?"
+capa = "olay\u0131n olas\u0131l\u0131\u011f\u0131n\u0131 \u00f6rneklerinin akla getirilme rahatl\u0131\u011f\u0131na g\u00f6re"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 487
+soru = "Kitab\u0131n Sonu\u00e7lar b\u00f6l\u00fcm\u00fcnde an\u0131lan iki karakteri, iki t\u00fcr\u00fc ve iki benli\u011fi k\u0131saca \u00f6zetler misin?"
+capa = "yapan deneyimleyen benlik ile skor tutan ve se\u00e7imleri yapan"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 28
+soru = "Kitapta, s\u0131n\u0131rlar\u0131 belirsiz insanlar\u0131n sordu\u011fu \u00f6rnek sorulardan birka\u00e7\u0131n\u0131 listeleyebilir misin?"
+capa = "6. S\u0131n\u0131rlar teslimiyetle ne \u015fekilde ilintilidir?"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 91
+soru = "Kitaba g\u00f6re Ekme ve Bi\u00e7me Kural\u0131 kimler taraf\u0131ndan ve nas\u0131l kesintiye u\u011frat\u0131labiliyor?"
+capa = "ba\u015fkas\u0131 ortaya \u00e7\u0131karak semereyi onlar\u0131n yerine toplay\u0131verir."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 112
+soru = "Kitaba g\u00f6re s\u0131n\u0131rlar\u0131n yoklu\u011fu genelde neyin g\u00f6stergesidir?"
+capa = "Asl\u0131nda, s\u0131n\u0131rlar\u0131n yoklu\u011fu, genelde itaatsizli\u011fin"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 133
+soru = "Suzie kendi faturalar\u0131n\u0131 \u00f6d\u00fcyor, evli ve \u00e7ocuk sahibi olmas\u0131na ra\u011fmen neden h\u00e2l\u00e2 su\u00e7luluk duyuyor?"
+capa = "As\u0131l sorun, i\u00e7eridedir. S\u0131n\u0131rlar\u0131n, birisinin m\u00fclk\u00fcn\u00fc"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 196
+soru = "Kitaba g\u00f6re 'g\u00fcvenli ac\u0131 \u00e7ekme' ne demektir?"
+capa = "uygun sonu\u00e7larla y\u00fcz y\u00fcze gelmesini sa\u011flamakt\u0131r."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 238
+soru = "Kitaba g\u00f6re kendi kendimize koydu\u011fumuz 'hay\u0131r' neden i\u015fe yaram\u0131yor, yazar\u0131n sayd\u0131\u011f\u0131 nedenlerden ikisi nedir?"
+capa = "Bunun en az \u00fc\u00e7 nedeni bulunmaktad\u0131r."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 259
+soru = "Kitaba g\u00f6re bir ba\u015fkas\u0131n\u0131n \u00f6fkesi kar\u015f\u0131s\u0131nda nas\u0131l davranmal\u0131y\u0131z?"
+capa = "Odan\u0131n \u00f6b\u00fcr k\u00f6\u015fesine z\u0131play\u0131p sizi incitemez. Siz izin"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 280
+soru = "S\u0131n\u0131rlar konusunda de\u011fi\u015fim ya\u015farken g\u00fc\u00e7 almak i\u00e7in \u00f6nerilen maddelerden \u00fc\u00e7\u00fcn\u00fc listeleyebilir misin?"
+capa = "3. Di\u011ferlerinin tan\u0131kl\u0131\u011f\u0131ndan dersler \u00e7\u0131kar\u0131n. Ara\u015ft\u0131rma"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 28
+soru = "Kitaba g\u00f6re hangi felsefede \u015fuur temeldir?"
+capa = "\u0130dealist felsefede, \u015fuur temeldir; dolay\u0131s\u0131yla bizlerin ruhsal deneyimleri kabul"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 49
+soru = "Einstein, de Broglie'nin elektron dalgalar\u0131 hakk\u0131ndaki tezi hakk\u0131nda ne demi\u015ftir?"
+capa = "\u00c7\u0131lg\u0131n g\u00f6r\u00fcnebilir ama sa\u011flam bir tez"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 70
+soru = "Kitaba g\u00f6re t\u00fcm egzoterik dinlerin ortak \u00fc\u00e7 unsuru nedir, sayabilir misin?"
+capa = "t\u00fcm egzoterik (d\u0131\u015frak) dinlerin \u00fc\u00e7 ortak unsura sahip"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 91
+soru = "Schr\u00f6dinger'in kedisi deneyinde kedinin bir saat sonra \u00f6l\u00fc olma olas\u0131l\u0131\u011f\u0131 y\u00fczde ka\u00e7 kabul ediliyor?"
+capa = "Kedinin \u00f6l\u00fc olma olas\u0131l\u0131\u011f\u0131 y\u00fczde 50'dir."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 112
+soru = "Douglas Hofstadter'\u0131n 'dolan\u0131k hiyerar\u015fi' olarak adland\u0131rd\u0131\u011f\u0131 durum nedir?"
+capa = "\u00f6ylesine kar\u0131\u015fm\u0131\u015f bir hiyerar\u015fi ki, hiyerar\u015fik kulede hangisinin daha \u00fcstte,"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 133
+soru = "Aspect'in deneyinde ortaya \u00e7\u0131kan paradoks nedir?"
+capa = "Aspect'nin deneyinin paradoksu, yerel olmayan \u00e7\u00f6kmedir."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 175
+soru = "Tony Marcel'in ara\u015ft\u0131rmas\u0131 kitaba g\u00f6re neyi destekleyen veriler sunuyor?"
+capa = "Tony Marcel'in ara\u015ft\u0131rmas\u0131 da beyin-zihnin kuantum bile\u015feni fikrini destekler."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 196
+soru = "Kaplumba\u011fa meselindeki 'ta a\u015fa\u011f\u0131ya kadar hep kaplumba\u011fa var' s\u00f6z\u00fc von Neumann zincirinin hangi \u00f6zelli\u011fine benzetiliyor?"
+capa = "sonsuz gerileyici bir sistemdir. Kendi \u00fcst\u00fcne \u00e7\u00f6kmez. Bir von Neumann"
+
+[[cift]]
+kitap = "goswami"
+sayfa = 217
+soru = "Kitaba g\u00f6re ego d\u00fczeyindeki insan neyle \u00f6zde\u015fle\u015fir?"
+capa = "Bu d\u00fczeyde, insan varl\u0131\u011f\u0131 i\u00e7inde ya\u015fayaca\u011f\u0131 psikososyal bak\u0131mdan ko\u015fullanm\u0131\u015f"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 18
+soru = "Kitaba g\u00f6re istekler ile ihtiya\u00e7lar aras\u0131ndaki fark nedir ve hangisi sonsuzdur?"
+capa = "Dolay\u0131s\u0131yla sonsuz olan ihtiya\u00e7lar de\u011fil, isteklerdir."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 40
+soru = "Devletin vergileri art\u0131rmas\u0131n\u0131n GSYH'yi k\u00fc\u00e7\u00fcltece\u011fi g\u00f6r\u00fc\u015f\u00fc kitaba g\u00f6re neden yanl\u0131\u015f?"
+capa = "Buna g\u00f6re 100 birimlik vergi art\u0131\u015f\u0131 GSYH'de 233 birim d\u00fc\u015f\u00fc\u015fe neden"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 51
+soru = "Dolarizasyona a\u00e7\u0131k ekonomilerde para talebi hangi iki par\u00e7adan olu\u015fuyor?"
+capa = "Md = Mdtl + Mdyp (Mdtl, TL talebi; Mdyp, yabanc\u0131 para talebi)"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 62
+soru = "K\u00fcresel sistemin altyap\u0131s\u0131n\u0131 olu\u015fturan temel geli\u015fimleri liste halinde verir misin?"
+capa = "Konvertibilite, para ikamesi ve d\u00f6viz yaratma"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 95
+soru = "Skimpflasyon nedir, neyi ifade ediyor?"
+capa = "sonucu ortaya \u00e7\u0131kan daha d\u00fc\u015f\u00fck de\u011ferdeki bir mal\u0131n ayn\u0131 fiyatla sat\u0131lmas\u0131"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 106
+soru = "K\u00fcreselle\u015fmenin getirdi\u011fi finansal altyap\u0131y\u0131 \u00f6zetler misin?"
+capa = "\u00d6zetle k\u00fcreselle\u015fme, sermaye hareketlerinin serbest kald\u0131\u011f\u0131,"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 117
+soru = "Ekonomik g\u00fcc\u00fcn el de\u011fi\u015ftirmesi grafi\u011fine g\u00f6re ABD, \u00c7in'i hangi y\u0131llarda ge\u00e7mi\u015f?"
+capa = "ABD 1800'lerde \u00c7in'i ge\u00e7iyor ve \u0130kinci D\u00fcnya Sava\u015f\u0131'na"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 161
+soru = "ENAG'\u0131n a\u00e7\u0131klad\u0131\u011f\u0131 enflasyon, T\u00dc\u0130K'inkinden yakla\u015f\u0131k ka\u00e7 kat fazla?"
+capa = "enflasyonu aras\u0131nda yakla\u015f\u0131k bir kat fark var."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 19
+soru = "Anzaklar aras\u0131nda 'Atat\u00fcrk efsunlu, buna kur\u015fun i\u015flemiyor' inanc\u0131 neden yay\u0131lm\u0131\u015f?"
+capa = "\"Bu adam efsunlu, buna kur\u015fun i\u015flemiyor, bu s\u00fcper g\u00fc\u00e7lere"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 31
+soru = "Atat\u00fcrk, \u0130zmir'de \u00f6n\u00fcne Yunan bayra\u011f\u0131 serildi\u011fini g\u00f6r\u00fcnce ne demi\u015f?"
+capa = "\"Hata etmi\u015f. Bayrak, bir milletin \u015ferefidir,"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 43
+soru = "\u0130n\u00f6n\u00fc'n\u00fcn \u0130kinci D\u00fcnya Sava\u015f\u0131'ndaki liderli\u011finin en b\u00fcy\u00fck falsosu neymi\u015f?"
+capa = "Bu y\u00fczden halk, \"Bu adam bizi a\u00e7 b\u0131rakt\u0131,\" diye"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 55
+soru = "Kaz\u0131m Ta\u015fkent hangi \u015fehirde okula gitmi\u015f ve \u00f6\u011fretmeni kimmi\u015f?"
+capa = "Kaz\u0131m Ta\u015fkent \u00dcsk\u00fcp'te okula giderken me\u015fhur Sakall\u0131"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 67
+soru = "Hasan Ali Y\u00fccel, hukuk fak\u00fcltesinden kayd\u0131n\u0131 neden sildirmi\u015f?"
+capa = "\"M\u00fcderrise soru sormak terbiyesizliktir;' der."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 79
+soru = "Carpini, Han'\u0131n kar\u015f\u0131s\u0131na \u00e7\u0131kmak i\u00e7in ka\u00e7 g\u00fcnde yol alm\u0131\u015f?"
+capa = "Bu, g\u00fcnde k\u0131rk alt\u0131 kilometreye tekab\u00fcl eder."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 91
+soru = "Timur, \u0130zmir'deki kaleyi ka\u00e7 g\u00fcnde alamazsa kendini ma\u011flup sayaca\u011f\u0131n\u0131 s\u00f6ylemi\u015f?"
+capa = "\"Bana bak\u0131n, be\u015f g\u00fcnde alamazsam kendimi ma\u011flup sayaca\u011f\u0131m"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 115
+soru = "\u0130lber Ortayl\u0131 hangi dilleri \u00e7ok iyi biliyor?"
+capa = "Yan\u0131 s\u0131ra Latince, Yunanca ve Osmanl\u0131cay\u0131 da \u00e7ok iyi biliyor."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 127
+soru = "Suess, ortak makalelerinde neden birinci yazar olarak Oppel'i g\u00f6stermi\u015f?"
+capa = "Problemi bulan ve \u00e7\u00f6zen Suess olsa da ona,"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 13
+soru = "Afetlere haz\u0131rl\u0131k i\u00e7in \u00f6nerilen maddeleri liste verir misin?"
+capa = "1. Do\u011fru bilgiyi edinin, anlamland\u0131r\u0131n ve uygulay\u0131n."
+
+[[cift]]
+kitap = "deprem"
+sayfa = 19
+soru = "'Alt\u0131n Saatler' ne demek, ka\u00e7 saate kar\u015f\u0131l\u0131k geliyor?"
+capa = "her kurum Alt\u0131n Saatler denilen en az 3 g\u00fcn (72 saat)"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 25
+soru = "'\u00c7\u00f6k, kapan ve tutun' tatbikat\u0131 y\u0131lda en az ka\u00e7 kere yap\u0131lmal\u0131?"
+capa = "\u00c7\u00f6k, kapan ve tutun tatbikat\u0131n\u0131 y\u0131lda eh az iki kere g\u00fcvenli yerlerinde yap"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 37
+soru = "Tiyatro, sinema ya da stadyumdayken deprem olursa nas\u0131l davran\u0131lmal\u0131?"
+capa = "Tiyatro, sinema ve stadyumda ma\u00e7 izlerken deprem"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 43
+soru = "G\u00f6rme engelli biri deprem an\u0131nda kendini nas\u0131l korumal\u0131?"
+capa = "G\u00f6rme engelli \u00f6ncelikle \u00c7\u00d6K-KAPAN-TUTUN hareketi"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 49
+soru = "A\u011f\u0131r hasarl\u0131 binada kurtarma ekibine teslim etmek \u00fczere hangi bilgiler ka\u011f\u0131da yaz\u0131lmal\u0131?"
+capa = "Binan\u0131z a\u011f\u0131r hasarl\u0131 ise binan\u0131n kat say\u0131s\u0131n\u0131, her katta ka\u00e7"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 67
+soru = "Bina kontrol testinde dere yata\u011f\u0131 ve dolgu zeminler ka\u00e7 puan al\u0131yor?"
+capa = "Dere yata\u011f\u0131 ve dolgu zeminler"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 73
+soru = "Bina kontrol testinde 13-20 puan almak ne anlama geliyor?"
+capa = "13-20 Puan: Orta deprem riski s\u00f6z konusu,"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 7
+soru = "'Verim canavar\u0131' ve 'kaytaran' deyimleri kimi nitelendiriyor?"
+capa = "primi almalar\u0131na ra\u011fmen grubun \u00e7\u0131kt\u0131s\u0131n\u0131 kendi \u00fczerinde anla\u015ft\u0131\u011f\u0131 d\u00fczeyde s\u0131n\u0131rlamas\u0131yd\u0131."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 12
+soru = "Freud'a g\u00f6re birincil grup nedir?"
+capa = "\"Birincil bir grup, benlik ideallerinin yerine ayn\u0131 nesneyi koyan ve sonu\u00e7ta benliklerinde birbirleriyle"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 17
+soru = "Klein'e g\u00f6re bebek, annesini b\u00fct\u00fcn bir ki\u015fi olarak g\u00f6rmeye ne zaman ba\u015flar?"
+capa = "davran\u0131\u015flar\u0131nda g\u00f6zlemlenebilir bir de\u011fi\u015fim oldu\u011funu, yani annesini tan\u0131maya ve onu b\u00fct\u00fcn bir ki\u015fi olarak"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 22
+soru = "Bion'a g\u00f6re ordu, kilise ve aristokrasi hangi temel varsay\u0131m modlar\u0131yla ilgilenir?"
+capa = "Kilise [Church] \u00f6ncelikle ba\u011f\u0131ml\u0131l\u0131k (dependency) ile, aristokrasi [aristocracy] ise e\u015fle\u015fmeyle"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 27
+soru = "Lewin'in de\u011fi\u015fim modeli hangi a\u015famalardan olu\u015fur?"
+capa = "(\u00e7\u00f6z\u00fclme-hareket-donma), bireylerin ve gruplar\u0131n davran\u0131\u015flar\u0131n\u0131 nas\u0131l de\u011fi\u015ftirebilece\u011fini a\u00e7\u0131klamakta"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 42
+soru = "Von Bertalanffy'ye g\u00f6re 'kapal\u0131 sistem' nedir?"
+capa = "ba\u011f\u0131ms\u0131z olan ve kimyasal dengeler yoluyla kararl\u0131 bir duruma ula\u015fan, termodinamik yasalar\u0131yla"
+
+[[cift]]
+kitap = "orgut"
+sayfa = 47
+soru = "Ahmedabad deneyinde verimlilik y\u00fczde ka\u00e7tan y\u00fczde ka\u00e7a \u00e7\u0131km\u0131\u015f?"
+capa = "\u00f6nce %80 verimlilik d\u00fczeyinde olan \u00fcretim %95'e y\u00fckseldi ve hasar oran\u0131 %30'dan ortalama %20'ye d\u00fc\u015ft\u00fc."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 57
+soru = "\u00d6\u011frenci hem\u015firelerin \u00fc\u00e7te biri neden e\u011fitimlerini tamamlayam\u0131yor?"
+capa = "Hem\u015firelerin bu kadar \u00e7ok kayg\u0131ya nas\u0131l katlanabildiklerini anlamakta zorland\u0131k"

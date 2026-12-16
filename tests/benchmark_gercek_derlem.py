@@ -1,21 +1,22 @@
 """Gerçek-derlem getirme ölçümü — kullanıcının gerçek PDF'leri üzerinde.
 
-Run with: ``python tests/benchmark_gercek_derlem.py``
+Run with: ``python tests/benchmark_gercek_derlem.py`` (kapı: ``--gate``)
 
 Sentetik süitlerin (benchmark_synthetic_qa, benchmark_ocr_gurultu) tersine
-burada derlem, kullanıcının uygulama-veri dizinindeki gerçek PDF'leridir;
-soru→kanıt-sayfa çiftleri ``tests/gercek_altin_set.toml`` dosyasındadır ve
-her çiftin ``capa`` alanı kanıt sayfadan HARFİYEN alıntıdır — araç önce
-çapaları doğrular (altın-set bütünlüğü), sonra BM25 sayfa-getirimini ölçer.
+burada derlem, kullanıcının gerçek PDF'leridir; soru→kanıt-sayfa çiftleri
+``tests/gercek_altin_set.toml`` dosyasındadır ve her çiftin ``capa`` alanı
+kanıt sayfadan HARFİYEN alıntıdır — araç önce çapaları doğrular (altın-set
+bütünlüğü), sonra BM25 sayfa-getirimini ölçer.
 
+- PDF konumları TOML'un ``[kaynak.*]`` tablosundan gelir: ``dir =
+  "uygulama"`` → uygulama-veri dizini (DATA_DIR/pdf), ``dir = "usb"``
+  → ``[kaynak] usb_dir`` kökü (Ventoy bağlantısı; takılı değilse o
+  kitabın çiftleri ATLANDI — CI-serbest, kapı yalnız ölçülen kitaplar
+  üzerinden değerlenir).
 - Ölçüm yalnızca BM25 yoludur (fusion/öğrenen puanlayıcı ayrı aday).
-- PDF'ler yoksa araç "atlandı" deyip 0 ile çıkar (CI'da kullanıcı-verisi
-  olmayan makinelere serbesttir); çapa bozuksa KIRMIZI çıkar — altın set
-  kendi kendini kanıtlamalıdır.
-- Kapı YOK: eşik, çift sayısı 50-100'e ulaşınca yazılır (taban çizgisi
-  dogrulama/gercek-derlem-altin-seti-20261216.md).
+- Çapa bozuksa KIRMIZI çıkar — altın set kendi kendini kanıtlamalıdır.
 - Ortam-notu: çıkarım PyMuPDF sürümüne duyarlıdır; referans ortam
-  `.venv` (pymupdf 1.28.2 — CI ile aynı). Başka ortamda çapa
+  ``.venv`` (pymupdf 1.28.2 — CI ile aynı). Başka ortamda çapa
   doğrulaması KIRMIZI çıkarsa çıkarım farkıdır, altın-set hatası değil.
 """
 from pathlib import Path
@@ -27,10 +28,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import benchmark_synthetic_qa as bq  # noqa: E402  (aynı indeks-yardımcıları)
 
-KITAPLAR = {
-    "kitap1": "Dirençlilikten Nefret Ediyorum.pdf",
-    "kitap2": "ikideniz - Kur’an’da Geçen Gruplar_ Grup Dinamiği, Ruhsal Yapı ve Düşünme Biçimleri Üzerine Bir İnceleme.pdf",
-}
 CIFT_DOSYASI = Path(__file__).resolve().parent / "gercek_altin_set.toml"
 
 
@@ -38,14 +35,20 @@ def _metin_duz(metin: str) -> str:
     return " ".join(metin.split())
 
 
-def _pdf_yolu(anahtar: str) -> Path | None:
-    dizin = Path(bq.app.DATA_DIR) / "pdf"
-    yol = dizin / KITAPLAR[anahtar]
-    return yol if yol.is_file() else None
-
-
-def _sayfalar(metin: str) -> list[str]:
-    return metin.split("\f")
+def _kitap_yollari(kaynak: dict) -> dict[str, Path | None]:
+    usb_dir = kaynak.get("usb_dir")
+    yollar: dict[str, Path | None] = {}
+    for anahtar, bilgi in kaynak.items():
+        if not isinstance(bilgi, dict):
+            continue
+        if bilgi.get("dir") == "uygulama":
+            kok = Path(bq.app.DATA_DIR) / "pdf"
+        elif bilgi.get("dir") == "usb":
+            kok = Path(usb_dir) if usb_dir else None
+        else:
+            kok = None
+        yollar[anahtar] = kok / bilgi["dosya"] if kok else None
+    return yollar
 
 
 def _sayfa_siralamasi(index, soru: str, k: int = 10) -> list[int]:
@@ -91,24 +94,34 @@ def _metrikler(siralamalar: list[int | None]) -> dict:
 
 
 def run_benchmark() -> dict:
-    ciftler = tomllib.loads(CIFT_DOSYASI.read_text(encoding="utf-8"))["cift"]
+    toml = tomllib.loads(CIFT_DOSYASI.read_text(encoding="utf-8"))
+    ciftler = toml["cift"]
+    yollar = _kitap_yollari(toml.get("kaynak", {}))
+
     metinler: dict[str, str] = {}
     sayfa_metinleri: dict[str, list[str]] = {}
+    atlanan: list[str] = []
     for anahtar in sorted({c["kitap"] for c in ciftler}):
-        yol = _pdf_yolu(anahtar)
-        if yol is None:
-            print(f"ATLANDI: {anahtar} PDF'i bulunamadı: {KITAPLAR[anahtar]}")
-            return {"atlandi": True}
+        yol = yollar.get(anahtar)
+        if yol is None or not yol.is_file():
+            atlanan.append(anahtar)
+            continue
         metin, sayfa_sayisi = bq.app.read_pdf_cached(str(yol))
         metinler[anahtar] = metin
-        sayfa_metinleri[anahtar] = _sayfalar(metin)
+        sayfa_metinleri[anahtar] = metin.split("\f")
         if len(sayfa_metinleri[anahtar]) != sayfa_sayisi:
             print(f"UYARI: {anahtar} sayfa bölmesi ({len(sayfa_metinleri[anahtar])}) "
                   f"bildirilen sayfa sayısı ({sayfa_sayisi}) ile uyuşmuyor")
+    if atlanan:
+        for anahtar in atlanan:
+            print(f"ATLANDI: {anahtar} — PDF bulunamadı: {yollar.get(anahtar)}")
+    olculen = [c for c in ciftler if c["kitap"] in metinler]
+    if not olculen:
+        return {"atlandi": True, "atlanan": atlanan}
 
     # Altın-set bütünlüğü: her çapa kanıt sayfada harfiyen geçmeli.
     bozuk = []
-    for c in ciftler:
+    for c in olculen:
         sayfalar = sayfa_metinleri[c["kitap"]]
         if not (1 <= c["sayfa"] <= len(sayfalar)):
             bozuk.append((c, "sayfa aralık-dışı"))
@@ -125,23 +138,24 @@ def run_benchmark() -> dict:
     siralamalar: list[int | None] = []
     kitap_grubu: dict[str, list[int | None]] = {}
     kayiplar = []
-    for c in ciftler:
-        sayfalar = _sayfa_siralamasi(indeksler[c["kitap"]], c["soru"])
-        rank = sayfalar.index(c["sayfa"] - 1) + 1 if (c["sayfa"] - 1) in sayfalar else None
+    for c in olculen:
+        sayfa_sirasi = _sayfa_siralamasi(indeksler[c["kitap"]], c["soru"])
+        rank = (sayfa_sirasi.index(c["sayfa"] - 1) + 1
+                if (c["sayfa"] - 1) in sayfa_sirasi else None)
         siralamalar.append(rank)
         kitap_grubu.setdefault(c["kitap"], []).append(rank)
         if rank is None or rank > 5:
-            kayiplar.append((c, rank, sayfalar[:5]))
+            kayiplar.append((c, rank, sayfa_sirasi[:5]))
 
-    rapor = {
-        "backend": getattr(next(iter(indeksler.values())), "_engine", None)
-        or type(next(iter(indeksler.values()))).__name__,
-        "cift_sayisi": len(ciftler),
+    ilk = next(iter(indeksler.values()))
+    return {
+        "backend": getattr(ilk, "_engine", None) or type(ilk).__name__,
+        "cift_sayisi": len(olculen),
+        "atlanan": atlanan,
         "overall": _metrikler(siralamalar),
         "by_book": {k: _metrikler(v) for k, v in sorted(kitap_grubu.items())},
         "kayiplar": kayiplar,
     }
-    return rapor
 
 
 def main() -> None:
@@ -167,9 +181,32 @@ def main() -> None:
         for c, rank, ilk5 in rapor["kayiplar"]:
             print(f"  {c['kitap']} s.{c['sayfa']} (rank={rank}): {c['soru'][:60]}")
             print(f"    ilk-5: {[p + 1 for p in ilk5]}")
+    if "--gate" in sys.argv[1:]:
+        # CI kapısı (2026-12-16): taban kanıtlanmış seviyede sabitlenir;
+        # gerileme = KIRMIZI, iyileşme eşiği yükseltmeyi gerektirir.
+        # Taban (93 çift, bm25s): %67,7 / %90,3 / 0,783 — eşikler tabanın
+        # güvenli altında (tek-kaçak kırılganlığı olmasın). USB takılı
+        # değilse ölçülen kitap kalmaz → ATLANDI (serbest).
+        floor = {
+            "overall_pair_at_1": 0.60,
+            "overall_pair_at_5": 0.85,
+            "overall_mrr": 0.70,
+        }
+        actual = {
+            "overall_pair_at_1": genel["pair_at_1"],
+            "overall_pair_at_5": genel["pair_at_5"],
+            "overall_mrr": genel["mrr"],
+        }
+        broken = [key for key, want in floor.items() if actual[key] + 1e-9 < want]
+        if broken:
+            print("GATE FAIL — eşik altı metrikler:")
+            for key in broken:
+                print(f"  {key}: {actual[key]:.3f} < {floor[key]:.3f}")
+            raise SystemExit(1)
+        print("GATE OK — gerçek-derlem eşikleri sağlanıyor.")
     print(
         "Çapalar kanıt sayfadan harfiyen doğrulandı (altın-set bütünlüğü). "
-        "Kapı yok: eşik 50-100 çiftte yazılır."
+        "USB'deki kitaplar takılı değilse ATLANDI."
     )
 
 
