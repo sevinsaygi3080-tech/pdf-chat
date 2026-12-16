@@ -1451,4 +1451,15 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "{kaynak}→{hedef} package download was not approved; page {span} not translated.",
         "de": "{kaynak}→{hedef} Paketdownload wurde nicht bestätigt; Seite {span} nicht übersetzt.",
     },
+    # Not listesi: arama, düzenleme ve sayfaya atlama (takip işleri)
+    "not_ara": {"tr": "Notlarda ara…", "en": "Search notes…", "de": "Notizen durchsuchen…"},
+    "not_bulunamadi": {
+        "tr": "Aramanızla eşleşen not yok.",
+        "en": "No notes match your search.",
+        "de": "Keine Notizen passen zu Ihrer Suche.",
+    },
+    "not_duzenle": {"tr": "Düzenle", "en": "Edit", "de": "Bearbeiten"},
+    "not_git": {"tr": "Git", "en": "Go", "de": "Gehe zu"},
+    "not_duzenle_baslik": {"tr": "Notu düzenle", "en": "Edit note", "de": "Notiz bearbeiten"},
+    "not_guncellendi": {"tr": "✓ Not güncellendi", "en": "✓ Note updated", "de": "✓ Notiz aktualisiert"},
 }

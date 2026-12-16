@@ -100,6 +100,29 @@ def not_sil(data_dir, doc_adi: str, not_id: str) -> bool:
     return True
 
 
+def not_guncelle(data_dir, doc_adi: str, not_id: str, *, sayfa: int | None = None,
+                 metin: str | None = None, not_metni: str | None = None) -> bool:
+    """Var olan notu düzenler; not bulunamazsa False döner."""
+    notlar = notlari_oku(data_dir, doc_adi)
+    bulundu = False
+    for n in notlar:
+        if n.get("id") != not_id:
+            continue
+        if sayfa is not None:
+            n["sayfa"] = max(1, int(sayfa or 1))
+        if metin is not None:
+            n["metin"] = " ".join((metin or "").split())[:500]
+        if not_metni is not None:
+            n["not"] = " ".join((not_metni or "").split())[:500]
+        n["ts"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        bulundu = True
+        break
+    if not bulundu:
+        return False
+    _yaz(data_dir, doc_adi, notlar)
+    return True
+
+
 def notlari_temizle(data_dir, doc_adi: str) -> int:
     """Belgenin tüm notlarını siler; silinen adedi döndürür."""
     notlar = notlari_oku(data_dir, doc_adi)

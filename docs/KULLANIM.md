@@ -18,8 +18,8 @@ AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştır
 
 ## İlk açılış
 
-1. Sol kenar çubuğundan sağlayıcıyı seçin.
-2. Sağlayıcıya ait API anahtarını ayarlayın ve sağlayıcı arayüzünden kullanılabilen bir model seçin.
+1. **Ayarlar → Sağlayıcılar** sekmesinden sağlayıcıyı seçin.
+2. Sağlayıcıya ait API anahtarını girin ve sağlayıcı arayüzünden kullanılabilen bir model seçin.
 3. `+ Ekle` ile bir PDF açın. Belge işlendiğinde PDF listesinde görünür; etkin belge sohbetin bağlamını belirler.
 4. Sohbet alanına sorunuz yazıp gönderin.
 
@@ -66,7 +66,7 @@ Uygulama arayüzünde şu sohbet sağlayıcıları desteklenir: **Groq**, **Olla
 
 Bulut sağlayıcısına PDF içeriği gönderilmeden önce uygulama açık onay ister; onay verilmezse ilgili istek gönderilmez. Yerel Ollama adresi kullanıldığında belge metni bu cihazdan çıkmaz. Sağlayıcıya gönderilen içerikler ilgili hizmetin gizlilik koşullarına tabidir.
 
-Kenar çubuğundaki **Yalnız yerel senaryo** ayarı, belirli finansal belge/formül sorularının yerel olarak işlenmesini etkinleştirir; bu ayar tek başına tüm sohbeti çevrimdışı yapmaz ve genel sorular seçili sohbet sağlayıcısına gidebilir. Tamamen yerel sohbet için, uygulamanın erişebildiği bir yerel Ollama sunucusunu seçin. İndirme ve çevrim içi sağlayıcı kullanımı ayrıca ağ erişimi gerektirebilir.
+**Ayarlar → Sağlayıcılar** sekmesindeki **Yalnız-yerel modu** ayarı, belirli finansal belge/formül sorularının yerel olarak işlenmesini etkinleştirir; bu ayar tek başına tüm sohbeti çevrimdışı yapmaz ve genel sorular seçili sohbet sağlayıcısına gidebilir. Tamamen yerel sohbet için, uygulamanın erişebildiği bir yerel Ollama sunucusunu seçin. İndirme ve çevrim içi sağlayıcı kullanımı ayrıca ağ erişimi gerektirebilir.
 
 ## Dil seçimi (Türkçe / English)
 

@@ -218,6 +218,7 @@ from pdfchat_notlar import (
     not_ekle as _not_ekle,
     notlari_oku as _notlari_oku,
     not_sil as _not_sil,
+    not_guncelle as _not_guncelle,
     notlari_temizle as _notlari_temizle,
     tum_notlar as _tum_notlar,
     not_vurgu_kalibi as _not_vurgu_kalibi,
@@ -14056,6 +14057,9 @@ class App(ctk.CTk):
         self.grid_rowconfigure(0, weight=1)
 
         self._build_sidebar()
+        # Sağlayıcı/API anahtarı/model seçenekleri Ayarlar penceresinde yaşar.
+        # Pencere gizli kurulur; widgets testler ve gönderim yolu için hazırdır.
+        self._ayarlar_pencere_kur()
         self._update_provider_privacy_status()
         self._build_main()
         # aday-150: üst rozet açılışta boş kalıyordu; ilk değerini burada yaz.
@@ -14368,193 +14372,9 @@ class App(ctk.CTk):
         _UI.sep(sb, r)
         r += 1
 
-        # Provider
-        self.saglayici_basligi_lbl = _UI.section_label(sb, _ui_metin(_ui_dili(), "saglayici_basligi"))
-        self.saglayici_basligi_lbl.grid(
-            row=r, column=0, sticky="w", padx=20, pady=(10, 3)
-        )
-        r += 1
-
-        pf = ctk.CTkFrame(sb, fg_color="transparent")
-        pf.grid(row=r, column=0, sticky="ew", padx=20)
-        r += 1
-        pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)   # aday-112: +Open; aday-132: +NV
-
-        self.btn_groq = ctk.CTkButton(
-            pf,
-            text="Groq",
-            command=lambda: self._switch("groq"),
-            fg_color=C["accent"],
-            hover_color=C["accent_h"],
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=34,
-            corner_radius=8,
-        )
-        self.btn_groq.grid(row=0, column=0, sticky="ew", padx=(0, 3))
-
-        self.btn_ollama = ctk.CTkButton(
-            pf,
-            text="Ollama",
-            command=lambda: self._switch("ollama"),
-            fg_color=C["surface2"],
-            hover_color=C["surface3"],
-            text_color=C["dim"],
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=34,
-            corner_radius=8,
-            border_width=1,
-            border_color=C["border"],
-        )
-        self.btn_ollama.grid(row=0, column=1, sticky="ew", padx=3)
-
-        self.btn_cohere = ctk.CTkButton(
-            pf,
-            text="Cohere",
-            command=lambda: self._switch("cohere"),
-            fg_color=C["surface2"],
-            hover_color=C["surface3"],
-            text_color=C["dim"],
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=34,
-            corner_radius=8,
-            border_width=1,
-            border_color=C["border"],
-        )
-        self.btn_cohere.grid(row=0, column=2, sticky="ew", padx=3)
-
-        self.btn_open = ctk.CTkButton(                      # aday-112: OpenRouter
-            pf,
-            text="Open",
-            command=lambda: self._switch("openrouter"),
-            fg_color=C["surface2"],
-            hover_color=C["surface3"],
-            text_color=C["dim"],
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=34,
-            corner_radius=8,
-            border_width=1,
-            border_color=C["border"],
-        )
-        self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))
-
-        self.btn_nvidia = ctk.CTkButton(                      # aday-132: NVIDIA
-            pf,
-            text="NV",
-            command=lambda: self._switch("nvidia"),
-            fg_color=C["surface2"],
-            hover_color=C["surface3"],
-            text_color=C["dim"],
-            font=ctk.CTkFont(size=12, weight="bold"),
-            height=34,
-            corner_radius=8,
-            border_width=1,
-            border_color=C["border"],
-        )
-        self.btn_nvidia.grid(row=0, column=4, sticky="ew", padx=(3, 0))
-
-        # aday-130: yalnız-yerel kalıcı kilit düğmesi (sağlayıcı satırı altı)
-        self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
-        self.btn_yalniz_yerel = ctk.CTkCheckBox(
-            sb,
-            text=_ui_metin(_ui_dili(), "yalnız_yerel"),
-            variable=self.yalniz_yerel_var,
-            command=self._on_yalniz_yerel_toggle,
-            fg_color=C["green"],
-            hover_color=C["green_h"],
-            font=ctk.CTkFont(size=11),
-            text_color=C["dim"],
-            checkmark_color="white",
-        )
-        self.btn_yalniz_yerel.grid(row=r, column=0, sticky="w", padx=20, pady=(6, 2))
-        r += 1
-
         _UI.sep(sb, r)
         r += 1
 
-        # API Key
-        self.api_label = _UI.section_label(sb, "GROQ API KEY")
-        self.api_label.grid(row=r, column=0, sticky="w", padx=20, pady=(10, 3))
-        r += 1
-
-        aw = ctk.CTkFrame(sb, fg_color="transparent")
-        aw.grid(row=r, column=0, sticky="ew", padx=20)
-        r += 1
-        aw.grid_columnconfigure(0, weight=1)
-
-        self._api_text_var = tk.StringVar(value="")
-        self._key_check_seq = 0
-        self._key_check_inflight: tuple[str, str] | None = None
-        self._api_entry_switching = False
-        self.api_entry = ctk.CTkEntry(
-            aw,
-            textvariable=self._api_text_var,
-            show="•",
-            placeholder_text=_ui_metin(_ui_dili(), PROVIDERS["groq"]["placeholder"]),
-            fg_color=C["surface2"],
-            border_color=C["border"],
-            text_color=C["text"],
-            placeholder_text_color=C["muted"],
-            font=ctk.CTkFont("Courier", 11),
-            height=34,
-        )
-        self.api_entry.grid(row=0, column=0, sticky="ew")
-
-        # Keyring'den yükle (güvenli), yoksa env/settings'ten (geriye dönük uyumluluk)
-        saved_key = _load_api_key_secure("groq", self._settings)
-        self.api_entry.insert(0, saved_key)
-        self._api_entry_provider = "groq"
-        self._api_loaded_value = saved_key.strip()
-        self.api_entry.bind("<FocusOut>", self._save_api_key)
-        self._api_text_var.trace_add("write", self._api_key_edited)
-
-        self._eye_hidden = True
-        ctk.CTkButton(
-            aw,
-            text="◉",
-            width=34,
-            height=34,
-            fg_color=C["surface3"],
-            hover_color=C["border"],
-            command=self._toggle_eye,
-            font=ctk.CTkFont(size=13),
-        ).grid(row=0, column=1, padx=(5, 0))
-        self.key_check_btn = ctk.CTkButton(
-            aw, text=_ui_metin(_ui_dili(), "kontrol"), width=62, height=34, command=self._check_selected_key,
-            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
-        )
-        self.key_check_btn.grid(row=0, column=2, padx=(5, 0))
-        self.key_doctor_btn = ctk.CTkButton(
-            aw, text=_ui_metin(_ui_dili(), "tümü"), width=54, height=34, command=self._anahtar_doktoru_penceresi,
-            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
-        )
-        self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
-        self.key_status_lbl = ctk.CTkLabel(
-            sb, text=_ui_metin(_ui_dili(), "anahtar_girin").format(etiket='Groq'), font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=210, justify="left"
-        )
-        self.key_status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 0))
-        r += 1
-
-        self.status_lbl = ctk.CTkLabel(
-            sb, text=_ui_metin(_ui_dili(), "baglanti_bekleniyor"), font=ctk.CTkFont(size=10), text_color=C["muted"]
-        )
-        self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
-        r += 1
-        # aday-157: etkin saglayici sirasi (yalnizca istekle; zincir degismez)
-        self.provider_chain_toggle_btn = ctk.CTkButton(
-            sb, text=_ui_metin(_ui_dili(), "sıralama_göster"), width=160, height=22,
-            fg_color="transparent", hover_color=C["surface2"],
-            text_color=C["dim"], font=ctk.CTkFont(size=10),
-            command=self._toggle_provider_chain,
-        )
-        self.provider_chain_toggle_btn.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 2))
-        r += 1
-        self.provider_chain_lbl = ctk.CTkLabel(
-            sb, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
-            wraplength=max(180, CONFIG.SIDEBAR_WIDTH - 65), justify="left",
-        )
-        self.provider_chain_lbl.grid_remove()
-        r += 1
-        self.provider_chain_visible = False
         # aday-165: sekmeli Ayarlar penceresi (canli dil secimi)
         self.btn_ayarlar = ctk.CTkButton(
             sb, text=_ui_metin(_ui_dili(), "ayarlar"), width=160, height=28,
@@ -14564,39 +14384,18 @@ class App(ctk.CTk):
         )
         self.btn_ayarlar.grid(row=r, column=0, sticky="w", padx=20, pady=(4, 2))
         r += 1
-        # İkinci düğme kaldırıldı: tek düğme yalniz_yerel_var ile yukarıda.
+
+        self.status_lbl = ctk.CTkLabel(
+            sb, text=_ui_metin(_ui_dili(), "baglanti_bekleniyor"), font=ctk.CTkFont(size=10), text_color=C["muted"]
+        )
+        self.status_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(3, 6))
+        r += 1
 
         _UI.sep(sb, r)
         r += 1
 
-        # Model
-        _UI.section_label(sb, "MODEL").grid(row=r, column=0, sticky="w", padx=20, pady=(10, 3))
-        r += 1
-
-        saved_model = self._settings.get("groq_model", PROVIDERS["groq"]["models"][0])
-        if not isinstance(saved_model, str) or not saved_model.strip():
-            saved_model = PROVIDERS["groq"]["models"][0]
-        self.model_var = ctk.StringVar(value=saved_model)
-        self.model_menu = ctk.CTkOptionMenu(
-            sb,
-            values=_groq_model_options(saved_model),
-            variable=self.model_var,
-            fg_color=C["surface2"],
-            button_color=C["accent"],
-            button_hover_color=C["accent_h"],
-            text_color=C["text"],
-            font=ctk.CTkFont("Courier", 11),
-            height=34,
-            command=self._on_model_change,
-        )
-        self.model_menu.grid(row=r, column=0, sticky="ew", padx=20, pady=(0, 6))
-        r += 1
-        self.model_info_lbl = ctk.CTkLabel(sb, text=_groq_model_info(saved_model),
-            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=max(180, CONFIG.SIDEBAR_WIDTH - 65), justify="left")
-        self.model_info_lbl.grid(row=r, column=0, sticky="w", padx=20, pady=(0, 5))
-        self.model_var.trace_add("write", lambda *_: self._update_model_info())
-        self._update_model_info()
-        r += 1
+        # Sağlayıcı, API anahtarı, model ve sıra seçenekleri Ayarlar > Sağlayıcılar
+        # sekmesindedir; kenar çubuğu belge ve sohbet işlerine odaklanır.
 
         # Çapraz PDF modu
         cross_frame = ctk.CTkFrame(sb, fg_color="transparent")
@@ -16135,26 +15934,16 @@ class App(ctk.CTk):
             return
         self._ui_metni_yenile()
 
-    def _ayarlar_penceresi(self, acilis: str = "") -> None:
-        """aday-165/177: Genel/Sağlayıcılar/Araçlar/Hakkında sekmeli ayarlar."""
+    def _ayarlar_pencere_kur(self) -> None:
+        """Ayarlar penceresini bir kez (gizli) kurar; sağlayıcı widget'ları burada yaşar."""
+        if getattr(self, "_ayarlar_refs", None):
+            return
         dil = _ui_dili()
-        eski = getattr(self, "_ayarlar_refs", None)
-        if eski:
-            onceki = eski.get("win")
-            try:
-                if onceki is not None and onceki.winfo_exists():
-                    onceki.deiconify()
-                    onceki.lift()
-                    onceki.focus_set()
-                    if acilis == "hakkında":
-                        eski["tabs"].set(eski["sekme_adlari"][3])
-                    return
-            except Exception:
-                pass  # önceki pencere bu arada kapanmış olabilir (aday-66)
         win = ctk.CTkToplevel(self)
+        win.withdraw()
         win.title(_ui_metin(dil, "ayarlar"))
-        win.geometry("680x500")
-        win.minsize(600, 440)
+        win.geometry("720x620")
+        win.minsize(640, 560)
         win.configure(fg_color=C["surface"])
         win.transient(self)
         tabs = ctk.CTkTabview(win, fg_color=C["surface2"])
@@ -16180,19 +15969,209 @@ class App(ctk.CTk):
                      justify="left", wraplength=600)
         dil_notu_lbl.pack(fill="x", padx=14)
         metinler.append((dil_notu_lbl, "dil_notu"))
-        # Sağlayıcılar: mevcut anahtar kontrollerine kısayol
+        # Sağlayıcılar: sağlayıcı seçimi, anahtar, model ve sıra seçenekleri
+        tab_sag.grid_columnconfigure(0, weight=1)
         sag_not_lbl = ctk.CTkLabel(tab_sag, text=_ui_metin(dil, "saglayicilar_notu"), anchor="w",
-                                   justify="left", wraplength=600, text_color=C["dim"])
-        sag_not_lbl.pack(fill="x", padx=14, pady=(14, 10))
+                                   justify="left", wraplength=620, text_color=C["dim"])
+        sag_not_lbl.grid(row=0, column=0, sticky="ew", padx=14, pady=(8, 2))
         metinler.append((sag_not_lbl, "saglayicilar_notu"))
-        kontrol_btn = ctk.CTkButton(tab_sag, text=_ui_metin(dil, "kontrol"), width=240, height=32,
-                      command=self._check_selected_key)
-        kontrol_btn.pack(anchor="w", padx=14, pady=(0, 6))
-        metinler.append((kontrol_btn, "kontrol"))
-        tumu_btn = ctk.CTkButton(tab_sag, text=_ui_metin(dil, "tümü"), width=240, height=32,
-                      command=self._anahtar_doktoru_penceresi)
-        tumu_btn.pack(anchor="w", padx=14)
-        metinler.append((tumu_btn, "tümü"))
+        self.saglayici_basligi_lbl = _UI.section_label(tab_sag, _ui_metin(dil, "saglayici_basligi"))
+        self.saglayici_basligi_lbl.grid(row=1, column=0, sticky="w", padx=14, pady=(8, 3))
+        pf = ctk.CTkFrame(tab_sag, fg_color="transparent")
+        pf.grid(row=2, column=0, sticky="ew", padx=14)
+        pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)   # aday-112: +Open; aday-132: +NV
+
+        self.btn_groq = ctk.CTkButton(
+            pf,
+            text="Groq",
+            command=lambda: self._switch("groq"),
+            fg_color=C["accent"],
+            hover_color=C["accent_h"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+        )
+        self.btn_groq.grid(row=0, column=0, sticky="ew", padx=(0, 3))
+
+        self.btn_ollama = ctk.CTkButton(
+            pf,
+            text="Ollama",
+            command=lambda: self._switch("ollama"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_ollama.grid(row=0, column=1, sticky="ew", padx=3)
+
+        self.btn_cohere = ctk.CTkButton(
+            pf,
+            text="Cohere",
+            command=lambda: self._switch("cohere"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_cohere.grid(row=0, column=2, sticky="ew", padx=3)
+
+        self.btn_open = ctk.CTkButton(                      # aday-112: OpenRouter
+            pf,
+            text="Open",
+            command=lambda: self._switch("openrouter"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))
+
+        self.btn_nvidia = ctk.CTkButton(                      # aday-132: NVIDIA
+            pf,
+            text="NV",
+            command=lambda: self._switch("nvidia"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_nvidia.grid(row=0, column=4, sticky="ew", padx=(3, 0))
+
+        # aday-130: yalnız-yerel kalıcı kilit düğmesi
+        self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
+        self.btn_yalniz_yerel = ctk.CTkCheckBox(
+            tab_sag,
+            text=_ui_metin(dil, "yalnız_yerel"),
+            variable=self.yalniz_yerel_var,
+            command=self._on_yalniz_yerel_toggle,
+            fg_color=C["green"],
+            hover_color=C["green_h"],
+            font=ctk.CTkFont(size=11),
+            text_color=C["dim"],
+            checkmark_color="white",
+        )
+        self.btn_yalniz_yerel.grid(row=3, column=0, sticky="w", padx=14, pady=(6, 2))
+
+        # API Key
+        self.api_label = _UI.section_label(tab_sag, "GROQ API KEY")
+        self.api_label.grid(row=4, column=0, sticky="w", padx=14, pady=(8, 3))
+        aw = ctk.CTkFrame(tab_sag, fg_color="transparent")
+        aw.grid(row=5, column=0, sticky="ew", padx=14)
+        aw.grid_columnconfigure(0, weight=1)
+
+        self._api_text_var = tk.StringVar(value="")
+        self._key_check_seq = 0
+        self._key_check_inflight: tuple[str, str] | None = None
+        self._api_entry_switching = False
+        self.api_entry = ctk.CTkEntry(
+            aw,
+            textvariable=self._api_text_var,
+            show="•",
+            placeholder_text=_ui_metin(dil, PROVIDERS["groq"]["placeholder"]),
+            fg_color=C["surface2"],
+            border_color=C["border"],
+            text_color=C["text"],
+            placeholder_text_color=C["muted"],
+            font=ctk.CTkFont("Courier", 11),
+            height=34,
+        )
+        self.api_entry.grid(row=0, column=0, sticky="ew")
+
+        saved_key = _load_api_key_secure("groq", self._settings)
+        self.api_entry.insert(0, saved_key)
+        self._api_entry_provider = "groq"
+        self._api_loaded_value = saved_key.strip()
+        self.api_entry.bind("<FocusOut>", self._save_api_key)
+        self._api_text_var.trace_add("write", self._api_key_edited)
+
+        self._eye_hidden = True
+        ctk.CTkButton(
+            aw,
+            text="◉",
+            width=34,
+            height=34,
+            fg_color=C["surface3"],
+            hover_color=C["border"],
+            command=self._toggle_eye,
+            font=ctk.CTkFont(size=13),
+        ).grid(row=0, column=1, padx=(5, 0))
+        self.key_check_btn = ctk.CTkButton(
+            aw, text=_ui_metin(dil, "kontrol"), width=62, height=34, command=self._check_selected_key,
+            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
+        )
+        self.key_check_btn.grid(row=0, column=2, padx=(5, 0))
+        self.key_doctor_btn = ctk.CTkButton(
+            aw, text=_ui_metin(dil, "tümü"), width=54, height=34, command=self._anahtar_doktoru_penceresi,
+            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
+        )
+        self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
+        self.key_status_lbl = ctk.CTkLabel(
+            tab_sag, text=_ui_metin(dil, "anahtar_girin").format(etiket='Groq'),
+            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=620, justify="left"
+        )
+        self.key_status_lbl.grid(row=6, column=0, sticky="w", padx=14, pady=(3, 0))
+
+        # aday-157: etkin sağlayıcı sırası (yalnızca istekle; zincir değişmez)
+        self.provider_chain_toggle_btn = ctk.CTkButton(
+            tab_sag, text=_ui_metin(dil, "sıralama_göster"), width=180, height=24,
+            fg_color="transparent", hover_color=C["surface2"],
+            text_color=C["dim"], font=ctk.CTkFont(size=10),
+            command=self._toggle_provider_chain,
+        )
+        self.provider_chain_toggle_btn.grid(row=7, column=0, sticky="w", padx=14, pady=(2, 2))
+        self.provider_chain_lbl = ctk.CTkLabel(
+            tab_sag, text="", font=ctk.CTkFont(size=10), text_color=C["dim"],
+            wraplength=620, justify="left",
+        )
+        self.provider_chain_lbl.grid(row=8, column=0, sticky="w", padx=14, pady=(0, 2))
+        self.provider_chain_lbl.grid_remove()
+        self.provider_chain_visible = False
+
+        # Model
+        ctk.CTkLabel(
+            tab_sag, text="MODEL", anchor="w", font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=C["muted"],
+        ).grid(row=9, column=0, sticky="w", padx=14, pady=(6, 2))
+        saved_model = self._settings.get("groq_model", PROVIDERS["groq"]["models"][0])
+        if not isinstance(saved_model, str) or not saved_model.strip():
+            saved_model = PROVIDERS["groq"]["models"][0]
+        self.model_var = ctk.StringVar(value=saved_model)
+        self.model_menu = ctk.CTkOptionMenu(
+            tab_sag,
+            values=_groq_model_options(saved_model),
+            variable=self.model_var,
+            fg_color=C["surface2"],
+            button_color=C["accent"],
+            button_hover_color=C["accent_h"],
+            text_color=C["text"],
+            font=ctk.CTkFont("Courier", 11),
+            height=34,
+            command=self._on_model_change,
+        )
+        self.model_menu.grid(row=10, column=0, sticky="ew", padx=14, pady=(0, 4))
+        self.model_info_lbl = ctk.CTkLabel(
+            tab_sag, text=_groq_model_info(saved_model),
+            font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=620, justify="left"
+        )
+        self.model_info_lbl.grid(row=11, column=0, sticky="w", padx=14, pady=(0, 4))
+        self.model_var.trace_add("write", lambda *_: self._update_model_info())
+        self._update_model_info()
         # Araçlar: sağlık ve yedekleme panellerine kısayol
         arac_not_lbl = ctk.CTkLabel(tab_arac, text=_ui_metin(dil, "araclar_notu"), anchor="w",
                                     justify="left", wraplength=600, text_color=C["dim"])
@@ -16217,13 +16196,16 @@ class App(ctk.CTk):
             )
 
         satirlar = _bilgi_satirlari()
+        bilgi_degerleri = []
         for i, (ad, deger) in enumerate(satirlar):
             _ad_lbl = ctk.CTkLabel(tab_hak, text=ad, anchor="w", width=120)
             metinler.append((_ad_lbl, ("sürüm", "derleme", "python", "veri_klasörü")[i]))
             _ad_lbl.grid(
                 row=i, column=0, sticky="w", padx=14, pady=(10 if i == 0 else 2, 2))
-            ctk.CTkLabel(tab_hak, text=deger, anchor="w", justify="left",
-                         wraplength=470).grid(row=i, column=1, sticky="w", pady=(10 if i == 0 else 2, 2))
+            _deger_lbl = ctk.CTkLabel(tab_hak, text=deger, anchor="w", justify="left",
+                                      wraplength=470)
+            _deger_lbl.grid(row=i, column=1, sticky="w", pady=(10 if i == 0 else 2, 2))
+            bilgi_degerleri.append((_deger_lbl, i))
 
         def _bilgi_kopyala() -> None:
             try:
@@ -16240,21 +16222,54 @@ class App(ctk.CTk):
         metinler.append((kopya_btn, "bilgiyi_kopyala"))
         kapat_btn = ctk.CTkButton(win, text=_ui_metin(dil, "kapat"), width=80, height=28,
                       fg_color="transparent", hover_color=C["surface3"],
-                      text_color=C["muted"], command=win.destroy)
+                      text_color=C["muted"], command=self._ayarlar_kapat)
         kapat_btn.pack(side="bottom", anchor="e", padx=14, pady=10)
         metinler.append((kapat_btn, "kapat"))
         self._ayarlar_refs = {
             "win": win, "tabs": tabs,
             "sekme_adlari": sekme_adlari,
             "metinler": metinler,
+            "bilgi_satirlari": _bilgi_satirlari,
+            "bilgi_degerleri": bilgi_degerleri,
         }
-        win.protocol("WM_DELETE_WINDOW", lambda: (setattr(self, "_ayarlar_refs", None), win.destroy()))
-        win.bind("<Escape>", lambda _e: win.destroy())
+        win.protocol("WM_DELETE_WINDOW", self._ayarlar_kapat)
+        win.bind("<Escape>", lambda _e: self._ayarlar_kapat())
+        win.withdraw()
+
+    def _ayarlar_kapat(self) -> None:
+        """Ayarlar penceresini yok etmeden gizler; widget'lar yeniden kullanılır."""
+        refs = getattr(self, "_ayarlar_refs", None)
+        if not refs:
+            return
+        try:
+            refs["win"].grab_release()
+        except Exception:
+            pass  # grab zaten yoksa sessiz kal
+        try:
+            refs["win"].withdraw()
+        except Exception:
+            pass  # pencere kapanmış olabilir
+
+    def _ayarlar_penceresi(self, acilis: str = "") -> None:
+        """Genel/Sağlayıcılar/Araçlar/Hakkında sekmeli ayarları gösterir."""
+        if not getattr(self, "_ayarlar_refs", None):
+            self._ayarlar_pencere_kur()
+        refs = self._ayarlar_refs
+        win = refs["win"]
+        try:
+            guncel = refs["bilgi_satirlari"]()
+            for lbl, i in refs.get("bilgi_degerleri", []):
+                lbl.configure(text=guncel[i][1])
+        except Exception:
+            pass  # bilgi etiketi güncellenemezse pencere yine açılır
         if acilis == "hakkında":
             try:
-                tabs.set(_ui_metin(dil, "hakkında"))
+                refs["tabs"].set(refs["sekme_adlari"][3])
             except Exception:
                 pass  # kapanmış widget dil yenilemeyi bozmaz (aday-66)
+        win.deiconify()
+        win.lift()
+        win.focus_set()
         win.after(150, lambda: self._safe_grab(win))
 
     def _hakkinda_penceresi(self) -> None:
@@ -27140,35 +27155,133 @@ class App(ctk.CTk):
             dlg._not_not_e = not_e
             dlg._not_kaydet_btn = kaydet_btn
 
+        def _not_duzenle_diyalogu(not_kaydi: dict, yenile=None) -> None:
+            """Var olan notun sayfa, metin ve notunu düzenler."""
+            dlg = ctk.CTkToplevel(win)
+            dlg.title(_ui_metin(_ui_dili(), "not_duzenle_baslik"))
+            dlg.geometry("620x430")
+            dlg.configure(fg_color=C["surface"])
+            dlg.after(150, lambda: self._safe_grab(dlg))
+            sati1 = ctk.CTkFrame(dlg, fg_color="transparent")
+            sati1.pack(fill="x", padx=14, pady=(14, 2))
+            ctk.CTkLabel(sati1, text=_ui_metin(_ui_dili(), "sayfa_etiketi"),
+                         font=ctk.CTkFont(size=12), text_color=C["text"]).pack(side="left")
+            sayfa_e = ctk.CTkEntry(sati1, width=80, height=28)
+            sayfa_e.insert(0, str(not_kaydi.get("sayfa", 1) or 1))
+            sayfa_e.pack(side="left", padx=8)
+            hata = ctk.CTkLabel(dlg, text="", text_color=C["err"],
+                                font=ctk.CTkFont(size=11))
+            hata.pack(anchor="w", padx=14)
+            ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "vurgulanacak_metin"),
+                         font=ctk.CTkFont(size=12, weight="bold"),
+                         text_color=C["text"]).pack(anchor="w", padx=14, pady=(8, 0))
+            metin_t = ctk.CTkTextbox(dlg, height=120)
+            metin_t.pack(fill="x", padx=14, pady=4)
+            metin_t.insert("1.0", str(not_kaydi.get("metin") or ""))
+            ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "not_istege_bagli"),
+                         font=ctk.CTkFont(size=12, weight="bold"),
+                         text_color=C["text"]).pack(anchor="w", padx=14)
+            not_e = ctk.CTkEntry(dlg, height=30,
+                                 placeholder_text=_ui_metin(_ui_dili(), "not_ipucu"))
+            not_e.insert(0, str(not_kaydi.get("not") or ""))
+            not_e.pack(fill="x", padx=14, pady=4)
+
+            def _kaydet() -> None:
+                metin = metin_t.get("1.0", "end-1c").strip()
+                if not metin:
+                    hata.configure(text=_ui_metin(_ui_dili(), "vurgu_metni_bos"))
+                    return
+                syf = sayfa_e.get().strip()
+                ok = _not_guncelle(
+                    DATA_DIR, Path(pdf_path).name, str(not_kaydi.get("id") or ""),
+                    sayfa=int(syf) if syf.isdigit() else 1,
+                    metin=metin, not_metni=not_e.get().strip())
+                if not ok:
+                    hata.configure(text=_ui_metin(_ui_dili(), "not_bulunamadi"))
+                    return
+                dlg.destroy()
+                self._set_status("ok", _ui_metin(_ui_dili(), "not_guncellendi"))
+                _not_vurgula(1)
+                if callable(yenile):
+                    yenile()
+
+            kaydet_btn = ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet_tik"),
+                                       width=110, height=30, command=_kaydet,
+                                       fg_color=C["green"], hover_color=C["green_h"])
+            kaydet_btn.pack(side="right", padx=14, pady=10)
+            ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=30,
+                          fg_color="transparent", hover_color=C["surface3"],
+                          text_color=C["muted"], command=dlg.destroy
+                          ).pack(side="right", pady=10)
+            dlg._not_duzenle_sayfa_e = sayfa_e
+            dlg._not_duzenle_metin_t = metin_t
+            dlg._not_duzenle_not_e = not_e
+            dlg._not_duzenle_kaydet_btn = kaydet_btn
+
         def _notlar_listesi() -> None:
             lwin = ctk.CTkToplevel(win)
             lwin.title(_ui_metin(_ui_dili(), "notlar_baslik").format(ad=Path(pdf_path).name))
-            lwin.geometry("680x520")
+            lwin.geometry("760x560")
             lwin.configure(fg_color=C["surface"])
             lwin.after(150, lambda: self._safe_grab(lwin))
+            ust = ctk.CTkFrame(lwin, fg_color="transparent")
+            ust.pack(fill="x", padx=12, pady=(12, 4))
+            ara_e = ctk.CTkEntry(ust, height=30,
+                                 placeholder_text=_ui_metin(_ui_dili(), "not_ara"))
+            ara_e.pack(fill="x")
             liste = ctk.CTkFrame(lwin, fg_color="transparent")
-            liste.pack(fill="both", expand=True, padx=12, pady=(12, 4))
+            liste.pack(fill="both", expand=True, padx=12, pady=(4, 4))
+
+            def _git(syf) -> None:
+                n = int(syf or 1)
+                lwin.destroy()
+                try:
+                    page_entry.delete(0, "end")
+                    page_entry.insert(0, str(n))
+                    _sayfaya_git(n)
+                except (RuntimeError, tk.TclError):
+                    log.debug("Görüntüleyici kapandı; not sayfasına gidilemedi",
+                              exc_info=True)
 
             def _doldur() -> None:
                 for w in liste.winfo_children():
                     w.destroy()
+                sorgu = ara_e.get().strip().casefold()
                 notlar = _notlar_oku()
+                if sorgu:
+                    notlar = [
+                        n for n in notlar
+                        if sorgu in str(n.get("metin") or "").casefold()
+                        or sorgu in str(n.get("not") or "").casefold()
+                        or sorgu in str(n.get("sayfa") or "")
+                    ]
                 if not notlar:
-                    ctk.CTkLabel(liste, text=_ui_metin(_ui_dili(), "not_yok"),
+                    anahtar = "not_bulunamadi" if sorgu else "not_yok"
+                    ctk.CTkLabel(liste, text=_ui_metin(_ui_dili(), anahtar),
                                  text_color=C["dim"]).pack(pady=20)
                     return
                 for i, n in enumerate(notlar, 1):
                     satir = ctk.CTkFrame(liste, fg_color=C["surface2"], corner_radius=6)
                     satir.pack(fill="x", pady=3)
                     ctk.CTkLabel(satir, text=f"{i}. {_not_ozeti(n, 90)}",
-                                 anchor="w", justify="left", wraplength=540,
+                                 anchor="w", justify="left", wraplength=480,
                                  font=ctk.CTkFont(size=12)).pack(side="left",
                                                                  padx=10, pady=6)
                     ctk.CTkButton(satir, text="✕", width=32, height=26,
                                   fg_color="transparent", hover_color=C["surface3"],
                                   text_color=C["err"],
                                   command=lambda nid=n.get("id"): _sil(nid)
-                                  ).pack(side="right", padx=8)
+                                  ).pack(side="right", padx=6)
+                    ctk.CTkButton(satir, text=_ui_metin(_ui_dili(), "not_duzenle"),
+                                  width=72, height=26, fg_color=C["surface3"],
+                                  hover_color=C["border"], font=ctk.CTkFont(size=10),
+                                  command=lambda kayit=n: _not_duzenle_diyalogu(kayit, _doldur)
+                                  ).pack(side="right", padx=2)
+                    ctk.CTkButton(satir, text=_ui_metin(_ui_dili(), "not_git"),
+                                  width=52, height=26, fg_color=C["surface3"],
+                                  hover_color=C["border"], font=ctk.CTkFont(size=10),
+                                  command=lambda syf=n.get("sayfa", 1): _git(syf)
+                                  ).pack(side="right", padx=2)
 
             def _sil(nid) -> None:
                 if nid and _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
@@ -27187,6 +27300,7 @@ class App(ctk.CTk):
                 _doldur()
                 _not_vurgula(1)
 
+            ara_e.bind("<KeyRelease>", lambda _e: _doldur())
             alt = ctk.CTkFrame(lwin, fg_color="transparent")
             alt.pack(fill="x", padx=12, pady=(2, 10))
             ctk.CTkButton(alt, text=_ui_metin(_ui_dili(), "tumunu_sil"), width=100, height=28,
@@ -27197,6 +27311,9 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["muted"], command=lwin.destroy
                           ).pack(side="right")
+            lwin._not_ara_e = ara_e
+            lwin._not_liste = liste
+            lwin._not_doldur = _doldur
             _doldur()
 
         # Açılışta mevcut notları vurgula (HTML yüklenene dek birkaç deneme)
