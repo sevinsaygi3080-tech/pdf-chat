@@ -591,3 +591,43 @@ def test_skor0_vektor_kuyruklari_kesit_onceligi(monkeypatch):
     # pozitif-aday (1 cümle: parça-1 pozitifsiz) başta; kuyruk indeksleri ardından
     assert onc[:1] == [0]
     assert set(onc[1:]) == {1, 2}  # skor-0 cümle (1) + vektör cümlesi (2)
+
+
+# ── aday-181: tip-koşullu W ──────────────────────────────────────────
+# Tip-süpürmesi (off/W=2/4/6; tipler çiftleri böldüğünden bağımsız):
+# KAC/KIM'de sinyal çekiyor (W=0), NASIL'da W=2 ilk'i koruyor.
+
+def test_tip_w_tablosu(monkeypatch):
+    kac = ya.anla("kaç ton fındık üretimi var?", lemmatizer=None)
+    assert ya._tip_w(kac) == 0.0            # KAC: sayı-bonusu çekişimi
+    nasil = ya.anla("yöntem nasıl seçilmiş?", lemmatizer=None)
+    assert ya._tip_w(nasil) == 2.0          # NASIL: ilk-madde koruması
+    genel = ya.anla("bu konu hakkında ne söyleniyor?", lemmatizer=None)
+    assert ya._tip_w(genel) == ya._SEMANTIK_AGIRLIK  # tablo-dışı → global W
+
+
+def test_tip_w_env_kapisi(monkeypatch):
+    kac = ya.anla("kaç ton fındık üretimi var?", lemmatizer=None)
+    monkeypatch.setenv("PDFCHAT_TIPI_W", "0")
+    assert ya._tip_w(kac) == ya._SEMANTIK_AGIRLIK  # tablo kapalı → global W
+    monkeypatch.setenv("PDFCHAT_TIPI_W", "1")
+    assert ya._tip_w(kac) == 0.0
+
+
+def test_ayirt_edici_sirala_kac_tipinde_sinyal_etkisiz():
+    # KAC (W=0): benzerlikler verilse de sıra sinyalsizle birebir aynı
+    adaylar = [(1.0, "birinci cümle burada", 1), (1.0, "ikinci cümle şurada", 2)]
+    anlam = ya.Anlam(sorgu="kaç ton", tip=SoruTipi.KAC,
+                     kokler=["cümle", "burada"], slot={}, cumleler=[])
+    sinyalsiz = ya._ayirt_edici_sirala([tuple(a) for a in adaylar], anlam, None)
+    sinyalli = ya._ayirt_edici_sirala([tuple(a) for a in adaylar], anlam, [0.0, 1.0])
+    assert [a[2] for a in sinyalli] == [a[2] for a in sinyalsiz] == [1, 2]
+
+
+def test_ayirt_edici_sirala_genel_tipinde_sinyal_etkili():
+    # GENEL (W=4): benzerlik sırayı çevirir — tablonun dokunmadığı tip
+    adaylar = [(1.0, "birinci cümle burada", 1), (1.0, "ikinci cümle şurada", 2)]
+    anlam = ya.Anlam(sorgu="cümle", tip=SoruTipi.GENEL,
+                     kokler=["cümle"], slot={}, cumleler=[])
+    sinyalli = ya._ayirt_edici_sirala([tuple(a) for a in adaylar], anlam, [0.0, 1.0])
+    assert [a[2] for a in sinyalli] == [2, 1]  # yüksek benzerlik öne geçti

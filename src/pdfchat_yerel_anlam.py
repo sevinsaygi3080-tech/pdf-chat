@@ -424,6 +424,7 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
         if kelimeler:
             deyimler.append(kelimeler)
     yenilenen: list[tuple[float, int, float, str]] = []
+    w = _tip_w(anlam)  # aday-181: tip-koşullu sinyal ağırlığı
     for i, ((skor, cumle, sayfa_no), tokenlar) in enumerate(
             zip(adaylar, tokenlar_listesi, strict=True)):
         agirlikli = 0.0
@@ -437,7 +438,7 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
                 deyim += 1
         bilesik = skor + 3.0 * (agirlikli / toplam_agirlik) + 2.5 * min(deyim, 2)
         if benzerlikler is not None:
-            bilesik += _SEMANTIK_AGIRLIK * benzerlikler[i]
+            bilesik += w * benzerlikler[i]
         yenilenen.append((bilesik, sayfa_no, skor, cumle))
     yenilenen.sort(key=lambda x: (-x[0], x[1]))
     return [(skor, cumle, sayfa) for _bilesik, sayfa, skor, cumle in yenilenen]
@@ -455,6 +456,36 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
 _SEMANTIK_AGIRLIK = 4.0  # bileşiğe eklenen W·kosinüs (tarama: 4-5 eş-en-iyi, ≥8 geriliyor)
 _SEMANTIK_VARSAYILAN = True  # ölçüm: tüm metrikler kesin-iyi, sıcak 0,06 sn/sorgu
 _SEMANTIK_EN_COK = 12  # en çok ilk N adaya sinyal (gecikme-kesiti; None=tümü)
+
+# ── aday-181: tip-koşullu W ──
+# Tip-süpürmesi (4 koşum: off/W=2/4/6; tip-başına bağımsız — tipler çiftleri
+# böler): sinyalin bazı tiplerde çektiği görüldü. KAC: sayı-bonusu (+2,5)
+# sayı-taşıyan cümlelerin gürültülü benzerliğiyle çekişiyor → sinyal
+# ilk-maddedeyi %70→%60 geriliyor (W=0 döndürüyor). KIM: unvan-deseni
+# bonusu (+2,0) benzer çekişme giriyor (n=1; mekanizma-notlu). NASIL:
+# W=4 ilk-maddedeyi %38→%25 geriliyor, W=2 ilk'i koruyup MRR +0,03.
+# Diğer tiplerde W=4 en-iyisi (GENEL/NEDIR/NEDEN/LISTE/NE_ZAMAN).
+_SEMANTIK_W_TIPI: dict = {
+    SoruTipi.KAC: 0.0,
+    SoruTipi.KIM: 0.0,
+    SoruTipi.NASIL: 2.0,
+}
+
+
+def _tip_w(anlam: Anlam) -> float:
+    """Tip-koşullu sinyal ağırlığı; tablo kapalıysa/bozuksa global W."""
+    if not _tipi_w_istek():
+        return _SEMANTIK_AGIRLIK
+    try:
+        return float(_SEMANTIK_W_TIPI.get(anlam.tip, _SEMANTIK_AGIRLIK))
+    except Exception:
+        return _SEMANTIK_AGIRLIK
+
+
+def _tipi_w_istek() -> bool:
+    """PDFCHAT_TIPI_W: açıkça 0 ise tablo kapalı (hepsi global W)."""
+    ham = _os.environ.get("PDFCHAT_TIPI_W", "").strip().lower()
+    return ham not in ("0", "false", "off", "no", "hayır", "hayir")
 
 # ── aday-179: havuza vektör-kanalı ──
 # 4e teşhisi (dogrulama/4e-teshis-birlestirme-derinlik-20261216.md): kalan
@@ -821,7 +852,8 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     if len(adaylar) >= 8 and len(anlam.kokler) >= 2:
         adaylar = _ayirt_edici_sirala(adaylar, anlam, benzerlikler)
     elif benzerlikler is not None:
-        esli = [(skor + _SEMANTIK_AGIRLIK * benz, sayfa_no, cumle)
+        w_kucuk = _tip_w(anlam)  # aday-181: tip-koşullu sinyal ağırlığı
+        esli = [(skor + w_kucuk * benz, sayfa_no, cumle)
                 for (skor, cumle, sayfa_no), benz
                 in zip(adaylar, benzerlikler, strict=True)]
         esli.sort(key=lambda x: (-x[0], x[1]))
