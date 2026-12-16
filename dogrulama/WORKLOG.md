@@ -7,7 +7,7 @@ yeniden yapmasını ve birbirinin commit'ine binmesini önlemek.
 
 Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içerik (commit)`
 
-- 2026-12-16 15:50 — ana-oturum: yapıldı — gerçek-derlem altın seti v1 (93 çift, 9 kitap; USB'den 7 kitap eklendi) + gerçek-derlem `--gate` kapısı ci_yerel [4/5]'e bağlandı (eşik 0,60/0,85/0,70; taban %67,7/%90,3/0,783); AppImage src-değişimi sonrası yeniden derleniyor.
+- 2026-12-16 16:20 — ana-oturum: yapıldı — gerçek-derlem altın seti v1 (93 çift, 9 kitap; USB'den 7 kitap eklendi) + gerçek-derlem `--gate` kapısı ci_yerel [4/5]'e bağlandı (eşik 0,60/0,85/0,70; taban %67,7/%90,3/0,783) (6baa92a); appdir_builder self-test pini aday-176 kök uzayına çevrildi, AppImage yeniden derlendi + dumanı geçti; ci_yerel YEŞİL (dört kapı dahil).
 - 2026-12-16 12:10 — ana-oturum: yapıldı — benchmark CI kapısı (synthetic-qa/soru-tipi/ocr-gürültü `--gate`, ci_yerel [4/5]), Dockerfile.exe PBS hattı + aday100 pinleri (f1e6fc3); aday-176 OCR harf/rakam katlaması, pair@5 %100, kapısı bağlandı (78cc13a); gerçek-derlem altın seti v0 + ölçüm aracı (33 çift) + WORKLOG kuralı (de59f2c).
 - 2026-12-16 09:10 — (önceki oturum) yapıldı — tam-suite 14 kırık onarımı, sabit-metin yasağı testi, LD_LIBRARY_PATH sızıntısı süzü (b70d554).
 
