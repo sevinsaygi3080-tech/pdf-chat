@@ -6,8 +6,8 @@ Sohbet komutları: "notlarımı göster", "3. sayfadaki notlarım",
 "not ekle: …", "notlarımı temizle", "notlarımı <dil>e çevir".
 
 Kurallar:
-- Depolama tek doğruluk: belge ADI başına tek JSON (yol bağımsız — data
-  klasörü taşındığında notlar belgeyle birlikte gider). Yazmalar atomiktir
+- Depolama tek doğruluk: belge başına tek JSON (kalıcı içerik kimliği;
+  eski ad-bazlı dosyalar ilk okumada taşınır). Yazmalar atomiktir
   (tmp + os.replace) ve yalnız ana iş parçacığından yapılır.
 - Vurgulama tkinterweb find_text (arama) mekanizmasıyla yapılır: not
   parçacıkları tek birleştirilmiş regex olarak aramaya eklenir; böylece
@@ -42,13 +42,16 @@ def _guvenli_ad(doc_adi: str) -> str:
     return re.sub(r"[^\w\-]+", "_", Path(doc_adi).stem)[:60] or "belge"
 
 
-def not_dosyasi(data_dir, doc_adi: str) -> Path:
-    return notlar_klasoru(data_dir) / f"{_guvenli_ad(doc_adi)}.json"
+def _guvenli_anahtar(kimlik: str) -> str:
+    return re.sub(r"[^\w\-]+", "_", str(kimlik))[:80] or "belge"
 
 
-def notlari_oku(data_dir, doc_adi: str) -> list:
-    """Belgenin notları; dosya yoksa/bozuksa boş liste (asla patlamaz)."""
-    yol = not_dosyasi(data_dir, doc_adi)
+def not_dosyasi(data_dir, doc_adi: str, *, kimlik: str | None = None) -> Path:
+    ad = _guvenli_anahtar(kimlik) if kimlik else _guvenli_ad(doc_adi)
+    return notlar_klasoru(data_dir) / f"{ad}.json"
+
+
+def _dosyadan_oku(yol: Path) -> list:
     if not yol.is_file():
         return []
     try:
@@ -59,23 +62,68 @@ def notlari_oku(data_dir, doc_adi: str) -> list:
         return []
 
 
-def _yaz(data_dir, doc_adi: str, notlar: list) -> None:
+def notlari_oku(data_dir, doc_adi: str, *, kimlik: str | None = None) -> list:
+    """Belgenin notları; dosya yoksa/bozuksa boş liste (asla patlamaz)."""
+    if kimlik:
+        yol = not_dosyasi(data_dir, doc_adi, kimlik=kimlik)
+        if yol.is_file():
+            return _dosyadan_oku(yol)
+        eski = not_dosyasi(data_dir, doc_adi)
+        if eski.is_file():
+            notlar = _dosyadan_oku(eski)
+            try:
+                _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
+            except OSError:
+                pass
+            return notlar
+        return []
+    yol = not_dosyasi(data_dir, doc_adi)
+    if yol.is_file():
+        return _dosyadan_oku(yol)
+    # Eski çağrı uyumluluğu: kimlikli dosyada aynı görünen adı ara.
+    klasor = notlar_klasoru(data_dir)
+    if not klasor.is_dir():
+        return []
+    hedef_ad = Path(doc_adi).name
+    for p in sorted(klasor.glob("*.json")):
+        try:
+            veri = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if Path(str(veri.get("doc") or "")).name == hedef_ad:
+            notlar = veri.get("notlar", [])
+            if isinstance(notlar, list):
+                return notlar
+    return []
+
+
+def _yaz(data_dir, doc_adi: str, notlar: list, *, kimlik: str | None = None) -> None:
     klasor = notlar_klasoru(data_dir)
     klasor.mkdir(parents=True, exist_ok=True)
-    yol = not_dosyasi(data_dir, doc_adi)
+    yol = not_dosyasi(data_dir, doc_adi, kimlik=kimlik)
     veri = {
         "doc": Path(doc_adi).name,
         "guncelleme": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "notlar": notlar,
     }
+    if kimlik:
+        veri["kimlik"] = kimlik
     tmp = yol.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     os.replace(tmp, yol)
+    if kimlik:
+        eski = not_dosyasi(data_dir, doc_adi)
+        if eski != yol and eski.is_file():
+            try:
+                eski.unlink()
+            except OSError:
+                pass
 
 
 def not_ekle(data_dir, doc_adi: str, sayfa: int, metin: str,
-             not_metni: str = "", renk: str = NOT_RENK) -> dict:
+             not_metni: str = "", renk: str = NOT_RENK, *,
+             kimlik: str | None = None) -> dict:
     """Yeni not; metin/not boşaltılır-budanır, sayfa en az 1'e çekilir."""
     kayit = {
         "id": uuid.uuid4().hex[:8],
@@ -85,24 +133,25 @@ def not_ekle(data_dir, doc_adi: str, sayfa: int, metin: str,
         "renk": renk or NOT_RENK,
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
-    notlar = notlari_oku(data_dir, doc_adi)
+    notlar = notlari_oku(data_dir, doc_adi, kimlik=kimlik)
     notlar.append(kayit)
-    _yaz(data_dir, doc_adi, notlar)
+    _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
     return kayit
 
 
-def not_sil(data_dir, doc_adi: str, not_id: str) -> bool:
-    notlar = notlari_oku(data_dir, doc_adi)
+def not_sil(data_dir, doc_adi: str, not_id: str, *, kimlik: str | None = None) -> bool:
+    notlar = notlari_oku(data_dir, doc_adi, kimlik=kimlik)
     kalan = [n for n in notlar if n.get("id") != not_id]
     if len(kalan) == len(notlar):
         return False
-    _yaz(data_dir, doc_adi, kalan)
+    _yaz(data_dir, doc_adi, kalan, kimlik=kimlik)
     return True
 
 
-def notlari_geri_yukle(data_dir, doc_adi: str, kayitlar: list) -> int:
+def notlari_geri_yukle(data_dir, doc_adi: str, kayitlar: list, *,
+                       kimlik: str | None = None) -> int:
     """Silinen not kayıtlarını geri ekler; aynı kimlik zaten varsa atlar."""
-    notlar = notlari_oku(data_dir, doc_adi)
+    notlar = notlari_oku(data_dir, doc_adi, kimlik=kimlik)
     var = {str(n.get("id")) for n in notlar if isinstance(n, dict)}
     eklenen = []
     for kayit in kayitlar or ():
@@ -117,14 +166,15 @@ def notlari_geri_yukle(data_dir, doc_adi: str, kayitlar: list) -> int:
         var.add(not_id)
         eklenen.append(kopya)
     if eklenen:
-        _yaz(data_dir, doc_adi, notlar)
+        _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
     return len(eklenen)
 
 
 def not_guncelle(data_dir, doc_adi: str, not_id: str, *, sayfa: int | None = None,
-                 metin: str | None = None, not_metni: str | None = None) -> bool:
+                 metin: str | None = None, not_metni: str | None = None,
+                 kimlik: str | None = None) -> bool:
     """Var olan notu düzenler; not bulunamazsa False döner."""
-    notlar = notlari_oku(data_dir, doc_adi)
+    notlar = notlari_oku(data_dir, doc_adi, kimlik=kimlik)
     bulundu = False
     for n in notlar:
         if n.get("id") != not_id:
@@ -140,15 +190,15 @@ def not_guncelle(data_dir, doc_adi: str, not_id: str, *, sayfa: int | None = Non
         break
     if not bulundu:
         return False
-    _yaz(data_dir, doc_adi, notlar)
+    _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
     return True
 
 
-def notlari_temizle(data_dir, doc_adi: str) -> int:
+def notlari_temizle(data_dir, doc_adi: str, *, kimlik: str | None = None) -> int:
     """Belgenin tüm notlarını siler; silinen adedi döndürür."""
-    notlar = notlari_oku(data_dir, doc_adi)
+    notlar = notlari_oku(data_dir, doc_adi, kimlik=kimlik)
     if notlar:
-        _yaz(data_dir, doc_adi, [])
+        _yaz(data_dir, doc_adi, [], kimlik=kimlik)
     return len(notlar)
 
 

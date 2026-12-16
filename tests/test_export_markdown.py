@@ -93,6 +93,7 @@ def test_txt_export_includes_notes_and_highlights(monkeypatch, tmp_path):
         model_var = _Model()
         active_pdf_path = "/belgeler/deneme.pdf"
         pdfs = {"/belgeler/deneme.pdf": {"name": "deneme.pdf", "pages": 3}}
+        _not_kimligi = app.App._not_kimligi
 
         def _set_status(self, *args, **kwargs):
             pass

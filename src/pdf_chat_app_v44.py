@@ -16691,6 +16691,36 @@ class App(ctk.CTk):
         win.after(150, _pomba)
         return win
 
+    def _not_kimligi(self, path: str | None) -> str:
+        """Belge içeriğinden kalıcı not kimliği üretir; yeniden adlandırmada aynı kalır."""
+        if not path:
+            return ""
+        kayit = self.pdfs.get(path)
+        if not isinstance(kayit, dict):
+            kayit = {}
+        mevcut = kayit.get("doc_id")
+        if mevcut:
+            return str(mevcut)
+        sha = kayit.get("loaded_pdf_sha256")
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha):
+            kimlik = "pdf-" + sha
+        else:
+            try:
+                h = hashlib.sha256()
+                with open(path, "rb") as f:
+                    for blok in iter(lambda: f.read(1024 * 1024), b""):
+                        h.update(blok)
+                kimlik = "pdf-" + h.hexdigest()
+            except OSError:
+                metin = str(kayit.get("text") or "")
+                if metin:
+                    kimlik = "metin-" + hashlib.sha256(metin.encode("utf-8")).hexdigest()
+                else:
+                    kimlik = "ad-" + hashlib.sha256(Path(path).name.encode("utf-8")).hexdigest()
+        if isinstance(self.pdfs.get(path), dict):
+            self.pdfs[path]["doc_id"] = kimlik
+        return kimlik
+
     def _not_vurgularini_yenile(self) -> None:
         """Görüntüleyici açıksa not vurgularını yeniden uygular (kapalıysa sessiz)."""
         kanca = getattr(self, "_viewer_not_vurgula", None)
@@ -17073,7 +17103,8 @@ class App(ctk.CTk):
         def _oturum_satiri(path, bilgi):
             ad = bilgi.get("name") or Path(path).name
             aktif = path == self.active_pdf_path
-            not_sayisi = len(_notlari_oku(DATA_DIR, ad))
+            not_sayisi = len(_notlari_oku(
+                DATA_DIR, ad, kimlik=self._not_kimligi(path)))
             ileti = len(self.pdf_histories.get(path, []))
             sol, sag = _satir_cercevesi()
             ctk.CTkLabel(
@@ -19536,8 +19567,9 @@ class App(ctk.CTk):
                         _ui_metin(_ui_dili(), "not_eklemek_icin_pdf"))
                     return
                 _ne_sayfa = int(getattr(self, "_last_viewer_page", 0) or 1)
-                _ne_kayit = _not_ekle(DATA_DIR, Path(_ne_aktif).name, _ne_sayfa,
-                                      _not_ekle_metni)
+                _ne_kayit = _not_ekle(
+                    DATA_DIR, Path(_ne_aktif).name, _ne_sayfa, _not_ekle_metni,
+                    kimlik=self._not_kimligi(_ne_aktif))
                 self._not_vurgularini_yenile()
                 self._append_local_assistant_notice(
                     _ui_metin(_ui_dili(), "not_eklendi_ozet").format(
@@ -19554,7 +19586,9 @@ class App(ctk.CTk):
                             _ui_metin(_ui_dili(), "aktif_pdf_yok_notlar"))
                         return
                     _ng_adi = Path(self.active_pdf_path).name
-                    _ng_liste = _notlari_oku(DATA_DIR, _ng_adi)
+                    _ng_liste = _notlari_oku(
+                        DATA_DIR, _ng_adi,
+                        kimlik=self._not_kimligi(self.active_pdf_path))
                     if _ng_sayfa:
                         _ng_liste = [n for n in _ng_liste
                                      if int(n.get("sayfa", 0) or 0) == _ng_sayfa]
@@ -19603,7 +19637,8 @@ class App(ctk.CTk):
                     self._append_local_assistant_notice(
                         _ui_metin(_ui_dili(), "temizleme_onaylanmadi"))
                     return
-                _nt_adet = _notlari_temizle(DATA_DIR, _nt_adi)
+                _nt_adet = _notlari_temizle(
+                    DATA_DIR, _nt_adi, kimlik=self._not_kimligi(_nt_aktif))
                 self._not_vurgularini_yenile()
                 self._append_local_assistant_notice(
                     (_ui_metin(_ui_dili(), "notlar_silindi").format(
@@ -19626,7 +19661,9 @@ class App(ctk.CTk):
                     return
                 if self.active_pdf_path:
                     _nh_adi = Path(self.active_pdf_path).name
-                    _nh_liste = _notlari_oku(DATA_DIR, _nh_adi)
+                    _nh_liste = _notlari_oku(
+                        DATA_DIR, _nh_adi,
+                        kimlik=self._not_kimligi(self.active_pdf_path))
                 else:
                     _nh_adi = "tüm belgeler"
                     _nh_liste = [n for ns in _tum_notlar(DATA_DIR).values() for n in ns]
@@ -24691,7 +24728,10 @@ class App(ctk.CTk):
             hedef_dir.mkdir(parents=True, exist_ok=True)
             guvenli = re.sub(r"[^\w\-]+", "_", Path(pdf_adi).stem)[:60] or "sohbet"
             html_yolu = hedef_dir / f"{guvenli}-{session_id[:15]}.html"
-            notlar = _notlari_oku(DATA_DIR, pdf_adi) if pdf_adi else []
+            _nt_yol = (self.active_pdf_path if getattr(self, "active_pdf_path", "")
+                       and Path(self.active_pdf_path).name == pdf_adi else "")
+            notlar = _notlari_oku(
+                DATA_DIR, pdf_adi, kimlik=self._not_kimligi(_nt_yol)) if pdf_adi else []
             if not export_chat_to_html(list(mesajlar), str(html_yolu),
                                        pdf_name=pdf_adi, notes=notlar):
                 html_yolu = None
@@ -26908,8 +26948,10 @@ class App(ctk.CTk):
         # ── Notlar (2026-11-09 E): seç → vurgula/not al; vurgu tkinterweb
         # find_text (arama) mekanizmasıyla yapılır — not parçacıkları tek
         # birleşik regex'tir ve _bul her aramada bu deseni yeniden ekler.
+        _not_kimlik = self._not_kimligi(pdf_path)
+
         def _notlar_oku():
-            return _notlari_oku(DATA_DIR, Path(pdf_path).name)
+            return _notlari_oku(DATA_DIR, Path(pdf_path).name, kimlik=_not_kimlik)
 
         def _sec_cevir() -> None:
             """Seçili metni yerel çeviri popup'ına taşır (2026-11-09)."""
@@ -27264,7 +27306,9 @@ class App(ctk.CTk):
                 _varsayilan = str(getattr(self, "_last_viewer_page", 0) or 1)
 
             def _ekle(syf: int, metin: str, notu: str) -> bool:
-                kayit = _not_ekle(DATA_DIR, Path(pdf_path).name, syf, metin, notu)
+                kayit = _not_ekle(
+                    DATA_DIR, Path(pdf_path).name, syf, metin, notu,
+                    kimlik=_not_kimlik)
                 self._set_status("ok", _ui_metin(_ui_dili(), "not_eklendi").format(sayfa=kayit['sayfa']))
                 return True
 
@@ -27276,7 +27320,7 @@ class App(ctk.CTk):
             def _guncelle(syf: int, metin: str, notu: str) -> bool:
                 ok = _not_guncelle(
                     DATA_DIR, Path(pdf_path).name, str(not_kaydi.get("id") or ""),
-                    sayfa=syf, metin=metin, not_metni=notu)
+                    sayfa=syf, metin=metin, not_metni=notu, kimlik=_not_kimlik)
                 if ok:
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_guncellendi"))
                 return ok
@@ -27364,7 +27408,8 @@ class App(ctk.CTk):
                     return
                 kayit = next((n for n in _notlar_oku()
                               if str(n.get("id")) == str(nid)), None)
-                if _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
+                if _not_sil(DATA_DIR, Path(pdf_path).name, str(nid),
+                            kimlik=_not_kimlik):
                     if kayit is not None:
                         _geri_al_hazirla([kayit])
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_silindi"))
@@ -27378,7 +27423,7 @@ class App(ctk.CTk):
                             ad=Path(pdf_path).name)):
                     return
                 notlar = _notlar_oku()
-                _notlari_temizle(DATA_DIR, Path(pdf_path).name)
+                _notlari_temizle(DATA_DIR, Path(pdf_path).name, kimlik=_not_kimlik)
                 if notlar:
                     _geri_al_hazirla(notlar)
                 self._set_status("ok", _ui_metin(_ui_dili(), "tum_notlar_silindi"))
@@ -27389,7 +27434,8 @@ class App(ctk.CTk):
                 if not geri_al_kayitlari:
                     return
                 adet = _notlari_geri_yukle(
-                    DATA_DIR, Path(pdf_path).name, list(geri_al_kayitlari))
+                    DATA_DIR, Path(pdf_path).name, list(geri_al_kayitlari),
+                    kimlik=_not_kimlik)
                 _geri_al_hazirla(())
                 if adet:
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_geri_alindi"))
@@ -27910,7 +27956,9 @@ class App(ctk.CTk):
                 pdf_info = self.pdfs.get(active, {})
                 pdf_name = str(pdf_info.get("name", "") or "")
                 pdf_pages = pdf_info.get("pages", 0)
-            notlar = _notlari_oku(DATA_DIR, Path(pdf_name).name) if pdf_name else []
+            notlar = _notlari_oku(
+                DATA_DIR, Path(pdf_name).name,
+                kimlik=self._not_kimligi(active)) if pdf_name else []
 
             if ext == ".toml":
                 if tomli_w is None:

@@ -604,3 +604,55 @@ def test_not_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
     finally:
         motor.devam.set()
         w.destroy()
+
+
+def test_not_kimligi_eski_adi_kimlige_tasir_ve_yeniden_adlandirmayi_korur(tmp_path):
+    d = tmp_path
+    eski = nmod.not_ekle(d, 'eski.pdf', 2, 'vurgu metni', 'not metni')
+    kimlik = 'pdf-' + 'a' * 64
+    ns = nmod.notlari_oku(d, 'eski.pdf', kimlik=kimlik)
+    assert [n['id'] for n in ns] == [eski['id']]
+    assert not nmod.not_dosyasi(d, 'eski.pdf').exists()
+    ns2 = nmod.notlari_oku(d, 'yeni.pdf', kimlik=kimlik)
+    assert [n['id'] for n in ns2] == [eski['id']]
+    assert nmod.notlari_oku(d, 'yeni.pdf', kimlik='pdf-' + 'b' * 64) == []
+
+
+def test_belge_not_kimligi_icerikten_ve_ad_danismasindan_bagimsizdir():
+    class _Dummy:
+        pdfs = {
+            '/a/eski.pdf': {'name': 'eski.pdf', 'text': 'aynı belge metni'},
+            '/b/yeni.pdf': {'name': 'yeni.pdf', 'text': 'aynı belge metni'},
+            '/c/rapor.pdf': {'name': 'rapor.pdf', 'text': 'başka belge metni'},
+        }
+
+    w = _Dummy()
+    k_eski = app.App._not_kimligi(w, '/a/eski.pdf')
+    k_yeni = app.App._not_kimligi(w, '/b/yeni.pdf')
+    k_rapor = app.App._not_kimligi(w, '/c/rapor.pdf')
+    assert k_eski == k_yeni
+    assert k_eski != k_rapor
+
+
+@GUI
+def test_not_yeniden_adlandirinca_kalir(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        w.chat_box.insert('1.0', 'not ekle: Deney Mart 2019 sürpriz sonuç')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        eski = '/tmp/belge-not.pdf'
+        yeni = '/tmp/yeni-ad.pdf'
+        bilgi = dict(w.pdfs.pop(eski))
+        bilgi['name'] = 'yeni-ad.pdf'
+        w.pdfs[yeni] = bilgi
+        w.pdf_histories[yeni] = w.pdf_histories.pop(eski, [])
+        w.active_pdf_path = yeni
+        w.history = list(w.pdf_histories[yeni])
+        w.chat_box.delete('1.0', 'end')
+        w.chat_box.insert('1.0', 'notlarımı göster')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 4)
+        assert 'Deney Mart 2019' in w.history[-1]['content']
+    finally:
+        w.destroy()
