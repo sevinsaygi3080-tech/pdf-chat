@@ -100,6 +100,27 @@ def not_sil(data_dir, doc_adi: str, not_id: str) -> bool:
     return True
 
 
+def notlari_geri_yukle(data_dir, doc_adi: str, kayitlar: list) -> int:
+    """Silinen not kayıtlarını geri ekler; aynı kimlik zaten varsa atlar."""
+    notlar = notlari_oku(data_dir, doc_adi)
+    var = {str(n.get("id")) for n in notlar if isinstance(n, dict)}
+    eklenen = []
+    for kayit in kayitlar or ():
+        if not isinstance(kayit, dict):
+            continue
+        not_id = str(kayit.get("id") or "")
+        if not not_id or not_id in var:
+            continue
+        kopya = dict(kayit)
+        kopya["sayfa"] = max(1, int(kopya.get("sayfa") or 1))
+        notlar.append(kopya)
+        var.add(not_id)
+        eklenen.append(kopya)
+    if eklenen:
+        _yaz(data_dir, doc_adi, notlar)
+    return len(eklenen)
+
+
 def not_guncelle(data_dir, doc_adi: str, not_id: str, *, sayfa: int | None = None,
                  metin: str | None = None, not_metni: str | None = None) -> bool:
     """Var olan notu düzenler; not bulunamazsa False döner."""

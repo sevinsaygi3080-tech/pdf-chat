@@ -492,3 +492,69 @@ def test_goruntuleyici_not_listesinden_sayfaya_atlama(monkeypatch, tmp_path):
         assert any('Sayfa' in p and '2' in p for p in aramalar), aramalar
     finally:
         w.destroy()
+
+
+def test_not_geri_yukle_deposu(tmp_path):
+    d1 = nmod.not_ekle(tmp_path, 'Rapor 2026.pdf', 2, 'birinci metin', 'ilk not')
+    d2 = nmod.not_ekle(tmp_path, 'Rapor 2026.pdf', 4, 'ikinci metin', 'ikinci not')
+    assert nmod.not_sil(tmp_path, 'Rapor 2026.pdf', d1['id']) is True
+    assert nmod.notlari_geri_yukle(tmp_path, 'Rapor 2026.pdf', [d1]) == 1
+    ns = nmod.notlari_oku(tmp_path, 'Rapor 2026.pdf')
+    assert {n['id'] for n in ns} == {d1['id'], d2['id']}
+    geri = next(n for n in ns if n['id'] == d1['id'])
+    assert geri['sayfa'] == 2 and geri['metin'] == 'birinci metin' and geri['not'] == 'ilk not'
+    # Aynı kayıt ikinci kez eklenmez.
+    assert nmod.notlari_geri_yukle(tmp_path, 'Rapor 2026.pdf', [d1]) == 0
+    assert nmod.notlari_temizle(tmp_path, 'Rapor 2026.pdf') == 2
+    assert nmod.notlari_geri_yukle(tmp_path, 'Rapor 2026.pdf', [d1, d2]) == 2
+    assert {n['id'] for n in nmod.notlari_oku(tmp_path, 'Rapor 2026.pdf')} == {
+        d1['id'], d2['id']}
+
+
+@GUI
+def test_goruntuleyici_not_silme_geri_alma(monkeypatch, tmp_path):
+    d1 = nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 1, 'alpha metin', 'ilk not')
+    d2 = nmod.not_ekle(tmp_path / 'user', 'not-deneme.pdf', 2, 'beta metin', 'ikinci not')
+    w, win = _goruntuleyici_kur(monkeypatch, tmp_path)
+    try:
+        win._notlar_listesi()
+        win.update()
+        lwin = next(c for c in win.winfo_children() if hasattr(c, '_not_ara_e'))
+        geri_btn = lwin._not_geri_al_btn
+        assert str(geri_btn.cget('state')) == 'disabled'
+
+        def _satir_bul(parca):
+            for satir in lwin._not_liste.winfo_children():
+                if any(parca in str(b.cget('text')) for b in _dugmeleri_bul(satir)):
+                    return satir
+            raise AssertionError(f'satır bulunamadı: {parca}')
+
+        # Tek not sil → geri al.
+        sil_btn = next(b for b in _dugmeleri_bul(_satir_bul('alpha metin'))
+                       if str(b.cget('text')) == '✕')
+        sil_btn.invoke()
+        lwin.update()
+        assert [n['id'] for n in nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf')] == [d2['id']]
+        assert str(geri_btn.cget('state')) == 'normal'
+        geri_btn.invoke()
+        lwin.update()
+        ns = nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf')
+        assert {n['id'] for n in ns} == {d1['id'], d2['id']}
+        assert str(geri_btn.cget('state')) == 'disabled'
+
+        # Tümünü sil → geri al.
+        monkeypatch.setattr(app.messagebox, 'askyesno', lambda *a, **k: True)
+        tum_etiket = ui_metin(app._ui_dili(), 'tumunu_sil')
+        tum_btn = next(b for b in _dugmeleri_bul(lwin)
+                       if str(b.cget('text')) == tum_etiket)
+        tum_btn.invoke()
+        lwin.update()
+        assert nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf') == []
+        assert str(geri_btn.cget('state')) == 'normal'
+        geri_btn.invoke()
+        lwin.update()
+        ns = nmod.notlari_oku(tmp_path / 'user', 'not-deneme.pdf')
+        assert {n['id'] for n in ns} == {d1['id'], d2['id']}
+        assert str(geri_btn.cget('state')) == 'disabled'
+    finally:
+        w.destroy()

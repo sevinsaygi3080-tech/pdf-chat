@@ -1462,4 +1462,10 @@ METINLER: dict[str, dict[str, str]] = {
     "not_git": {"tr": "Git", "en": "Go", "de": "Gehe zu"},
     "not_duzenle_baslik": {"tr": "Notu düzenle", "en": "Edit note", "de": "Notiz bearbeiten"},
     "not_guncellendi": {"tr": "✓ Not güncellendi", "en": "✓ Note updated", "de": "✓ Notiz aktualisiert"},
+    "not_geri_al": {"tr": "↶ Geri al", "en": "↶ Undo", "de": "↶ Rückgängig"},
+    "not_geri_alindi": {
+        "tr": "✓ Not silme geri alındı",
+        "en": "✓ Note deletion undone",
+        "de": "✓ Löschen der Notiz rückgängig gemacht",
+    },
 }

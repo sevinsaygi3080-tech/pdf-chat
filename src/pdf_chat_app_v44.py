@@ -218,6 +218,7 @@ from pdfchat_notlar import (
     not_ekle as _not_ekle,
     notlari_oku as _notlari_oku,
     not_sil as _not_sil,
+    notlari_geri_yukle as _notlari_geri_yukle,
     not_guncelle as _not_guncelle,
     notlari_temizle as _notlari_temizle,
     tum_notlar as _tum_notlar,
@@ -27231,6 +27232,7 @@ class App(ctk.CTk):
             ara_e.pack(fill="x")
             liste = ctk.CTkFrame(lwin, fg_color="transparent")
             liste.pack(fill="both", expand=True, padx=12, pady=(4, 4))
+            geri_al_kayitlari: list[dict] = []
 
             def _git(syf) -> None:
                 n = int(syf or 1)
@@ -27284,7 +27286,15 @@ class App(ctk.CTk):
                                   ).pack(side="right", padx=2)
 
             def _sil(nid) -> None:
-                if nid and _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
+                if not nid:
+                    return
+                kayit = next((n for n in _notlar_oku()
+                              if str(n.get("id")) == str(nid)), None)
+                if _not_sil(DATA_DIR, Path(pdf_path).name, str(nid)):
+                    if kayit is not None:
+                        geri_al_kayitlari.clear()
+                        geri_al_kayitlari.append(kayit)
+                        geri_al_btn.configure(state="normal")
                     self._set_status("ok", _ui_metin(_ui_dili(), "not_silindi"))
                     _doldur()
                     _not_vurgula(1)
@@ -27295,8 +27305,25 @@ class App(ctk.CTk):
                         _ui_metin(_ui_dili(), "notlari_temizle_soru").format(
                             ad=Path(pdf_path).name)):
                     return
+                notlar = _notlar_oku()
                 _notlari_temizle(DATA_DIR, Path(pdf_path).name)
+                if notlar:
+                    geri_al_kayitlari.clear()
+                    geri_al_kayitlari.extend(notlar)
+                    geri_al_btn.configure(state="normal")
                 self._set_status("ok", _ui_metin(_ui_dili(), "tum_notlar_silindi"))
+                _doldur()
+                _not_vurgula(1)
+
+            def _geri_al() -> None:
+                if not geri_al_kayitlari:
+                    return
+                adet = _notlari_geri_yukle(
+                    DATA_DIR, Path(pdf_path).name, list(geri_al_kayitlari))
+                geri_al_kayitlari.clear()
+                geri_al_btn.configure(state="disabled")
+                if adet:
+                    self._set_status("ok", _ui_metin(_ui_dili(), "not_geri_alindi"))
                 _doldur()
                 _not_vurgula(1)
 
@@ -27307,6 +27334,11 @@ class App(ctk.CTk):
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["err"], command=_tumunu_sil
                           ).pack(side="left")
+            geri_al_btn = ctk.CTkButton(
+                alt, text=_ui_metin(_ui_dili(), "not_geri_al"), width=100, height=28,
+                fg_color="transparent", hover_color=C["surface3"],
+                text_color=C["text"], command=_geri_al, state="disabled")
+            geri_al_btn.pack(side="left", padx=(6, 0))
             ctk.CTkButton(alt, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=28,
                           fg_color="transparent", hover_color=C["surface3"],
                           text_color=C["muted"], command=lwin.destroy
@@ -27314,6 +27346,8 @@ class App(ctk.CTk):
             lwin._not_ara_e = ara_e
             lwin._not_liste = liste
             lwin._not_doldur = _doldur
+            lwin._not_geri_al_btn = geri_al_btn
+            lwin._not_geri_al_kayitlari = geri_al_kayitlari
             _doldur()
 
         # Açılışta mevcut notları vurgula (HTML yüklenene dek birkaç deneme)
