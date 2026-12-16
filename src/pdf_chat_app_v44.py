@@ -19413,11 +19413,11 @@ class App(ctk.CTk):
                     log.debug("Sağlık penceresi açılamadı", exc_info=True)
                 if pencere_hatasi is None:
                     self._append_local_assistant_notice(
-                        "✓ Sistem sağlığı penceresi açıldı: bileşen durumları tek "
-                        "tabloda; onarılabilenlerde 'Onar' düğmesi var.")
+                        _ui_metin(_ui_dili(), "saglik_penceresi_acildi"))
                 else:
                     self._append_local_assistant_notice(
-                        f"✗ Sistem sağlığı penceresi açılamadı: {pencere_hatasi}")
+                        _ui_metin(_ui_dili(), "saglik_penceresi_acilamadi").format(
+                            hata=pencere_hatasi))
                 return
             # ── Notlar (2026-11-09 E): vurgulama + not alma; taşınabilir
             # data kuralı — data/user/notlar altında belge adı başına JSON.
@@ -19427,15 +19427,16 @@ class App(ctk.CTk):
                 self._record_user_message_for_send(query, "yerel", _ne_aktif)
                 if not _ne_aktif:
                     self._append_local_assistant_notice(
-                        "✗ Not eklemek için önce bir PDF yükleyin. (Görüntüleyicide "
-                        "metin seçip '✎ Not ekle' düğmesi de kullanılabilir.)")
+                        _ui_metin(_ui_dili(), "not_eklemek_icin_pdf"))
                     return
                 _ne_sayfa = int(getattr(self, "_last_viewer_page", 0) or 1)
                 _ne_kayit = _not_ekle(DATA_DIR, Path(_ne_aktif).name, _ne_sayfa,
                                       _not_ekle_metni)
                 self._not_vurgularini_yenile()
                 self._append_local_assistant_notice(
-                    f"✓ Not eklendi (s.{_ne_kayit['sayfa']}): {_not_ozeti(_ne_kayit, 60)}")
+                    _ui_metin(_ui_dili(), "not_eklendi_ozet").format(
+                        sayfa=_ne_kayit['sayfa'],
+                        ozet=_not_ozeti(_ne_kayit, 60)))
                 return
             _not_goster = _parse_not_goster(query)
             if _not_goster is not None:
@@ -19444,7 +19445,7 @@ class App(ctk.CTk):
                 if _ng_mod == "aktif":
                     if not self.active_pdf_path:
                         self._append_local_assistant_notice(
-                            "Aktif PDF yok. Tüm belgelerdeki notlar için 'tüm notlarım' yazın.")
+                            _ui_metin(_ui_dili(), "aktif_pdf_yok_notlar"))
                         return
                     _ng_adi = Path(self.active_pdf_path).name
                     _ng_liste = _notlari_oku(DATA_DIR, _ng_adi)
@@ -19454,9 +19455,8 @@ class App(ctk.CTk):
                     _ng_kapsam = f" (sayfa {_ng_sayfa})" if _ng_sayfa else ""
                     if not _ng_liste:
                         self._append_local_assistant_notice(
-                            f"▣ {_ng_adi}{_ng_kapsam} için not yok. Eklemek için "
-                            "'not ekle: <metin>' yazın veya görüntüleyicide metin "
-                            "seçip '✎ Not ekle' düğmesini kullanın.")
+                            _ui_metin(_ui_dili(), "belge_icin_not_yok").format(
+                                ad=_ng_adi, kapsam=_ng_kapsam))
                         return
                     self._append_local_assistant_notice(
                         _not_listesi_metni(_ng_adi, _ng_liste))
@@ -19464,8 +19464,7 @@ class App(ctk.CTk):
                 _ng_tum = _tum_notlar(DATA_DIR)
                 if not _ng_tum:
                     self._append_local_assistant_notice(
-                        "Hiç not yok. Görüntüleyicide metin seçip '✎ Not ekle' "
-                        "düğmesiyle veya 'not ekle: <metin>' ile not alın.")
+                        _ui_metin(_ui_dili(), "hic_not_yok"))
                     return
                 _ng_bloklar, _ng_toplam = [], 0
                 for _ng_doc, _ng_ns in _ng_tum.items():
@@ -19477,30 +19476,34 @@ class App(ctk.CTk):
                         _ng_toplam += len(_ng_ns)
                 if not _ng_bloklar:
                     self._append_local_assistant_notice(
-                        f"Sayfa {_ng_sayfa} için hiç not yok.")
+                        _ui_metin(_ui_dili(), "sayfa_icin_not_yok").format(
+                            sayfa=_ng_sayfa))
                     return
                 self._append_local_assistant_notice(
-                    f"Toplam {_ng_toplam} not:\n\n" + "\n\n".join(_ng_bloklar))
+                    _ui_metin(_ui_dili(), "toplam_notlar").format(
+                        toplam=_ng_toplam, bloklar="\n\n".join(_ng_bloklar)))
                 return
             if _parse_not_temizle(query):
                 _nt_aktif = self.active_pdf_path
                 self._record_user_message_for_send(query, "yerel", _nt_aktif)
                 if not _nt_aktif:
                     self._append_local_assistant_notice(
-                        "✗ Temizleme için önce bir PDF seçin (notlar belge başına tutulur).")
+                        _ui_metin(_ui_dili(), "temizleme_icin_pdf"))
                     return
                 _nt_adi = Path(_nt_aktif).name
                 if not messagebox.askyesno(
                         "Notları temizle",
                         f"{_nt_adi} belgesinin TÜM notları silinsin mi?"):
                     self._append_local_assistant_notice(
-                        "Temizleme onaylanmadı; notlara dokunulmadı.")
+                        _ui_metin(_ui_dili(), "temizleme_onaylanmadi"))
                     return
                 _nt_adet = _notlari_temizle(DATA_DIR, _nt_adi)
                 self._not_vurgularini_yenile()
                 self._append_local_assistant_notice(
-                    f"✓ {_nt_adi}: {_nt_adet} not silindi."
-                    if _nt_adet else f"▣ {_nt_adi}: zaten not yok.")
+                    (_ui_metin(_ui_dili(), "notlar_silindi").format(
+                        ad=_nt_adi, adet=_nt_adet) if _nt_adet
+                     else _ui_metin(_ui_dili(), "notlar_zaten_yok").format(
+                        ad=_nt_adi)))
                 return
             _not_hedef_dil = _parse_not_cevir(query)
             if _not_hedef_dil is not None:
@@ -19508,13 +19511,12 @@ class App(ctk.CTk):
                 _nh_kod = _ceviri_dil_kodu(_not_hedef_dil)
                 if _nh_kod is None:
                     self._append_local_assistant_notice(
-                        "Not çevirisi çevrimdışı yalnızca Türkçe, İngilizce ve "
-                        f"İtalyanca'yı destekler; {_not_hedef_dil} için çevrimiçi "
-                        "sağlayıcı anahtarı gerekir.")
+                        _ui_metin(_ui_dili(), "not_ceviri_desteklenmiyor").format(
+                            dil=_not_hedef_dil))
                     return
                 if getattr(self, "_not_ceviri_calisiyor", False):
                     self._append_local_assistant_notice(
-                        "Not çevirisi zaten sürüyor; bitmesini bekleyin.")
+                        _ui_metin(_ui_dili(), "not_ceviri_suruyor"))
                     return
                 if self.active_pdf_path:
                     _nh_adi = Path(self.active_pdf_path).name

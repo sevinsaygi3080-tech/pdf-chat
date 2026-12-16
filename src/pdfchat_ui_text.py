@@ -1193,4 +1193,80 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "No pages to translate.",
         "de": "Keine Seiten zu übersetzen.",
     },
+    # Yerel asistan bildirimleri: notlar ve saglik (aday-185)
+    "saglik_penceresi_acildi": {
+        "tr": "✓ Sistem sağlığı penceresi açıldı: bileşen durumları tek tabloda; onarılabilenlerde 'Onar' düğmesi var.",
+        "en": "✓ System health window opened: component statuses in one table; repairable items have an 'Repair' button.",
+        "de": "✓ Systemgesundheitsfenster geöffnet: Komponentenstatus in einer Tabelle; reparierbare Einträge haben eine 'Reparieren'-Schaltfläche.",
+    },
+    "saglik_penceresi_acilamadi": {
+        "tr": "✗ Sistem sağlığı penceresi açılamadı: {hata}",
+        "en": "✗ The system health window could not be opened: {hata}",
+        "de": "✗ Das Systemgesundheitsfenster konnte nicht geöffnet werden: {hata}",
+    },
+    "not_eklemek_icin_pdf": {
+        "tr": "✗ Not eklemek için önce bir PDF yükleyin. (Görüntüleyicide metin seçip '✎ Not ekle' düğmesi de kullanılabilir.)",
+        "en": "✗ Load a PDF first to add a note. (You can also select text in the viewer and use the '✎ Add note' button.)",
+        "de": "✗ Laden Sie zuerst ein PDF, um eine Notiz hinzuzufügen. (Sie können im Betrachter Text auswählen und die Schaltfläche '✎ Notiz hinzufügen' verwenden.)",
+    },
+    "aktif_pdf_yok_notlar": {
+        "tr": "Aktif PDF yok. Tüm belgelerdeki notlar için 'tüm notlarım' yazın.",
+        "en": "No active PDF. Type 'all my notes' for notes across all documents.",
+        "de": "Kein aktives PDF. Geben Sie 'alle meine Notizen' ein, um Notizen aller Dokumente anzuzeigen.",
+    },
+    "belge_icin_not_yok": {
+        "tr": "▣ {ad}{kapsam} için not yok. Eklemek için 'not ekle: <metin>' yazın veya görüntüleyicide metin seçip '✎ Not ekle' düğmesini kullanın.",
+        "en": "▣ No notes for {ad}{kapsam}. To add one, type 'add note: <text>' or select text in the viewer and use '✎ Add note'.",
+        "de": "▣ Keine Notizen für {ad}{kapsam}. Zum Hinzufügen 'Notiz hinzufügen: <Text>' eingeben oder im Betrachter Text auswählen und '✎ Notiz hinzufügen' verwenden.",
+    },
+    "hic_not_yok": {
+        "tr": "Hiç not yok. Görüntüleyicide metin seçip '✎ Not ekle' düğmesiyle veya 'not ekle: <metin>' ile not alın.",
+        "en": "No notes yet. Select text in the viewer and use '✎ Add note', or type 'add note: <text>'.",
+        "de": "Noch keine Notizen. Im Betrachter Text auswählen und '✎ Notiz hinzufügen' verwenden oder 'Notiz hinzufügen: <Text>' eingeben.",
+    },
+    "sayfa_icin_not_yok": {
+        "tr": "Sayfa {sayfa} için hiç not yok.",
+        "en": "No notes for page {sayfa}.",
+        "de": "Keine Notizen für Seite {sayfa}.",
+    },
+    "toplam_notlar": {
+        "tr": "Toplam {toplam} not:\n\n{bloklar}",
+        "en": "Total {toplam} notes:\n\n{bloklar}",
+        "de": "Insgesamt {toplam} Notizen:\n\n{bloklar}",
+    },
+    "temizleme_icin_pdf": {
+        "tr": "✗ Temizleme için önce bir PDF seçin (notlar belge başına tutulur).",
+        "en": "✗ Select a PDF first to clear (notes are kept per document).",
+        "de": "✗ Wählen Sie zuerst ein PDF, um zu leeren (Notizen werden pro Dokument gespeichert).",
+    },
+    "temizleme_onaylanmadi": {
+        "tr": "Temizleme onaylanmadı; notlara dokunulmadı.",
+        "en": "Clearing was not approved; notes were left untouched.",
+        "de": "Leeren wurde nicht bestätigt; Notizen wurden nicht verändert.",
+    },
+    "notlar_silindi": {
+        "tr": "✓ {ad}: {adet} not silindi.",
+        "en": "✓ {ad}: {adet} notes deleted.",
+        "de": "✓ {ad}: {adet} Notizen gelöscht.",
+    },
+    "notlar_zaten_yok": {
+        "tr": "▣ {ad}: zaten not yok.",
+        "en": "▣ {ad}: no notes already.",
+        "de": "▣ {ad}: bereits keine Notizen.",
+    },
+    "not_ceviri_desteklenmiyor": {
+        "tr": "Not çevirisi çevrimdışı yalnızca Türkçe, İngilizce ve İtalyanca'yı destekler; {dil} için çevrimiçi sağlayıcı anahtarı gerekir.",
+        "en": "Note translation offline supports only Turkish, English and Italian; an online provider key is required for {dil}.",
+        "de": "Notizübersetzung offline unterstützt nur Türkisch, Englisch und Italienisch; für {dil} ist ein Online-Anbieter-Schlüssel erforderlich.",
+    },
+    "not_ceviri_suruyor": {
+        "tr": "Not çevirisi zaten sürüyor; bitmesini bekleyin.",
+        "en": "Note translation is already running; please wait.",
+        "de": "Notizübersetzung läuft bereits; bitte warten.",
+    },
+    "not_eklendi_ozet": {
+        "tr": "✓ Not eklendi (s.{sayfa}): {ozet}",
+        "en": "✓ Note added (p.{sayfa}): {ozet}",
+        "de": "✓ Notiz hinzugefügt (S.{sayfa}): {ozet}",
+    },
 }
