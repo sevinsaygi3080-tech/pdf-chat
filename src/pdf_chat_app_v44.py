@@ -16723,7 +16723,7 @@ class App(ctk.CTk):
 
         satir = ctk.CTkFrame(win, fg_color="transparent")
         satir.pack(fill="x", padx=14, pady=(0, 4))
-        ctk.CTkLabel(satir, text="Hedef dil:", text_color=C["dim"]
+        ctk.CTkLabel(satir, text=_ui_metin(_ui_dili(), "hedef_dil"), text_color=C["dim"]
                      ).pack(side="left", padx=(0, 6))
         _tahmin = _ceviri_metin_dili(metin_ilk) or ""
         _ilk_hedef = "İngilizce" if _tahmin != "en" else "Türkçe"
@@ -16742,7 +16742,7 @@ class App(ctk.CTk):
                                   height=30, command=lambda: _cevir_tik())
         cevir_btn.pack(side="left")
         kopyala_btn = ctk.CTkButton(
-            dugme_satiri, text="❐ Kopyala", width=100, height=30,
+            dugme_satiri, text=_ui_metin(_ui_dili(), "kopyala_dugme_sec"), width=100, height=30,
             state="disabled", command=lambda: self._copy_to_clipboard(
                 sonuc_kutu.get("1.0", "end-1c").strip()))
         kopyala_btn.pack(side="left", padx=(8, 0))
@@ -16770,8 +16770,8 @@ class App(ctk.CTk):
                 ("en" if hedef != "en" else "tr")
             if hedef is None or kaynak == hedef:
                 durum_lbl.configure(
-                    text=f"Metin zaten {_CEVIRI_DIL_ADLARI.get(hedef, hedef_ad)} "
-                         "görünüyor; başka bir hedef dil seçin.")
+                    text=_ui_metin(_ui_dili(), "sec_cevir_zaten_dil").format(
+                        dil=_CEVIRI_DIL_ADLARI.get(hedef, hedef_ad)))
                 return
             eksik = [c for c in _ceviri_gerekli_ciftler(kaynak, hedef)
                      if _ceviri_paket_durumu(c) != "yüklü"]
@@ -16783,10 +16783,9 @@ class App(ctk.CTk):
                     f"{c} ({_CEVIRI_PAKETLER[c]['boyut'] // (1024 * 1024)} MB)"
                     for c in eksik)
                 if not messagebox.askyesno(
-                        "Çeviri paketi indirmesi",
-                        f"Çeviri için paket(ler) gerekiyor:\n{_detay}\n\n"
-                        f"Toplam ≈{_mb:.0f} MB indirilsin mi? (tek onay; "
-                        "data/system/translate altına kalıcı iner)"):
+                        _ui_metin(_ui_dili(), "sec_cevir_paket_onay_baslik"),
+                        _ui_metin(_ui_dili(), "sec_cevir_paket_onay_govde").format(
+                            detay=_detay, mb=f"{_mb:.0f}")):
                     durum_lbl.configure(
                         text=_ui_metin(_ui_dili(), "paket_onaylanmadi"))
                     return
@@ -16840,7 +16839,8 @@ class App(ctk.CTk):
                             sonuc_kutu.configure(state="disabled")
                             kopyala_btn.configure(state="normal")
                             cift_etiket.configure(
-                                text=f"{yol} (yerel Argos)" if yol else "yerel Argos")
+                                text=(_ui_metin(_ui_dili(), "yerel_argos_yol").format(yol=yol)
+                                      if yol else _ui_metin(_ui_dili(), "yerel_argos")))
                             durum_lbl.configure(text=_ui_metin(_ui_dili(), "ceviri_tamam_kisa"))
                         else:
                             durum_lbl.configure(text=f"✗ {sonuc}")
@@ -16864,9 +16864,10 @@ class App(ctk.CTk):
             try:
                 try:
                     for cift in (indirilecek or []):
-                        olaylar.put(("durum", f"Çeviri paketi indiriliyor: {cift}…"))
+                        olaylar.put(("durum", _ui_metin(_ui_dili(), "ceviri_paketi_indiriliyor").format(
+                            cift=cift)))
                         _ceviri_paket_indir(cift)
-                    olaylar.put(("durum", "Çevriliyor (yerel Argos)…"))
+                    olaylar.put(("durum", _ui_metin(_ui_dili(), "cevriliyor_yerel")))
                     cevrilen, yol = motor.cevir(
                         metin, hedef, kaynak=kaynak, spacy_nlp=_get_spacy_nlp())
                     cevrilen, _ts = _terim_uygula(metin, cevrilen,
@@ -27205,7 +27206,7 @@ class App(ctk.CTk):
         win.after(150, lambda: self._safe_grab(win))
 
         ctk.CTkLabel(
-            win, text="Hedef dil:", font=ctk.CTkFont(size=12, weight="bold"),
+            win, text=_ui_metin(_ui_dili(), "hedef_dil"), font=ctk.CTkFont(size=12, weight="bold"),
             text_color=C["text"],
         ).pack(anchor="w", padx=16, pady=(14, 2))
 
@@ -27220,7 +27221,7 @@ class App(ctk.CTk):
 
         sayfa_sati = ctk.CTkFrame(win, fg_color="transparent")
         sayfa_sati.pack(anchor="w", padx=16, pady=(4, 0))
-        ctk.CTkLabel(sayfa_sati, text="Sayfa:", font=ctk.CTkFont(size=12),
+        ctk.CTkLabel(sayfa_sati, text=_ui_metin(_ui_dili(), "sayfa_etiketi"), font=ctk.CTkFont(size=12),
                      text_color=C["text"]).pack(side="left")
         ham = page_entry.get().strip() if page_entry is not None else ""
         ilk = ham if ham.isdigit() else str(self._viewer_aktif_sayfa(toplam_sayfa))
@@ -27255,39 +27256,35 @@ class App(ctk.CTk):
         def _calistir() -> None:
             ham = sayfa_girdi.get().strip()
             if not ham.isdigit():
-                _ilerle("Sayfa numarası girin", True)
+                _ilerle(_ui_metin(_ui_dili(), "ceviri_sayfa_no_girin"), True)
                 return
             sayfa_no = int(ham)
             if sayfa_no < 1 or (toplam_sayfa and sayfa_no > toplam_sayfa):
-                _ilerle(f"1..{toplam_sayfa} arası bir sayfa girin", True)
+                _ilerle(_ui_metin(_ui_dili(), "ceviri_sayfa_aralik").format(
+                    toplam=toplam_sayfa), True)
                 return
             hedef_kod = dil_degisken.get()
-            _ilerle("Sayfa metni okunuyor...")
+            _ilerle(_ui_metin(_ui_dili(), "ceviri_sayfa_okunuyor"))
             try:
                 import fitz
                 with fitz.open(pdf_path) as doc:
                     if sayfa_no > doc.page_count:
-                        _ilerle(
-                            f"PDF'te {doc.page_count} sayfa var; "
-                            f"1..{doc.page_count} arası girin", True)
+                        _ilerle(_ui_metin(_ui_dili(), "ceviri_pdf_sayfa_sayisi").format(
+                            adet=doc.page_count), True)
                         return
                     metin = doc[sayfa_no - 1].get_text("text").strip()
             except Exception as exc:
                 log.warning("Görüntüleyici çevirisi: sayfa okunamadı: %s", exc, exc_info=True)  # aday-66: traceback-koru
-                _ilerle(f"Sayfa okunamadı: {exc}", True)
+                _ilerle(_ui_metin(_ui_dili(), "ceviri_sayfa_okunamadi").format(hata=exc), True)
                 return
             if not metin:
-                _ilerle(
-                    "Bu sayfada metin katmanı yok (taranmış görünüm); "
-                    "çevrilecek metin bulunamadı.", True)
+                _ilerle(_ui_metin(_ui_dili(), "ceviri_metin_katmani_yok"), True)
                 return
             kaynak_kod = _ceviri_metin_dili(metin)
             if kaynak_kod is None:
                 kaynak_kod = "en" if hedef_kod == "tr" else "tr"
             if kaynak_kod == hedef_kod:
-                _ilerle(
-                    f"Sayfa zaten {hedef_kod} dilinde görünüyor; başka bir "
-                    "hedef dil seçin.", True)
+                _ilerle(_ui_metin(_ui_dili(), "ceviri_zaten_dil").format(dil=hedef_kod), True)
                 return
             eksik = [c for c in _ceviri_gerekli_ciftler(kaynak_kod, hedef_kod)
                      if _ceviri_paket_durumu(c) != "yüklü"]
@@ -27297,17 +27294,15 @@ class App(ctk.CTk):
                     f"{c} ({_CEVIRI_PAKETLER[c]['boyut'] // (1024 * 1024)} MB)"
                     for c in eksik)
                 onay = messagebox.askyesno(
-                    "Çevrimdışı çeviri paketi",
-                    f"{kaynak_kod}→{hedef_kod} çevirisi için dil paketi "
-                    f"indirilmeli:\n\n{liste}\n"
-                    f"Toplam: {toplam_mb:.0f} MB (çift başına tek istek, "
-                    f"SHA-256 doğrulamalı)\nKonum: data/system/translate/\n\n"
-                    f"İndirilsin mi?",
+                    _ui_metin(_ui_dili(), "ceviri_paket_onay_baslik"),
+                    _ui_metin(_ui_dili(), "ceviri_paket_onay_govde").format(
+                        kaynak=kaynak_kod, hedef=hedef_kod, liste=liste,
+                        mb=f"{toplam_mb:.0f}"),
                 )
                 if not onay:
-                    _ilerle("Paket indirmesi onaylanmadı; çeviri yapılmadı.", True)
+                    _ilerle(_ui_metin(_ui_dili(), "paket_onaylanmadi"), True)
                     return
-            _ilerle("Çeviri hazırlanıyor...")
+            _ilerle(_ui_metin(_ui_dili(), "ceviri_hazirlaniyor"))
             self._viewer_ceviri_isi(
                 pdf_path, sayfa_no, metin, kaynak_kod, hedef_kod, eksik,
                 _ilerle_async)
@@ -27330,8 +27325,9 @@ class App(ctk.CTk):
         results: queue.SimpleQueue = queue.SimpleQueue()
 
         def _indirme_ilermesi(yslenen: int, toplam: int) -> None:
-            durum_yaz(f"Paket indiriliyor... "
-                      f"{yslenen / (1024 * 1024):.0f}/{toplam / (1024 * 1024):.0f} MB")
+            durum_yaz(_ui_metin(_ui_dili(), "paket_indiriliyor_mb").format(
+                yuklenen=f"{yslenen / (1024 * 1024):.0f}",
+                toplam=f"{toplam / (1024 * 1024):.0f}"))
 
         def run() -> None:
             motor = _YerelCeviri()
@@ -27342,9 +27338,8 @@ class App(ctk.CTk):
                 ceviri, yol = motor.cevir(
                     metin, hedef_kod, kaynak=kaynak_kod,
                     spacy_nlp=_get_spacy_nlp())
-                baslik = (f"Sayfa {sayfa_no} — "
-                          f"{_CEVIRI_DIL_ADLARI.get(hedef_kod, hedef_kod)} çevirisi "
-                          f"(çevrimdışı, {yol})")
+                baslik = _ui_metin(_ui_dili(), "ceviri_baslik_sayfa").format(
+                    sayfa=sayfa_no, dil=_CEVIRI_DIL_ADLARI.get(hedef_kod, hedef_kod), yol=yol)
                 results.put(("done", (baslik, ceviri)))
             except (_CeviriPaketiHata, _CeviriMotoruHata) as exc:
                 results.put(("error", str(exc)))
@@ -27358,14 +27353,14 @@ class App(ctk.CTk):
             try:
                 kind, payload = results.get_nowait()
             except queue.Empty:
-                kind, payload = "error", "Çeviri sonucu okunamadı; tekrar deneyin."
+                kind, payload = "error", _ui_metin(_ui_dili(), "ceviri_sonucu_okunamadi")
             if kind == "error":
-                durum_yaz(f"Çeviri başarısız: {payload}", True)
+                durum_yaz(_ui_metin(_ui_dili(), "ceviri_basarisiz_detay").format(hata=payload), True)
                 self._set_status("err", _ui_metin(_ui_dili(), "gor_ceviri_basarisiz"))
             else:
                 baslik, icerik = payload
                 self._open_message_text_dialog(baslik, icerik, icerik)
-                durum_yaz("Çeviri tamamlandı")
+                durum_yaz(_ui_metin(_ui_dili(), "ceviri_tamamlandi"))
                 self._set_status("ok", _ui_metin(_ui_dili(), "sayfa_cevrildi_kisa").format(sayfa=sayfa_no))
 
         def run_wrap() -> None:

@@ -352,15 +352,16 @@ def test_v44_gonderim_yolu_yerel_motora_bagli():
     assert "translation_request is not None and not _api_key_once" in src
     # numarasız istekler yerel çözümleyiciye düşer
     assert "_parse_translation_request_yerel(" in src
-    # onaylı indirme akışı
-    assert 'messagebox.askyesno(\n                        "Çevrimdışı çeviri paketi"' in src
+    # onaylı indirme akışı (sözlükten)
+    from pdfchat_ui_text import METINLER
+    assert "ceviri_paket_onay_baslik" in src
+    assert METINLER["ceviri_paket_onay_baslik"]["tr"] == "Çevrimdışı çeviri paketi"
     assert "data/system/translate/" in src
     # yerel işçi + aktif sayfa yardımcısı
     assert "def _start_local_translation_worker(" in src
     assert "def _viewer_aktif_sayfa(" in src
     assert 'name="local_translation_worker"' in src
     # görüntüleyici düğmesi ve penceresi (metin sözlükten)
-    from pdfchat_ui_text import METINLER
     assert METINLER["tb_cevir"]["tr"] == "⊕ Çevir"
     assert '_ui_metin(_ui_dili(), "tb_cevir")' in src
     assert "_viewer_ceviri_penceresi(pdf_path, toplam_sayfa, page_entry)" in src

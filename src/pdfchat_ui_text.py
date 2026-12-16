@@ -956,4 +956,108 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Es gibt keine Nachrichten zum Exportieren.",
     },
     "dosya_turu_metin": {"tr": "Metin", "en": "Text", "de": "Text"},
+    # Goruntuleyici cevirisi ve Sec-Cevir pencereleri (aday-181)
+    "hedef_dil": {"tr": "Hedef dil:", "en": "Target language:", "de": "Zielsprache:"},
+    "ceviri_sayfa_no_girin": {
+        "tr": "Sayfa numarası girin",
+        "en": "Enter a page number",
+        "de": "Seitennummer eingeben",
+    },
+    "ceviri_sayfa_aralik": {
+        "tr": "1..{toplam} arası bir sayfa girin",
+        "en": "Enter a page from 1..{toplam}",
+        "de": "Eine Seite von 1..{toplam} eingeben",
+    },
+    "ceviri_sayfa_okunuyor": {
+        "tr": "Sayfa metni okunuyor...",
+        "en": "Reading page text...",
+        "de": "Seitentext wird gelesen...",
+    },
+    "ceviri_pdf_sayfa_sayisi": {
+        "tr": "PDF'te {adet} sayfa var; 1..{adet} arası girin",
+        "en": "The PDF has {adet} pages; enter a number from 1..{adet}",
+        "de": "Das PDF hat {adet} Seiten; eine Zahl von 1..{adet} eingeben",
+    },
+    "ceviri_sayfa_okunamadi": {
+        "tr": "Sayfa okunamadı: {hata}",
+        "en": "Page could not be read: {hata}",
+        "de": "Seite konnte nicht gelesen werden: {hata}",
+    },
+    "ceviri_metin_katmani_yok": {
+        "tr": "Bu sayfada metin katmanı yok (taranmış görünüm); çevrilecek metin bulunamadı.",
+        "en": "This page has no text layer (scanned view); no text to translate was found.",
+        "de": "Diese Seite hat keine Textebene (gescannte Ansicht); kein Text zum Übersetzen gefunden.",
+    },
+    "ceviri_zaten_dil": {
+        "tr": "Sayfa zaten {dil} dilinde görünüyor; başka bir hedef dil seçin.",
+        "en": "The page already appears to be in {dil}; choose another target language.",
+        "de": "Die Seite erscheint bereits in {dil}; bitte eine andere Zielsprache wählen.",
+    },
+    "ceviri_paket_onay_baslik": {
+        "tr": "Çevrimdışı çeviri paketi",
+        "en": "Offline translation pack",
+        "de": "Offline-Übersetzungspaket",
+    },
+    "ceviri_paket_onay_govde": {
+        "tr": "{kaynak}→{hedef} çevirisi için dil paketi indirilmeli:\n\n{liste}\nToplam: {mb} MB (çift başına tek istek, SHA-256 doğrulamalı)\nKonum: data/system/translate/\n\nİndirilsin mi?",
+        "en": "A language pack must be downloaded for the {kaynak}→{hedef} translation:\n\n{liste}\nTotal: {mb} MB (one request per pair, SHA-256 verified)\nLocation: data/system/translate/\n\nDownload it?",
+        "de": "Für die Übersetzung {kaynak}→{hedef} muss ein Sprachpaket geladen werden:\n\n{liste}\nGesamt: {mb} MB (eine Anfrage pro Paar, SHA-256-geprüft)\nSpeicherort: data/system/translate/\n\nHerunterladen?",
+    },
+    "ceviri_hazirlaniyor": {
+        "tr": "Çeviri hazırlanıyor...",
+        "en": "Preparing translation...",
+        "de": "Übersetzung wird vorbereitet...",
+    },
+    "paket_indiriliyor_mb": {
+        "tr": "Paket indiriliyor... {yuklenen}/{toplam} MB",
+        "en": "Downloading pack... {yuklenen}/{toplam} MB",
+        "de": "Paket wird geladen... {yuklenen}/{toplam} MB",
+    },
+    "ceviri_baslik_sayfa": {
+        "tr": "Sayfa {sayfa} — {dil} çevirisi (çevrimdışı, {yol})",
+        "en": "Page {sayfa} — {dil} translation (offline, {yol})",
+        "de": "Seite {sayfa} — {dil}-Übersetzung (offline, {yol})",
+    },
+    "ceviri_sonucu_okunamadi": {
+        "tr": "Çeviri sonucu okunamadı; tekrar deneyin.",
+        "en": "The translation result could not be read; try again.",
+        "de": "Das Übersetzungsergebnis konnte nicht gelesen werden; bitte erneut versuchen.",
+    },
+    "ceviri_basarisiz_detay": {
+        "tr": "Çeviri başarısız: {hata}",
+        "en": "Translation failed: {hata}",
+        "de": "Übersetzung fehlgeschlagen: {hata}",
+    },
+    "ceviri_tamamlandi": {
+        "tr": "Çeviri tamamlandı",
+        "en": "Translation complete",
+        "de": "Übersetzung abgeschlossen",
+    },
+    "sec_cevir_zaten_dil": {
+        "tr": "Metin zaten {dil} görünüyor; başka bir hedef dil seçin.",
+        "en": "The text already appears to be {dil}; choose another target language.",
+        "de": "Der Text erscheint bereits auf {dil}; bitte eine andere Zielsprache wählen.",
+    },
+    "sec_cevir_paket_onay_baslik": {
+        "tr": "Çeviri paketi indirmesi",
+        "en": "Translation pack download",
+        "de": "Übersetzungspaket-Download",
+    },
+    "sec_cevir_paket_onay_govde": {
+        "tr": "Çeviri için paket(ler) gerekiyor:\n{detay}\n\nToplam ≈{mb} MB indirilsin mi? (tek onay; data/system/translate altına kalıcı iner)",
+        "en": "Pack(s) are needed for the translation:\n{detay}\n\nDownload ≈{mb} MB in total? (one approval; stored permanently under data/system/translate)",
+        "de": "Für die Übersetzung werden Paket(e) benötigt:\n{detay}\n\nInsgesamt ≈{mb} MB herunterladen? (eine Bestätigung; wird dauerhaft unter data/system/translate gespeichert)",
+    },
+    "kopyala_dugme_sec": {"tr": "❐ Kopyala", "en": "❐ Copy", "de": "❐ Kopieren"},
+    "yerel_argos_yol": {
+        "tr": "{yol} (yerel Argos)",
+        "en": "{yol} (local Argos)",
+        "de": "{yol} (lokales Argos)",
+    },
+    "yerel_argos": {"tr": "yerel Argos", "en": "local Argos", "de": "lokales Argos"},
+    "cevriliyor_yerel": {
+        "tr": "Çevriliyor (yerel Argos)…",
+        "en": "Translating (local Argos)…",
+        "de": "Wird übersetzt (lokales Argos)…",
+    },
 }
