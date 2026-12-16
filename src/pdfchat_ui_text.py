@@ -1107,4 +1107,45 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Missing packages were detected:\n\n{liste}\n\nInstall command:\npip install {paketler}",
         "de": "Fehlende Pakete wurden erkannt:\n\n{liste}\n\nInstallationsbefehl:\npip install {paketler}",
     },
+    # Kutuphane paneli (aday-183)
+    "kutuphane_aktif_yap": {
+        "tr": "Aktif yap",
+        "en": "Make active",
+        "de": "Aktiv setzen",
+    },
+    "kutuphane_satir_ozet": {
+        "tr": "{sayfa} sayfa · {kelime} kelime · not: {not_sayisi} · sohbet: {ileti} ileti",
+        "en": "{sayfa} pages · {kelime} words · notes: {not_sayisi} · chat: {ileti} messages",
+        "de": "{sayfa} Seiten · {kelime} Wörter · Notizen: {not_sayisi} · Chat: {ileti} Nachrichten",
+    },
+    "kutuphane_oturum_baslik": {
+        "tr": "OTURUM BELGELERİ",
+        "en": "SESSION DOCUMENTS",
+        "de": "SITZUNGSDOKUMENTE",
+    },
+    "kutuphane_kalici_baslik": {
+        "tr": "KALICI KOPYALAR (data/pdf) — oturumda yüklü değil",
+        "en": "PERMANENT COPIES (data/pdf) — not loaded in this session",
+        "de": "DAUERHAFTE KOPIEN (data/pdf) — nicht in dieser Sitzung geladen",
+    },
+    "kutuphane_kalici_satir": {
+        "tr": "kalıcı kopya · {mb} MB (oturumda yüklü değil)",
+        "en": "permanent copy · {mb} MB (not loaded in this session)",
+        "de": "dauerhafte Kopie · {mb} MB (nicht in dieser Sitzung geladen)",
+    },
+    "kutuphane_ozet": {
+        "tr": "{belge} oturum belgesi · {sayfa} sayfa · kütüphanede {not_sayisi} not",
+        "en": "{belge} session documents · {sayfa} pages · {not_sayisi} notes in library",
+        "de": "{belge} Sitzungsdokumente · {sayfa} Seiten · {not_sayisi} Notizen in der Bibliothek",
+    },
+    "kutuphane_kaldir_baslik": {
+        "tr": "Belgeyi kaldır",
+        "en": "Remove document",
+        "de": "Dokument entfernen",
+    },
+    "kutuphane_kaldir_soru": {
+        "tr": "{ad} oturumdan kaldırılsın mı?\n(Kalıcı kopya data/pdf içinde kalır; notlar silinmez.)",
+        "en": "Remove {ad} from the session?\n(The permanent copy stays in data/pdf; notes are not deleted.)",
+        "de": "{ad} aus der Sitzung entfernen?\n(Die dauerhafte Kopie bleibt in data/pdf; Notizen werden nicht gelöscht.)",
+    },
 }

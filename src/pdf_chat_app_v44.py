@@ -16928,9 +16928,8 @@ class App(ctk.CTk):
 
         def _kaldir_tik(path, ad):
             if not messagebox.askyesno(
-                    "Belgeyi kaldır",
-                    f"{ad} oturumdan kaldırılsın mi?\n(Kalıcı kopya data/pdf "
-                    "içinde kalır; notlar silinmez.)"):
+                    _ui_metin(_ui_dili(), "kutuphane_kaldir_baslik"),
+                    _ui_metin(_ui_dili(), "kutuphane_kaldir_soru").format(ad=ad)):
                 return
             self._remove_pdf(path)
             _doldur()
@@ -16948,12 +16947,13 @@ class App(ctk.CTk):
                 text_color=C["green"] if aktif else C["text"]).pack(anchor="w")
             ctk.CTkLabel(
                 sol, anchor="w", justify="left", text_color=C["dim"],
-                text=(f"{bilgi.get('pages') or 0} sayfa · "
-                      f"{bilgi.get('words') or 0} kelime · not: {not_sayisi} · "
-                      f"sohbet: {ileti} ileti")).pack(anchor="w")
+                text=_ui_metin(_ui_dili(), "kutuphane_satir_ozet").format(
+                    sayfa=bilgi.get('pages') or 0,
+                    kelime=bilgi.get('words') or 0,
+                    not_sayisi=not_sayisi, ileti=ileti)).pack(anchor="w")
             ozet_lbl = sol.winfo_children()[-1]
             aktif_btn = ctk.CTkButton(
-                sag, text="Aktif yap", width=78, height=26,
+                sag, text=_ui_metin(_ui_dili(), "kutuphane_aktif_yap"), width=78, height=26,
                 state="disabled" if aktif else "normal",
                 command=lambda p=path: (self._set_active_pdf(p), _doldur()))
             aktif_btn.pack(side="left", padx=(0, 4))
@@ -16979,7 +16979,8 @@ class App(ctk.CTk):
             ctk.CTkLabel(sol, text=ad, anchor="w", font=ctk.CTkFont(size=13),
                          text_color=C["text"]).pack(anchor="w")
             ctk.CTkLabel(sol, anchor="w", text_color=C["dim"],
-                         text=f"kalıcı kopya · {mb:.1f} MB (oturumda yüklü değil)"
+                         text=_ui_metin(_ui_dili(), "kutuphane_kalici_satir").format(
+                             mb=f"{mb:.1f}")
                          ).pack(anchor="w")
             yukle_btn = ctk.CTkButton(
                 sag, text=_ui_metin(_ui_dili(), "yukle"), width=64, height=26,
@@ -16997,11 +16998,10 @@ class App(ctk.CTk):
                                 key=lambda o: (o[1].get("name") or Path(o[0]).name).lower())
             toplam_not = sum(len(ns) for ns in _tum_notlar(DATA_DIR).values())
             toplam_sayfa = sum((b.get("pages") or 0) for _p, b in oturum)
-            ozet_lbl.configure(text=(
-                f"{len(oturum)} oturum belgesi · {toplam_sayfa} sayfa · "
-                f"kütüphanede {toplam_not} not"))
+            ozet_lbl.configure(text=_ui_metin(_ui_dili(), "kutuphane_ozet").format(
+                belge=len(oturum), sayfa=toplam_sayfa, not_sayisi=toplam_not))
             if oturum:
-                _bolum("OTURUM BELGELERİ")
+                _bolum(_ui_metin(_ui_dili(), "kutuphane_oturum_baslik"))
                 for path, bilgi in oturum:
                     _oturum_satiri(path, bilgi)
             else:
@@ -17019,7 +17019,7 @@ class App(ctk.CTk):
             except OSError:
                 kalici = []
             if kalici:
-                _bolum("KALICI KOPYALAR (data/pdf) — oturumda yüklü değil")
+                _bolum(_ui_metin(_ui_dili(), "kutuphane_kalici_baslik"))
                 for yol in kalici:
                     _kalici_satiri(yol)
             else:
