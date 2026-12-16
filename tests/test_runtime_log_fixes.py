@@ -178,10 +178,9 @@ def test_groq_model_error_does_not_switch_models_and_ui_can_retry(monkeypatch):
         kwargs['on_token']('Yanıt tamamlandı.')
         kwargs['on_complete']('Yanıt tamamlandı.')
     monkeypatch.setattr(app,'call_groq_streaming',fake)
-    # aday-137 zincir düşüşü gercek ağı cagirmasin: ayni-saglayici ikinci halka
-    # (af1d4f2) ve yedekler sahte akissiz istekle gecilir.
-    monkeypatch.setattr(app,'call_api',lambda *a,**k: (_ for _ in ()).throw(
-        app.APIError('Groq model unavailable',code='MODEL_NOT_FOUND')))
+    # zincir düşüşü gerçek ağ çağırmasın (aday-137/af1d4f2)
+    def api_yok(*a,**k): raise app.APIError('model yok',code='MODEL_NOT_FOUND')
+    monkeypatch.setattr(app,'call_api',api_yok)
     w=app.App()
     try:
         w.update(); w._local_preprocessor=None; path='/tmp/example.pdf'
@@ -338,10 +337,14 @@ def test_gui_model_terms_error_displays_guidance_and_releases_send_lock(monkeypa
         def close(self):pass
     def post(key,model,messages,system,completion):calls.append(model);return R()
     monkeypatch.setattr(app,'_post_groq_chat_streaming',post)
-    # MODEL_TERMS_REQUIRED gecici sayilir (aday-137/zincir): ayni-saglayici
-    # ikinci halka (af1d4f2) sahte akissiz istekle gecilir; gercek ag yok.
-    monkeypatch.setattr(app,'call_api',lambda *a,**k: (_ for _ in ()).throw(
-        app.APIError('Groq model terms acceptance required',code='MODEL_TERMS_REQUIRED',user_message='⚠ Groq, seçilen model (meta-models/muse-spark-open) için kullanım koşullarının onaylanmasını istiyor.\n\nKuruluş yöneticisi Groq\'taki koşulları inceleyip onaylayabilir:\nhttps://console.groq.com/playground?model=meta-models%2Fmuse-spark-open\n\nOnay erişim veya fiyat garantisi değildir. İsterseniz başka bir model seçin.')))
+    try:
+        app._raise_groq_http_error(R(), model='meta-models/muse-spark-open')
+    except app.APIError as e:
+        terms_error = e
+    # MODEL_TERMS_REQUIRED geçici sayılır; zincir düşüşü gerçek ağ çağırmasın (aday-137/af1d4f2)
+    def api_yok(*a,**k): raise terms_error
+    monkeypatch.setattr(app,'call_api',api_yok)
+
     monkeypatch.setattr(app,'_enforce_rate_limit',lambda _:None)
     w=app.App()
     try:

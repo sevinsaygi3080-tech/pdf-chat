@@ -195,7 +195,7 @@ def test_http_429_not_retried(tmp_path,monkeypatch):
         def close(self):pass
     monkeypatch.setattr(app.requests,'post',lambda *a,**k:(calls.append(1) or Resp()))
     with pytest.raises(RuntimeError,match='429'):ask(path,pages,tmp_path,1,1)
-    # zincir (aday-131/af1d4f2): aynı sağlayıcıda ilk model de denenir → 2 istek
+    # zincir (af1d4f2): aynı sağlayıcının iki modeli de 429 alır
     assert calls==[1, 1]
 
 

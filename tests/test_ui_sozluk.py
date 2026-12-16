@@ -5,8 +5,10 @@ Aday-165+ yerelleştirme zincirini sabitler:
 - P2: tr/en/de metinlerindeki {yer_tutucu} kümeleri birebir eşleşir.
 - P3: bilinmeyen anahtar/dil düşüşleri (anahtar aynen; en→tr) çalışır.
 - P4: uygulama kodundaki _ui_metin(...) literal anahtarları sözlükte var.
+- P5: _set_status ikinci argümanı düz metin değil, sözlükten gelir.
 """
 
+import ast
 import pathlib
 import re
 
@@ -97,8 +99,7 @@ def test_p4_cagri_anahtarlari_sozlukte():
 # --------------------------------------------------------------------------- P5
 
 def test_p5_durum_satirinda_sabit_metin_yok():
-    """_set_status ikinci-argümanı düz metin olamaz; sözlükten gelmeli."""
-    import ast
+    """_set_status ikinci argümanı düz metin olamaz; sözlükten gelmeli."""
     kaynak = _UYGULAMA.read_text(encoding="utf-8")
     agac = ast.parse(kaynak)
     kotu = []

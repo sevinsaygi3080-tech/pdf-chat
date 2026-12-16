@@ -15,6 +15,7 @@ import requests
 
 import merged_auxiliary_modules as ma
 import pdf_chat_app_v44 as v44
+import pdfchat_ui_text as ui_metin
 
 V44SRC = Path_src = None  # noqa — pinler için kaynak aşağıda okunur
 from pathlib import Path as _Path
@@ -90,9 +91,7 @@ def test_guard_yuzeyi_pinleri():
     assert "_STARTUP_GUARD_FAILURES.extend(_failures)" in V44SRC
     satir = "self.after(900, self._startup_guard_uyari)"
     assert V44SRC.count(satir) == 1
-    sozluk = _Path(__file__).resolve().parents[1].joinpath(
-        "src", "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert "Başlangıç sağlık-kontrolü" in sozluk
+    assert "Başlangıç sağlık-kontrolü" in ui_metin.metin("tr", "baslangic_uyari")
 
 
 # ── analist-fikri-1: davranışsal çıkış-kodu ─────────────────────────

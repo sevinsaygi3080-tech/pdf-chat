@@ -17,6 +17,8 @@ import time
 
 import pytest
 
+from pdfchat_ui_text import METINLER
+
 app = pytest.importorskip("pdf_chat_app_v44")  # src PYTHONPATH ile gelir
 
 SRC = (pathlib.Path(__file__).resolve().parents[1] / "src"
@@ -32,19 +34,15 @@ def test_90n_pinleri():
     # toggle: acquire-BEKLEME-cümlesi-gitti; try_acquire+iki-dalı
     assert 'with lock_mgr.acquire("pdf"):\n            self._map_reduce_mode = False' not in SRC
     assert SRC.count("aday-90n (DIŞ-ANALİZ-12 #6): UI-callback kilit BEKLEMEZ") == 1
-    sozluk = (pathlib.Path(__file__).resolve().parents[1] / "src"
-              / "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert sozluk.count('⚠ Map-reduce kapalı (arkaplan işlemi sürüyor)') == 1
+    assert METINLER["map_reduce_arkaplan"]["tr"] == '⚠ Map-reduce kapalı (arkaplan işlemi sürüyor)'
     # token-label: try_acquire_ctx×2 + önbellek + TPM-metni
     assert SRC.count('with lock_mgr.try_acquire_ctx("history") as alindi:') == 1
     assert SRC.count('with lock_mgr.try_acquire_ctx("pdf") as pdf_alindi:') == 1
     # önbellek-attrs __dict__ üzerinden (custom __setattr__ skeleton-güvenli)
     assert SRC.count('_oz["_token_lbl_key"] = len(_pdf_metin)') == 1
     # TPM metni sözlükten gelir (9b2e293); v44 yalnız biçimlendirir
-    sozluk = (pathlib.Path(__file__).resolve().parents[1] / "src"
-              / "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert sozluk.count('" | TPM bütçesi: {limit}/dk"') == 1
-    assert sozluk.count("TPM bütçesi: {limit}/dk") == 1
+    assert METINLER["token_tpm_eki"]["tr"] == " | TPM bütçesi: {limit}/dk"
+    assert "token_tpm_eki" in SRC
     # call_api-belgesi
     assert SRC.count("on_retry parametresi çağrı-yerlerinden") == 1
     assert SRC.count("ölü-parametre-temizliği ayrı-adayda-değerlendirilir") == 1

@@ -20,6 +20,8 @@ import pathlib
 
 import pytest
 
+import pdfchat_ui_text as ui_metin
+
 app = pytest.importorskip("pdf_chat_app_v44")  # src PYTHONPATH ile gelir
 
 SRC = pathlib.Path(app.__file__).read_text(encoding="utf-8")
@@ -51,9 +53,7 @@ def test_90j_pinleri():
     # sessiz-pass yasak (aday-66-hijyeni) — yeni bloklarda yok
     yeni_bolge = SRC[SRC.index("aday-90j: startup-geçmiş-yüklemesi"):]
     assert "pass" not in yeni_bolge[:yeni_bolge.index("return pdf_histories_data")]
-    sozluk = pathlib.Path(app.__file__).resolve().parent.joinpath(
-        "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert "Son Oturumu Yükle" in sozluk
+    assert ui_metin.metin("tr", "son_oturumu_yukle_baslik") == "Son Oturumu Yükle"
 
 
 def test_90j_kayit_uci_ayni_kilitte_degil():

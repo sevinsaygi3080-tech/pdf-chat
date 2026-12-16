@@ -16,16 +16,17 @@ import pathlib
 
 import pytest
 
+from pdfchat_ui_text import METINLER
+
 SRC = (pathlib.Path(__file__).resolve().parents[1] / "src"
        / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
 
 
 def test_90l_qwen_oneri_38():
-    # liste+limit+if-satırı zaten 3.8'di; öneriler de artık 3.8 → toplam 5
-    # (sözlük-metinindeki öneri satırı tr/en/de üç dilde de sayılır)
-    sozluk = (pathlib.Path(__file__).resolve().parents[1] / "src"
-              / "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert SRC.count("qwen/qwen3.8-27b") + sozluk.count("qwen/qwen3.8-27b") == 7
+    # liste+limit+bilgi-tablosu+404-notu 3.8; sözlükteki öneri üç dilde de 3.8
+    assert SRC.count("qwen/qwen3.8-27b") == 4
+    kaldirildi = METINLER["model_bilgisi_kaldirildi"]
+    assert all("qwen/qwen3.8-27b" in kaldirildi[d] for d in ("tr", "en", "de"))
     # bayat öneri tamamen yok
     assert SRC.count("qwen/qwen3.6") == 0
 

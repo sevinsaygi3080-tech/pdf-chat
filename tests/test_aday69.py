@@ -12,6 +12,7 @@ import fitz
 import pytest
 
 import pdfchat_pdf_html as ph
+import pdfchat_ui_text as ui_metin
 
 
 def _mini_pdf(yol, sayfa_sayisi=3):
@@ -48,6 +49,5 @@ def test_v44_jump_siteleri_cift_desen_pini():
     assert '"SAYFA {sayfa} / {toplam}"' in v44
     assert '"SAYFA {hedef} / {toplam_sayfa}"' in v44
     # status-mesajları artık sessiz-değil (yönlendirme-dahil)
-    sozluk = open(__import__("pdfchat_ui_text").__file__, encoding="utf-8").read()
-    assert "görüntüleyiciyi yeniden açmayı deneyin" in sozluk
+    assert "görüntüleyiciyi yeniden açmayı deneyin" in ui_metin.metin("tr", "sayfa_basligi_yok")
     assert 'f"Sayfa {hedef} başlığı bulunamadı"' in v44

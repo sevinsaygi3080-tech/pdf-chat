@@ -15,6 +15,7 @@ import pytest
 
 import pdfchat_history_search as hs
 import pdf_chat_app_v44 as v44
+from pdfchat_ui_text import metin
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -243,8 +244,7 @@ def test_app_entegrasyon_kaynak_duzeyinde():
     # Arama çubuğu: gezinme düğmeleri, Enter, geçmiş diyaloğu
     assert 'text="▲"' in src and 'text="▼"' in src
     assert 'self._search_entry.bind("<Return>"' in src
-    sozluk = (ROOT / "src" / "pdfchat_ui_text.py").read_text(encoding="utf-8")
-    assert '"tr": "Geçmişte ara…"' in sozluk
+    assert metin("tr", "gecmiste_ara") == "Geçmişte ara…"
     assert "def _jump_search" in src and "def _open_history_search" in src
     assert "def _run_history_search" in src and "def _show_history_report" in src
     # Sanal scroll: kaynak eşleme listesi paralel tutulur

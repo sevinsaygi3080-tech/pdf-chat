@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 import pdf_chat_app_v44 as app
+from pdfchat_ui_text import METINLER
 
 GUI = pytest.mark.skipif(not os.environ.get('DISPLAY'), reason='X11 gerekli')
 
@@ -41,13 +42,12 @@ def test_kaynak_pinleri():
     assert 'def _legacy_session_dosyalari(' in kaynak
     assert 'legacy_files = _legacy_session_dosyalari()' in kaynak
     assert 'not pdf_files and not legacy_files' in kaynak
-    sozluk = Path(app.__file__).resolve().parent.joinpath(
-        'pdfchat_ui_text.py').read_text(encoding='utf-8')
-    assert '— Eski oturum dosyaları —' in sozluk
+    assert METINLER['eski_oturumlar']['tr'] == '— Eski oturum dosyaları —'
     assert 'self._load_session_file(f, win)' in kaynak
     assert 'self._delete_session(f, rf)' in kaynak
     assert 'self._delete_all_sessions(win)' in kaynak
-    assert 'eski_oturumlari_sil' in sozluk
+    assert METINLER['eski_oturumlari_sil']['tr'] == 'Eski oturumların tümünü sil'
+    assert '"eski_oturumlari_sil"' in kaynak
 
 
 # ─────────────── GUI (xvfb) ───────────────────────

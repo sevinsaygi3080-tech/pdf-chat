@@ -100,7 +100,7 @@ def test_http_failure_is_not_retried(tmp_path,monkeypatch):
     monkeypatch.setattr(app.requests,'post',lambda *a,**k:(calls.append(1) or Resp()))
     with pytest.raises(RuntimeError,match='HTTP 429'):
         app._answer_ocr_question('mock','Soru',1,'--- Sayfa 1 ---\nHAM','x.pdf',1,'m','ollama',path)
-    # zincir (aday-131/af1d4f2): aynı sağlayıcıda ilk model de denenir → 2 istek
+    # zincir (af1d4f2): aynı sağlayıcının iki modeli de 429 alır
     assert calls==[1, 1]
 
 
