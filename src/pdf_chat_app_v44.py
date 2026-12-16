@@ -19525,8 +19525,7 @@ class App(ctk.CTk):
                     _nh_liste = [n for ns in _tum_notlar(DATA_DIR).values() for n in ns]
                 if not _nh_liste:
                     self._append_local_assistant_notice(
-                        "Çevrilecek not yok. Görüntüleyicide metin seçip "
-                        "'✎ Not ekle' ile veya 'not ekle: <metin>' ile not alın.")
+                        _ui_metin(_ui_dili(), "cevrilecek_not_yok"))
                     return
                 _nh_satirlar = [
                     (int(n.get("sayfa", 1) or 1),
@@ -19538,7 +19537,8 @@ class App(ctk.CTk):
                     or ("en" if _nh_kod != "en" else "tr")
                 if _nh_kaynak == _nh_kod:
                     self._append_local_assistant_notice(
-                        f"Notlar zaten {_not_hedef_dil} görünüyor; çeviri yapılmadı.")
+                        _ui_metin(_ui_dili(), "notlar_zaten_dil").format(
+                            dil=_not_hedef_dil))
                     return
                 _nh_eksik = [c for c in _ceviri_gerekli_ciftler(_nh_kaynak, _nh_kod)
                              if _ceviri_paket_durumu(c) != "yüklü"]
@@ -19555,8 +19555,7 @@ class App(ctk.CTk):
                             f"Toplam ≈{_nh_mb:.0f} MB indirilsin mi? (tek onay; "
                             "data/system/translate altına kalıcı iner)"):
                         self._append_local_assistant_notice(
-                            "Paket indirme onaylanmadı; çeviri yapılmadı. "
-                            "(Notlar değişmedi.)")
+                            _ui_metin(_ui_dili(), "paket_indirme_onaylanmadi_notlar"))
                         return
                     _nh_indirilecek = _nh_eksik
                 self._start_not_ceviri_worker(
@@ -20033,8 +20032,8 @@ class App(ctk.CTk):
                         page_blobs.append(f"—— Sayfa {tr_n} ——\n{tr_body}")
                 if not page_blobs:
                     self._append_local_assistant_notice(
-                        f"Sayfa {tr_span} metni boş veya yalnız görüntü; çevrilecek metin yok. İstek sağlayıcıya gönderilmedi."
-                    )
+                        _ui_metin(_ui_dili(), "belge_sayfa_metni_bos_gonderilmedi").format(
+                            span=tr_span))
                     return
                 pages_blob = "\n\n".join(page_blobs)
                 self._start_translation_worker(
@@ -20049,10 +20048,10 @@ class App(ctk.CTk):
                 if getattr(self, "_belge_ceviri_calisiyor", False):
                     self._belge_ceviri_iptal = True
                     self._append_local_assistant_notice(
-                        "Belge \u00e7evirisi iptal ediliyor; s\u00fcrmekte olan sayfa bitince "
-                        "duracak ve k\u0131smi \u00e7\u0131kt\u0131 kaydedilecek.")
+                        _ui_metin(_ui_dili(), "belge_ceviri_iptal_ediliyor"))
                 else:
-                    self._append_local_assistant_notice("\u00c7al\u0131\u015fan belge \u00e7evirisi yok.")
+                    self._append_local_assistant_notice(
+                        _ui_metin(_ui_dili(), "belge_ceviri_calismiyor"))
                 return
             _belge_hedef = _parse_belge_ceviri_istegi(query)
             if _belge_hedef is not None:
@@ -20060,14 +20059,13 @@ class App(ctk.CTk):
                 self._record_user_message_for_send(query, "yerel", active)
                 if not pdf_txt or not pages:
                     self._append_local_assistant_notice(
-                        "\u2717 Belge \u00e7evirisi i\u00e7in \u00f6nce bir PDF y\u00fckleyin.")
+                        _ui_metin(_ui_dili(), "belge_ceviri_once_pdf"))
                     return
                 _bh_kod = _ceviri_dil_kodu(_belge_hedef)
                 if _bh_kod is None:
                     self._append_local_assistant_notice(
-                        "Belge \u00e7evirisi \u00e7evrimd\u0131\u015f\u0131 yaln\u0131zca T\u00fcrk\u00e7e, \u0130ngilizce ve "
-                        f"\u0130talyanca'y\u0131 destekler; {_belge_hedef} istekleri i\u00e7in "
-                        "\u00e7evrimi\u00e7i sa\u011flay\u0131c\u0131 anahtar\u0131 gerekir.")
+                        _ui_metin(_ui_dili(), "belge_ceviri_cevrimdisi_destek").format(
+                            hedef=_belge_hedef))
                     return
                 _bh_sayfalar = []
                 for _bn in range(1, int(pages) + 1):
@@ -20076,14 +20074,15 @@ class App(ctk.CTk):
                         _bh_sayfalar.append((_bn, _bt))
                 if not _bh_sayfalar:
                     self._append_local_assistant_notice(
-                        "Belgede \u00e7evrilecek metin yok (bo\u015f veya tamamen taranm\u0131\u015f olabilir).")
+                        _ui_metin(_ui_dili(), "belgede_cevrilecek_metin_yok"))
                     return
                 _bh_kaynak = _ceviri_metin_dili(_bh_sayfalar[0][1])
                 if _bh_kaynak is None:
                     _bh_kaynak = "en" if _bh_kod != "en" else "tr"
                 if _bh_kaynak == _bh_kod:
                     self._append_local_assistant_notice(
-                        f"Belge zaten {_belge_hedef} g\u00f6r\u00fcn\u00fcyor; \u00e7eviri yap\u0131lmad\u0131.")
+                        _ui_metin(_ui_dili(), "belge_zaten_dil").format(
+                            hedef=_belge_hedef))
                     return
                 _bh_eksik = [c for c in _ceviri_gerekli_ciftler(_bh_kaynak, _bh_kod)
                              if _ceviri_paket_durumu(c) != "y\u00fckl\u00fc"]
@@ -20101,8 +20100,8 @@ class App(ctk.CTk):
                     )
                     if not _bh_onay:
                         self._append_local_assistant_notice(
-                            f"{_bh_kaynak}\u2192{_bh_kod} paket indirmesi onaylanmad\u0131; "
-                            "belge \u00e7evrilmedi.")
+                            _ui_metin(_ui_dili(), "belge_paket_indirmesi_onaylanmadi").format(
+                                kaynak=_bh_kaynak, hedef=_bh_kod))
                         return
                 self._start_belge_ceviri_worker(
                     _bh_kaynak, _bh_kod, _belge_hedef, _bh_sayfalar,
@@ -20122,17 +20121,15 @@ class App(ctk.CTk):
                 self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
                 if not _sc_metin:
                     self._append_local_assistant_notice(
-                        "Çevrilecek cümle bulunamadı. Cümleyi tırnak içinde ya da "
-                        "iki nokta sonrasına yazın: \"The test passed.\" türkçeye çevir "
-                        "veya ingilizce cümleyi türkçeye çevir: The test passed.")
+                        _ui_metin(_ui_dili(), "cevrilecek_cumle_bulunamadi"))
                     return
                 _sc_kaynak = _ceviri_metin_dili(_sc_metin)
                 if _sc_kaynak is None:
                     _sc_kaynak = "en" if _sc_hedef == "tr" else "tr"
                 if _sc_kaynak == _sc_hedef:
                     self._append_local_assistant_notice(
-                        f"Verdiğiniz metin zaten hedef dilde görünüyor ({_sc_hedef}); "
-                        f"çeviri yapılmadı.")
+                        _ui_metin(_ui_dili(), "verilen_metin_zaten_hedef").format(
+                            hedef=_sc_hedef))
                     return
                 _sc_eksik = [c for c in _ceviri_gerekli_ciftler(_sc_kaynak, _sc_hedef)
                              if _ceviri_paket_durumu(c) != "yüklü"]
@@ -20150,8 +20147,8 @@ class App(ctk.CTk):
                     )
                     if not _sc_onay:
                         self._append_local_assistant_notice(
-                            f"{_sc_kaynak}→{_sc_hedef} çevirisi için paket indirmesi "
-                            f"onaylanmadı; cümle çevrilmedi.")
+                            _ui_metin(_ui_dili(), "cumle_paket_indirmesi_onaylanmadi").format(
+                                kaynak=_sc_kaynak, hedef=_sc_hedef))
                         return
                 self._start_serbest_ceviri_worker(
                     _sc_metin, _sc_kaynak, _sc_hedef, indirilecek=_sc_eksik)
@@ -20168,10 +20165,8 @@ class App(ctk.CTk):
                 if _hedef_kod is None:
                     self._record_user_message_for_send(query, "yerel", active)
                     self._append_local_assistant_notice(
-                        f"Çevrimdışı çeviri yalnızca Türkçe, İngilizce ve İtalyanca\'yı destekler; "
-                        f"{tr_target} istekleri için çevrimiçi sağlayıcı anahtarı gerekir "
-                        f"(örn. \'3 sayfasını İngilizce\'ye çevir\')."
-                    )
+                        _ui_metin(_ui_dili(), "cevrimdisi_ceviri_destek").format(
+                            hedef=tr_target))
                     return
                 sayfa_metinleri = []
                 for tr_n in range(tr_first, tr_last + 1):
@@ -20181,8 +20176,8 @@ class App(ctk.CTk):
                 if not sayfa_metinleri:
                     self._record_user_message_for_send(query, "yerel", active)
                     self._append_local_assistant_notice(
-                        f"Sayfa {tr_span} metni boş veya yalnız görüntü; çevrilecek metin yok."
-                    )
+                        _ui_metin(_ui_dili(), "sayfa_metni_bos").format(
+                            span=tr_span))
                     return
                 _kaynak_kod = _ceviri_dil_kodu(tr_kaynak) if tr_kaynak else None
                 if _kaynak_kod is None:
@@ -20197,10 +20192,8 @@ class App(ctk.CTk):
                     # (2026-11-09 bildirimi: 'en→tr işlemiyor').
                     self._record_user_message_for_send(query, "yerel", active)
                     self._append_local_assistant_notice(
-                        f"Sayfa {tr_span} metni zaten hedef dilde görünüyor "
-                        f"({tr_target}); çeviri yapılmadı. Sayfayı İngilizceye "
-                        f"çevirmek için örn. 'sayfa {tr_first}'i ingilizceye çevir' yazın."
-                    )
+                        _ui_metin(_ui_dili(), "sayfa_zaten_hedef_dil").format(
+                            span=tr_span, hedef=tr_target, ilk=tr_first))
                     return
                 self._record_user_message_for_send(query, "yerel", active)
                 _eksik = [c for c in _ceviri_gerekli_ciftler(_kaynak_kod, _hedef_kod)
@@ -20219,9 +20212,8 @@ class App(ctk.CTk):
                     )
                     if not _onay:
                         self._append_local_assistant_notice(
-                            f"{_kaynak_kod}→{_hedef_kod} çevirisi için paket indirmesi "
-                            f"onaylanmadı; sayfa {tr_span} çevrilmedi."
-                        )
+                            _ui_metin(_ui_dili(), "sayfa_paket_indirmesi_onaylanmadi").format(
+                                kaynak=_kaynak_kod, hedef=_hedef_kod, span=tr_span))
                         return
                 self._start_local_translation_worker(
                     active, sayfa_metinleri, _kaynak_kod, _hedef_kod, tr_target,

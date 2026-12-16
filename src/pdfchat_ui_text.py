@@ -1360,4 +1360,95 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "✗ '{terim}' not found in the dictionary.",
         "de": "✗ '{terim}' im Wörterbuch nicht gefunden.",
     },
+    # Not ve belge çevirisi bildirimleri (aday-186)
+    "cevrilecek_not_yok": {
+        "tr": "Çevrilecek not yok. Görüntüleyicide metin seçip '✎ Not ekle' ile veya 'not ekle: <metin>' ile not alın.",
+        "en": "No notes to translate. Select text in the viewer and use '✎ Add note' or type 'add note: <text>'.",
+        "de": "Keine Notizen zu übersetzen. Wählen Sie Text im Betrachter und verwenden Sie '✎ Notiz hinzufügen' oder geben Sie 'Notiz hinzufügen: <Text>' ein.",
+    },
+    "notlar_zaten_dil": {
+        "tr": "Notlar zaten {dil} görünüyor; çeviri yapılmadı.",
+        "en": "Notes already appear to be in {dil}; no translation done.",
+        "de": "Notizen scheinen bereits in {dil} zu sein; keine Übersetzung durchgeführt.",
+    },
+    "paket_indirme_onaylanmadi_notlar": {
+        "tr": "Paket indirme onaylanmadı; çeviri yapılmadı. (Notlar değişmedi.)",
+        "en": "Package download was not approved; no translation. (Notes unchanged.)",
+        "de": "Paketdownload wurde nicht bestätigt; keine Übersetzung. (Notizen unverändert.)",
+    },
+    "belge_sayfa_metni_bos_gonderilmedi": {
+        "tr": "Sayfa {span} metni boş veya yalnız görüntü; çevrilecek metin yok. İstek sağlayıcıya gönderilmedi.",
+        "en": "Page {span} text is empty or image-only; no text to translate. Request was not sent to the provider.",
+        "de": "Seite {span} enthält keinen Text oder nur Bilder; nichts zu übersetzen. Anfrage wurde nicht an den Anbieter gesendet.",
+    },
+    "belge_ceviri_iptal_ediliyor": {
+        "tr": "Belge çevirisi iptal ediliyor; sürmekte olan sayfa bitince duracak ve kısmi çıktı kaydedilecek.",
+        "en": "Document translation is being cancelled; it will stop after the current page and save the partial output.",
+        "de": "Dokumentübersetzung wird abgebrochen; sie stoppt nach der aktuellen Seite und speichert die Teilausgabe.",
+    },
+    "belge_ceviri_calismiyor": {
+        "tr": "Çalışan belge çevirisi yok.",
+        "en": "No document translation is running.",
+        "de": "Es läuft keine Dokumentübersetzung.",
+    },
+    "belge_ceviri_once_pdf": {
+        "tr": "✗ Belge çevirisi için önce bir PDF yükleyin.",
+        "en": "✗ Load a PDF first for document translation.",
+        "de": "✗ Laden Sie zuerst ein PDF für die Dokumentübersetzung.",
+    },
+    "belge_ceviri_cevrimdisi_destek": {
+        "tr": "Belge çevirisi çevrimdışı yalnızca Türkçe, İngilizce ve İtalyanca'yı destekler; {hedef} istekleri için çevrimiçi sağlayıcı anahtarı gerekir.",
+        "en": "Offline document translation supports only Turkish, English and Italian; requests for {hedef} require an online provider key.",
+        "de": "Offline-Dokumentübersetzung unterstützt nur Türkisch, Englisch und Italienisch; Anfragen für {hedef} erfordern einen Online-Anbieterschlüssel.",
+    },
+    "belgede_cevrilecek_metin_yok": {
+        "tr": "Belgede çevrilecek metin yok (boş veya tamamen taranmış olabilir).",
+        "en": "No translatable text in the document (it may be empty or fully scanned).",
+        "de": "Kein übersetzbarer Text im Dokument (es kann leer oder vollständig gescannt sein).",
+    },
+    "belge_zaten_dil": {
+        "tr": "Belge zaten {hedef} görünüyor; çeviri yapılmadı.",
+        "en": "The document already appears to be in {hedef}; no translation done.",
+        "de": "Das Dokument scheint bereits in {hedef} zu sein; keine Übersetzung durchgeführt.",
+    },
+    "belge_paket_indirmesi_onaylanmadi": {
+        "tr": "{kaynak}→{hedef} paket indirmesi onaylanmadı; belge çevrilmedi.",
+        "en": "{kaynak}→{hedef} package download was not approved; document not translated.",
+        "de": "{kaynak}→{hedef} Paketdownload wurde nicht bestätigt; Dokument nicht übersetzt.",
+    },
+    "cevrilecek_cumle_bulunamadi": {
+        "tr": "Çevrilecek cümle bulunamadı. Cümleyi tırnak içinde ya da iki nokta sonrasına yazın: \"The test passed.\" türkçeye çevir veya ingilizce cümleyi türkçeye çevir: The test passed.",
+        "en": "No sentence to translate found. Put the sentence in quotes or after a colon: translate \"The test passed.\" to Turkish, or translate the English sentence to Turkish: The test passed.",
+        "de": "Kein zu übersetzender Satz gefunden. Setzen Sie den Satz in Anführungszeichen oder nach einem Doppelpunkt: übersetze \"The test passed.\" ins Türkische, oder übersetze den englischen Satz ins Türkische: The test passed.",
+    },
+    "verilen_metin_zaten_hedef": {
+        "tr": "Verdiğiniz metin zaten hedef dilde görünüyor ({hedef}); çeviri yapılmadı.",
+        "en": "The text you provided already appears to be in the target language ({hedef}); no translation done.",
+        "de": "Der von Ihnen angegebene Text scheint bereits in der Zielsprache ({hedef}) zu sein; keine Übersetzung durchgeführt.",
+    },
+    "cumle_paket_indirmesi_onaylanmadi": {
+        "tr": "{kaynak}→{hedef} çevirisi için paket indirmesi onaylanmadı; cümle çevrilmedi.",
+        "en": "Package download for {kaynak}→{hedef} translation was not approved; sentence not translated.",
+        "de": "Paketdownload für {kaynak}→{hedef} Übersetzung wurde nicht bestätigt; Satz nicht übersetzt.",
+    },
+    "cevrimdisi_ceviri_destek": {
+        "tr": "Çevrimdışı çeviri yalnızca Türkçe, İngilizce ve İtalyanca'yı destekler; {hedef} istekleri için çevrimiçi sağlayıcı anahtarı gerekir (örn. '3 sayfasını İngilizce'ye çevir').",
+        "en": "Offline translation supports only Turkish, English and Italian; requests for {hedef} require an online provider key (e.g. 'translate page 3 to English').",
+        "de": "Offline-Übersetzung unterstützt nur Türkisch, Englisch und Italienisch; Anfragen für {hedef} erfordern einen Online-Anbieterschlüssel (z. B. 'Seite 3 ins Englische übersetzen').",
+    },
+    "sayfa_metni_bos": {
+        "tr": "Sayfa {span} metni boş veya yalnız görüntü; çevrilecek metin yok.",
+        "en": "Page {span} text is empty or image-only; no text to translate.",
+        "de": "Seite {span} enthält keinen Text oder nur Bilder; nichts zu übersetzen.",
+    },
+    "sayfa_zaten_hedef_dil": {
+        "tr": "Sayfa {span} metni zaten hedef dilde görünüyor ({hedef}); çeviri yapılmadı. Sayfayı İngilizceye çevirmek için örn. 'sayfa {ilk}'i ingilizceye çevir' yazın.",
+        "en": "Page {span} text already appears to be in the target language ({hedef}); no translation done. To translate the page to English, e.g. write 'translate page {ilk} to English'.",
+        "de": "Seite {span} scheint bereits in der Zielsprache ({hedef}) zu sein; keine Übersetzung. Um die Seite ins Englische zu übersetzen, z. B. 'Seite {ilk} ins Englische übersetzen' schreiben.",
+    },
+    "sayfa_paket_indirmesi_onaylanmadi": {
+        "tr": "{kaynak}→{hedef} çevirisi için paket indirmesi onaylanmadı; sayfa {span} çevrilmedi.",
+        "en": "{kaynak}→{hedef} package download was not approved; page {span} not translated.",
+        "de": "{kaynak}→{hedef} Paketdownload wurde nicht bestätigt; Seite {span} nicht übersetzt.",
+    },
 }
