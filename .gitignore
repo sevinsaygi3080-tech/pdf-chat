@@ -10,3 +10,4 @@ ci-sonuclari/
 
 # Proje-içi pip önbelleği (hızlı taze kurulum; ci/test_yerel kullanır)
 .pip-cache/
+.fusion_vektor_cache/
