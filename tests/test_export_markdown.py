@@ -57,3 +57,52 @@ def test_markdown_export_escapes_untrusted_metadata_and_source_refs():
     assert "&lt;script&gt;" in exported
     assert "3\\] \\[tıkla\\]\\(javascript:alert\\(1\\)\\)" in exported
     assert "[tıkla](" not in exported
+
+
+def test_markdown_export_includes_notes_and_highlights():
+    exported = app._chat_history_to_markdown(
+        [{"role": "user", "content": "Soru"}],
+        pdf_name="deneme.pdf", pdf_pages=3, session_id="sid",
+        provider="groq", model="model", exported_at="şimdi",
+        notes=[{"sayfa": 2, "metin": "önemli <script>", "not": "yorum metni"}],
+    )
+
+    assert "## Notlar ve vurgular" in exported
+    assert '- S.2 — "önemli &lt;script&gt;" — yorum metni' in exported
+    assert "<script>" not in exported
+
+
+def test_txt_export_includes_notes_and_highlights(monkeypatch, tmp_path):
+    import contextlib
+
+    monkeypatch.setattr(app, "DATA_DIR", tmp_path)
+    app._not_ekle(tmp_path, "deneme.pdf", 2, "vurgu metni", "not metni")
+
+    class _Lock:
+        def acquire(self, *args):
+            return contextlib.nullcontext()
+
+    class _Model:
+        def get(self):
+            return "model-x"
+
+    class _Dummy:
+        history = [{"role": "user", "content": "Soru"}]
+        session_id = "sid"
+        provider = "groq"
+        model_var = _Model()
+        active_pdf_path = "/belgeler/deneme.pdf"
+        pdfs = {"/belgeler/deneme.pdf": {"name": "deneme.pdf", "pages": 3}}
+
+        def _set_status(self, *args, **kwargs):
+            pass
+
+    yol = tmp_path / "sohbet.txt"
+    monkeypatch.setattr(app, "lock_mgr", _Lock())
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **kw: str(yol))
+    app.App._export(_Dummy())
+
+    text = yol.read_text(encoding="utf-8")
+    assert "[SİZ]\nSoru" in text
+    assert "Notlar ve vurgular" in text
+    assert "[S.2] vurgu metni — not metni" in text

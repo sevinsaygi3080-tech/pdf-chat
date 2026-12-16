@@ -4420,6 +4420,12 @@ _HTML_EXPORT_TEMPLATE = """\
     .badge {{ display: inline-block; padding: 1px 6px; border-radius: 4px;
               font-size: 0.7rem; margin-left: 6px; vertical-align: middle; }}
     .badge-neutral {{ background: #303846; color: #d3d9e1; }}
+    .notes {{ margin-top: 24px; padding: 12px 16px; border: 1px solid var(--border);
+              border-radius: 8px; background: var(--bot-bg); }}
+    .notes h2 {{ font-size: 1rem; color: #7ca4d4; margin-bottom: 8px; }}
+    .notes ul {{ padding-left: 18px; }}
+    .notes li {{ margin: 6px 0; font-size: 0.9rem; line-height: 1.5; }}
+    .note-quote {{ color: #ffe066; }}
     footer {{ margin-top: 30px; padding-top: 12px; border-top: 1px solid var(--border);
               text-align: center; font-size: 0.75rem; color: var(--muted); }}
   </style>
@@ -4429,6 +4435,7 @@ _HTML_EXPORT_TEMPLATE = """\
   <h1>{title}</h1>
   <div class="meta">{meta}</div>
   {messages_html}
+  {notes_html}
   <footer>{alt_bilgi}</footer>
 </body>
 </html>
@@ -4475,6 +4482,7 @@ def _chat_history_to_markdown(
     provider: str,
     model: str,
     exported_at: str | None = None,
+    notes: list[dict[str, Any]] | None = None,
 ) -> str:
     """Serialize stored messages with their recorded page references and context."""
     stamp = exported_at or datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -4548,6 +4556,21 @@ def _chat_history_to_markdown(
                     "",
                 ))
         lines.extend(("---", ""))
+
+    gecerli_notlar = [n for n in (notes or []) if isinstance(n, dict)]
+    if gecerli_notlar:
+        lines.extend((f"## {_ui_metin(_ui_dili(), 'disa_aktar_notlar_baslik')}", ""))
+        for note in gecerli_notlar:
+            sayfa = _markdown_export_escape_metadata(note.get("sayfa", "?"))
+            vurgu = _markdown_export_escape_metadata(note.get("metin") or "")
+            notu = _markdown_export_escape_metadata(note.get("not") or "")
+            parca = f"- S.{sayfa}"
+            if vurgu:
+                parca += f' — "{vurgu}"'
+            if notu:
+                parca += f" — {notu}"
+            lines.append(parca)
+        lines.append("")
 
     return "\n".join(lines)
 
@@ -4636,6 +4659,7 @@ def export_chat_to_html(
     output_path: str,
     pdf_name: str = "",
     title: str | None = None,
+    notes: list[dict[str, Any]] | None = None,
 ) -> str:
     """Konuşma geçmişini HTML dosyasına aktar. Returns: output_path veya ''."""
     import html as _html
@@ -4673,6 +4697,25 @@ def export_chat_to_html(
         )
 
     messages_html = "\n".join(messages_html_parts)
+
+    notes_html = ""
+    gecerli_notlar = [n for n in (notes or []) if isinstance(n, dict)]
+    if gecerli_notlar:
+        ogeler = []
+        for note in gecerli_notlar:
+            sayfa = _html.escape(str(note.get("sayfa", "?")))
+            vurgu = _html.escape(str(note.get("metin") or ""))
+            notu = _html.escape(str(note.get("not") or ""))
+            parca = f"<li><strong>S.{sayfa}</strong>"
+            if vurgu:
+                parca += f' <span class="note-quote">{vurgu}</span>'
+            if notu:
+                parca += f" — {notu}"
+            ogeler.append(parca + "</li>")
+        notes_html = ('<section class="notes"><h2>'
+                      + _html.escape(_ui_metin(_ui_dili(), "disa_aktar_notlar_baslik"))
+                      + "</h2><ul>" + "".join(ogeler) + "</ul></section>")
+
     export_date = datetime.now().strftime("%d.%m.%Y %H:%M")
     message_count = len(history)
 
@@ -4681,6 +4724,7 @@ def export_chat_to_html(
         export_date=export_date,
         message_count=message_count,
         messages_html=messages_html,
+        notes_html=notes_html,
         arama_arayuzu=_html_arama_arayuzu(),
         dil=_ui_dili(),
         meta=_ui_metin(_ui_dili(), "html_export_meta").format(
@@ -24599,7 +24643,9 @@ class App(ctk.CTk):
             hedef_dir.mkdir(parents=True, exist_ok=True)
             guvenli = re.sub(r"[^\w\-]+", "_", Path(pdf_adi).stem)[:60] or "sohbet"
             html_yolu = hedef_dir / f"{guvenli}-{session_id[:15]}.html"
-            if not export_chat_to_html(list(mesajlar), str(html_yolu), pdf_name=pdf_adi):
+            notlar = _notlari_oku(DATA_DIR, pdf_adi) if pdf_adi else []
+            if not export_chat_to_html(list(mesajlar), str(html_yolu),
+                                       pdf_name=pdf_adi, notes=notlar):
                 html_yolu = None
         except OSError as e:
             ExceptionManager.handle(e, "Ge\u00e7mi\u015f HTML g\u00f6sterimi")
@@ -27811,6 +27857,12 @@ class App(ctk.CTk):
 
         try:
             ext = Path(path).suffix.lower()
+            with lock_mgr.acquire("pdf"):
+                active = self.active_pdf_path
+                pdf_info = self.pdfs.get(active, {})
+                pdf_name = str(pdf_info.get("name", "") or "")
+                pdf_pages = pdf_info.get("pages", 0)
+            notlar = _notlari_oku(DATA_DIR, Path(pdf_name).name) if pdf_name else []
 
             if ext == ".toml":
                 if tomli_w is None:
@@ -27827,31 +27879,25 @@ class App(ctk.CTk):
                     "provider": self.provider,
                     "model": self.model_var.get(),
                     "messages": [_clean_for_toml(m) for m in hist_snap],
+                    "notes": [_clean_for_toml(n) for n in notlar if isinstance(n, dict)],
                 }
                 with open(path, "wb") as fh:
                     tomli_w.dump(export_data, fh)
 
             elif ext == ".html":
-                with lock_mgr.acquire("pdf"):
-                    active = self.active_pdf_path
-                    pdf_name = self.pdfs.get(active, {}).get("name", "")
-                result = export_chat_to_html(hist_snap, path, pdf_name)
+                result = export_chat_to_html(hist_snap, path, pdf_name, notes=notlar)
                 if not result:
                     messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"), _ui_metin(_ui_dili(), "html_aktarim_basarisiz"))
 
             elif ext == ".md":
-                with lock_mgr.acquire("pdf"):
-                    active = self.active_pdf_path
-                    pdf_info = self.pdfs.get(active, {})
-                    pdf_name = pdf_info.get("name", "")
-                    pdf_pages = pdf_info.get("pages", 0)
                 markdown = _chat_history_to_markdown(
                     hist_snap,
-                    pdf_name=str(pdf_name or ""),
+                    pdf_name=pdf_name,
                     pdf_pages=pdf_pages,
                     session_id=self.session_id,
                     provider=self.provider,
                     model=self.model_var.get(),
+                    notes=notlar,
                 )
                 with open(path, "w", encoding="utf-8") as fh_text:
                     fh_text.write(markdown)
@@ -27861,6 +27907,16 @@ class App(ctk.CTk):
                     for m in hist_snap:
                         tag = "SİZ" if m["role"] == "user" else "AI"
                         fh_text.write(f"[{tag}]\n{m['content']}\n\n")
+                    if notlar:
+                        fh_text.write(
+                            f"{_ui_metin(_ui_dili(), 'disa_aktar_notlar_baslik')}\n\n")
+                        for n in notlar:
+                            if not isinstance(n, dict):
+                                continue
+                            satir = f"[S.{n.get('sayfa', '?')}] {n.get('metin') or ''}".rstrip()
+                            if n.get("not"):
+                                satir += f" — {n.get('not')}"
+                            fh_text.write(satir + "\n\n")
 
             self._set_status("ok", _ui_metin(_ui_dili(), "disa_aktarildi").format(adi=Path(path).name))
         except (OSError, ValueError, TypeError, UnicodeError) as e:

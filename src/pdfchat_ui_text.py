@@ -1167,6 +1167,11 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Candidate pages: {sayfalar}",
         "de": "Kandidatenseiten: {sayfalar}",
     },
+    "disa_aktar_notlar_baslik": {
+        "tr": "Notlar ve vurgular",
+        "en": "Notes and highlights",
+        "de": "Notizen und Markierungen",
+    },
     "dil_turkce": {"tr": "Türkçe", "en": "Turkish", "de": "Türkisch"},
     "dil_ingilizce": {"tr": "İngilizce", "en": "English", "de": "Englisch"},
     "dil_italyanca": {"tr": "İtalyanca", "en": "Italian", "de": "Italienisch"},

@@ -85,7 +85,7 @@ Sohbet araç çubuğundaki `Kaydet` düğmesi veya `Ctrl+S`, mevcut sohbeti şu 
 - `.md` — oturum ve etkin PDF metaverisi ile sohbet mesajları.
 - `.html` — tarayıcıda görüntülenebilen sohbet kopyası.
 
-Dışa aktarılan dosya sohbet içeriği ve biçime göre oturum/sağlayıcı metaverisi içerebilir. Paylaşmadan önce içeriği gözden geçirin. Dışa aktarma, PDF'in kendisini sohbet dosyasına eklemez.
+Dışa aktarılan dosya sohbet içeriği ve biçime göre oturum/sağlayıcı metaverisi içerebilir. Etkin PDF'ye eklenen notlar ve vurgular dışa aktarılan sohbete bir bölüm olarak eklenir. Paylaşmadan önce içeriği gözden geçirin. Dışa aktarma, PDF'in kendisini sohbet dosyasına eklemez.
 
 ## Sorun giderme
 
