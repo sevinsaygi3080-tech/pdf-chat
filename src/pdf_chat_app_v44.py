@@ -17095,14 +17095,14 @@ class App(ctk.CTk):
         """Çevrimdışı quiz penceresi: kart kart soru, radyo seçenekler,
         'Cevapları Kontrol Et' → kart kenarları ✓/✗ renklenir + skor."""
         win = ctk.CTkToplevel(self)
-        win.title(f"Çevrimdışı Quiz — {belge_adi}")
+        win.title(_ui_metin(_ui_dili(), "quiz_baslik").format(ad=belge_adi))
         win.geometry("780x640")
         win.minsize(640, 460)
         win.configure(fg_color=C["bg"])
         win.transient(self)
         win.after(150, lambda: self._safe_grab(win))
         ctk.CTkLabel(
-            win, text=f"{len(sorular)} soru · {belge_adi} · tamamen yerel üretim",
+            win, text=_ui_metin(_ui_dili(), "quiz_ozeti").format(n=len(sorular), ad=belge_adi),
             font=ctk.CTkFont(size=13, weight="bold"),
             text_color=C["text"]).pack(fill="x", padx=16, pady=(12, 2))
         govde = ctk.CTkScrollableFrame(win, fg_color="transparent")
@@ -17325,7 +17325,7 @@ class App(ctk.CTk):
         (kopyala, tümünü seç) ve fare seçimi çalışır; sağ tık menüsü vardır.
         """
         win = ctk.CTkToplevel(self)
-        win.title(title or "İçerik seç ve kopyala")
+        win.title(title or _ui_metin(_ui_dili(), "icerik_sec_kopyala"))
         win.geometry("860x640")
         win.configure(fg_color=C["bg"])
         win.after(150, lambda: self._safe_grab(win))
@@ -17350,7 +17350,7 @@ class App(ctk.CTk):
 
         body.bind("<Key>", _block_editing)
         context_menu = tk.Menu(win, tearoff=0)
-        context_menu.add_command(label="Kopyala", command=lambda: self._copy_widget_selection(body))
+        context_menu.add_command(label=_ui_metin(_ui_dili(), "kopyala"), command=lambda: self._copy_widget_selection(body))
         context_menu.add_command(
             label=_ui_metin(_ui_dili(), "tumunu_sec"),
             command=lambda: (body.focus_set(), body.tag_add("sel", "1.0", "end-1c")),
@@ -17370,7 +17370,7 @@ class App(ctk.CTk):
         ).pack(side="left")
         if shown != content:
             ctk.CTkButton(
-                bar, text="≡ Ham kopyala", width=130, height=28,
+                bar, text=_ui_metin(_ui_dili(), "ham_kopyala"), width=130, height=28,
                 fg_color="transparent", hover_color=C["surface3"], text_color=C["muted"],
                 command=lambda: self._copy_to_clipboard(content),
             ).pack(side="left", padx=(8, 0))
@@ -17380,7 +17380,7 @@ class App(ctk.CTk):
             command=lambda: self._copy_widget_selection(body),
         ).pack(side="left", padx=(8, 0))
         ctk.CTkButton(
-            bar, text="Kapat", width=80, height=28,
+            bar, text=_ui_metin(_ui_dili(), "kapat"), width=80, height=28,
             fg_color="transparent", hover_color=C["surface3"], text_color=C["muted"],
             command=win.destroy,
         ).pack(side="right")
@@ -24307,7 +24307,8 @@ class App(ctk.CTk):
         legacy_files = _legacy_session_dosyalari()
 
         if not pdf_files and not legacy_files:
-            messagebox.showinfo("Geçmiş", "Kayıtlı PDF oturumu bulunamadı.")
+            messagebox.showinfo(_ui_metin(_ui_dili(), "gecmis_baslik"),
+                                _ui_metin(_ui_dili(), "oturum_bulunamadi"))
             return
 
         win = ctk.CTkToplevel(self)
@@ -24405,7 +24406,8 @@ class App(ctk.CTk):
 
             ctk.CTkLabel(
                 header,
-                text=f"{total_sessions} oturum · {total_msgs} mesaj",
+                text=_ui_metin(_ui_dili(), "oturum_mesaj_ozeti").format(
+                    oturum=total_sessions, mesaj=total_msgs),
                 font=ctk.CTkFont(size=9),
                 text_color=C["dim"],
             ).grid(row=1, column=0, sticky="w")
@@ -24420,7 +24422,8 @@ class App(ctk.CTk):
                 session_date = session["id"][:13]  # YYYYmmdd_HHMM
                 formatted_date = f"{session_date[:4]}-{session_date[4:6]}-{session_date[6:8]} {session_date[9:11]}:{session_date[11:13]}"
 
-                info_text = f"◔ {formatted_date} · ❝{session['user_count']} soru · ✎{session['msg_count']} mesaj"
+                info_text = _ui_metin(_ui_dili(), "oturum_satiri").format(
+                    tarih=formatted_date, soru=session['user_count'], mesaj=session['msg_count'])
 
                 ctk.CTkLabel(
                     sess_frame, text=info_text, font=ctk.CTkFont(size=9), text_color=C["text"]
@@ -24462,7 +24465,8 @@ class App(ctk.CTk):
             if len(sessions) > SESSION_BROWSER_VISIBLE_LIMIT:
                 ctk.CTkLabel(
                     pdf_frame,
-                    text=f"... ve {len(sessions) - SESSION_BROWSER_VISIBLE_LIMIT} oturum daha",
+                    text=_ui_metin(_ui_dili(), "daha_fazla_oturum").format(
+                        n=len(sessions) - SESSION_BROWSER_VISIBLE_LIMIT),
                     font=ctk.CTkFont(size=9),
                     text_color=C["dim"],
                 ).grid(row=6, column=0, padx=12, pady=(4, 8))
@@ -24505,7 +24509,7 @@ class App(ctk.CTk):
                 ).grid(row=0, column=1, padx=(4, 0))
 
                 ctk.CTkButton(
-                    row_frame, text="Sil", width=60, height=24,
+                    row_frame, text=_ui_metin(_ui_dili(), "sil"), width=60, height=24,
                     font=ctk.CTkFont(size=9), fg_color="#E53935", hover_color="#C62828",
                     command=lambda f=fpath, rf=row_frame: self._delete_session(f, rf),
                 ).grid(row=0, column=2, padx=(4, 0))
@@ -24519,7 +24523,7 @@ class App(ctk.CTk):
         # Kapat butonu
         ctk.CTkButton(
             win,
-            text="Kapat",
+            text=_ui_metin(_ui_dili(), "kapat"),
             width=100,
             height=32,
             fg_color=C["surface2"],
@@ -24540,7 +24544,8 @@ class App(ctk.CTk):
         altında güncel kalır (taşınabilir veri kuralı). Dönüş: pencere|None.
         """
         if not mesajlar:
-            messagebox.showinfo("Göster", "Bu oturumda gösterilecek mesaj yok.")
+            messagebox.showinfo(_ui_metin(_ui_dili(), "goster"),
+                                _ui_metin(_ui_dili(), "gosterilecek_mesaj_yok"))
             return None
         hedef_dir = _gecmis_html_klasoru()
         html_yolu = None
@@ -24566,7 +24571,7 @@ class App(ctk.CTk):
         bildirimi üzerine; sistem tarayıcısından BAĞIMSIZZ.
         """
         win = ctk.CTkToplevel(self)
-        win.title(f"Geçmiş — {pdf_adi}")
+        win.title(_ui_metin(_ui_dili(), "gecmis_pencere_baslik").format(ad=pdf_adi))
         win.geometry("880x640")
         win.configure(fg_color=C["bg"])
         win.after(150, lambda: self._safe_grab(win))
@@ -24591,13 +24596,13 @@ class App(ctk.CTk):
         body.tag_configure("mevcut", background="#FFB347", foreground="#1A1A2E")
 
         for m in mesajlar:
-            kim = "Sen" if m.get("role", "user") == "user" else "AI"
+            kim = _ui_metin(_ui_dili(), "rol_sen") if m.get("role", "user") == "user" else "AI"
             parcalar = [f"── {kim}"]
             if m.get("ts"):
                 parcalar.append(str(m["ts"]))
             kaynaklar = m.get("sources")
             if kaynaklar:
-                parcalar.append("sayfa: " + ", ".join(str(p) for p in kaynaklar))
+                parcalar.append(_ui_metin(_ui_dili(), "sayfa_eki") + ", ".join(str(p) for p in kaynaklar))
             body.insert("end", " · ".join(parcalar) + " ──\n", "baslik")
             body.insert("end", (m.get("content", "") or "") + "\n\n")
         body.configure(state="disabled")
@@ -24613,7 +24618,8 @@ class App(ctk.CTk):
             p = es[durum["pos"]]
             body.tag_add("mevcut", p, f"{p}+{max(1, durum['uzunluk'])}c")
             body.see(p)
-            sayi.configure(text=f"{len(es)} sonuç · {durum['pos'] + 1}/{len(es)}")
+            sayi.configure(text=_ui_metin(_ui_dili(), "arama_sonuc_konum").format(
+                n=len(es), i=durum['pos'] + 1, toplam=len(es)))
 
         def _ara() -> None:
             body.tag_remove("vurgu", "1.0", "end-1c")
@@ -24632,7 +24638,8 @@ class App(ctk.CTk):
                     body.tag_add("vurgu", pos, f"{pos}+{len(q)}c")
                     pos = f"{pos}+{len(q)}c"
             n = len(durum["eslesme"])
-            sayi.configure(text=(f"{n} sonuç" if n else ("Sonuç yok" if q else "")))
+            sayi.configure(text=(_ui_metin(_ui_dili(), "arama_sonuc_sayi").format(n=n) if n
+                                 else (_ui_metin(_ui_dili(), "sonuc_yok") if q else "")))
             if n:
                 _atla(1)
 
@@ -24666,12 +24673,11 @@ class App(ctk.CTk):
                 acildi = False
             if not acildi:
                 messagebox.showinfo(
-                    "Tarayıcı",
-                    "Sistem tarayıcısı açılamadı (Docker içinde tarayıcı olmayabilir).\n"
-                    f"HTML dosyası şu konumda; ana makinede açabilirsiniz:\n{html_yolu}")
+                    _ui_metin(_ui_dili(), "tarayici_baslik"),
+                    _ui_metin(_ui_dili(), "tarayici_acilamadi_gecmis").format(yol=html_yolu))
 
         ctk.CTkButton(
-            alt, text="Kapat", width=90, height=28,
+            alt, text=_ui_metin(_ui_dili(), "kapat"), width=90, height=28,
             fg_color="transparent", hover_color=C["surface3"],
             text_color=C["muted"], command=win.destroy,
         ).pack(side="right")
@@ -24781,7 +24787,8 @@ class App(ctk.CTk):
 
             self._loading_cancelled = False  # session yüklemesi başlamadan reset
             if not lock_mgr.try_acquire("send"):
-                messagebox.showwarning("Meşgul", "İstek devam ederken oturum yüklenemiyor.")
+                messagebox.showwarning(_ui_metin(_ui_dili(), "mesgul_baslik"),
+                                       _ui_metin(_ui_dili(), "oturum_yukleniyor_mesgul"))
                 return
             try:
                 self._clear_unsafe(include_pdfs=True)
@@ -24925,13 +24932,14 @@ class App(ctk.CTk):
         # Aktif PDF kontrolü
         active_pdf = self.active_pdf_path
         if not active_pdf:
-            messagebox.showwarning("Uyarı", "Lütfen önce bir PDF seçin!")
+            messagebox.showwarning(_ui_metin(_ui_dili(), "uyari_baslik"),
+                                   _ui_metin(_ui_dili(), "once_pdf_secin"))
             return
 
         pdf_name = Path(active_pdf).name
 
         win = ctk.CTkToplevel(self)
-        win.title(f"Sistem Prompt — {pdf_name[:30]}")
+        win.title(_ui_metin(_ui_dili(), "sistem_prompt_baslik").format(ad=pdf_name[:30]))
         win.geometry("500x420")
         win.configure(fg_color=C["bg"])
         win.after(150, lambda: self._safe_grab(win))
@@ -24989,7 +24997,8 @@ class App(ctk.CTk):
             remaining = SYSTEM_PROMPT_MAX_LEN - char_count
             if remaining < 0:
                 color = C["err"]
-                display = f"{char_count}/{SYSTEM_PROMPT_MAX_LEN} ⚠ Aşıldı"
+                display = _ui_metin(_ui_dili(), "prompt_sayi_asildi").format(
+                    n=char_count, maks=SYSTEM_PROMPT_MAX_LEN)
             elif remaining < SYSTEM_PROMPT_WARN_REMAINING:
                 color = C["warn"]
                 display = f"{char_count}/{SYSTEM_PROMPT_MAX_LEN}"
@@ -25015,8 +25024,8 @@ class App(ctk.CTk):
             text = prompt_box.get("1.0", "end").strip()
             if len(text) > SYSTEM_PROMPT_MAX_LEN:
                 messagebox.showwarning(
-                    "Uyarı",
-                    f"Sistem prompt {SYSTEM_PROMPT_MAX_LEN} karakter limitini aşıyor!",
+                    _ui_metin(_ui_dili(), "uyari_baslik"),
+                    _ui_metin(_ui_dili(), "prompt_limit_uyari").format(maks=SYSTEM_PROMPT_MAX_LEN),
                 )
                 return
 
@@ -25032,12 +25041,10 @@ class App(ctk.CTk):
             self._settings["pdf_system_prompts"] = pdf_prompts
             save_settings(self._settings)
 
-            msg = (
-                f"'{pdf_name[:PDF_NAME_DISPLAY_MAX_LEN]}...' için prompt kaydedildi!"
-                if len(pdf_name) > PDF_NAME_DISPLAY_MAX_LEN
-                else f"'{pdf_name}' için prompt kaydedildi!"
-            )
-            messagebox.showinfo("Kaydedildi", msg)
+            ad = (f"{pdf_name[:PDF_NAME_DISPLAY_MAX_LEN]}..."
+                  if len(pdf_name) > PDF_NAME_DISPLAY_MAX_LEN else pdf_name)
+            messagebox.showinfo(_ui_metin(_ui_dili(), "kaydedildi_baslik"),
+                                _ui_metin(_ui_dili(), "prompt_kaydedildi").format(ad=ad))
             win.destroy()
 
         def clear_prompt() -> None:
@@ -25047,12 +25054,13 @@ class App(ctk.CTk):
             pdf_prompts.pop(pdf_key, None)
             self._settings["pdf_system_prompts"] = pdf_prompts
             save_settings(self._settings)
-            messagebox.showinfo("Silindi", "PDF özel promptu silindi, varsayılan kullanılacak.")
+            messagebox.showinfo(_ui_metin(_ui_dili(), "silindi_baslik"),
+                                _ui_metin(_ui_dili(), "prompt_silindi"))
             win.destroy()
 
         ctk.CTkButton(
             btn_frame,
-            text="Kaydet",
+            text=_ui_metin(_ui_dili(), "kaydet"),
             width=90,
             height=32,
             fg_color=C["accent"],
@@ -25088,11 +25096,12 @@ class App(ctk.CTk):
     def _search_pdf_by_keyword(self) -> None:
         """PDF dosya isimlerinde kelime arama açılır penceresi."""
         if not self.pdfs:
-            messagebox.showinfo("Bilgi", "Aranacak PDF dosyası yok.")
+            messagebox.showinfo(_ui_metin(_ui_dili(), "bilgi_baslik"),
+                                _ui_metin(_ui_dili(), "aranacak_pdf_yok"))
             return
 
         win = ctk.CTkToplevel(self)
-        win.title("PDF Ara")
+        win.title(_ui_metin(_ui_dili(), "pdf_ara_baslik"))
         win.geometry("500x450")
         win.configure(fg_color=C["bg"])
         win.after(150, lambda: self._safe_grab(win))
@@ -25108,14 +25117,14 @@ class App(ctk.CTk):
         search_frame.pack(fill="x", padx=16, pady=(0, 8))
 
         ctk.CTkLabel(
-            search_frame, text="Kelime:", font=ctk.CTkFont(size=12), text_color=C["text"]
+            search_frame, text=_ui_metin(_ui_dili(), "kelime_etiketi"), font=ctk.CTkFont(size=12), text_color=C["text"]
         ).pack(side="left", padx=(0, 8))
 
         search_entry = ctk.CTkEntry(
             search_frame,
             width=250,
             height=32,
-            placeholder_text="Aranacak kelime...",
+            placeholder_text=_ui_metin(_ui_dili(), "aranacak_kelime_ipucu"),
             font=ctk.CTkFont(size=11),
             corner_radius=6,
         )
@@ -25234,7 +25243,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             btn_frame,
-            text="Kapat",
+            text=_ui_metin(_ui_dili(), "kapat"),
             width=100,
             height=32,
             fg_color="transparent",
@@ -25415,7 +25424,7 @@ class App(ctk.CTk):
         import fitz
 
         win = ctk.CTkToplevel(self)
-        win.title(f"PDF Metin Görüntüleyici - {Path(pdf_path).name}")
+        win.title(_ui_metin(_ui_dili(), "metin_goruntuleyici_baslik").format(ad=Path(pdf_path).name))
         win.geometry("900x700")
         win.configure(fg_color=C["bg"])
         win.after(150, lambda: self._safe_grab(win))
@@ -25507,7 +25516,7 @@ class App(ctk.CTk):
         page_entry_frame.pack(side="left", padx=(15, 0))
 
         ctk.CTkLabel(
-            page_entry_frame, text="Sayfa:", font=ctk.CTkFont(size=10), text_color=C["dim"]
+            page_entry_frame, text=_ui_metin(_ui_dili(), "sayfa_etiketi"), font=ctk.CTkFont(size=10), text_color=C["dim"]
         ).pack(side="left", padx=2)
 
         page_var = tk.StringVar(value="1")
@@ -25535,14 +25544,15 @@ class App(ctk.CTk):
                     load_page_content()
                 else:
                     messagebox.showwarning(
-                        "Geçersiz Sayfa",
-                        f"Lütfen 1-{len(page_texts)} arası bir sayı girin.",
+                        _ui_metin(_ui_dili(), "sayfa_gecersiz_baslik"),
+                        _ui_metin(_ui_dili(), "sayfa_gecersiz_aralik").format(maks=len(page_texts)),
                         parent=win,
                     )
                     page_var.set(str(current_page[0] + 1))
             except ValueError:
                 messagebox.showwarning(
-                    "Geçersiz Giriş", "Lütfen geçerli bir sayfa numarası girin.", parent=win
+                    _ui_metin(_ui_dili(), "gecersiz_giris_baslik"),
+                    _ui_metin(_ui_dili(), "gecersiz_sayfa_mesaji"), parent=win
                 )
                 page_var.set(str(current_page[0] + 1))
             finally:
@@ -25560,7 +25570,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             page_entry_frame,
-            text="Git",
+            text=_ui_metin(_ui_dili(), "git"),
             width=40,
             height=26,
             fg_color=C["surface2"],
@@ -25602,7 +25612,8 @@ class App(ctk.CTk):
                     word_count = len(selected.split())
                     # CTkLabel için text_color kullan (fg değil)
                     selection_status.configure(
-                        text=f"✓ {word_count} kelime, {char_count} karakter seçildi",
+                        text=_ui_metin(_ui_dili(), "secim_ozeti").format(
+                            kelime=word_count, karakter=char_count),
                         text_color=C["green"],
                     )
                 else:
@@ -25624,8 +25635,8 @@ class App(ctk.CTk):
                     self.update_idletasks()
                     log.info("PDF viewer: Copied %d chars to clipboard", len(selected))
                     messagebox.showinfo(
-                        "Kopyalandı",
-                        "Seçili metin panoya kopyalandı.\n\nAna pencereye döndükten sonra Ctrl+V ile yapıştırabilirsiniz.",
+                        _ui_metin(_ui_dili(), "kopyalandi_baslik"),
+                        _ui_metin(_ui_dili(), "secili_kopyalandi"),
                         parent=win,
                     )
             except tk.TclError:
@@ -25637,19 +25648,20 @@ class App(ctk.CTk):
                     self.update_idletasks()
                     log.info("PDF viewer: Copied full page %d chars to clipboard", len(full_text))
                     messagebox.showinfo(
-                        "Kopyalandı",
-                        f"Sayfa {current_page[0] + 1} metni panoya kopyalandı.\n\nAna pencereye döndükten sonra Ctrl+V ile yapıştırabilirsiniz.",
+                        _ui_metin(_ui_dili(), "kopyalandi_baslik"),
+                        _ui_metin(_ui_dili(), "sayfa_kopyalandi").format(sayfa=current_page[0] + 1),
                         parent=win,
                     )
                 else:
-                    messagebox.showinfo("Bilgi", "Bu sayfada metin bulunamadı.", parent=win)
+                    messagebox.showinfo(_ui_metin(_ui_dili(), "bilgi_baslik"),
+                                        _ui_metin(_ui_dili(), "sayfada_metin_yok"), parent=win)
             finally:
                 # Focus'u text_area'ya geri ver
                 win.after(100, lambda: text_area.focus_set())
 
         ctk.CTkButton(
             right_btns,
-            text="▣ Kopyala",
+            text=_ui_metin(_ui_dili(), "kopyala_dugme"),
             width=80,
             height=28,
             fg_color=C["accent"],
@@ -25660,7 +25672,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             right_btns,
-            text="✕ Kapat",
+            text=_ui_metin(_ui_dili(), "kapat_x"),
             width=70,
             height=28,
             fg_color="transparent",
@@ -25878,7 +25890,8 @@ class App(ctk.CTk):
             context_menu.delete(0, "end")
 
             if has_selection:
-                context_menu.add_command(label="Kopyala", command=copy_selected_text)
+                context_menu.add_command(label=_ui_metin(_ui_dili(), "kopyala"),
+                                         command=copy_selected_text)
                 context_menu.add_separator()
             context_menu.add_command(
                 label=_ui_metin(_ui_dili(), "tumunu_sec_b"),
