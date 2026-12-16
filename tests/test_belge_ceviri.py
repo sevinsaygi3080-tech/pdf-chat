@@ -293,6 +293,13 @@ def test_belge_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
         assert w.prog_frame.winfo_ismapped()
         assert 'Belge çeviriliyor' in w.prog_lbl.cget('text')
         assert str(w.prog_cancel_btn.cget('state')) == 'normal'
+        w._not_ceviri_iptal_et()
+        assert getattr(w, '_not_ceviri_iptal', False) is False
+        w._ceviri_prog_goster('Notlar çeviriliyor: 1/1…', 0.5, sahip='not')
+        assert 'Belge çeviriliyor' in w.prog_lbl.cget('text')
+        w._start_not_ceviri_worker('belge-test.pdf', 'tr', 'en', [(1, 'metin')])
+        assert not getattr(w, '_not_ceviri_calisiyor', False)
+        assert w._ceviri_is_sahibi == 'belge'
         w.prog_cancel_btn.invoke()
         assert w._belge_ceviri_iptal is True
         assert 'iptal ediliyor' in w.status_lbl.cget('text')

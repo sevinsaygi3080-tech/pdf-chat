@@ -15643,18 +15643,24 @@ class App(ctk.CTk):
         durum/finish'i y\u00f6netir \u2014 'main thread is not in main loop' hatas\u0131n\u0131n
         k\u00f6k\u00fc budur (2026-11-09 ko\u015fum bulgusu).
         """
+        if getattr(self, "_ceviri_is_sahibi", None):
+            return
         toplam = len(sayfa_metinleri)
         target_path = self.active_pdf_path
+        self._ceviri_is_sahibi = "belge"
         self._belge_ceviri_iptal = False
         self._belge_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d4")
         baslangic_metin = _ui_metin(_ui_dili(), "belge_ceviriliyor").format(toplam=toplam)
         self._set_status("info", baslangic_metin)
-        self._ceviri_prog_goster(baslangic_metin, 0.0, self._belge_ceviri_iptal_et)
+        self._ceviri_prog_goster(baslangic_metin, 0.0,
+                                 self._belge_ceviri_iptal_et, sahip="belge")
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
             self._belge_ceviri_calisiyor = False
+            if getattr(self, "_ceviri_is_sahibi", None) == "belge":
+                self._ceviri_is_sahibi = None
             try:
                 with lock_mgr.acquire("history"):
                     history = list(self.pdf_histories.get(target_path, []))
@@ -15706,7 +15712,7 @@ class App(ctk.CTk):
                         self._set_status("info", veri)
                     elif tip == "ilerleme":
                         self._set_status("info", veri[0])
-                        self._ceviri_prog_goster(veri[0], veri[1])
+                        self._ceviri_prog_goster(veri[0], veri[1], sahip="belge")
                     else:  # "bitir"
                         kind, notice, html_yolu = veri
                         finish(kind, notice, html_yolu)
@@ -15784,6 +15790,8 @@ class App(ctk.CTk):
         thread_tracker.start(target=run, name="belge_ceviri_worker")
 
     def _belge_ceviri_iptal_et(self) -> None:
+        if getattr(self, "_ceviri_is_sahibi", None) != "belge":
+            return
         if getattr(self, "_belge_ceviri_calisiyor", False):
             self._belge_ceviri_iptal = True
             self._set_status("warn", _ui_metin(_ui_dili(), "belge_ceviri_iptal_ediliyor"))
@@ -16737,20 +16745,27 @@ class App(ctk.CTk):
         B bölümündeki işçi kuralının aynısı: iş parçacığı Tk'ye DOKUNMAZ;
         ilerleme/sonuç kuyruğa yazılır, ana iş parçacığındaki pompa tüketir.
         Paket indirmesi yalnız çağıranın aldığı açık onayla, çeviriden ÖNCE.
-        Not sayısı küçük olduğundan iptal yok; çıktı iki sütunlu HTML'dir
-        (Sayfa | Özgün | Çeviri) ve data/user/notlar altına yazılır.
+        Tek iş kilidi belge çevirisiyle aynı anda çalışmayı önler; iptal
+        edilebilir. Çıktı iki sütunlu HTML'dir (Sayfa | Özgün | Çeviri) ve
+        data/user/notlar altına yazılır.
         """
+        if getattr(self, "_ceviri_is_sahibi", None):
+            return
         toplam = len(satirlar)
+        self._ceviri_is_sahibi = "not"
         self._not_ceviri_iptal = False
         self._not_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d1")
         baslangic_metin = _ui_metin(_ui_dili(), "notlar_ceviriliyor").format(toplam=toplam)
         self._set_status("info", baslangic_metin)
-        self._ceviri_prog_goster(baslangic_metin, 0.0, self._not_ceviri_iptal_et)
+        self._ceviri_prog_goster(baslangic_metin, 0.0,
+                                 self._not_ceviri_iptal_et, sahip="not")
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
             self._not_ceviri_calisiyor = False
+            if getattr(self, "_ceviri_is_sahibi", None) == "not":
+                self._ceviri_is_sahibi = None
             try:
                 self._append_local_assistant_notice(notice)
             except Exception:
@@ -16782,7 +16797,7 @@ class App(ctk.CTk):
                         self._set_status("info", veri)
                     elif tip == "ilerleme":
                         self._set_status("info", veri[0])
-                        self._ceviri_prog_goster(veri[0], veri[1])
+                        self._ceviri_prog_goster(veri[0], veri[1], sahip="not")
                     else:  # "bitir"
                         finish(*veri)
                         return
@@ -16855,6 +16870,8 @@ class App(ctk.CTk):
         thread_tracker.start(target=run, name="not_ceviri_worker")
 
     def _not_ceviri_iptal_et(self) -> None:
+        if getattr(self, "_ceviri_is_sahibi", None) != "not":
+            return
         if getattr(self, "_not_ceviri_calisiyor", False):
             self._not_ceviri_iptal = True
             self._set_status("warn", _ui_metin(_ui_dili(), "not_ceviri_iptal_ediliyor"))
@@ -19655,9 +19672,9 @@ class App(ctk.CTk):
                         _ui_metin(_ui_dili(), "not_ceviri_desteklenmiyor").format(
                             dil=_not_hedef_dil))
                     return
-                if getattr(self, "_not_ceviri_calisiyor", False):
+                if getattr(self, "_ceviri_is_sahibi", None):
                     self._append_local_assistant_notice(
-                        _ui_metin(_ui_dili(), "not_ceviri_suruyor"))
+                        _ui_metin(_ui_dili(), "ceviri_suruyor"))
                     return
                 if self.active_pdf_path:
                     _nh_adi = Path(self.active_pdf_path).name
@@ -20201,6 +20218,10 @@ class App(ctk.CTk):
             if _belge_hedef is not None:
                 active, pdf_txt, _bname, pages, _all, _bm25 = self._collect_send_pdf_data()
                 self._record_user_message_for_send(query, "yerel", active)
+                if getattr(self, "_ceviri_is_sahibi", None):
+                    self._append_local_assistant_notice(
+                        _ui_metin(_ui_dili(), "ceviri_suruyor"))
+                    return
                 if not pdf_txt or not pages:
                     self._append_local_assistant_notice(
                         _ui_metin(_ui_dili(), "belge_ceviri_once_pdf"))
@@ -28078,7 +28099,9 @@ class App(ctk.CTk):
         self.prog_frame.grid()  # Show
 
     def _ceviri_prog_goster(self, label: str, oran: float,
-                            iptal_fn=None) -> None:
+                            iptal_fn=None, sahip: str | None = None) -> None:
+        if sahip is not None and getattr(self, "_ceviri_is_sahibi", None) != sahip:
+            return
         self.prog_lbl.configure(text=label)
         if iptal_fn is not None:
             self.prog_cancel_btn.configure(command=iptal_fn, state="normal")
