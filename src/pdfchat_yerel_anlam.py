@@ -456,6 +456,106 @@ _SEMANTIK_AGIRLIK = 4.0  # bileşiğe eklenen W·kosinüs (tarama: 4-5 eş-en-iy
 _SEMANTIK_VARSAYILAN = True  # ölçüm: tüm metrikler kesin-iyi, sıcak 0,06 sn/sorgu
 _SEMANTIK_EN_COK = 12  # en çok ilk N adaya sinyal (gecikme-kesiti; None=tümü)
 
+# ── aday-179: havuza vektör-kanalı ──
+# 4e teşhisi (dogrulama/4e-teshis-birlestirme-derinlik-20261216.md): kalan
+# ilk-madde kaçıntılarının kök-nedeni sözcüksel boşluk — sorgu ile çapa-
+# paragrafı 0-3 ortak lemme paylaşıyor; BM25 o parçayı hangi derinlikte
+# olursa olsun sıralayamıyor, derinlik/birleştirme de sıfır etki. Kanal:
+# soru ↔ parça kosinüsü (yerel MiniLM, BM25'in ASLA görmediği parçaları
+# aday havuzuna sokar) + cümle-seviyesi aday-178 sinyali sıralamayı taşır.
+_HAVUZ_VEKTOR_VARSAYILAN = False  # ölçüm (benchmark_havuz_vektor) sonrası sabitlenir
+_VEKTOR_PARCA_ADEDI = 10      # kanalın havuza soktuğu en-yakın parça sayısı
+_VEKTOR_PARCA_BENZ_TABANI = 0.30  # parça-kosinüsü bu tabanın altındaysa parça gelmez
+_VEKTOR_CUMLE_KESITI = 8      # sinyal kesitine eklenen en fazla vektör-adayı cümle
+
+
+def _havuz_vektor_istek() -> bool:
+    """PDFCHAT_HAVUZ_VEKTOR: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_HAVUZ_VEKTOR", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _HAVUZ_VEKTOR_VARSAYILAN
+
+
+def _parca_vektorleri(indeks) -> tuple[list[str], object] | None:
+    """İndeksin tüm parça-vektörleri; indeks-nesnesine bir kez hesaplanıp asılır.
+
+    Kanal BM25 indeksinin kendi parça-korpusunu (_chunks/_page_map) kullanır —
+    böylece parça-metni, BM25'in sıraladığı metinle birebir aynıdır. Motor
+    yoksa None döner ve memo YAZILMAZ (model semantic indeks tarafından
+    sonra yüklenirse kanal aynı oturumda devreye girebilsin).
+    """
+    ozet = getattr(indeks, "_aday179_parca_vektor_ozeti", None)
+    if ozet is not None:
+        return ozet
+    chunklar = list(getattr(indeks, "_chunks", None) or [])
+    if not chunklar:
+        ozet: tuple[list[str], object] | None = ([], None)
+        try:
+            indeks._aday179_parca_vektor_ozeti = ozet
+        except Exception:
+            pass
+        return ozet
+    motor = _semantik_olcer()
+    if motor is None:
+        return None
+    try:
+        import numpy as np
+        ham_vektorler = _vektorle(motor, chunklar)
+        matris = np.stack([_birim_vektor(v) for v in ham_vektorler])
+    except Exception:
+        # Motor bayatlamış olabilir (havuz boşaltması): kutuyu boşalt; memo
+        # yazılmadı — bir sonraki çağrı yeniden dener, bu çağrı kanalsız sürer.
+        _OLCER_KUTUSU[0] = None
+        _OLCER_KUTUSU[1] = False
+        return None
+    ozet = (chunklar, matris)
+    try:
+        indeks._aday179_parca_vektor_ozeti = ozet
+    except Exception:
+        pass
+    return ozet
+
+
+def _vektor_parcalar(indeks, anlam: Anlam,
+                     adet: int = _VEKTOR_PARCA_ADEDI,
+                     taban: float = _VEKTOR_PARCA_BENZ_TABANI) -> list[tuple[float, int, str]]:
+    """Soru ↔ tüm-parça kosinüsü ile en-yakın parçalar (BM25'ten bağımsız kanal).
+
+    Dönüş: [(parça-benzerliği, 0-tabanlı-sayfa, parça-metni)] — benzerlik
+    azalan; tabanın altındakiler elenir. Indeks parça-korpusu taşımiyorsa
+    veya motor yoksa boş liste (kurallı yol aynen sürer).
+    """
+    ozet = _parca_vektorleri(indeks)
+    if not ozet:
+        return []
+    chunklar, matris = ozet
+    if not chunklar or matris is None:
+        return []
+    motor = _semantik_olcer()
+    if motor is None:
+        return []
+    try:
+        import numpy as np
+        sorgu_v = _birim_vektor(_vektorle(motor, [anlam.sorgu])[0])
+        benzerlikler = matris @ sorgu_v
+        sayfa_map = getattr(indeks, "_page_map", None) or []
+        adet = max(0, min(int(adet), len(chunklar)))
+        en_iyiler = np.argsort(-benzerlikler)[:adet]
+        sonuc: list[tuple[float, int, str]] = []
+        for i in en_iyiler:
+            i = int(i)
+            benz = float(benzerlikler[i])
+            if benz < taban:
+                continue
+            sayfa0 = int(sayfa_map[i]) if i < len(sayfa_map) else 0
+            sonuc.append((benz, sayfa0, chunklar[i]))
+        return sonuc
+    except Exception:
+        return []
+
 
 def _yerel_model_var() -> bool:
     """Yerel embedding modeli indirilebilir mi? Ağ-erişimi ASLA başlatmaz.
@@ -528,16 +628,21 @@ def _vektorle(motor, metinler: list[str]) -> list:
 
 def _birim_vektor(v):
     import numpy as np
+    v = np.asarray(v, dtype=float)  # dikiş liste döndürse de çalışsın
     d = float(np.linalg.norm(v))
     return v / d if d > 0.0 else v
 
 
-def _semantik_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | None:
+def _semantik_benzerlikler(sorgu: str, cumleler: list[str],
+                           oncelik: list[int] | None = None) -> list[float] | None:
     """Soru ↔ cümle kosinüsleri (0'a kırpılmış); motor yoksa/bozuksa None.
 
-    Gecikme-kesiti: yalnız ilk _SEMANTIK_EN_COK aday gömülür (kalanlar 0
-    alır — sıralamada etiketsiz kalır, öne çıkmaz). Sinyal başlığı
-    düzeltir; kuyruğa model-yükü bindirmez.
+    Gecikme-kesiti: öncelik verilmedikçe yalnız ilk _SEMANTIK_EN_COK aday
+    gömülür (kalanlar 0 alır — sıralamada etiketsiz kalır, öne çıkmaz).
+    aday-179: ``oncelik`` verilirse kesit o indekslerden seçilir (havuza
+    vektör-kanalının adayları havuz-sırasının sonunda olduklarından ilk-N
+    kesiti onları hiç göremezdi); dönen liste yine girdi-sırasıyla hizalı.
+    Sinyal başlığı düzeltir; kuyruğa model-yükü bindirmez.
     """
     if not cumleler:
         return None
@@ -545,14 +650,20 @@ def _semantik_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | Non
     if motor is None:
         return None
     try:
-        kesit = (len(cumleler) if _SEMANTIK_EN_COK is None
+        sinir = (len(cumleler) if _SEMANTIK_EN_COK is None
                  else min(_SEMANTIK_EN_COK, len(cumleler)))
-        vektorler = _vektorle(motor, [sorgu] + list(cumleler[:kesit]))
+        if oncelik is None:
+            kesit_i = list(range(sinir))
+        else:
+            kesit_i = [i for i in oncelik
+                       if isinstance(i, int) and 0 <= i < len(cumleler)]
+            kesit_i = list(dict.fromkeys(kesit_i))  # yinelenen gömme yapma
+        vektorler = _vektorle(motor, [sorgu] + [cumleler[i] for i in kesit_i])
         sorgu_v = _birim_vektor(vektorler[0])
         sonuc = [0.0] * len(cumleler)
-        for i, v in enumerate(vektorler[1:]):
+        for j, v in enumerate(vektorler[1:]):
             benzerlik = float(_birim_vektor(v) @ sorgu_v)
-            sonuc[i] = benzerlik if benzerlik > 0.0 else 0.0
+            sonuc[kesit_i[j]] = benzerlik if benzerlik > 0.0 else 0.0
         return sonuc
     except Exception:
         # Motor bayatlamış olabilir (havuz boşaltması): kutuyu boşalt; bir
@@ -591,6 +702,29 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                 skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
                 if skor > 0:
                     adaylar.append((skor, cumle, sayfa_no))
+    # aday-179: havuza vektör-kanalı — BM25'in sıralayamadığı sözcüksel-
+    # boşluk parçalarını soru↔parça kosinüsüyle havuza sokar. BM25 adayları
+    # önce puanlanır (bütçe-sırası korunur); kanal adayları skor=0 ile de
+    # girer, sırayı aday-178 sinyali (W·kosinüs) taşır. Yinelenen cümleler
+    # (aynı sayfa+metin) BM25 lehine elenir.
+    vektor_aday_adedi = 0
+    if bm25_index is not None and _havuz_vektor_istek():
+        try:
+            vektor_parcalar = _vektor_parcalar(bm25_index, anlam)
+        except Exception:
+            vektor_parcalar = []
+        if vektor_parcalar:
+            gorunen = {(int(satir[1]) + 1, _cumle_temizle(cumle))
+                       for satir in satirlar for cumle in cumlelere_bol(str(satir[3]))}
+            for _parca_benz, sayfa0, parca in vektor_parcalar:
+                sayfa_no = int(sayfa0) + 1
+                for cumle in cumlelere_bol(str(parca)):
+                    if (sayfa_no, _cumle_temizle(cumle)) in gorunen:
+                        continue
+                    gorunen.add((sayfa_no, _cumle_temizle(cumle)))
+                    skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
+                    adaylar.append((skor, cumle, sayfa_no))
+                    vektor_aday_adedi += 1
     if not adaylar:
         try:
             sayfalar = physical_pages(metin, total_pages)
@@ -616,8 +750,20 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     benzerlikler = None
     if _semantik_istek():
         try:
+            # aday-179: vektör-kanalı adayları havuzun sonunda; ilk-N kesiti
+            # onları hiç göremezdi → kesit önceliği: BM25 ilk-N + kanal
+            # adayları (en fazla _VEKTOR_CUMLE_KESITI).
+            oncelik = None
+            if _havuz_vektor_istek() and vektor_aday_adedi:
+                bm25_adedi = len(adaylar) - vektor_aday_adedi
+                oncelik = (list(range(min(_SEMANTIK_EN_COK
+                                          if _SEMANTIK_EN_COK is not None
+                                          else bm25_adedi, bm25_adedi)))
+                           + list(range(bm25_adedi, len(adaylar))
+                                  [:_VEKTOR_CUMLE_KESITI]))
             benzerlikler = _semantik_benzerlikler(
-                anlam.sorgu, [_cumle_temizle(a[1]) for a in adaylar])
+                anlam.sorgu, [_cumle_temizle(a[1]) for a in adaylar],
+                oncelik=oncelik)
         except Exception:
             benzerlikler = None  # sinyal katmanı asla hizalamayı çökertmez
         if benzerlikler is not None and len(benzerlikler) != len(adaylar):

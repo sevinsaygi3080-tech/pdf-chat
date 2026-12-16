@@ -346,3 +346,143 @@ def test_vektorle_dikişi_toplu_doner():
                 yield [float(len(m)), 1.0]
     cikti = ya._vektorle(_SahteMotor(), ["ab", "cde"])
     assert cikti == [[2.0, 1.0], [3.0, 1.0]]
+
+
+# ── aday-179: havuza vektör-kanalı ──────────────────────────────────
+# 4e teşhisi: kalan ilk-madde kaçıntıları sözcüksel boşluk — BM25 çapa-
+# parçasını hangi derinlikte olursa olsun sıralayamıyor. Kanal soru↔parça
+# kosinüsüyle o parçaları havuza sokar; sırayı aday-178 sinyali taşır.
+
+def test_havuz_vektor_env_kapisi(monkeypatch):
+    monkeypatch.delenv("PDFCHAT_HAVUZ_VEKTOR", raising=False)
+    varsayilan = ya._havuz_vektor_istek()
+    assert varsayilan is ya._HAVUZ_VEKTOR_VARSAYILAN  # ölçüm kararı değil, sabit-uyumu
+    monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "0")
+    assert ya._havuz_vektor_istek() is False
+    monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "1")
+    assert ya._havuz_vektor_istek() is True
+
+
+class _SahteIndeks:
+    """Kanal testleri için en-az indeks: _chunks + _page_map + get_top_chunks."""
+
+    def __init__(self, chunklar, sayfa_map):
+        self._chunks = chunklar
+        self._page_map = sayfa_map
+        self._aday179_parca_vektor_ozeti = None
+
+    def get_top_chunks(self, sorgu, n=10):
+        return []
+
+
+def test_parca_vektorleri_motor_yok_memo_yazmaz(monkeypatch):
+    indeks = _SahteIndeks(["bir parça metin."], [0])
+    monkeypatch.setattr(ya, "_semantik_olcer", lambda: None)
+    assert ya._parca_vektorleri(indeks) is None
+    # memo yazılmadı: model sonra gelirse aynı indeks kanala girebilmeli
+    assert getattr(indeks, "_aday179_parca_vektor_ozeti", None) is None
+
+
+def test_parca_vektorleri_memo_bir_kere_gomer(monkeypatch):
+    indeks = _SahteIndeks(["ilk parça.", "ikinci parça."], [0, 1])
+    gomulen = []
+
+    class _Motor:
+        def embed(self, metinler):
+            gomulen.extend(metinler)
+            for m in metinler:
+                yield [float(len(m)), 1.0]
+
+    monkeypatch.setattr(ya, "_semantik_olcer", lambda: _Motor())
+    ozet = ya._parca_vektorleri(indeks)
+    assert ozet is not None and len(gomulen) == 2
+    ya._parca_vektorleri(indeks)  # ikinci çağrı memo'dan
+    assert len(gomulen) == 2  # yeniden gömme yok
+
+
+def test_vektor_parcalar_taban_ve_sayfa(monkeypatch):
+    # parça-0 sorguya çok benzer (uzun), parça-1 kısa → taban altı sayılmasın
+    indeks = _SahteIndeks(["uzun benzer parça içeriği burada.",
+                           "kısa."], [2, 5])
+
+    class _Motor:
+        def embed(self, metinler):
+            for m in metinler:
+                yield [10.0, 1.0] if len(m) > 10 else [0.1, 1.0]
+
+    monkeypatch.setattr(ya, "_semantik_olcer", lambda: _Motor())
+    anlam = ya.anla("parça nedir?", lemmatizer=None)
+    sonuc = ya._vektor_parcalar(indeks, anlam, adet=2, taban=0.5)
+    assert len(sonuc) == 1
+    benz, sayfa0, parca = sonuc[0]
+    assert benz >= 0.5 and sayfa0 == 2 and "uzun benzer" in parca
+
+
+def test_semantik_benzerlikler_oncelik_kesiti(monkeypatch):
+    # aday-179: kesit önceliği — yalnız öncelikli indeksler gömülür, çıktı
+    # girdi-sırasıyla hizalı, gömülmeyenler 0.0.
+    gomulen = []
+
+    class _Motor:
+        def embed(self, metinler):
+            gomulen.extend(metinler)
+            for m in metinler:
+                yield [float(len(m)), 1.0]
+
+    monkeypatch.setattr(ya, "_semantik_olcer", lambda: _Motor())
+    cumleler = ["a" * 10, "b" * 11, "c" * 12, "d" * 13, "e" * 14]
+    sonuc = ya._semantik_benzerlikler("soru", cumleler, oncelik=[0, 3, 4])
+    assert sonuc is not None and len(sonuc) == 5
+    assert gomulen[0] == "soru"
+    gomulen_c = set(gomulen[1:])
+    assert gomulen_c == {"a" * 10, "d" * 13, "e" * 14}
+    assert sonuc[1] == 0.0 and sonuc[2] == 0.0  # gömülmeyenler 0
+
+
+def _sahte_hizala_orami(bm25_parcalari, vektor_parcalari):
+    """BM25 + kanal adaylarını besleyen sahte kurulum döndürür."""
+    indeks = _SahteIndeks(bm25_parcalari, list(range(len(bm25_parcalari))))
+
+    def get_top_chunks(sorgu, n=40):
+        return [(i, i, 1.0, m) for i, m in enumerate(bm25_parcalari)]
+
+    indeks.get_top_chunks = get_top_chunks
+    return indeks
+
+
+def test_hizala_vektor_kanali_aday_sokar_ve_yinelenen_elan(monkeypatch):
+    monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "1")
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    # BM25 yalnız zeytin parçasını görür; kanal fındık parçasını sokar.
+    bm25_parcalari = ["Zeytin üretimi Ege'de yoğunlaşmıştır ve zeytinyağı "
+                      "kalitesiyle bilinir."]
+    vektor = [(0.9, 1, "Giresun fındığı 624 bin ton üretimle zirvededir.")]
+    indeks = _sahte_hizala_orami(bm25_parcalari, vektor)
+    monkeypatch.setattr(ya, "_vektor_parcalar", lambda *a, **k: vektor)
+
+    def _hepsine_bir(sorgu, cumleler, oncelik=None):
+        return [1.0] * len(cumleler)
+
+    monkeypatch.setattr(ya, "_semantik_benzerlikler", _hepsine_bir)
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    sonuc = ya.hizala_cevap(anlam, _MINI_BELGE, 1, bm25_index=indeks,
+                            lemmatizer=None)
+    govde, kaynak = sonuc or ("", [])
+    assert "624 bin ton" in govde          # kanal adayı havuza girdi
+    assert govde.count("624 bin ton") == 1  # yinelenen aday tek madde
+    # kanal adayına karşılık gelen sayfa atıf listesinde
+    assert 2 in kaynak
+
+
+def test_hizala_vektor_kanali_env0_havuz_ayni(monkeypatch):
+    monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "0")
+    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "0")
+    bm25_parcalari = ["Zeytin üretimi Ege'de yoğunlaşmıştır ve zeytinyağı "
+                      "kalitesiyle bilinir."]
+    indeks = _sahte_hizala_orami(bm25_parcalari, [])
+    cagri = []
+    monkeypatch.setattr(ya, "_vektor_parcalar",
+                        lambda *a, **k: cagri.append(a) or [])
+    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
+    ya.hizala_cevap(anlam, _MINI_BELGE, 1, bm25_index=indeks, lemmatizer=None)
+    assert cagri == []  # kanal kapalı: parça-aramasına hiç girilmez
