@@ -261,3 +261,47 @@ def test_iptal_komutu_bayrak_kurar(monkeypatch, tmp_path):
         assert 'Çalışan belge çevirisi yok' in w.history[-1]['content']
     finally:
         w.destroy()
+
+
+class _BekletenBelgeMotoru:
+    def __init__(self):
+        import threading
+        self.basladi = threading.Event()
+        self.devam = threading.Event()
+
+    def cevir(self, metin, hedef, kaynak=None, spacy_nlp=None):
+        self.basladi.set()
+        self.devam.wait(5)
+        return f"[{kaynak}->{hedef}] {metin}", f"{kaynak}->{hedef}"
+
+    def kapat(self):
+        pass
+
+
+@GUI
+def test_belge_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    motor = _BekletenBelgeMotoru()
+    try:
+        monkeypatch.setattr(app, '_ceviri_paket_durumu', lambda c: 'yüklü')
+        monkeypatch.setattr(app, '_ceviri_gerekli_ciftler', lambda k, h: [])
+        monkeypatch.setattr(app, '_YerelCeviri', lambda: motor)
+        w.chat_box.insert('1.0', 'belgeyi ingilizceye çevir')
+        w._send()
+        assert _bekle(w, motor.basladi.is_set)
+        w.update()
+        assert w.prog_frame.winfo_ismapped()
+        assert 'Belge çeviriliyor' in w.prog_lbl.cget('text')
+        assert str(w.prog_cancel_btn.cget('state')) == 'normal'
+        w.prog_cancel_btn.invoke()
+        assert w._belge_ceviri_iptal is True
+        assert 'iptal ediliyor' in w.status_lbl.cget('text')
+        motor.devam.set()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        assert 'Belge çevirisi iptal edildi' in w.history[-1]['content']
+        assert w._belge_ceviri_calisiyor is False
+        w.update()
+        assert not w.prog_frame.winfo_ismapped()
+    finally:
+        motor.devam.set()
+        w.destroy()

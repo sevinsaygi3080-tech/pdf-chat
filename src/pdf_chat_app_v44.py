@@ -15648,7 +15648,9 @@ class App(ctk.CTk):
         self._belge_ceviri_iptal = False
         self._belge_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d4")
-        self._set_status("info", _ui_metin(_ui_dili(), "belge_ceviriliyor").format(toplam=toplam))
+        baslangic_metin = _ui_metin(_ui_dili(), "belge_ceviriliyor").format(toplam=toplam)
+        self._set_status("info", baslangic_metin)
+        self._ceviri_prog_goster(baslangic_metin, 0.0, self._belge_ceviri_iptal_et)
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
@@ -15687,6 +15689,7 @@ class App(ctk.CTk):
                     self._set_status(
                         "err", _ui_metin(_ui_dili(), "belge_ceviri_basarisiz"))
             finally:
+                self._hide_prog()
                 if not self._shutting_down:
                     self.send_btn.configure(
                         state="normal", text="\u27a4", fg_color=C["accent"],
@@ -15701,6 +15704,9 @@ class App(ctk.CTk):
                     tip, veri = olaylar.get_nowait()
                     if tip == "durum":
                         self._set_status("info", veri)
+                    elif tip == "ilerleme":
+                        self._set_status("info", veri[0])
+                        self._ceviri_prog_goster(veri[0], veri[1])
                     else:  # "bitir"
                         kind, notice, html_yolu = veri
                         finish(kind, notice, html_yolu)
@@ -15743,8 +15749,9 @@ class App(ctk.CTk):
                                                        _terim_sozluk)
                         _t_toplam += _t_n
                         yazici.satir_ekle(sayfa_no, metin, cevirilen)
-                        olaylar.put(
-                            ("durum", f"Belge çeviriliyor: sayfa {i}/{toplam}..."))
+                        olaylar.put(("ilerleme", (
+                            f"Belge çeviriliyor: sayfa {i}/{toplam}...",
+                            i / toplam if toplam else 1.0)))
                     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
                     guvenli = re.sub(r"[^\w\-]+", "_",
                                      Path(target_path or "belge").stem)[:60] or "belge"
@@ -15775,6 +15782,12 @@ class App(ctk.CTk):
                 motor.kapat()
 
         thread_tracker.start(target=run, name="belge_ceviri_worker")
+
+    def _belge_ceviri_iptal_et(self) -> None:
+        if getattr(self, "_belge_ceviri_calisiyor", False):
+            self._belge_ceviri_iptal = True
+            self._set_status("warn", _ui_metin(_ui_dili(), "belge_ceviri_iptal_ediliyor"))
+            self.prog_cancel_btn.configure(state="disabled")
 
     def _belge_ceviri_penceresi(self, pdf_adi: str, html_yolu) -> None:
         """Belge \u00e7evirisi \u00e7\u0131kt\u0131s\u0131n\u0131 uygulama i\u00e7i pencerede g\u00f6sterir.
@@ -16698,9 +16711,12 @@ class App(ctk.CTk):
         (Sayfa | Özgün | Çeviri) ve data/user/notlar altına yazılır.
         """
         toplam = len(satirlar)
+        self._not_ceviri_iptal = False
         self._not_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d1")
-        self._set_status("info", _ui_metin(_ui_dili(), "notlar_ceviriliyor").format(toplam=toplam))
+        baslangic_metin = _ui_metin(_ui_dili(), "notlar_ceviriliyor").format(toplam=toplam)
+        self._set_status("info", baslangic_metin)
+        self._ceviri_prog_goster(baslangic_metin, 0.0, self._not_ceviri_iptal_et)
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
         def finish(kind: str, notice: str, html_yolu) -> None:
@@ -16709,19 +16725,24 @@ class App(ctk.CTk):
                 self._append_local_assistant_notice(notice)
             except Exception:
                 log.debug("Not çevirisi bildirisi eklenemedi", exc_info=True)
-            if kind == "done" and html_yolu:
-                try:
-                    self._belge_ceviri_penceresi(doc_adi, html_yolu)
-                except Exception:
-                    log.debug("Not çevirisi penceresi açılamadı", exc_info=True)
-                self._set_status("ok", _ui_metin(_ui_dili(), "not_ceviri_tamam"))
-            else:
-                self._set_status("err", _ui_metin(_ui_dili(), "not_ceviri_basarisiz"))
-            if not self._shutting_down:
-                self.send_btn.configure(
-                    state="normal", text="\u27a4", fg_color=C["accent"],
-                    hover_color=C["accent_deep"], command=self._send,
-                )
+            try:
+                if kind == "done" and html_yolu:
+                    try:
+                        self._belge_ceviri_penceresi(doc_adi, html_yolu)
+                    except Exception:
+                        log.debug("Not çevirisi penceresi açılamadı", exc_info=True)
+                    self._set_status("ok", _ui_metin(_ui_dili(), "not_ceviri_tamam"))
+                elif kind == "iptal":
+                    self._set_status("warn", _ui_metin(_ui_dili(), "not_ceviri_iptal"))
+                else:
+                    self._set_status("err", _ui_metin(_ui_dili(), "not_ceviri_basarisiz"))
+            finally:
+                self._hide_prog()
+                if not self._shutting_down:
+                    self.send_btn.configure(
+                        state="normal", text="\u27a4", fg_color=C["accent"],
+                        hover_color=C["accent_deep"], command=self._send,
+                    )
 
         def _pomba() -> None:
             try:
@@ -16729,6 +16750,9 @@ class App(ctk.CTk):
                     tip, veri = olaylar.get_nowait()
                     if tip == "durum":
                         self._set_status("info", veri)
+                    elif tip == "ilerleme":
+                        self._set_status("info", veri[0])
+                        self._ceviri_prog_goster(veri[0], veri[1])
                     else:  # "bitir"
                         finish(*veri)
                         return
@@ -16752,28 +16776,46 @@ class App(ctk.CTk):
                     yol_bilgi = f"{kaynak}→{hedef}"
                     _terim_sozluk = _terimler_oku(DATA_DIR)
                     _t_toplam = 0
+                    iptal_edildi = False
                     for i, (sayfa_no, metin) in enumerate(satirlar, 1):
+                        if self._not_ceviri_iptal:
+                            iptal_edildi = True
+                            break
                         cevrilen, yol_bilgi = motor.cevir(
                             metin, hedef, kaynak=kaynak, spacy_nlp=_get_spacy_nlp())
                         cevrilen, _t_n = _terim_uygula(metin, cevrilen,
                                                        _terim_sozluk)
                         _t_toplam += _t_n
                         cevrilenler.append((sayfa_no, metin, cevrilen))
-                        olaylar.put(("durum", f"Notlar çeviriliyor: {i}/{toplam}…"))
-                    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-                    guvenli = re.sub(r"[^\w\-]+", "_", Path(doc_adi).stem)[:40] or "notlar"
-                    html_yolu = Path(DATA_DIR) / "notlar" / \
-                        f"notlar-{guvenli}-{kaynak}-{hedef}-{ts}.html"
-                    html_yolu.parent.mkdir(parents=True, exist_ok=True)
-                    if not belge_ceviri_html_yaz(
-                            f"{Path(doc_adi).stem} (notlar)", kaynak, hedef,
-                            cevrilenler, html_yolu):
-                        html_yolu = None
-                    olaylar.put(("bitir", ("done",
-                        f"◉ Not çevirisi tamamlandı (yerel motor, {yol_bilgi}, "
-                        f"{len(cevrilenler)} not).\nDosya: {html_yolu}"
-                            + (f"\nS\u00f6zl\u00fck: {_t_toplam} terim uyguland\u0131." if _t_toplam else ""),
-                        html_yolu)))
+                        olaylar.put(("ilerleme", (
+                            f"Notlar çeviriliyor: {i}/{toplam}…",
+                            i / toplam if toplam else 1.0)))
+                        if self._not_ceviri_iptal:
+                            iptal_edildi = True
+                            break
+                    html_yolu = None
+                    if cevrilenler:
+                        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+                        guvenli = re.sub(r"[^\w\-]+", "_", Path(doc_adi).stem)[:40] or "notlar"
+                        html_yolu = Path(DATA_DIR) / "notlar" / \
+                            f"notlar-{guvenli}-{kaynak}-{hedef}-{ts}.html"
+                        html_yolu.parent.mkdir(parents=True, exist_ok=True)
+                        if not belge_ceviri_html_yaz(
+                                f"{Path(doc_adi).stem} (notlar)", kaynak, hedef,
+                                cevrilenler, html_yolu):
+                            html_yolu = None
+                    if iptal_edildi:
+                        olaylar.put(("bitir", ("iptal",
+                            f"⏹ Not çevirisi iptal edildi: "
+                            f"{len(cevrilenler)}/{toplam} not çevrilmişti."
+                            + (f"\nKısmi çıktı: {html_yolu}" if html_yolu else ""),
+                            html_yolu)))
+                    else:
+                        olaylar.put(("bitir", ("done",
+                            f"◉ Not çevirisi tamamlandı (yerel motor, {yol_bilgi}, "
+                            f"{len(cevrilenler)} not).\nDosya: {html_yolu}"
+                                + (f"\nS\u00f6zl\u00fck: {_t_toplam} terim uyguland\u0131." if _t_toplam else ""),
+                            html_yolu)))
                 except Exception as exc:
                     log.warning("Not çevirisi hatası: %s", exc, exc_info=True)
                     olaylar.put(("bitir", ("error", f"{type(exc).__name__}: {exc}", None)))
@@ -16781,6 +16823,12 @@ class App(ctk.CTk):
                 motor.kapat()
 
         thread_tracker.start(target=run, name="not_ceviri_worker")
+
+    def _not_ceviri_iptal_et(self) -> None:
+        if getattr(self, "_not_ceviri_calisiyor", False):
+            self._not_ceviri_iptal = True
+            self._set_status("warn", _ui_metin(_ui_dili(), "not_ceviri_iptal_ediliyor"))
+            self.prog_cancel_btn.configure(state="disabled")
 
     def _sec_cevir_penceresi(self, secim_metni: str) -> None:
         """Görüntüleyici seçimini YEREL Argos motoruyla çeviren popup (2026-11-09).
@@ -27976,15 +28024,27 @@ class App(ctk.CTk):
         # _loading_cancelled burada sıfırlanmıyor —
         # reset sorumluluğu çağırana ait (_browse / _load_session_file)
         self.prog_lbl.configure(text=_ui_metin(_ui_dili(), "yukleniyor") if label is None else label)
+        self.prog_cancel_btn.configure(command=self._cancel_loading, state="normal")
         self.prog_bar.configure(mode="indeterminate")
         self.prog_bar.start()
         self.prog_frame.grid()  # Show
+
+    def _ceviri_prog_goster(self, label: str, oran: float,
+                            iptal_fn=None) -> None:
+        self.prog_lbl.configure(text=label)
+        if iptal_fn is not None:
+            self.prog_cancel_btn.configure(command=iptal_fn, state="normal")
+        self.prog_bar.stop()
+        self.prog_bar.configure(mode="determinate")
+        self.prog_bar.set(max(0.0, min(1.0, float(oran))))
+        self.prog_frame.grid()
 
     def _hide_prog(self) -> None:
         try:
             self.prog_bar.stop()
             self.prog_bar.configure(mode="determinate")
             self.prog_bar.set(0)
+            self.prog_cancel_btn.configure(command=self._cancel_loading, state="normal")
             self.prog_frame.grid_remove()
         except tk.TclError as e:
             ExceptionManager.handle(e, "Widget işlemi", notify_user=False)

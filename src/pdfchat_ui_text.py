@@ -1269,6 +1269,16 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Note translation is already running; please wait.",
         "de": "Notizübersetzung läuft bereits; bitte warten.",
     },
+    "not_ceviri_iptal": {
+        "tr": "⏹ Not çevirisi iptal edildi",
+        "en": "⏹ Note translation cancelled",
+        "de": "⏹ Notizübersetzung abgebrochen",
+    },
+    "not_ceviri_iptal_ediliyor": {
+        "tr": "Not çevirisi iptal ediliyor; sürmekte olan not bitince duracak.",
+        "en": "Note translation is being cancelled; it will stop after the current note.",
+        "de": "Notizübersetzung wird abgebrochen; sie stoppt nach der aktuellen Notiz.",
+    },
     "not_eklendi_ozet": {
         "tr": "✓ Not eklendi (s.{sayfa}): {ozet}",
         "en": "✓ Note added (p.{sayfa}): {ozet}",
