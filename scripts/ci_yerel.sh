@@ -122,6 +122,22 @@ _ci_sure() { echo $(( $(date +%s) - _CI_BASLANGIC )); }
 _ci_adim_basla() { _CI_BASLANGIC=$(date +%s); }
 _ci_adim_basla
 
+# Başıboş-gizli-dosya kapısı (2026-12-16 olayı): repo köküne keyring-dökümü
+# settings.toml yazıldı (app-dışı süreç; .gitignore '/settings.toml' izlemeyi
+# keser ama dosyanın VARLIĞI bir sızdırma kanıtıdır). Kapı: kökte settings.toml
+# veya yarım-kalmış atomik-yazım artığı varsa CI KIRMIZI — kök-neden araşılmadan
+# koşum sürmez. Kaynak-literal taraması ayrı aday (i18n tarayıcısı gibi).
+if [ -e settings.toml ] || compgen -G ".pdfchat-settings-*" >/dev/null; then
+  echo "HATA: repo kökünde gizli-anahtar dosyası bulundu:" >&2
+  ls -la settings.toml 2>/dev/null || true
+  ls -la .pdfchat-settings-* 2>/dev/null || true
+  echo "  Bu dosya düz-metin API anahtarı içerir (keyring-dökümü?). İçeriği" >&2
+  echo "  keyring'de doğruladıktan sonra silin ve yazan süreci bulun." >&2
+  echo "  Bakış: dogrulama/gizli-anahtar-dokumu-20261216.md" >&2
+  _ci_kaydet gizli-dosya 1 "$(_ci_sure)"
+  exit 1
+fi
+
 echo "── [1/5] ruff"
 if "$PDFCHAT_PYTHON" -m ruff check . > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
   _ci_kaydet ruff 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log"

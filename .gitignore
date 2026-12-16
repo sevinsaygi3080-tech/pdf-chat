@@ -11,3 +11,9 @@ ci-sonuclari/
 # Proje-içi pip önbelleği (hızlı taze kurulum; ci/test_yerel kullanır)
 .pip-cache/
 .fusion_vektor_cache/
+
+# 2026-12-16 olayı: repo köküne keyring-dökümü settings.toml yazıldı (dış
+# süreç). Anahtarlar keyring'de yaşar (aday-90t); kökteki döküm ASLA izlenmez
+# ve ci_yerel başıboş-gizli-dosya kapısıyla yakalar.
+/settings.toml
+/.pdfchat-settings-*

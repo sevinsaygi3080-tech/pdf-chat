@@ -28,3 +28,4 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 7. pdf_chat_app_v44.py bölmesi — ertelendi (kullanıcı kararı).
 8. i18n bütünlük tarayıcısı — bekliyor (düşük).
 9. Performans-regresyon ölçümü — bekliyor (düşük-orta).
+10. ~~Repo-kökü gizli-anahtar sızıntısı~~ — **yapıldı** (2026-12-16): keyring-dökümü settings.toml kökte bulundu; git geçmişi temiz, app kodu temize çıktı (yollar tablo halinde kayıtta). .gitignore + ci_yerel başıboş-gizli-dosya kapısı + dosya silindi. AÇIK: 5 anahtarın rotate'i (kullanıcı) — kayıt: dogrulama/gizli-anahtar-dokumu-20261216.md
