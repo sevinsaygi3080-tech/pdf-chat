@@ -14,6 +14,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# AppImage-oturumu sızıntısı (2026-12-16): Vibe-Desktop AppImage içinden
+# koşulduğunda LD_LIBRARY_PATH, AppImage'in kendi libstdc++'ını sızdırıyor;
+# sistem tesseract 'GLIBCXX_3.4.32 not found' ile düşüyor → aday86 OCR
+# entegrasyon testi sahte-KIRMIZI. Sızıntı yolunu süz.
+if [ -n "${LD_LIBRARY_PATH:-}" ] && printf '%s' "$LD_LIBRARY_PATH" | grep -q 'vibe-app-server'; then
+  LD_LIBRARY_PATH="$(printf '%s' "$LD_LIBRARY_PATH" | tr ':' '\n' | grep -v 'vibe-app-server' | paste -sd: - || true)"
+  export LD_LIBRARY_PATH
+fi
+
 # Eşzamanlı-koşum kilidi (flock): iki ci_yerel.sh aynı basetemp + ci-sonuclari
 # dosyalarını paylaşırsa geçici klasörler birbirini siler (2026-12-14 kanıtı).
 # Kilit dosyası ci-sonuclari/ altında (gitignore'lu); süreç ölünce kernel bırakır.
