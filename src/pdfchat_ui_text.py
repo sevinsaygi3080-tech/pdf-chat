@@ -1060,4 +1060,51 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Translating (local Argos)…",
         "de": "Wird übersetzt (lokales Argos)…",
     },
+    # Anahtar uyarilari ve belge motoru hatasi (aday-182)
+    "eksik_baslik": {"tr": "Eksik", "en": "Missing", "de": "Fehlt"},
+    "ocr_kayitli_anahtar_uyari": {
+        "tr": "Kayıtlı OCR sayfalarına soru için çevrimiçi sağlayıcı anahtarı girin!",
+        "en": "Enter an online provider key to ask questions about saved OCR pages!",
+        "de": "Geben Sie einen Online-Anbieter-Schlüssel ein, um Fragen zu gespeicherten OCR-Seiten zu stellen!",
+    },
+    "ocr_dizin_anahtar_uyari": {
+        "tr": "OCR dizini soru-cevap için çevrimiçi sağlayıcı anahtarı girin!",
+        "en": "Enter an online provider key for OCR index question answering!",
+        "de": "Geben Sie einen Online-Anbieter-Schlüssel für den OCR-Index-Frage-Antwort-Betrieb ein!",
+    },
+    "ocr_anahtar_uyari": {
+        "tr": "OCR soru-cevap için çevrimiçi sağlayıcı anahtarı girin!",
+        "en": "Enter an online provider key for OCR question answering!",
+        "de": "Geben Sie einen Online-Anbieter-Schlüssel für OCR-Frage-Antworten ein!",
+    },
+    "cevrimici_anahtar_uyari": {
+        "tr": "Çevrimiçi işlem için API anahtarı girin!",
+        "en": "Enter an API key for online operations!",
+        "de": "Geben Sie einen API-Schlüssel für Online-Vorgänge ein!",
+    },
+    "sayfa_sinirlari_baslik": {
+        "tr": "Sayfa sınırları",
+        "en": "Page limits",
+        "de": "Seitengrenzen",
+    },
+    "sayfa_sinirlari_uyari": {
+        "tr": "Sayfa sınırları doğrulanamadı; yanlış kaynak göstermemek için işlem başlatılmadı.",
+        "en": "Page limits could not be verified; no operation was started so that no wrong source is cited.",
+        "de": "Seitengrenzen konnten nicht überprüft werden; kein Vorgang gestartet, um keine falsche Quelle zu nennen.",
+    },
+    "belge_motoru_yok": {
+        "tr": "Belge motoru yok!\npip install PyMuPDF",
+        "en": "Document engine missing!\npip install PyMuPDF",
+        "de": "Dokumenten-Engine fehlt!\npip install PyMuPDF",
+    },
+    "eksik_paketler_baslik": {
+        "tr": "Eksik Paketler",
+        "en": "Missing Packages",
+        "de": "Fehlende Pakete",
+    },
+    "eksik_paketler_govde": {
+        "tr": "Eksik paketler tespit edildi:\n\n{liste}\n\nKurulum komutu:\npip install {paketler}",
+        "en": "Missing packages were detected:\n\n{liste}\n\nInstall command:\npip install {paketler}",
+        "de": "Fehlende Pakete wurden erkannt:\n\n{liste}\n\nInstallationsbefehl:\npip install {paketler}",
+    },
 }

@@ -13863,13 +13863,11 @@ class App(ctk.CTk):
 
             root = tk.Tk()
             root.withdraw()
-            error_msg = (
-                "Eksik paketler tespit edildi:\n\n"
-                + "\n".join(f"  - {pkg}" for pkg in missing_packages)
-                + "\n\nKurulum komutu:\npip install "
-                + " ".join(missing_packages)
+            error_msg = _ui_metin(_ui_dili(), "eksik_paketler_govde").format(
+                liste="\n".join(f"  - {pkg}" for pkg in missing_packages),
+                paketler=" ".join(missing_packages),
             )
-            messagebox.showerror("Eksik Paketler", error_msg)
+            messagebox.showerror(_ui_metin(_ui_dili(), "eksik_paketler_baslik"), error_msg)
             root.destroy()
             sys.exit(1)
 
@@ -18040,7 +18038,8 @@ class App(ctk.CTk):
             # Check for required engines
             if PDF_ENGINE is None and not MULTI_FORMAT_AVAILABLE:
                 log.error("[DEBUG] Belge motoru yok")
-                messagebox.showerror("Hata", "Belge motoru yok!\npip install PyMuPDF")
+                messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"),
+                                     _ui_metin(_ui_dili(), "belge_motoru_yok"))
                 return
 
             log.info("[DEBUG] filedialog açılıyor...")
@@ -19875,7 +19874,8 @@ class App(ctk.CTk):
                 api_key='' if is_preview else self.api_entry.get().strip()
                 if not is_preview:
                     if not api_key:
-                        messagebox.showwarning("Eksik","Kayıtlı OCR sayfalarına soru için çevrimiçi sağlayıcı anahtarı girin!")
+                        messagebox.showwarning(_ui_metin(_ui_dili(), "eksik_baslik"),
+                                               _ui_metin(_ui_dili(), "ocr_kayitli_anahtar_uyari"))
                         return
                     if not self._save_api_key(validate=False):
                         messagebox.showerror(_ui_metin(_ui_dili(), "ayar_kaydi_baslik"), _ui_metin(_ui_dili(), "anahtar_kayit_hata_kisa"))
@@ -19897,7 +19897,8 @@ class App(ctk.CTk):
                     return
                 api_key=self.api_entry.get().strip()
                 if not api_key:
-                    messagebox.showwarning("Eksik","OCR dizini soru-cevap için çevrimiçi sağlayıcı anahtarı girin!")
+                    messagebox.showwarning(_ui_metin(_ui_dili(), "eksik_baslik"),
+                                           _ui_metin(_ui_dili(), "ocr_dizin_anahtar_uyari"))
                     return
                 if not self._save_api_key(validate=False):
                     messagebox.showerror(_ui_metin(_ui_dili(), "ayar_kaydi_baslik"), _ui_metin(_ui_dili(), "anahtar_kayit_hata_kisa"))
@@ -19924,7 +19925,8 @@ class App(ctk.CTk):
                     return
                 api_key = self.api_entry.get().strip()
                 if not api_key:
-                    messagebox.showwarning("Eksik", "OCR soru-cevap için çevrimiçi sağlayıcı anahtarı girin!")
+                    messagebox.showwarning(_ui_metin(_ui_dili(), "eksik_baslik"),
+                                           _ui_metin(_ui_dili(), "ocr_anahtar_uyari"))
                     return
                 if not self._save_api_key(validate=False):
                     messagebox.showerror(_ui_metin(_ui_dili(), "ayar_kaydi_baslik"), _ui_metin(_ui_dili(), "anahtar_kayit_hata_kisa"))
@@ -20219,7 +20221,8 @@ class App(ctk.CTk):
                     except Exception:
                         log.debug('Çevrimdışı düşme değerlendirilemedi', exc_info=True)
                 if not delivered:
-                    messagebox.showwarning("Eksik", "Çevrimiçi işlem için API anahtarı girin!")
+                    messagebox.showwarning(_ui_metin(_ui_dili(), "eksik_baslik"),
+                                           _ui_metin(_ui_dili(), "cevrimici_anahtar_uyari"))
                 return
 
             # B2-H4 FIX: active_pdf_path'i pdf lock altında bir kez oku.
@@ -20231,7 +20234,8 @@ class App(ctk.CTk):
                 try:
                     _summary_physical_pages(pdf_txt, pages)
                 except ValueError:
-                    messagebox.showwarning("Sayfa sınırları", "Sayfa sınırları doğrulanamadı; yanlış kaynak göstermemek için işlem başlatılmadı.")
+                    messagebox.showwarning(_ui_metin(_ui_dili(), "sayfa_sinirlari_baslik"),
+                                           _ui_metin(_ui_dili(), "sayfa_sinirlari_uyari"))
                     return
             model = self.model_var.get()
             history_snapshot = self._record_user_message_for_send(text, model, active)
@@ -24850,7 +24854,7 @@ class App(ctk.CTk):
 
             row_frame.destroy()
         except tk.TclError as e:
-            messagebox.showerror("Hata", str(e))
+            messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"), str(e))
 
     @staticmethod
     def _delete_legacy_sessions(current_session_base: str) -> int:
