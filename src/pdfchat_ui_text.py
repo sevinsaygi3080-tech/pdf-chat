@@ -1148,4 +1148,49 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Remove {ad} from the session?\n(The permanent copy stays in data/pdf; notes are not deleted.)",
         "de": "{ad} aus der Sitzung entfernen?\n(Die dauerhafte Kopie bleibt in data/pdf; Notizen werden nicht gelöscht.)",
     },
+    # Disa aktarilan HTML ve belge cevirisi HTML sayfalari (aday-184)
+    "html_onceki": {"tr": "Önceki", "en": "Previous", "de": "Zurück"},
+    "html_sonraki": {"tr": "Sonraki", "en": "Next", "de": "Weiter"},
+    "html_export_meta": {
+        "tr": "PDF Chat · Dışa Aktarım · {tarih} · {adet} mesaj",
+        "en": "PDF Chat · Export · {tarih} · {adet} messages",
+        "de": "PDF Chat · Export · {tarih} · {adet} Nachrichten",
+    },
+    "html_export_footer": {
+        "tr": "PDF Chat tarafından oluşturuldu",
+        "en": "Created by PDF Chat",
+        "de": "Erstellt von PDF Chat",
+    },
+    "sohbet_baslik": {"tr": "Sohbet", "en": "Chat", "de": "Chat"},
+    "html_export_kaynaklar": {
+        "tr": "Aday sayfalar: {sayfalar}",
+        "en": "Candidate pages: {sayfalar}",
+        "de": "Kandidatenseiten: {sayfalar}",
+    },
+    "dil_turkce": {"tr": "Türkçe", "en": "Turkish", "de": "Türkisch"},
+    "dil_ingilizce": {"tr": "İngilizce", "en": "English", "de": "Englisch"},
+    "dil_italyanca": {"tr": "İtalyanca", "en": "Italian", "de": "Italienisch"},
+    "ceviri_html_ozet": {
+        "tr": "{adet} sayfa · Özgün | Çeviri · çipe tıklayınca o sayfaya atlar",
+        "en": "{adet} pages · Original | Translation · click a chip to jump to that page",
+        "de": "{adet} Seiten · Original | Übersetzung · auf einen Chip klicken, um zu dieser Seite zu springen",
+    },
+    "ceviri_html_baslik": {
+        "tr": "{belge} — çeviri ({kaynak} → {hedef})",
+        "en": "{belge} — translation ({kaynak} → {hedef})",
+        "de": "{belge} — Übersetzung ({kaynak} → {hedef})",
+    },
+    "ceviri_html_th_sayfa": {"tr": "Sayfa", "en": "Page", "de": "Seite"},
+    "ceviri_html_th_ozgun": {"tr": "Özgün", "en": "Original", "de": "Original"},
+    "ceviri_html_th_ceviri": {"tr": "Çeviri", "en": "Translation", "de": "Übersetzung"},
+    "ceviri_html_footer": {
+        "tr": "PDF Chat — yerel çeviri",
+        "en": "PDF Chat — local translation",
+        "de": "PDF Chat — lokale Übersetzung",
+    },
+    "ceviri_html_bos": {
+        "tr": "Çevrilecek sayfa yok.",
+        "en": "No pages to translate.",
+        "de": "Keine Seiten zu übersetzen.",
+    },
 }

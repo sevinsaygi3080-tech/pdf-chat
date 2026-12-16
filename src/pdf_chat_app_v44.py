@@ -4289,10 +4289,10 @@ class StreamingTableBuffer:
 
 _HTML_ARAMA_ARAYUZU = """
 <div id="pdfchat-ara-bar">
-  <input id="pdfchat-ara" type="search" placeholder="Geçmişte ara…" autocomplete="off">
-  <button type="button" onclick="_pdfchatAra()">Ara</button>
-  <button type="button" onclick="_pdfchatAraAtla(-1)" title="Önceki">▲</button>
-  <button type="button" onclick="_pdfchatAraAtla(1)" title="Sonraki">▼</button>
+  <input id="pdfchat-ara" type="search" placeholder="[[GECMISTE_ARA]]" autocomplete="off">
+  <button type="button" onclick="_pdfchatAra()">[[ARA]]</button>
+  <button type="button" onclick="_pdfchatAraAtla(-1)" title="[[ONCEKI]]">▲</button>
+  <button type="button" onclick="_pdfchatAraAtla(1)" title="[[SONRAKI]]">▼</button>
   <span id="pdfchat-ara-sayi"></span>
 </div>
 <script>
@@ -4331,7 +4331,7 @@ function _pdfchatAra() {
     if (i < metin.length) parca.appendChild(document.createTextNode(metin.slice(i)));
     dugum.parentNode.replaceChild(parca, dugum);
   });
-  sayi.textContent = adet ? (adet + ' sonuç') : 'Sonuç yok';
+  sayi.textContent = adet ? '[[SONUC_SAYI]]'.replace('{n}', adet) : '[[SONUC_YOK]]';
   _pdfchatKonum = _pdfchatVurgular.length ? 0 : -1;
   if (_pdfchatVurgular.length) _pdfchatVurgular[0].scrollIntoView({block: 'center'});
 }
@@ -4341,7 +4341,7 @@ function _pdfchatAraAtla(yon) {
   _pdfchatVurgular.forEach(function (m, i) { m.style.outline = i === _pdfchatKonum ? '2px solid #ffb347' : ''; });
   _pdfchatVurgular[_pdfchatKonum].scrollIntoView({block: 'center'});
   document.getElementById('pdfchat-ara-sayi').textContent =
-    _pdfchatVurgular.length + ' sonuç · ' + (_pdfchatKonum + 1) + '/' + _pdfchatVurgular.length;
+    '[[SONUC_KONUM]]'.replace('{n}', _pdfchatVurgular.length).replace('{i}', _pdfchatKonum + 1).replace('{toplam}', _pdfchatVurgular.length);
 }
 document.getElementById('pdfchat-ara').addEventListener('keydown', function (e) {
   if (e.key !== 'Enter') return;
@@ -4362,9 +4362,24 @@ document.getElementById('pdfchat-ara').addEventListener('keydown', function (e) 
 mark.pdfchat-arama { background: #ffd54f; color: #1a1a2e; border-radius: 2px; }
 </style>
 """
+
+
+def _html_arama_arayuzu() -> str:
+    """Arama cubugu HTML'ini etkin arayuz dilindeki sozluk metinleriyle dondurur."""
+    dil = _ui_dili()
+    return (_HTML_ARAMA_ARAYUZU
+            .replace("[[GECMISTE_ARA]]", _ui_metin(dil, "gecmiste_ara"))
+            .replace("[[ARA]]", _ui_metin(dil, "ara"))
+            .replace("[[ONCEKI]]", _ui_metin(dil, "html_onceki"))
+            .replace("[[SONRAKI]]", _ui_metin(dil, "html_sonraki"))
+            .replace("[[SONUC_SAYI]]", _ui_metin(dil, "arama_sonuc_sayi"))
+            .replace("[[SONUC_YOK]]", _ui_metin(dil, "sonuc_yok"))
+            .replace("[[SONUC_KONUM]]", _ui_metin(dil, "arama_sonuc_konum")))
+
+
 _HTML_EXPORT_TEMPLATE = """\
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="{dil}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -4410,11 +4425,9 @@ _HTML_EXPORT_TEMPLATE = """\
 <body>
   {arama_arayuzu}
   <h1>{title}</h1>
-  <div class="meta">
-    PDF Chat · Dışa Aktarım · {export_date} · {message_count} mesaj
-  </div>
+  <div class="meta">{meta}</div>
   {messages_html}
-  <footer>PDF Chat tarafından oluşturuldu</footer>
+  <footer>{alt_bilgi}</footer>
 </body>
 </html>
 """
@@ -4626,7 +4639,7 @@ def export_chat_to_html(
     import html as _html
 
     if title is None:
-        base = Path(pdf_name).stem if pdf_name else "Sohbet"
+        base = Path(pdf_name).stem if pdf_name else _ui_metin(_ui_dili(), "sohbet_baslik")
         title = f"{base} — PDF Chat"
 
     messages_html_parts = []
@@ -4636,7 +4649,7 @@ def export_chat_to_html(
         sources = msg.get("sources")
         confidence = msg.get("confidence")
 
-        role_label = "Sen" if role == "user" else "PDF Chat"
+        role_label = _ui_metin(_ui_dili(), "rol_sen") if role == "user" else "PDF Chat"
         content_html = _markdown_to_html_content(content)
 
         badge = ""
@@ -4646,7 +4659,8 @@ def export_chat_to_html(
         sources_html = ""
         if sources:
             pages_str = _html.escape(", ".join(str(p) for p in sources))
-            sources_html = f'<div class="sources">Aday sayfalar: {pages_str}</div>'
+            sources_html = ('<div class="sources">' + _ui_metin(
+                _ui_dili(), "html_export_kaynaklar").format(sayfalar=pages_str) + '</div>')
 
         messages_html_parts.append(
             f'<div class="message {_html.escape(str(role), quote=True)}">'
@@ -4665,7 +4679,11 @@ def export_chat_to_html(
         export_date=export_date,
         message_count=message_count,
         messages_html=messages_html,
-        arama_arayuzu=_HTML_ARAMA_ARAYUZU,
+        arama_arayuzu=_html_arama_arayuzu(),
+        dil=_ui_dili(),
+        meta=_ui_metin(_ui_dili(), "html_export_meta").format(
+            tarih=export_date, adet=message_count),
+        alt_bilgi=_ui_metin(_ui_dili(), "html_export_footer"),
     )
 
     try:
@@ -13375,23 +13393,28 @@ def _belge_ceviri_cipler_html(sayfa_numaralari: list, satir_sayisi: int) -> tupl
             _grup.append(f'<a class="cip" href="#sayfa-{_ilk}">'
                          f'{_ilk}&ndash;{_snc}</a>')
         cipler = "".join(_grup)
-    ozet = (f'<p class="ozet">{satir_sayisi} sayfa · Özgün | '
-            f'Çeviri · çipe tıklayınca o sayfaya atlar</p>')
+    ozet = '<p class="ozet">' + _ui_metin(
+        _ui_dili(), "ceviri_html_ozet").format(adet=satir_sayisi) + '</p>'
     return cipler, ozet
 
 
 def _belge_ceviri_baslik_html(pdf_adi: str, kaynak: str, hedef: str) -> str:
     """Sayfa başlığı: '<belge> — çeviri (X → Y)'."""
-    _dil_adi = {"tr": "Türkçe", "en": "İngilizce", "it": "İtalyanca"}
-    return (f"{Path(pdf_adi).stem} — çeviri "
-            f"({_dil_adi.get(kaynak, kaynak)} → {_dil_adi.get(hedef, hedef)})")
+    dil = _ui_dili()
+    _dil_adi = {"tr": _ui_metin(dil, "dil_turkce"),
+                "en": _ui_metin(dil, "dil_ingilizce"),
+                "it": _ui_metin(dil, "dil_italyanca")}
+    return _ui_metin(dil, "ceviri_html_baslik").format(
+        belge=Path(pdf_adi).stem,
+        kaynak=_dil_adi.get(kaynak, kaynak), hedef=_dil_adi.get(hedef, hedef))
 
 
 def _belge_ceviri_sarf_html(baslik: str, cipler: str, ozet: str) -> str:
     """HTML başlığı: doctype'tan <thead> satırına kadar (tablo gövdesi hariç)."""
     import html as _html
+    dil = _ui_dili()
     return (
-        '<!DOCTYPE html>\n<html lang="tr">\n<head>\n<meta charset="UTF-8">\n'
+        f'<!DOCTYPE html>\n<html lang="{dil}">\n<head>\n<meta charset="UTF-8">\n'
         f"<title>{_html.escape(baslik)}</title>\n<style>\n"
         "body{font-family:'Segoe UI',system-ui,sans-serif;background:#1a1a2e;"
         "color:#e0e0e0;margin:0;padding:16px;}\n"
@@ -13408,18 +13431,22 @@ def _belge_ceviri_sarf_html(baslik: str, cipler: str, ozet: str) -> str:
         "td.s{width:56px;text-align:center;color:#888;font-weight:600;}\n"
         ".metin{white-space:pre-wrap;word-break:break-word;font-size:0.92rem;line-height:1.55;}\n"
         "</style>\n</head>\n<body>\n"
-        + _HTML_ARAMA_ARAYUZU
+        + _html_arama_arayuzu()
         + f"<h1>{_html.escape(baslik)}</h1>\n"
         + f'<nav class="cipler">{cipler}</nav>\n'
         + ozet + '\n'
-        + "<table><thead><tr><th>Sayfa</th><th>Özgün</th><th>Çeviri</th></tr></thead>\n")
+        + "<table><thead><tr><th>" + _ui_metin(dil, "ceviri_html_th_sayfa")
+        + "</th><th>" + _ui_metin(dil, "ceviri_html_th_ozgun")
+        + "</th><th>" + _ui_metin(dil, "ceviri_html_th_ceviri")
+        + "</th></tr></thead>\n")
 
 
 def _belge_ceviri_kuyruk_html() -> str:
     """HTML kuyruğu: </tbody> kapanışından dosya sonuna kadar."""
     return ('</tbody></table>\n'
             '<footer style="margin-top:18px;color:#888;font-size:.75rem;">'
-            'PDF Chat — yerel çeviri</footer>\n</body>\n</html>\n')
+            + _ui_metin(_ui_dili(), "ceviri_html_footer")
+            + '</footer>\n</body>\n</html>\n')
 
 
 class BelgeCeviriAkisYazici:
@@ -13460,7 +13487,8 @@ class BelgeCeviriAkisYazici:
                 cikti.write(_belge_ceviri_sarf_html(baslik, cipler, ozet))
                 cikti.write("<tbody>\n")
                 if self.satir_sayisi == 0:
-                    cikti.write('<tr><td colspan="3">Çevrilecek sayfa yok.</td></tr>\n')
+                    cikti.write('<tr><td colspan="3">' + _ui_metin(
+                        _ui_dili(), "ceviri_html_bos") + '</td></tr>\n')
                 else:
                     with self._part.open("r", encoding="utf-8") as parca:
                         shutil.copyfileobj(parca, cikti)
@@ -13504,7 +13532,8 @@ def belge_ceviri_html_yaz(pdf_adi: str, kaynak: str, hedef: str,
             _belge_ceviri_satir_html(_belge_ceviri_sayfa_no(n), o, c)
             for n, o, c in satirlar)
     else:
-        govde = '<tr><td colspan="3">Çevrilecek sayfa yok.</td></tr>'
+        govde = ('<tr><td colspan="3">' + _ui_metin(_ui_dili(), "ceviri_html_bos")
+                 + '</td></tr>')
     cipler, ozet = _belge_ceviri_cipler_html(_sayfa_numaralari, len(satirlar))
     baslik = _belge_ceviri_baslik_html(pdf_adi, kaynak, hedef)
     icerik = (_belge_ceviri_sarf_html(baslik, cipler, ozet)
