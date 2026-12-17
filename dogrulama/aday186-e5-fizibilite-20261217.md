@@ -196,3 +196,29 @@ mantığı). **v2:** sayfa-çapa sayfa-düzeyi toplam-skordan açmalı
 (get_top_chunks(sorgu, 120) → sayfa-başı toplam → üst-10 sayfa) ve
 kuyruk-kesiti (ilk-8) sayfa-çapa için büyütülmeli; sıralamayı ise e5-rerank
 taşımali. Bu birleşim (kural-B v2 + e5-rerank) aday-187'nin kalan işi.
+
+## EK-5 (aday-187 devam): kural-B v2 ölçüldü — hat ölçümsel-ölü, kapatıldı
+
+v2 uygulandı (mihnek: get_top_chunks(sorgu, 120) → sayfa-başı toplam →
+üst-10 sayfa). İki koşum:
+
+| varyant | kurtarılan kaçak | ort. havuz-boyu | ilk-madde | MiniLM mean-rank (ortak 61) |
+|---|---|---|---|---|
+| v1 (parça-sayfa mihnek, kesit 8) | 1/26 | 21→ | %47,3 | 4,74 |
+| v2 (sayfa-toplam mihnek, kesit 8) | **0/26** | 19→27 | %47,3 | 4,72 |
+| v2 + kesit 32 | 1/26 | 19→**50** | %47,3 | **5,11** |
+
+Havuz şişerken mean-rank bozuluyor, ilk-madde hiç oynamıyor. **Neden-sonuç:**
+kaçakların çapa cümlesi, açılan sayfaların kuyruğunda olsa bile skorlanabilir
+havuza (aday-178 sinyal penceresi) giremiyor; girdiği tek durumda da MiniLM
+sıralaması onu öne taşımıyor. Rerank havuz-IÇİ sıralar — çapa havuzda
+yokken rerank etkisiz; havuzu 50'ye büyütmek ise rerank'ın 1/40 maliyet
+avantajını yok eder (50 kesit × 2,7/s ≈ 18+ sn/sorgu).
+
+**Kapanış kararı (aday-187):** kural-B hattı kendi başına ölçümsel-ölü.
+Kod, env-kapılı ve varsayılan-KAPALI olarak depoda kalır (v2 mihnek +
+kesit 8; davranış-değişmez gate'le doğrulandı). Kaçak 26'lık kümenin
+onarımı bu mimaride değil: ya sayfa-düzeyi doğrudan e5-taraması (ayrı,
+maliyetli fizibilite) ya da gold-set dışı bir çapa-eşleme onarımı.
+Havuz-rerank, MiniLM-üst-10 havuzuyla sınırlı kalarak (faz-2'de kanıtlı
+~%59 top1 potansiyeli) ayrı ve temiz bir iş olarak duruyor.

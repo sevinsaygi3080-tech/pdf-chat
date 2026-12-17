@@ -829,24 +829,33 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     sayfa_capa_baslangic = len(adaylar)
     if bm25_index is not None and _havuz_sayfa_capa_istek() and satirlar:
         try:
-            ust_sayfalar: list[int] = []
-            gorunen_sayfa: set[int] = set()
-            for satir in satirlar:
+            # v2: mihnek sayfa-düzeyi toplam skor — geniş parça-listesi
+            # (üst-120) sayfa-başı toplanır; en-yüksek toplamlı ilk-10 sayfa
+            # açılır (gold sayfa parça-düzeyi top-40'ta olmasa da görünür;
+            # aday186 EK-2'deki sayfa-bulgu bu toplam skordandır).
+            genis = bm25_index.get_top_chunks(anlam.sorgu, 120)
+            sayfa_skor: dict[int, float] = {}
+            for satir in genis:
                 s0 = int(satir[1])
-                if s0 not in gorunen_sayfa:
-                    gorunen_sayfa.add(s0)
-                    ust_sayfalar.append(s0)
-                    if len(ust_sayfalar) >= _SAYFA_CAPA_SAYFA_ADEDI:
-                        break
+                skor = float(satir[2]) if len(satir) > 2 else 0.0
+                sayfa_skor[s0] = sayfa_skor.get(s0, 0.0) + skor
+            ust_sayfalar = [s0 for s0, _ts in
+                            sorted(sayfa_skor.items(),
+                                   key=lambda kv: (-kv[1], kv[0]))
+                            ][:_SAYFA_CAPA_SAYFA_ADEDI]
+            ust_kume = set(ust_sayfalar)
             page_map = getattr(bm25_index, "_page_map", None) or []
             chunklar = list(getattr(bm25_index, "_chunks", None) or [])
+            top40_parca = {(int(satir[1]), str(satir[3])) for satir in satirlar}
             gorunen = {(int(satir[1]) + 1, _cumle_temizle(c))
                        for satir in satirlar for c in cumlelere_bol(str(satir[3]))}
             gorunen |= {(s, _cumle_temizle(c)) for _sk, c, s in adaylar}
             for i, sayfa0 in enumerate(page_map):
-                if sayfa0 not in ust_sayfalar:
+                if sayfa0 not in ust_kume:
                     continue
                 parca = str(chunklar[i]) if i < len(chunklar) else ""
+                if (sayfa0, parca) in top40_parca:
+                    continue  # top-40'taki parçalar zaten işlendi
                 for cumle in cumlelere_bol(parca):
                     if (int(sayfa0) + 1, _cumle_temizle(cumle)) in gorunen:
                         continue

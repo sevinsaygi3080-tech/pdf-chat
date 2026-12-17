@@ -29,6 +29,12 @@ PDFCHAT_HAVUZ_SAYFA_CAPA, varsayılan KAPALI; pinler test_aday187.py).
 v1 mihnek-teşhisi: sayfa-düzeyi toplam-skordan açmalı (v2); sıralamayı
 e5-rerank taşımali — birleşik ölçüm sıradaki iş.
 
+2026-12-17 — aday-187 kapanış: kural-B v2 (sayfa-toplam mihnek) ölçüldü —
+0/26 (kesit 32 ile 1/26 ama havuz 19→50, mean-rank 5,11). Hat ölçümsel-ölü:
+çapa skorlanabilir havuza girene kadar rerank etkisiz; havuzu büyütmek
+maliyet avantajını yok ediyor. Kod env-kapılı varsayılan-KAPALI depoda.
+Havuz-rerank MiniLM-üst-10 ile sınırlı ayrı iş olarak duruyor.
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi
