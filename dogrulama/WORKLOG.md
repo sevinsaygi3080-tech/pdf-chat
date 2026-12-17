@@ -11,6 +11,12 @@ MiniLM-üst-10'u e5'le yeniden sıralamak tam-swap kalitesini (top1 ~%59)
 denemede de uygulama-yeniden-başlatmasına kurban gitti (ortam-kısıtı);
 pre-AVX2 CPU'da beklenen kazanç karar çevirmez, güçlü makineye bırakıldı.
 
+2026-12-17 — aday-186 EK-2: 26 havuz-kaçırma teşhisi — C (kitapta-yok) 0;
+B-derinlik (BM25>40) 10; B-havuz-kapasmiyor 16 (12'sinde gold sayfa BM25
+1-16. sırada — sayfa bulundu, kesit-seçimi çapayı dışladı; 5'inde kesit
+`[...]` elision'lu). Onarım: bulanık-kapsama, sayfa-başı kesit-dengesi,
+derin-sayfa kanal-adeti.
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi

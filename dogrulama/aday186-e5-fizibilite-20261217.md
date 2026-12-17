@@ -119,3 +119,32 @@ kesite indir → e5 (`passage: ` öneki) ile yeniden sırala → önbelleğe yaz
   güçlü/AVX2 makinede tek-oturumluk iş.
 - CPU-notu: faz-2'nin 2,7 vektör/sn'i 4 iş-parçada zaten doygun
   (nproc=4) — thread-ayarı kazanım yok.
+
+## EK-2 (havuz-kaçırma teşhisi, 26 çift) — takip-3'ün kova-ayrımı
+
+Yöntem: kaçan her çift için (a) havuz-kesitleriyle en-yakın token-F1,
+(b) çapanın 8'li-düz-şinglolarının kitap-metninde birebir arama,
+(c) gold-sayfanın soruyla BM25 sayfa-sırası. Veri:
+`/home/elma/e5_indir/kacirma_teshis.json` (+ `kacirma_26.json`).
+
+| kova | adet | tanım |
+|---|---|---|
+| C — kitapta yok | **0** | hiçbiri değil: tüm çapalar kitap-kopyada birebir mevcut |
+| B-derinlik | **10** | gold sayfa BM25'te >40. sırada ya da hiç (sözcüksel-boşluk) |
+| B-havuz-kapasmiyor | **16** | gold sayfa BM25'te önde (12'si ≤16, 4'ü 1-2. sırada!) ama çapa havuz-kesitlerinde yok |
+
+B-havuz-kapasmiyor'un alt-tipi: 26 kaçanın 5'inde en-yakın havuz-kesiti
+**`[...]` elision'lu** — kesit metni kırpılmış olduğundan çapa kapsama ile
+bulunamıyor (ölçüm-düzeltmesi kolay; uygulama-tarafı sıralama kesit-içinde
+çalışmaya devam eder).
+
+**Teşhis:** etki-sırası (1) sayfa→kesit akışında sızıntı — doğru sayfa
+giriyor, çapanın kesiti girmiyor (12 çift; kesit-seçim derinliği/elision),
+(2) sözcüksel-boşluk ile BM25-derinlik (10 çift — aday-179 sınıfı; semantic
+kanalın derin-sayfadan kesit çekmesi gerekiyor), (3) elision-kapsaması
+(5 çift; ölçüm-araçlarında bulanık-kapsama).
+
+**Onarım-adayları:** (i) kesit-elision'lu kapsama yerine bulanık-kapsama
+(benchmark/harness'ta hemen), (ii) havuz kanalında sayfa-başı kesit-dengesi —
+BM25-üst sayfanın kesitlerini kanal-top-N'ünde dışlamasın, (iii) derin-sayfa
+için semantic-kanalın kesit-adetini artırma (aday-179 sweep değerleriyle).
