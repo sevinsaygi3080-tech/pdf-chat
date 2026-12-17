@@ -17,6 +17,12 @@ B-derinlik (BM25>40) 10; B-havuz-kapasmiyor 16 (12'sinde gold sayfa BM25
 `[...]` elision'lu). Onarım: bulanık-kapsama, sayfa-başı kesit-dengesi,
 derin-sayfa kanal-adeti.
 
+2026-12-17 — aday-186 EK-3 (A/B): PDFCHAT_HAVUZ_SKOR0=1 kaçakları
+kurtarmıyor (1/26; ilk-madde değişmez, mean-rank 4,41→4,69 hafif kötü) —
+kural-A tümü-skor-0 parçalarda hiç tetiklenmiyor; varsayılan KAPALI kalır.
+Gerçek onarım kural-B (sayfa-çapa) olurdu; tek başına değer-zayıf,
+e5-rerank ile birleşince değerli.
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi

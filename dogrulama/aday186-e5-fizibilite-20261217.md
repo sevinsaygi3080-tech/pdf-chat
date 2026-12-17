@@ -148,3 +148,28 @@ kanalın derin-sayfadan kesit çekmesi gerekiyor), (3) elision-kapsaması
 (benchmark/harness'ta hemen), (ii) havuz kanalında sayfa-başı kesit-dengesi —
 BM25-üst sayfanın kesitlerini kanal-top-N'ünde dışlamasın, (iii) derin-sayfa
 için semantic-kanalın kesit-adetini artırma (aday-179 sweep değerleriyle).
+
+## EK-3 (A/B ölçümü): PDFCHAT_HAVUZ_SKOR0=1 kaçakları kurtarmıyor
+
+Ölçüm: aynı faz-1 yakalama, tek fark `PDFCHAT_HAVUZ_SKOR0=1`
+(`veri_skor0.json`; sıcak kasa 71 sn). Sonuç (93 çift):
+
+- Kurtarılan kaçak: **1/26** (günde kırk-altı km çifti; MiniLM-rank 20)
+- Geriye-düşüş (önce çapa-havuzdaydı): **0**
+- ilk-madde oranı: %47,3 → %47,3 (değişmez)
+- Ortak-çapalı 61 çiftte MiniLM: top1 19→19, mean 4,41→**4,69** (hafif kötü)
+- havuzlu çift 87→86 (1 çiftte havuz boşalmış — kuyruk büyümesi yan-etkisi)
+
+**Kök-nedeni kod-doğrulamalı:** kural-A (aday-180) yalnız **≥1 pozitif
+cümlesi olan** parçanın skor-0 cümlelerini alır; 16'lık B-havuz-kapasmiyor
+grubunda gold parçanın cümlelerinin TAMAMI skor=0 — kural hiç tetiklenmiyor.
+(Ek boyut: bm25_rank sayfa-düzeyi; get_top_chunks parça-düzeyi seçiyor —
+gold sayfanın parçası top-40 parça-dışında kalabilir.)
+
+**Karar:** `_HAVUZ_SKOR0_VARSAYILAN` KAPALI kalır (ölçüm desteklemiyor).
+Kalan kaçaklar için gerçek onarım **kural-B (sayfa-çapa)** olurdu: BM25
+sayfa-sırası üst-N'de olan sayfanın tümü-skor-0 parçalarına da havuz-adağı.
+Beklenti düşük-tutan not: eklenen skor-0 adayların sıralama-sinyali zayıf
+(aynı MiniLM-cümle-sinyali bunları öne taşımıyor — mean-rank bozuldu).
+Sayfa-çapa ancak e5-rerank ile birleşince değer üretebilir (havuza gir
+ama sıralamayı e5 taşı).
