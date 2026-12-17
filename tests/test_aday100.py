@@ -49,7 +49,8 @@ def test_100_spec_pini():
     assert "pdf_chat_app_v44.py" in s
     assert "pathex" in s
     assert "console=False" in s
-    assert 'excludes=["PyMuPDF", "pymupdf", "fitz"]' in s
+    assert 'excludes=["PyMuPDF", "pymupdf", "fitz", "darkdetect._mac_detect",' in s
+    assert '"keyring.backends.macOS"]' in s  # aday-191: PyInstaller 6.22 macOS-taraması
     assert 'collect_data_files("customtkinter")' in s
     assert 'collect_data_files("tkinterweb")' in s
     assert 'name="pdf-chat"' in s

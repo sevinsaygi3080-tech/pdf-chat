@@ -20,3 +20,4 @@ tests/.anlam_vektor_cache/
 # ve ci_yerel başıboş-gizli-dosya kapısıyla yakalar.
 /settings.toml
 /.pdfchat-settings-*
+build/

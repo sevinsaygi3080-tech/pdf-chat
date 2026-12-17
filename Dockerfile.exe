@@ -10,15 +10,20 @@
 # kanıt: dogrulama kaydı). PBS dağıtımı tkinter dahil zip olarak gelir;
 # wine önekine doğrudan açılır, MSI/installer hiç devreye girmez.
 # PyInstaller seçildi (Nuitka wine-altında-Windows-C-derleyicisi-kırılgan).
-FROM debian:bookworm-slim
+# 2026-12-17: bookworm'dan trixie'ye — wine 8.0'da bcryptprimitives.dll YOK;
+# modern Rust-std buna bağlanıyor (tokenizers, pydantic-core: pyo3) ve import
+# 'DLL load failed: Module not found' ile ölüyor (aday-191 ölçümü).
+# Eski "trixie'de msiexec sessiz-rc=1" kaydı geçersiz — MSI hattı kalktı.
+FROM debian:trixie-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     WINEPREFIX=/opt/wineprefix \
     WINEDEBUG=-all \
     XDG_RUNTIME_DIR=/tmp/xdg \
     PYVER=3.12.16 \
-    PBS_TAG=20261215 \
-    PIP_USE_DEPRECATED=ssl
+    PBS_TAG=20261215
+# (PIP_USE_DEPRECATED=ssl kaldırıldı — 2026-12-17: PBS pip'i geçersiz-değer
+# diyerek rc=3 ile ölüyordu; modern pip'te gereksiz.)
 
 RUN dpkg --add-architecture i386 && \
     apt-get update && \
@@ -37,16 +42,22 @@ RUN mkdir -p /opt/wineprefix/drive_c/Python312 /tmp/xdg && \
     wine 'C:\Python312\python.exe' -V && \
     wine 'C:\Python312\python.exe' -c "import tkinter; print('TK-OK')"
 
-# win-wheels: uygulama-bağımlılıkları + PyInstaller
-# numpy==1.26.4-SABİT (aday-100-kanıtı: numpy 2.x wine-builtin-ucrtbase
-# 'crealf-eşiğinde' kırılıyor; 1.26.4 C-ABI-kanıtlı). PyMuPDF YOK (F6/F7:
-# ana-requirements zaten PyMuPDF-içermez).
-COPY requirements.txt /opt/requirements.txt
-COPY requirements-exe.txt /opt/requirements-exe.txt
-RUN wine 'C:\Python312\python.exe' -m pip install --no-input \
-        -r /opt/requirements.txt \
-        -r /opt/requirements-exe.txt && \
-    wine 'C:\Python312\python.exe' -c "import PyInstaller; print('PYI-OK')"
+# Konak-tarafı site-packages (2026-12-17): wine-altında pip HİÇ çalışmıyor —
+# pip'in SSL-oturumu (truststore→Windows-sertifika-deposu) PBS-python+wine-8.0'da
+# '--no-index ile bile' '[SSL] unknown error' ile ölüyor. Tekerler KONAKTA
+# çözülüp açılır, site-packages imaja kopyalanır (aday-100 "pip(win-wheels)"
+# dersinin uç hâli: pip wine'a hiç girmez). numpy==1.26.4-SABİT korunur
+# (aday-100-kanıtı: numpy 2.x wine'da 'crealf-eşiğinde' kırılıyor). Yeniden-üretim:
+#   uv pip install --target build/py-site --python-version 3.12 \
+#     --python-platform windows --find-links build/py-wheels \
+#     -r requirements.txt -r requirements-exe.txt
+#   pip wheel odfpy==1.4.1 rank-bm25==0.2.2 zeyrek==0.2.0 --no-deps \
+#     -w build/py-wheels   (sdist-only üçlü; saf-python, konakta derlenir)
+# NOT: uv marker'ları hedef-yorumcuya göre değerlendirir; pip --target ise
+# konak-yorumcusuna göre değerlendirip fastembed'in py3.13-dalı numpy>=2
+# isteğini yanlışlıkla devreye alıyordu. PyMuPDF YOK (F6/F7: AGPL-sız).
+COPY build/py-site/ /opt/wineprefix/drive_c/Python312/Lib/site-packages/
+RUN wine 'C:\Python312\python.exe' -c "import numpy as np; a=np.arange(6).reshape(2,3); import fastembed, PyInstaller; print('SITE-OK', np.__version__, float((a@a.T).sum()))"
 
 WORKDIR /proje
 # Derleme: docker run -v "$(pwd)":/proje → wine python -m PyInstaller ...

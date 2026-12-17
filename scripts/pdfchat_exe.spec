@@ -5,11 +5,17 @@
 import os
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
-kok = os.path.abspath(SPECPATH)
+# SPECPATH = spec'in dizini (scripts/) — proje-kökü bir üstü (2026-12-17:
+# ilk gerçek-koşumda 'scripts/src/... not found' ile yakalandı; spec bu
+# değişikliğe dek hiç uçtan-uca koşmamıştı).
+kok = os.path.abspath(os.path.join(SPECPATH, ".."))
 
 datas = []
 datas += collect_data_files("customtkinter")      # font/tema-varlıkları
 datas += collect_data_files("tkinterweb")         # HTML-izleyici-kaynakları
+datas += collect_data_files("zeyrek")             # tr/phonetics kaynak-txt'leri
+# (2026-12-17 EXE-dumanı: turkish-letter-names.txt paket-dışı kalınca
+#  FileNotFoundError ile açılış ölüyordu)
 hidden = []
 hidden += collect_submodules("pdfchat_fitz_compat")
 hidden += collect_submodules("pdfchat_pdfium_compat")
@@ -25,7 +31,10 @@ a = Analysis(
     hiddenimports=hidden,
     hookspath=[],
     runtime_hooks=[],
-    excludes=["PyMuPDF", "pymupdf", "fitz"],   # F6/F7: exe-ana-ağacı AGPL-sız
+    excludes=["PyMuPDF", "pymupdf", "fitz", "darkdetect._mac_detect",
+              "keyring.backends.macOS"],
+    # macOS-özel modüller PyInstaller 6.22 taramasında RuntimeError'a düşüyor
+    # (2026-12-17 koşumları; Windows/Linux yolları etkilenmez).
     noarchive=False,
 )
 pyz = PYZ(a.pure)

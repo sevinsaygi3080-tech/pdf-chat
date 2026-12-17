@@ -8,3 +8,5 @@ legacy
 *.AppImage
 
 documents
+ci-sonuclari
+.pip-cache
