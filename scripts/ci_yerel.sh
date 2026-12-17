@@ -202,6 +202,9 @@ _ci_kos duman \
     ../tests/test_pdf_page_index_lifecycle.py \
     ../tests/test_inceleme_yamalari.py \
     ../tests/test_core.py \
+    ../tests/test_ui_sozluk.py \
+    ../tests/test_i18n_tara.py \
+    ../tests/test_aday184.py \
     --basetemp="$BASTEMP/duman"
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
