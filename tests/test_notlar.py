@@ -615,6 +615,32 @@ def test_not_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
         w.destroy()
 
 
+@GUI
+def test_not_ceviri_surerken_belge_cevirisi_reddedilir(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    motor = _BekletenNotMotoru()
+    try:
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1,
+                      'The experiment was completed with clear results shown.')
+        monkeypatch.setattr(app, '_ceviri_paket_durumu', lambda c: 'yüklü')
+        monkeypatch.setattr(app, '_ceviri_gerekli_ciftler', lambda k, h: [])
+        monkeypatch.setattr(app, '_YerelCeviri', lambda: motor)
+        w.chat_box.insert('1.0', 'notlarımı türkçeye çevir')
+        w._send()
+        assert _bekle(w, motor.basladi.is_set)
+        w.chat_box.delete('1.0', 'end')
+        w.chat_box.insert('1.0', 'belgeyi ingilizceye çevir')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 3)
+        assert ui_metin(app._ui_dili(), 'ceviri_suruyor') in w.history[-1]['content']
+        assert w._ceviri_is_sahibi == 'not'
+        motor.devam.set()
+        assert _bekle(w, lambda: len(w.history) == 4)
+    finally:
+        motor.devam.set()
+        w.destroy()
+
+
 def test_not_kimligi_eski_adi_kimlige_tasir_ve_yeniden_adlandirmayi_korur(tmp_path):
     d = tmp_path
     eski = nmod.not_ekle(d, 'eski.pdf', 2, 'vurgu metni', 'not metni')

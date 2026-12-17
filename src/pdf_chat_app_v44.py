@@ -20490,12 +20490,14 @@ class App(ctk.CTk):
                 return
             _belge_hedef = _parse_belge_ceviri_istegi(query)
             if _belge_hedef is not None:
-                active, pdf_txt, _bname, pages, _all, _bm25 = self._collect_send_pdf_data()
-                self._record_user_message_for_send(query, "yerel", active)
                 if getattr(self, "_ceviri_is_sahibi", None):
+                    self._record_user_message_for_send(
+                        query, "yerel", self.active_pdf_path)
                     self._append_local_assistant_notice(
                         _ui_metin(_ui_dili(), "ceviri_suruyor"))
                     return
+                active, pdf_txt, _bname, pages, _all, _bm25 = self._collect_send_pdf_data()
+                self._record_user_message_for_send(query, "yerel", active)
                 if not pdf_txt or not pages:
                     self._append_local_assistant_notice(
                         _ui_metin(_ui_dili(), "belge_ceviri_once_pdf"))
