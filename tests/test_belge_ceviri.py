@@ -312,3 +312,64 @@ def test_belge_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
     finally:
         motor.devam.set()
         w.destroy()
+
+
+def test_ceviri_devam_cozumleyici():
+    P = app._parse_ceviri_devam
+    assert P("çeviriye devam et")
+    assert P("çeviriyi sürdür")
+    assert P("kaldığın yerden devam et")
+    assert not P("belgeyi türkçeye çevir")
+    assert not P("çeviriyi durdur")
+
+
+class _IlkCagriBekletenBelgeMotoru:
+    def __init__(self):
+        import threading
+        self.basladi = threading.Event()
+        self.devam = threading.Event()
+        self.cagrilar = []
+
+    def cevir(self, metin, hedef, kaynak=None, spacy_nlp=None):
+        self.cagrilar.append(metin)
+        if len(self.cagrilar) == 1:
+            self.basladi.set()
+            self.devam.wait(5)
+        return f"[{kaynak}->{hedef}] {metin}", f"{kaynak}->{hedef}"
+
+    def kapat(self):
+        pass
+
+
+@GUI
+def test_belge_ceviri_iptal_sonrasi_devam_eder(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    motor = _IlkCagriBekletenBelgeMotoru()
+    try:
+        monkeypatch.setattr(app, '_ceviri_paket_durumu', lambda c: 'yüklü')
+        monkeypatch.setattr(app, '_ceviri_gerekli_ciftler', lambda k, h: [])
+        monkeypatch.setattr(app, '_YerelCeviri', lambda: motor)
+        w.chat_box.insert('1.0', 'belgeyi ingilizceye çevir')
+        w._send()
+        assert _bekle(w, motor.basladi.is_set)
+        w.prog_cancel_btn.invoke()
+        motor.devam.set()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        assert 'Devam için: çeviriye devam et' in w.history[-1]['content']
+        assert w._ceviri_devam and w._ceviri_devam['tur'] == 'belge'
+        assert len(motor.cagrilar) == 1
+        w.chat_box.delete('1.0', 'end')
+        w.chat_box.insert('1.0', 'çeviriye devam et')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 4)
+        assert 'Belge çevirisi tamamlandı' in w.history[-1]['content']
+        assert len(motor.cagrilar) == 2
+        assert motor.cagrilar[1] == 'İkinci sayfa metni.'
+        dosyalar = list((tmp_path / 'cev').glob('*.html'))
+        assert dosyalar
+        icerik = max(dosyalar, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8')
+        assert 'Merhaba.' in icerik and 'İkinci sayfa metni.' in icerik
+        assert 'sayfa-1' in icerik and 'sayfa-2' in icerik
+    finally:
+        motor.devam.set()
+        w.destroy()

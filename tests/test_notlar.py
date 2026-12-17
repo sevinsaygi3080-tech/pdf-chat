@@ -663,3 +663,54 @@ def test_not_yeniden_adlandirinca_kalir(monkeypatch, tmp_path):
         assert 'Deney Mart 2019' in w.history[-1]['content']
     finally:
         w.destroy()
+
+
+class _HataliNotMotoru:
+    def __init__(self):
+        self.cagrilar = []
+        self.hata = True
+
+    def cevir(self, metin, hedef, kaynak=None, spacy_nlp=None):
+        self.cagrilar.append(metin)
+        if self.hata and len(self.cagrilar) == 2:
+            raise RuntimeError('geçici hata')
+        return f"[{kaynak}->{hedef}] {metin}", f"{kaynak}->{hedef}"
+
+    def kapat(self):
+        pass
+
+
+@GUI
+def test_not_ceviri_hata_sonrasi_devam_eder(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    motor = _HataliNotMotoru()
+    try:
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1,
+                      'The experiment was completed with clear results shown.')
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 2,
+                      'Second page note about translation quality checks.')
+        monkeypatch.setattr(app, '_civiri_paket_durumu' if hasattr(app, '_civiri_paket_durumu') else '_ceviri_paket_durumu',
+                            lambda c: 'yüklü')
+        monkeypatch.setattr(app, '_ceviri_gerekli_ciftler', lambda k, h: [])
+        monkeypatch.setattr(app, '_YerelCeviri', lambda: motor)
+        w.chat_box.insert('1.0', 'notlarımı türkçeye çevir')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        assert 'Devam için: çeviriye devam et' in w.history[-1]['content']
+        assert w._ceviri_devam and w._ceviri_devam['tur'] == 'not'
+        assert len(motor.cagrilar) == 2
+        motor.hata = False
+        w.chat_box.delete('1.0', 'end')
+        w.chat_box.insert('1.0', 'çeviriye devam et')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 4)
+        assert 'Not çevirisi tamamlandı' in w.history[-1]['content']
+        assert len(motor.cagrilar) == 3
+        assert 'Second page note' in motor.cagrilar[2]
+        dosyalar = list((tmp_path / 'user' / 'notlar').glob('notlar-*.html'))
+        assert dosyalar
+        icerik = max(dosyalar, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8')
+        assert 'The experiment was completed' in icerik
+        assert 'Second page note' in icerik
+    finally:
+        w.destroy()

@@ -1279,6 +1279,11 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Note translation is being cancelled; it will stop after the current note.",
         "de": "Notizübersetzung wird abgebrochen; sie stoppt nach der aktuellen Notiz.",
     },
+    "ceviri_devam_yok": {
+        "tr": "Sürdürülecek çeviri yok.",
+        "en": "No translation to continue.",
+        "de": "Keine Übersetzung zum Fortsetzen.",
+    },
     "not_eklendi_ozet": {
         "tr": "✓ Not eklendi (s.{sayfa}): {ozet}",
         "en": "✓ Note added (p.{sayfa}): {ozet}",

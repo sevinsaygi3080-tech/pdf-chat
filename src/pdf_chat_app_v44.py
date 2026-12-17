@@ -13027,6 +13027,16 @@ def _parse_belge_ceviri_iptali(query: str) -> bool:
     return bool(_BELGE_CEVIRI_IPTAL_DESEN.search(lowered))
 
 
+def _parse_ceviri_devam(query: str) -> bool:
+    """'çeviriye devam et' / 'çeviriyi sürdür' / 'kaldığın yerden devam et'."""
+    if not query or len(query) > 200:
+        return False
+    lowered = tr_lower(query)
+    return bool(re.search(
+        r"(?:çeviri(?:ye|yi)?\s+(?:devam|sürdür)|kaldığın yerden devam)",
+        lowered))
+
+
 # ── Sistem sa\u011fl\u0131\u011f\u0131 paneli (2026-11-09 C) ────────────────────────────────
 # "sistem sa\u011fl\u0131\u011f\u0131 (g\u00f6ster)" uygulaman\u0131n KEND\u0130 bile\u015fenlerini kastedar; belge
 # ba\u011flaml\u0131 sorular (so\u011futma sistemi vb.) panele d\u00fc\u015fmesin diye 'sistem+durum'
@@ -13420,6 +13430,30 @@ def _belge_ceviri_satir_html(sayfa_no, ozgun, ceviri) -> str:
         f'<a class="git" href="#sayfa-{sayfa_no}">{sayfa_no}</a></td>'
         f'<td><div class="metin">{_html.escape(ozgun or "")}</div></td>'
         f'<td><div class="metin">{_html.escape(ceviri or "")}</div></td></tr>')
+
+
+def _belge_ceviri_kismi_satirlar(html_yolu) -> list:
+    """Kısmi çeviri HTML'indeki satırları (sayfa, özgün, çeviri) olarak okur."""
+    import html as _html
+
+    if not html_yolu:
+        return []
+    try:
+        icerik = Path(html_yolu).read_text(encoding="utf-8")
+    except OSError:
+        return []
+    satirlar = []
+    desen = re.compile(
+        r'<tr id="sayfa-([^"]+)"><td class="s">.*?</td>'
+        r'<td><div class="metin">(.*?)</div></td>'
+        r'<td><div class="metin">(.*?)</div></td></tr>',
+        re.S)
+    for m in desen.finditer(icerik):
+        satirlar.append((
+            _belge_ceviri_sayfa_no(m.group(1)),
+            _html.unescape(m.group(2)),
+            _html.unescape(m.group(3))))
+    return satirlar
 
 
 def _belge_ceviri_cipler_html(sayfa_numaralari: list, satir_sayisi: int) -> tuple[str, str]:
@@ -15631,6 +15665,7 @@ class App(ctk.CTk):
     def _start_belge_ceviri_worker(
         self, kaynak: str, hedef: str, hedef_adi: str, sayfa_metinleri: list,
         *, indirilecek: list | None = None,
+        onceki_satirlar: list | None = None, baslangic: int = 0,
     ) -> None:
         """T\u00fcm belgeyi YEREL Argos motoruyla sayfa sayfa \u00e7evirir (2026-11-09 B).
 
@@ -15650,6 +15685,7 @@ class App(ctk.CTk):
         toplam = len(sayfa_metinleri)
         target_path = self.active_pdf_path
         self._ceviri_is_sahibi = "belge"
+        self._ceviri_devam = None
         self._belge_ceviri_iptal = False
         self._belge_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d4")
@@ -15659,10 +15695,11 @@ class App(ctk.CTk):
                                  self._belge_ceviri_iptal_et, sahip="belge")
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
-        def finish(kind: str, notice: str, html_yolu) -> None:
+        def finish(kind: str, notice: str, html_yolu, devam=None) -> None:
             self._belge_ceviri_calisiyor = False
             if getattr(self, "_ceviri_is_sahibi", None) == "belge":
                 self._ceviri_is_sahibi = None
+            self._ceviri_devam = devam if kind in ("iptal", "error") else None
             try:
                 with lock_mgr.acquire("history"):
                     history = list(self.pdf_histories.get(target_path, []))
@@ -15716,8 +15753,8 @@ class App(ctk.CTk):
                         self._set_status("info", veri[0])
                         self._ceviri_prog_goster(veri[0], veri[1], sahip="belge")
                     else:  # "bitir"
-                        kind, notice, html_yolu = veri
-                        finish(kind, notice, html_yolu)
+                        kind, notice, html_yolu, devam = veri
+                        finish(kind, notice, html_yolu, devam)
                         return
             except queue.Empty:
                 pass  # kuyruk boş = pompa normalliği
@@ -15732,6 +15769,7 @@ class App(ctk.CTk):
         def run() -> None:
             motor = _YerelCeviri()
             yazici = None
+            html_yolu = None
             try:
                 try:
                     # Onaylanmış eksik paketler ÇEVİRİDEN ÖNCE indirilir
@@ -15743,11 +15781,14 @@ class App(ctk.CTk):
                     # çevrildikçe diske akış-yazılır (eski yolda tepe bellek
                     # ~4× belge-metniydi: satirlar + govde + icerik).
                     yazici = BelgeCeviriAkisYazici()
+                    for _eski in (onceki_satirlar or []):
+                        yazici.satir_ekle(*_eski)
                     _terim_sozluk = _terimler_oku(DATA_DIR)
                     _t_toplam = 0
                     yol_bilgi = f"{kaynak}→{hedef}"
                     iptal_edildi = False
-                    for i, (sayfa_no, metin) in enumerate(sayfa_metinleri, 1):
+                    for i, (sayfa_no, metin) in enumerate(
+                            sayfa_metinleri[baslangic:], baslangic + 1):
                         if self._belge_ceviri_iptal:
                             iptal_edildi = True
                             break
@@ -15769,23 +15810,56 @@ class App(ctk.CTk):
                             kaynak, hedef, html_yolu):
                         html_yolu = None
                     if iptal_edildi:
+                        devam = {
+                            "tur": "belge", "kaynak": kaynak, "hedef": hedef,
+                            "hedef_adi": hedef_adi, "target_path": target_path,
+                            "sayfa_metinleri": sayfa_metinleri,
+                            "html_yolu": str(html_yolu) if html_yolu else "",
+                            "tamamlanan": yazici.satir_sayisi,
+                            "indirilecek": list(indirilecek or []),
+                        }
                         olaylar.put(("bitir", ("iptal",
                             f"\u23f9 Belge çevirisi iptal edildi: "
                             f"{yazici.satir_sayisi}/{toplam} sayfa çevrilmişti."
                             + (f"\nKısmi çıktı: {html_yolu}" if html_yolu
-                               else "\nKısmi çıktı yazılamadı."),
-                            html_yolu)))
+                               else "\nKısmi çıktı yazılamadı.")
+                            + "\nDevam için: çeviriye devam et",
+                            html_yolu, devam)))
                     else:
                         olaylar.put(("bitir", ("done",
                             f"◉ Belge çevirisi tamamlandı (yerel motor, {yol_bilgi}, "
                             f"{toplam} sayfa).\nDosya: {html_yolu}"
                             + (f"\nSözlük: {_t_toplam} terim uygulandı." if _t_toplam else ""),
-                            html_yolu)))
+                            html_yolu, None)))
                 except Exception as exc:
-                    if yazici is not None:
-                        yazici.vazgec()
                     log.warning("Belge çevirisi hatası: %s", exc, exc_info=True)
-                    olaylar.put(("bitir", ("error", f"{type(exc).__name__}: {exc}", None)))
+                    if yazici is not None and yazici.satir_sayisi:
+                        try:
+                            ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+                            guvenli = re.sub(
+                                r"[^\w\-]+", "_",
+                                Path(target_path or "belge").stem)[:60] or "belge"
+                            html_yolu = (_belge_ceviri_klasoru()
+                                         / f"{guvenli}-{kaynak}-{hedef}-{ts}.html")
+                            if not yazici.bitir(
+                                    Path(target_path).name if target_path else "belge",
+                                    kaynak, hedef, html_yolu):
+                                html_yolu = None
+                        except Exception:
+                            html_yolu = None
+                    if yazici is not None and html_yolu is None:
+                        yazici.vazgec()
+                    devam = {
+                        "tur": "belge", "kaynak": kaynak, "hedef": hedef,
+                        "hedef_adi": hedef_adi, "target_path": target_path,
+                        "sayfa_metinleri": sayfa_metinleri,
+                        "html_yolu": str(html_yolu) if html_yolu else "",
+                        "tamamlanan": yazici.satir_sayisi if yazici is not None else 0,
+                        "indirilecek": list(indirilecek or []),
+                    }
+                    olaylar.put(("bitir", ("error",
+                        f"{type(exc).__name__}: {exc}\nDevam için: çeviriye devam et",
+                        html_yolu, devam)))
             finally:
                 motor.kapat()
 
@@ -16741,7 +16815,9 @@ class App(ctk.CTk):
                 log.debug("Not vurguları yenilenemedi", exc_info=True)
 
     def _start_not_ceviri_worker(self, doc_adi: str, kaynak: str, hedef: str,
-                                 satirlar: list, *, indirilecek: list | None = None) -> None:
+                                 satirlar: list, *, indirilecek: list | None = None,
+                                 onceki_cevrilenler: list | None = None,
+                                 baslangic: int = 0) -> None:
         """Notların YEREL Argos motoruyla çevirisi (2026-11-09 E).
 
         B bölümündeki işçi kuralının aynısı: iş parçacığı Tk'ye DOKUNMAZ;
@@ -16755,6 +16831,7 @@ class App(ctk.CTk):
             return
         toplam = len(satirlar)
         self._ceviri_is_sahibi = "not"
+        self._ceviri_devam = None
         self._not_ceviri_iptal = False
         self._not_ceviri_calisiyor = True
         self.send_btn.configure(state="disabled", text="\u25d1")
@@ -16764,10 +16841,11 @@ class App(ctk.CTk):
                                  self._not_ceviri_iptal_et, sahip="not")
         olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
-        def finish(kind: str, notice: str, html_yolu) -> None:
+        def finish(kind: str, notice: str, html_yolu, devam=None) -> None:
             self._not_ceviri_calisiyor = False
             if getattr(self, "_ceviri_is_sahibi", None) == "not":
                 self._ceviri_is_sahibi = None
+            self._ceviri_devam = devam if kind in ("iptal", "error") else None
             try:
                 self._append_local_assistant_notice(notice)
             except Exception:
@@ -16814,17 +16892,19 @@ class App(ctk.CTk):
 
         def run() -> None:
             motor = _YerelCeviri()
+            cevrilenler: list = list(onceki_cevrilenler or [])
+            html_yolu = None
             try:
                 try:
                     for cift in (indirilecek or []):
                         olaylar.put(("durum", f"Çeviri paketi indiriliyor: {cift}..."))
                         _ceviri_paket_indir(cift)
-                    cevrilenler = []
                     yol_bilgi = f"{kaynak}→{hedef}"
                     _terim_sozluk = _terimler_oku(DATA_DIR)
                     _t_toplam = 0
                     iptal_edildi = False
-                    for i, (sayfa_no, metin) in enumerate(satirlar, 1):
+                    for i, (sayfa_no, metin) in enumerate(
+                            satirlar[baslangic:], baslangic + 1):
                         if self._not_ceviri_iptal:
                             iptal_edildi = True
                             break
@@ -16852,20 +16932,37 @@ class App(ctk.CTk):
                                 cevrilenler, html_yolu):
                             html_yolu = None
                     if iptal_edildi:
+                        devam = {
+                            "tur": "not", "doc_adi": doc_adi,
+                            "kaynak": kaynak, "hedef": hedef,
+                            "satirlar": satirlar,
+                            "cevrilenler": list(cevrilenler),
+                            "indirilecek": list(indirilecek or []),
+                        }
                         olaylar.put(("bitir", ("iptal",
                             f"⏹ Not çevirisi iptal edildi: "
                             f"{len(cevrilenler)}/{toplam} not çevrilmişti."
-                            + (f"\nKısmi çıktı: {html_yolu}" if html_yolu else ""),
-                            html_yolu)))
+                            + (f"\nKısmi çıktı: {html_yolu}" if html_yolu else "")
+                            + "\nDevam için: çeviriye devam et",
+                            html_yolu, devam)))
                     else:
                         olaylar.put(("bitir", ("done",
                             f"◉ Not çevirisi tamamlandı (yerel motor, {yol_bilgi}, "
                             f"{len(cevrilenler)} not).\nDosya: {html_yolu}"
                                 + (f"\nS\u00f6zl\u00fck: {_t_toplam} terim uyguland\u0131." if _t_toplam else ""),
-                            html_yolu)))
+                            html_yolu, None)))
                 except Exception as exc:
                     log.warning("Not çevirisi hatası: %s", exc, exc_info=True)
-                    olaylar.put(("bitir", ("error", f"{type(exc).__name__}: {exc}", None)))
+                    devam = {
+                        "tur": "not", "doc_adi": doc_adi,
+                        "kaynak": kaynak, "hedef": hedef,
+                        "satirlar": satirlar,
+                        "cevrilenler": list(cevrilenler),
+                        "indirilecek": list(indirilecek or []),
+                    }
+                    olaylar.put(("bitir", ("error",
+                        f"{type(exc).__name__}: {exc}\nDevam için: çeviriye devam et",
+                        html_yolu, devam)))
             finally:
                 motor.kapat()
 
@@ -19724,6 +19821,43 @@ class App(ctk.CTk):
                 self._start_not_ceviri_worker(
                     _nh_adi, _nh_kaynak, _nh_kod, _nh_satirlar,
                     indirilecek=_nh_indirilecek)
+                return
+            if _parse_ceviri_devam(query):
+                self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
+                if getattr(self, "_ceviri_is_sahibi", None):
+                    self._append_local_assistant_notice(
+                        _ui_metin(_ui_dili(), "ceviri_suruyor"))
+                    return
+                _devam = getattr(self, "_ceviri_devam", None)
+                if not _devam:
+                    self._append_local_assistant_notice(
+                        _ui_metin(_ui_dili(), "ceviri_devam_yok"))
+                    return
+                if _devam.get("tur") == "belge":
+                    if _devam.get("target_path") != self.active_pdf_path:
+                        self._append_local_assistant_notice(
+                            _ui_metin(_ui_dili(), "ceviri_devam_yok"))
+                        return
+                    _onceki = _belge_ceviri_kismi_satirlar(_devam.get("html_yolu"))
+                    _beklenen = int(_devam.get("tamamlanan", 0) or 0)
+                    if len(_onceki) != _beklenen:
+                        self._append_local_assistant_notice(
+                            _ui_metin(_ui_dili(), "ceviri_devam_yok"))
+                        return
+                    self._start_belge_ceviri_worker(
+                        _devam["kaynak"], _devam["hedef"],
+                        _devam.get("hedef_adi", ""),
+                        list(_devam.get("sayfa_metinleri") or []),
+                        indirilecek=list(_devam.get("indirilecek") or []),
+                        onceki_satirlar=_onceki, baslangic=len(_onceki))
+                else:
+                    _cevrilenler = list(_devam.get("cevrilenler") or [])
+                    self._start_not_ceviri_worker(
+                        _devam["doc_adi"], _devam["kaynak"], _devam["hedef"],
+                        list(_devam.get("satirlar") or []),
+                        indirilecek=list(_devam.get("indirilecek") or []),
+                        onceki_cevrilenler=_cevrilenler,
+                        baslangic=len(_cevrilenler))
                 return
             if _parse_kutuphane_istegi(query):
                 self._record_user_message_for_send(query, "yerel", self.active_pdf_path)
