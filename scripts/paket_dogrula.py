@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 KAPSAM = ("src", "tests", "scripts")
-YOKSAY_DIZIN = {"__pycache__", ".pytest_cache", ".ruff_cache"}
+YOKSAY_DIZIN = {"__pycache__", ".pytest_cache", ".ruff_cache",
+                ".anlam_vektor_cache"}  # aday-194: gitignored test-runtime önbelleği (aday-190'dan beri yazılıyor)
 YOKSAY_UZANTI = {".pyc", ".pyo"}
 
 

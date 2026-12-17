@@ -20,7 +20,12 @@ def _temiz_env(monkeypatch):
 def test_kapi_varsayilan_kapali(monkeypatch):
     _temiz_env(monkeypatch)
     import pdfchat_yerel_anlam as ya
-    importlib.reload(ya)
+    # aday-193: buradaki importlib.reload KALDIRILDI. Reload modülü yerinde
+    # yeniden çalıştırır; SoruTipi enum sınıfı yeniden yaratılır ve alfabetik
+    # olarak sonra koşan test_yerel_anlam'ın `SoruTipi is` kimlik
+    # karşılaştırmaları kırılır (tam-suite'te 25 FAILED, 2026-12-17).
+    # Reload gereksizdi: varsayılan düz sabittir (_HAVUZ_SAYFA_CAPA_VARSAYILAN
+    # env'den okunmaz), kapı env'i çağrı-anında okur — temiz env yeterli.
     assert ya._havuz_sayfa_capa_istek() is False
     assert ya._HAVUZ_SAYFA_CAPA_VARSAYILAN is False
 

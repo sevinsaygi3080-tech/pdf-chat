@@ -620,7 +620,7 @@ def _e5_onbellek_kaydet() -> None:
         tmp.replace(yol)
         _E5_DISK_KUTUSU[1] = False
     except Exception:
-        pass
+        pass  # önbellek-yazımı isteğe-bağlı hız; disk-hatası skorlamayı etkilemez (aday-190)
 
 
 def _e5_disk_ekle(ciftler: list[tuple[str, list[float]]]) -> None:
@@ -653,7 +653,7 @@ def _e5_disk_ekle(ciftler: list[tuple[str, list[float]]]) -> None:
         _E5_DISK_KUTUSU[1] = True
         _e5_onbellek_kaydet()
     except Exception:
-        pass
+        pass  # önbelleğe-ekleme başarısız olsa da bu çağrının vektörleri hesaplandı (aday-190)
 
 def _havuz_rerank_istek() -> bool:
     """PDFCHAT_HAVUZ_RERANK: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
@@ -804,7 +804,7 @@ def _parca_vektorleri(indeks) -> tuple[list[str], object] | None:
         try:
             indeks._aday179_parca_vektor_ozeti = ozet
         except Exception:
-            pass
+            pass  # hatırlatıcı-ataşı kozmetik; boş-özet zaten döndü (aday-188)
         return ozet
     motor = _semantik_olcer()
     if motor is None:
@@ -823,7 +823,7 @@ def _parca_vektorleri(indeks) -> tuple[list[str], object] | None:
     try:
         indeks._aday179_parca_vektor_ozeti = ozet
     except Exception:
-        pass
+        pass  # hatırlatıcı-ataşı kozmetik; ozet zaten hesaplandı ve dönüyor (aday-188)
     return ozet
 
 

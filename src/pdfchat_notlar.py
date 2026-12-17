@@ -89,7 +89,7 @@ def notlari_oku(data_dir, doc_adi: str, *, kimlik: str | None = None) -> list:
             if eski != yol:
                 eski.unlink(missing_ok=True)
         except OSError:
-            pass
+            pass  # yazım/silme başarısız olsa da notlar zaten okundu ve dönüyor (göç kaybı yok)
         return notlar
     yol = _eski_dosya(data_dir, doc_adi)
     if yol.is_file():

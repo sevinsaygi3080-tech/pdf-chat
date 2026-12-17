@@ -42,7 +42,7 @@ def test_158_kalan_ve_bugun_metne_girer(monkeypatch):
                                      "label": "sk-or-v1-au7...890"}})
     kind, msg = v44._check_models_cloud_key("openrouter", "sk-or-v1-real")
     assert kind == "ok"
-    assert "anahtarı geçerli (kalan $74.50, bugun $25.50)" in msg
+    assert "anahtarı geçerli (kalan $74.50, bugün $25.50)" in msg  # aday-194: i18n sözlüğü tr="bugün"
     assert "sk-or-v1-au7" not in msg  # etiket okunmaz
     assert "sk-or-v1-real" not in msg
 
@@ -52,14 +52,14 @@ def test_158_yalniz_kalan_varsa_yalniz_o(monkeypatch):
     kind, msg = v44._check_models_cloud_key("openrouter", "sk-or-x")
     assert kind == "ok"
     assert "kalan $10.00" in msg
-    assert "bugun" not in msg
+    assert "bugün" not in msg  # aday-194: bugün-kısmı yokluğu
 
 
 def test_158_yalniz_bugun_varsa_yalniz_o(monkeypatch):
     _kur(monkeypatch, 200, {"data": {"usage_daily": 0}})
     kind, msg = v44._check_models_cloud_key("openrouter", "sk-or-y")
     assert kind == "ok"
-    assert "bugun $0.00" in msg
+    assert "bugün $0.00" in msg
     assert "kalan" not in msg
 
 
@@ -77,7 +77,7 @@ def test_158_null_ve_sayi_disi_alanlar_atlanir(monkeypatch):
     assert "$" not in msg
     # bool da sayi sayilmaz
     assert v44._openrouter_kalan_metni(
-        {"limit_remaining": True, "usage_daily": 3}) == " (bugun $3.00)"
+        {"limit_remaining": True, "usage_daily": 3}) == " (bugün $3.00)"
 
 
 def test_158_hata_durumlari_ayni(monkeypatch):

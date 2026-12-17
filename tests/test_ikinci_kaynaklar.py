@@ -441,6 +441,12 @@ def test_motor_hata_mesaji_gercek_hatayi_gosterir(monkeypatch):
 def test_ceviri_yonu_kaynak_hedef_ayni_sessiz_noop_degil():
     """kaynak==hedefte açık bilgi verilir; motorun sessiz aynen-döndürmesi
     kullanıcıya 'çeviri işlemiyor' izlenimi veriyordu (2026-11-09)."""
+    # aday-194: sabit-metin i18n sözlüğüne taşındı (aday-184 sınıfı) —
+    # mesaj artık pdfchat_ui_text.py'de; uygulama-dosyası anahtar-referansı pinlenir.
     kaynak = open(REPO_KOK / "src" / "pdf_chat_app_v44.py", encoding="utf-8").read()
-    assert "zaten hedef dilde görünüyor" in kaynak
-    assert kaynak.index("zaten hedef dilde görünüyor") < kaynak.index("_ceviri_gerekli_ciftler(_kaynak_kod, _hedef_kod)")
+    sozluk = open(REPO_KOK / "src" / "pdfchat_ui_text.py", encoding="utf-8").read()
+    assert "zaten hedef dilde görünüyor" in sozluk
+    assert '"verilen_metin_zaten_hedef"' in kaynak
+    assert '"sayfa_zaten_hedef_dil"' in kaynak
+    assert kaynak.index('"verilen_metin_zaten_hedef"') < kaynak.index(
+        "_ceviri_gerekli_ciftler(_kaynak_kod, _hedef_kod)")

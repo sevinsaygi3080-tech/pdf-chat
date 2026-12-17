@@ -50,4 +50,5 @@ def test_v44_jump_siteleri_cift_desen_pini():
     assert '"SAYFA {hedef} / {toplam_sayfa}"' in v44
     # status-mesajları artık sessiz-değil (yönlendirme-dahil)
     assert "görüntüleyiciyi yeniden açmayı deneyin" in ui_metin.metin("tr", "sayfa_basligi_yok")
-    assert 'f"Sayfa {hedef} başlığı bulunamadı"' in v44
+    # aday-194: sabit-metin i18n sözlüğüne taşındı (aday-184 sınıfı); çağrı-yeri pini
+    assert '_ui_metin(_ui_dili(), "sayfa_basligi_yok").format(sayfa=sayfa)' in v44

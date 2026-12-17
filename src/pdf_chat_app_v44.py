@@ -17180,7 +17180,7 @@ class App(ctk.CTk):
                     eski.focus_set()
                     return eski
             except (RuntimeError, tk.TclError):
-                pass
+                pass  # önceki pencere bu arada kapanmış olabilir (lift/focus)
         win = ctk.CTkToplevel(self)
         win.title(_ui_metin(_ui_dili(), "ceviri_gecmisi_baslik"))
         win.geometry("760x560")
