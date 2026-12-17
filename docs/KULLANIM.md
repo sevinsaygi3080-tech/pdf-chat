@@ -60,6 +60,10 @@ PDFCHAT_DATA_ROOT="/mutlak/veri/yolu" ./pdf-chat.sh --run
 
 Bu klasör ayarları, oturumları, önbellekleri ve günlükleri içerir; yedekleme veya silme öncesinde içeriğini inceleyin.
 
+## Çeviri geçmişi
+
+Kenar çubuğundaki `Çeviri Geçmişi` düğmesi kayıtlı belge ve not çevirisi HTML çıktılarını listeler. `Aç` çıktıyı uygulama içi pencerede açar; `Sil` onaydan sonra dosyayı kaldırır.
+
 ## Sağlayıcılar ve gizlilik
 
 Uygulama arayüzünde şu sohbet sağlayıcıları desteklenir: **Groq**, **Ollama**, **Cohere** ve **OpenRouter**. Hesap, model ve API anahtarı gereksinimleri sağlayıcıya göre değişir. Ollama varsayılan olarak `https://ollama.com` bulut servisini kullanır. Kendi yerel Ollama sunucunuzu kullanmak için `PDFCHAT_OLLAMA_BASE_URL` veya uygulama ayarındaki `ollama_base_url` değerini, uygulamanın çalıştığı ortamdan erişilebilen sunucu adresine ayarlayın. Docker içindeki `localhost`, ana makineniz değil uygulama konteyneridir.

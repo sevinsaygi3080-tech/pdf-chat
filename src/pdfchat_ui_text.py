@@ -1284,6 +1284,30 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "No translation to continue.",
         "de": "Keine Übersetzung zum Fortsetzen.",
     },
+    "ceviri_gecmisi": {"tr": "▤ Çeviri Geçmişi", "en": "▤ Translation History", "de": "▤ Übersetzungsverlauf"},
+    "ceviri_gecmisi_baslik": {"tr": "Çeviri Geçmişi", "en": "Translation History", "de": "Übersetzungsverlauf"},
+    "ceviri_gecmisi_sayi": {
+        "tr": "{n} kayıtlı çeviri",
+        "en": "{n} saved translations",
+        "de": "{n} gespeicherte Übersetzungen",
+    },
+    "ceviri_gecmisi_yok": {
+        "tr": "Kayıtlı çeviri çıktısı yok.",
+        "en": "No saved translation output.",
+        "de": "Keine gespeicherten Übersetzungen.",
+    },
+    "ceviri_gecmisi_belge": {"tr": "Belge", "en": "Document", "de": "Dokument"},
+    "ceviri_gecmisi_not": {"tr": "Not", "en": "Note", "de": "Notiz"},
+    "ceviri_gecmisi_sil_baslik": {
+        "tr": "Çeviri çıktısını sil",
+        "en": "Delete translation output",
+        "de": "Übersetzung löschen",
+    },
+    "ceviri_gecmisi_sil_soru": {
+        "tr": "{ad} silinsin mi?",
+        "en": "Delete {ad}?",
+        "de": "{ad} löschen?",
+    },
     "not_eklendi_ozet": {
         "tr": "✓ Not eklendi (s.{sayfa}): {ozet}",
         "en": "✓ Note added (p.{sayfa}): {ozet}",

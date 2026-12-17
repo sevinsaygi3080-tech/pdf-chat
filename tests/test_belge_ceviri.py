@@ -373,3 +373,47 @@ def test_belge_ceviri_iptal_sonrasi_devam_eder(monkeypatch, tmp_path):
     finally:
         motor.devam.set()
         w.destroy()
+
+
+@GUI
+def test_ceviri_gecmisi_paneli_listeler_acar_siler(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        monkeypatch.setattr(app, 'DATA_DIR', str(tmp_path / 'user'))
+        cev = tmp_path / 'cev'
+        cev.mkdir(parents=True, exist_ok=True)
+        doc_html = cev / 'deneme-tr-en-20261217-010000.html'
+        doc_html.write_text('<html>belge</html>', encoding='utf-8')
+        not_dir = tmp_path / 'user' / 'notlar'
+        not_dir.mkdir(parents=True, exist_ok=True)
+        not_html = not_dir / 'notlar-deneme-tr-en-20261217-010100.html'
+        not_html.write_text('<html>not</html>', encoding='utf-8')
+        (not_dir / 'deneme.json').write_text('{}', encoding='utf-8')
+
+        win = w._ceviri_gecmisi_paneli()
+        w.update()
+        kayitlar = win._ceviri_gecmisi_kayitlar
+        assert ('belge', str(doc_html)) in kayitlar
+        assert ('not', str(not_html)) in kayitlar
+        assert all(p != str(not_dir / 'deneme.json') for _, p in kayitlar)
+
+        acilan = []
+        monkeypatch.setattr(
+            w, '_belge_ceviri_penceresi',
+            lambda ad, yol, baslik=None: acilan.append((ad, str(yol), baslik)))
+        win._ceviri_gecmisi_satirlar[str(doc_html)]['ac'].invoke()
+        win._ceviri_gecmisi_satirlar[str(not_html)]['ac'].invoke()
+        assert acilan[0][1] == str(doc_html)
+        assert 'Belge çevirisi' in acilan[0][2]
+        assert acilan[1][1] == str(not_html)
+        assert 'Notlar' in acilan[1][2]
+
+        monkeypatch.setattr(app.messagebox, 'askyesno', lambda *a, **k: True)
+        win._ceviri_gecmisi_satirlar[str(doc_html)]['sil'].invoke()
+        w.update()
+        assert not doc_html.exists()
+        assert not_html.exists()
+        assert ('belge', str(doc_html)) not in win._ceviri_gecmisi_kayitlar
+        assert ('not', str(not_html)) in win._ceviri_gecmisi_kayitlar
+    finally:
+        w.destroy()
