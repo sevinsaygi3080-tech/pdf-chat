@@ -533,6 +533,102 @@ def _havuz_sayfa_capa_istek() -> bool:
     return _HAVUZ_SAYFA_CAPA_VARSAYILAN
 
 
+# ── aday-188: havuz-rerank (e5-large) ──
+# faz-2 kanıtı (aday186 kaydı): aynı havuzda e5-large, MiniLM'in üst-10
+# kesitini yeniden sıralayınca çapa-top1 %31→%59, mean-rank 4,4→2,0;
+# maliyet yalnız üst-K gömme (1/40 tam-swap). Uygulama: puanlayıcı
+# sonrası ilk-K uygun aday e5-kosinüsüyle yeniden sıralanır; kalan sıra
+# korunur. Varsayılan KAPALI — model 2,24 GB, ~2,7 vektör/sn (pre-AVX2
+# CPU); yerel model yoksa kanal sessizce devre dışı (ağ ASLA başlamaz).
+_HAVUZ_RERANK_VARSAYILAN = False
+_RERANK_KESIT_ADEDI = 10
+_E5_MODEL_ADI = "intfloat/multilingual-e5-large"
+_E5_RERANK_KUTUSU: list = [None, "denenmedi"]   # [motor, durum]
+_E5_OZBELLEK: dict[str, list[float]] = {}
+
+def _havuz_rerank_istek() -> bool:
+    """PDFCHAT_HAVUZ_RERANK: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_HAVUZ_RERANK", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _HAVUZ_RERANK_VARSAYILAN
+
+def _e5_yerel_mi() -> bool:
+    """e5 modeli yerel kasada mı? (fastembed indirme denemesin — ağ-yok sözleşmesi)"""
+    kasa = _os.environ.get("PDFCHAT_E5_KASA", "").strip()
+    if not kasa:
+        try:
+            from pdfchat_models import system_dir
+            kasa = str(system_dir() / "models" / "fastembed-e5")
+        except Exception:
+            kasa = str(_Path.home() / ".local/share/pdf-chat/data/system/models/fastembed-e5")
+    kok = _Path(kasa)
+    if not kok.is_dir():
+        return False
+    for snap in kok.glob("models--*/snapshots/*"):
+        if (snap / "model.onnx").is_file():
+            return True
+    return False
+
+def _e5_kasa_yolu() -> str:
+    kasa = _os.environ.get("PDFCHAT_E5_KASA", "").strip()
+    if kasa:
+        return kasa
+    try:
+        from pdfchat_models import system_dir
+        return str(system_dir() / "models" / "fastembed-e5")
+    except Exception:
+        return str(_Path.home() / ".local/share/pdf-chat/data/system/models/fastembed-e5")
+
+def _e5_motoru():
+    """e5-large fastembed motoru; bir kez kurulur, sonra asılır. Yoksa None."""
+    if _E5_RERANK_KUTUSU[0] is not None:
+        return _E5_RERANK_KUTUSU[0]
+    if _E5_RERANK_KUTUSU[1] == "yok":
+        return None
+    try:
+        if not _e5_yerel_mi():
+            _E5_RERANK_KUTUSU[1] = "yok"
+            return None
+        from fastembed import TextEmbedding
+        motor = TextEmbedding(model_name=_E5_MODEL_ADI,
+                              cache_dir=_e5_kasa_yolu(), threads=4)
+        _E5_RERANK_KUTUSU[0] = motor
+        return motor
+    except Exception:
+        _E5_RERANK_KUTUSU[1] = "yok"   # bu süreçte yeniden denenmez
+        return None
+
+def _e5_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | None:
+    """Soru ↔ cümle e5-kosinüsleri. Önekler ZORUNLU — fastembed 0.7.4
+    e5 öneklerini eklemediği için elle eklenir (aday186 EK bulgusu)."""
+    motor = _e5_motoru()
+    if motor is None or not cumleler:
+        return None
+    try:
+        import numpy as np
+        if sorgu not in _E5_OZBELLEK:
+            qv = list(motor.query_embed(["query: " + sorgu]))[0]
+            _E5_OZBELLEK[sorgu] = [float(x) for x in qv]
+        eksik = [c for c in cumleler if c not in _E5_OZBELLEK]
+        if eksik:
+            pv = list(motor.passage_embed(["passage: " + c for c in eksik]))
+            for c, v in zip(eksik, pv, strict=True):
+                _E5_OZBELLEK[c] = [float(x) for x in v]
+        q = np.array(_E5_OZBELLEK[sorgu], dtype=float)
+        q = q / (np.linalg.norm(q) or 1)
+        sonuc: list[float] = []
+        for c in cumleler:
+            v = np.array(_E5_OZBELLEK[c], dtype=float)
+            v = v / (np.linalg.norm(v) or 1)
+            sonuc.append(float(q @ v))
+        return sonuc
+    except Exception:
+        return None
+
+
 def _havuz_skor0_istek() -> bool:
     """PDFCHAT_HAVUZ_SKOR0: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
     ham = _os.environ.get("PDFCHAT_HAVUZ_SKOR0", "").strip().lower()
@@ -968,6 +1064,20 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     # Önce yalnız uygun cümleler; hiçbiri geçemezse filtre geri alınır
     # (kısa belgede/testte davranış korunur).
     kalan = [a for a in adaylar if _cumle_uygun_mu(_cumle_temizle(a[1]))] or adaylar
+    # aday-188: havuz-rerank — ilk-K uygun adayı e5-kosinüsüyle yeniden
+    # sıralar; kalan sıra korunur. faz-2 kanıtı: K=10'da çapa-top1
+    # %31→%59. Motor yoksa/soru GENEL ise None → sıra aynen korunur.
+    if _havuz_rerank_istek() and len(kalan) > 1:
+        try:
+            kesit_k = min(_RERANK_KESIT_ADEDI, len(kalan))
+            ust = kalan[:kesit_k]
+            benler = _e5_benzerlikler(anlam.sorgu,
+                                      [_cumle_temizle(c) for _s, c, _p in ust])
+            if benler is not None and len(benler) == kesit_k:
+                esli = sorted(range(kesit_k), key=lambda i: (-benler[i], i))
+                kalan = [ust[i] for i in esli] + kalan[kesit_k:]
+        except Exception:
+            pass  # rerank asla hizalamayı çökertmez
     for _skor, cumle, sayfa_no in kalan:
         if cumle in [c for c, _ in secilen]:
             continue

@@ -222,3 +222,62 @@ onarımı bu mimaride değil: ya sayfa-düzeyi doğrudan e5-taraması (ayrı,
 maliyetli fizibilite) ya da gold-set dışı bir çapa-eşleme onarımı.
 Havuz-rerank, MiniLM-üst-10 havuzuyla sınırlı kalarak (faz-2'de kanıtlı
 ~%59 top1 potansiyeli) ayrı ve temiz bir iş olarak duruyor.
+
+## EK-6 (aday-188): havuz-rerank uygulandı ve kontrollü A/B ile ölçüldü
+
+Uygulama: `src/pdfchat_yerel_anlam.py` — `PDFCHAT_HAVUZ_RERANK=1` ile
+hizala_cevap (ortak yol, vektör-kanalından bağımsız) ilk-10 **uygun** adayı
+e5-large kosinüsüyle yeniden sıralar, kalan sıra korunur. Ağ-yok kapılı:
+motor `PDFCHAT_E5_KASA` veya `system_dir()/models/fastembed-e5` kasasında
+bir kez kurulur, yoksa süreç-içi "yok" sabitlenir ve sessizce pas geçilir
+(üretim davranışı değişmez). Model kalıcı kasaya kopyalandı
+(`~/.local/share/pdf-chat/data/system/models/fastembed-e5`, 2,1 GB).
+Süreç-içi `_E5_OZBELLEK` sorgu+passage gömmelerini önbellekler. Pinler:
+`tests/test_aday188.py` (5 test; 187+188 = 8 passed), ruff temiz.
+
+**Ölçüm tasarımı:** aynı kod, tek-değişken iki koşum (93 çift, sıcak MiniLM
+npz-kasa). Dikkat: benchmark yalnız `PDFCHAT_HAVUZ_VEKTOR`'u bacak-başına
+ayarlar; rerank ortak-yolda olduğundan AÇIK-koşumda her iki bacakta da
+aktifti — karşılaştırma temiz-koşumla yapıldı.
+
+| koşum | hit@1 | hit@2 | MRR | ilk-madde | çapa-madde | ilk-atıf-kaçırma |
+|---|---|---|---|---|---|---|
+| temiz, vektör-kapalı | %75,3 | %86,0 | 0,831 | %47,3 | %47,3 / 0,528 | 23 |
+| **rerank**, vektör-kapalı | **%77,4** | **%90,3** | **0,851** | %44,1 | %44,1 / 0,522 | 21 |
+| temiz, vektör-açık | %72,0 | %84,9 | 0,812 | %47,3 | %47,3 / 0,528 | 26 |
+| rerank, vektör-açık | **%77,4** | **%90,3** | **0,850** | %44,1 | %44,1 / 0,520 | 21 |
+
+Bulgular:
+
+1. **Sayfa-düzeyi gerçek kazanım** (aday-181'den beri en büyük tek-adım):
+   vektör-kapalı bacakta hit@1 +2,1, hit@2 +4,3, MRR +0,020; vektör-açıkta
+   +5,4/+5,4/+0,038. İlk-atıf-kaçırma 23→21 / 26→21.
+2. **Cümle-seviyesi ve ilk-madde geriliyor**: çapa-madde hit@1 47,3→44,1,
+   ilk-madde 47,3→44,1 (−3,2 her ikisi). Mekanizma: e5, sorguya semantik
+   yakın ama çapa-cümlesini içermeyen (aynı sayfa komşusu) maddeleri
+   çapa-maddesinin önüne alıyor — sayfa metrikleri yükselirken madde
+   düzeyi düşüyor. Kullanıcı-görünür ilk madde için net bedel.
+3. **Vektör-kanalının sıralama katkısını emiyor**: rerank açıkken
+   kapalı≈açık (0,851/0,850). Temiz koşumda kanal semantic-üstünde yine
+   negatif (75,3→72,0) — aday-179'un "düzelttiği çift: yok" bulgusu güncel
+   yığınla aynen geçerli; kanal zaten varsayılan-kapalı, değişiklik yok.
+4. **Maliyet ölçüldü**: soğuk koşum 1775 sn/93 çift ≈ **19 sn/çift**
+   (~1,7 sn/gömme; fizibilite-raporundaki 2,7 gömme/sn kısa cümle-kesitleri
+   içindi, uzun madde-metinlerinde 4-6 kat yavaş). Süreç-içi özbellekle
+   sıcak koşum 1,3 sn/çift'e düşüyor ama geçiş-uzayı büyük. Üretimde
+   sorgu-başına ilk-10 kesit soğuk ~17-19 sn → etkileşimli akışa uygun
+   değil.
+5. Faz-2'deki %59-top1 potansiyeli tam gerçekleşmedi: uygulama
+   puanlayıcı-sonrası ilk-10'u sıralıyor; faz-2'nin havuz-kesitiyle küme
+   birebir aynı değil.
+
+**Karar:** varsayılan KAPALI kalır (`PDFCHAT_HAVUZ_RERANK` unset → bugünkü
+davranış). Kazanım sayfa-düzeyinde gerçek ama (a) ilk-madde/çapa gerilemesi
+kullanıcı-görünür, (b) gecikme etkileşim-dışı. Takip-adayları: (i) kalıcı
+e5-önbellek (npz, madde-metni-SHA anahtarlı), (ii) seçici-rerank — yalnız
+ilk-atıf-kaçıran durumlarda ikinci-tur (~21-26 çift), (iii) küçük-kesit
+süpürmesi (K=3/5), (iv) faz-2-tarzı doğrudan havuz-kesit-rerank deneyi.
+
+Kanıt: `/home/elma/e5_indir/havuz_rerank187.txt` (rerank-açık;
+süre 1775,1s/118,0s), `/home/elma/e5_indir/havuz_temel_norerank.txt`
+(temiz; 6,1s/5,6s).

@@ -1,5 +1,7 @@
 # İş günlüğü — çoklu-oturum koordinasyonu
 
+2026-12-17 18:55 — ana-oturum: yapıldı — **aday-188: havuz-rerank uygulandı + ölçüldü** (`PDFCHAT_HAVUZ_RERANK`, varsayılan KAPALI): hizala_cevap ilk-10 uygun adayı e5-large-kosinüsüyle yeniden sıralar (ağ-yok kapılı kalıcı kasa; motor yoksa sessiz-pas; 5 pin, ruff temiz). Kontrollü 93-çift A/B (temiz vs rerank): sayfa-düzeyi hit@1 %75,3→**%77,4**, MRR 0,831→**0,851** (vektör-kapalı bacak); AMA ilk-madde ve çapa-madde hit@1 %47,3→%44,1 (e5 komşu-maddeleri çapa-maddesinin önüne alıyor); soğuk ~19 sn/çift (~1,7 sn/gömme, uzun passage) → etkileşimde pahalı. Varsayılan KAPALI; takip: kalıcı e5-önbellek, seçici-rerank (kaçak 21-26 çift), küçük-kesit süpürmesi. Kayıt: `dogrulama/aday186-e5-fizibilite-20261217.md` EK-6.
+
 2026-12-17 — aday-186 e5-large fizibilitesi BİTTİ: MiniLM'e karşı +28 puan
 top1 (havuz-içi 61 çiftte %31→%59, mean-rank 4,4→2,0) ama gömme ~2,7 vektör/sn
 ve 2,24 GB — tam-swap şimdilik hayır; takip: quantize-ONNX, havuz-rerank,
