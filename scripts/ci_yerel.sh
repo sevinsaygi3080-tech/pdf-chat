@@ -213,7 +213,7 @@ _ci_kos duman \
 # Fusion kapısı (2026-12-16): kullanıcı-görü BM25+FastEmbed birleşimi;
 # --gate-onbellek-ister ile soğuk vektör-önbelleğinde ATLANIR (sıcak koşum
 # ~2 dk; soğuk koşum ~75 dk gömme olurdu — ısıtma tek seferlik, mesajda).
-echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü + gerçek-derlem + fusion + performans)"
+echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü + gerçek-derlem + fusion + anlam-semantik + havuz-vektör + performans)"
 _ci_adim_basla
 if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
@@ -221,6 +221,7 @@ if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/be
    && "$PDFCHAT_PYTHON" tests/benchmark_gercek_derlem.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_fusion.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_anlam_semantik.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+   && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_havuz_vektor.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_performans.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
   _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
 else

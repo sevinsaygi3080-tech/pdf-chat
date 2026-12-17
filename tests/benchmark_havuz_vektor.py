@@ -22,7 +22,10 @@ yükleme maliyeti koşum başına bir kez ödenir. ``--taze`` kasayı yok sayar.
 
 Kanal sabitleri (``ya._VEKTOR_PARCA_ADEDI`` vb.) ``--sweep`` ile taranır;
 ``--gate`` gerileme koruması sağlar (AÇIK hâl KAPALI'nın belirgin altına
-düşemez).
+düşemez; aday-189'dan beri KAPALI bacak mutlak tabanda da tutulur — ortak-yol
+gerilemeleri bacaklar-arası kıyasla görünmez). Koşum başında bacak-değişkeni
+olmayan havuz-kapıları (PDFCHAT_HAVUZ_RERANK vb.) ortamdan silinir — sızan
+env'in her iki bacağı birlikte kaydırması 2026-12-17'de yaşandı (aday-188).
 
 Ortam-notu: referans ortam ``.venv`` — CI ile aynı; USB derlem takılı olmalı.
 """
@@ -202,6 +205,12 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
     if taze:
         _KASA.bosalt()
 
+    # Aday-189: shell'den sızan havuz-kapılarını koşum başında temizle.
+    temizlenen = _sizinti_temizle()
+    if temizlenen:
+        print("UYARI: sızan env-kapıları temizlendi:", ", ".join(temizlenen),
+              flush=True)
+
     # Vektör önbelleği: gerçek motorun dikişini bellek-kasalı sarmalayı tak.
     gercek_vektorle = ya._vektorle
     os.environ["PDFCHAT_ANLAM_SEMANTIK"] = "1"
@@ -252,6 +261,7 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
     return {
         "cift_sayisi": len(olculen),
         "atlanan": atlanan,
+        "env_temizlendi": temizlenen,
         "sure": {"kapali": round(sure_kapali, 1), "acik": round(sure_acik, 1)},
         "kapali": kapali,
         "acik": acik,
@@ -261,6 +271,24 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
 
 def _kapsama_yolu() -> Path:
     return VEKTOR_OZBELLEK / "kapsama-havuz-vektor.json"
+
+
+# Aday-189: bu benchmark'ın tek bacak-değişkeni PDFCHAT_HAVUZ_VEKTOR'dur.
+# Diğer havuz-kapıları shell'den sızmamalı — 2026-12-17 kanıtı: sızan
+# PDFCHAT_HAVUZ_RERANK=1 her iki bacağı rerank'la koşturdu ve koşum
+# "rerank-açık vs rerank-açık" ölçtü (dogrulama/aday186 EK-6).
+_SIZINTI_KAPILARI = (
+    "PDFCHAT_HAVUZ_RERANK",
+    "PDFCHAT_HAVUZ_SKOR0",
+    "PDFCHAT_HAVUZ_SAYFA_CAPA",
+)
+
+
+def _sizinti_temizle() -> list[str]:
+    """Bacak-değişkeni olmayan havuz-kapılarını ortamdan siler; sızanları döndürür."""
+    temizlenen = [adi for adi in _SIZINTI_KAPILARI
+                  if os.environ.pop(adi, None) is not None]
+    return temizlenen
 
 
 def _kapsama_yaz(cift_sayisi: int) -> None:
@@ -291,6 +319,52 @@ def _satir(ad: str, m: dict) -> str:
         return f"{ad:8s} n=0"
     return (f"{ad:8s} n={m['count']:<3d} hit@1={m['hit1']:>6.1%}  "
             f"hit@2={m['hit2']:>6.1%}  MRR={m['mrr']:.3f}")
+
+
+# Aday-189: kapalı bacak üretim-varsayılan yoldur (semantic AÇIK +
+# vektör-kanalı KAPALI). Bacaklar-arası kıyas ortak-yol gerilemelerini
+# göremez (aday-188 dersi: rerank her iki bacağı birlikte kaydırdı) —
+# mutlak taban o sınıfı yakalar. Doğrulanmış taban: MRR 0,831 /
+# hit@2 0,860 / ilk-madde 47,3 (aday-181; aday-188 temiz koşum birebir)
+# → ~3 puan pay bırakıldı. Bilinçli bir kalite-değişimi tabanı günceller.
+_TABAN_MRR = 0.80
+_TABAN_HIT2 = 0.83
+_TABAN_ILK_MADDE = 0.44
+
+
+def _gate_kirilanlar(k: dict, a: dict) -> list[str]:
+    """--gate ihlalleri: bacaklar-arası gerileme + kapalı-bacak mutlak taban."""
+    gerileme_marji = 0.05
+    broken = []
+    if k["kaynak_sayfa"].get("count") and a["kaynak_sayfa"].get("count"):
+        if a["kaynak_sayfa"]["mrr"] < k["kaynak_sayfa"]["mrr"] - gerileme_marji:
+            broken.append(
+                f"kaynak-sayfa MRR gerilemesi: açık {a['kaynak_sayfa']['mrr']:.3f} < "
+                f"kapalı {k['kaynak_sayfa']['mrr']:.3f} − {gerileme_marji}")
+        if a["kaynak_sayfa"]["hit2"] < k["kaynak_sayfa"]["hit2"] - gerileme_marji:
+            broken.append(
+                f"hit@2 gerilemesi: açık {a['kaynak_sayfa']['hit2']:.1%} < "
+                f"kapalı {k['kaynak_sayfa']['hit2']:.1%} − {gerileme_marji}")
+    if a["ilk_madde_capa"]["oran"] < k["ilk_madde_capa"]["oran"] - gerileme_marji:
+        broken.append(
+            f"ilk-madde gerilemesi: açık {a['ilk_madde_capa']['oran']:.1%} < "
+            f"kapalı {k['ilk_madde_capa']['oran']:.1%} − {gerileme_marji}")
+    # Mutlak taban (aday-189): ortak-yol gerilemesi bacaklar-arası kıyasa
+    # görünmez; kapalı bacak (üretim-varsayılan) eşiğin altına inemez.
+    if k["kaynak_sayfa"].get("count"):
+        if k["kaynak_sayfa"]["mrr"] < _TABAN_MRR:
+            broken.append(
+                f"kapalı-bacak mutlak taban: MRR {k['kaynak_sayfa']['mrr']:.3f} "
+                f"< {_TABAN_MRR:.2f}")
+        if k["kaynak_sayfa"]["hit2"] < _TABAN_HIT2:
+            broken.append(
+                f"kapalı-bacak mutlak taban: hit@2 {k['kaynak_sayfa']['hit2']:.1%} "
+                f"< {_TABAN_HIT2:.0%}")
+    if k["ilk_madde_capa"]["oran"] < _TABAN_ILK_MADDE:
+        broken.append(
+            f"kapalı-bacak mutlak taban: ilk-madde {k['ilk_madde_capa']['oran']:.1%} "
+            f"< {_TABAN_ILK_MADDE:.0%}")
+    return broken
 
 
 def main() -> None:
@@ -347,27 +421,13 @@ def main() -> None:
         print(f"\nJSON rapor: {jyol}")
 
     if "--gate" in args:
-        gerileme_marji = 0.05
-        broken = []
-        if k["kaynak_sayfa"].get("count") and a["kaynak_sayfa"].get("count"):
-            if a["kaynak_sayfa"]["mrr"] < k["kaynak_sayfa"]["mrr"] - gerileme_marji:
-                broken.append(
-                    f"kaynak-sayfa MRR gerilemesi: açık {a['kaynak_sayfa']['mrr']:.3f} < "
-                    f"kapalı {k['kaynak_sayfa']['mrr']:.3f} − {gerileme_marji}")
-            if a["kaynak_sayfa"]["hit2"] < k["kaynak_sayfa"]["hit2"] - gerileme_marji:
-                broken.append(
-                    f"hit@2 gerilemesi: açık {a['kaynak_sayfa']['hit2']:.1%} < "
-                    f"kapalı {k['kaynak_sayfa']['hit2']:.1%} − {gerileme_marji}")
-        if a["ilk_madde_capa"]["oran"] < k["ilk_madde_capa"]["oran"] - gerileme_marji:
-            broken.append(
-                f"ilk-madde gerilemesi: açık {a['ilk_madde_capa']['oran']:.1%} < "
-                f"kapalı {k['ilk_madde_capa']['oran']:.1%} − {gerileme_marji}")
+        broken = _gate_kirilanlar(k, a)
         if broken:
             print("GATE FAIL:")
             for b in broken:
                 print(f"  {b}")
             raise SystemExit(1)
-        print("GATE OK — vektör-kanalı açık hali taban korumasında.")
+        print("GATE OK — açık bacak taban korumasında; kapalı bacak mutlak tabanda.")
 
 
 if __name__ == "__main__":
