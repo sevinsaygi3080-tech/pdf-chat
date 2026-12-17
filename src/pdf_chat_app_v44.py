@@ -28115,16 +28115,16 @@ class App(ctk.CTk):
                 pdf_pages = pdf_info.get("pages", 0)
                 pdf_kayitlari = list(self.pdfs.items())
             notlar = []
+            cok_belge = len(pdf_kayitlari) > 1
             for _yol, _bilgi in pdf_kayitlari:
                 _ad = str((_bilgi or {}).get("name") or Path(_yol).name)
                 for _n in _notlari_oku(
                         DATA_DIR, _ad, kimlik=self._not_kimligi(_yol)):
-                    if isinstance(_n, dict):
-                        notlar.append(dict(_n, belge=_ad))
-            _belgeler = {n.get("belge") for n in notlar}
-            if len(_belgeler) <= 1:
-                for _n in notlar:
-                    _n.pop("belge", None)
+                    if not isinstance(_n, dict):
+                        continue
+                    if cok_belge:
+                        _n["belge"] = _ad
+                    notlar.append(_n)
 
             if ext == ".toml":
                 if tomli_w is None:
@@ -28141,7 +28141,7 @@ class App(ctk.CTk):
                     "provider": self.provider,
                     "model": self.model_var.get(),
                     "messages": [_clean_for_toml(m) for m in hist_snap],
-                    "notes": [_clean_for_toml(n) for n in notlar if isinstance(n, dict)],
+                    "notes": [_clean_for_toml(n) for n in notlar],
                 }
                 with open(path, "wb") as fh:
                     tomli_w.dump(export_data, fh)
@@ -28173,8 +28173,6 @@ class App(ctk.CTk):
                         fh_text.write(
                             f"{_ui_metin(_ui_dili(), 'disa_aktar_notlar_baslik')}\n\n")
                         for n in notlar:
-                            if not isinstance(n, dict):
-                                continue
                             _ns = f"{n.get('belge')} · S.{n.get('sayfa', '?')}" if n.get("belge") else f"S.{n.get('sayfa', '?')}"
                             satir = f"[{_ns}] {n.get('metin') or ''}".rstrip()
                             if n.get("not"):

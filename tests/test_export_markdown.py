@@ -149,3 +149,41 @@ def test_txt_export_includes_all_pdf_notes(monkeypatch, tmp_path):
     text = yol.read_text(encoding="utf-8")
     assert "[deneme.pdf · S.2] vurgu bir — not bir" in text
     assert "[diger.pdf · S.1] vurgu iki — not iki" in text
+
+
+def test_txt_export_shows_document_name_when_multiple_pdfs_loaded(monkeypatch, tmp_path):
+    import contextlib
+
+    monkeypatch.setattr(app, "DATA_DIR", tmp_path)
+    app._not_ekle(tmp_path, "deneme.pdf", 2, "vurgu", "not")
+
+    class _Lock:
+        def acquire(self, *args):
+            return contextlib.nullcontext()
+
+    class _Model:
+        def get(self):
+            return "model-x"
+
+    class _Dummy:
+        history = [{"role": "user", "content": "Soru"}]
+        session_id = "sid"
+        provider = "groq"
+        model_var = _Model()
+        active_pdf_path = "/belgeler/deneme.pdf"
+        pdfs = {
+            "/belgeler/deneme.pdf": {"name": "deneme.pdf", "pages": 3, "text": "bir"},
+            "/belgeler/diger.pdf": {"name": "diger.pdf", "pages": 2, "text": "iki"},
+        }
+        _not_kimligi = app.App._not_kimligi
+
+        def _set_status(self, *args, **kwargs):
+            pass
+
+    yol = tmp_path / "tek-not.txt"
+    monkeypatch.setattr(app, "lock_mgr", _Lock())
+    monkeypatch.setattr(app.filedialog, "asksaveasfilename", lambda **kw: str(yol))
+    app.App._export(_Dummy())
+
+    text = yol.read_text(encoding="utf-8")
+    assert "[deneme.pdf · S.2] vurgu — not" in text
