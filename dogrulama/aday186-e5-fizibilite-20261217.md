@@ -83,3 +83,39 @@ gömülür, ama ilk-indeksleme maliyeti kullanıcı-yoğunlu bir gecikme.
 - ortam: fastembed 0.7.4, ONNX fp32, 4 thread; indirme 2,24 GB
   (HF, 8-paralel aralık-indirme — ağ takılmalarına karşı)
 - süresi: faz-1 (soğuk kasa) ~54 dk, faz-2 ~77 dk
+
+## EK (takip-1/2, aynı gün): rerank-K simülasyonu + quantize denemesi
+
+### Rerank-K (faz-2 verisinden, çevrimdışı hesap) — takip-2'nin kanıtı
+
+Senaryo: MiniLM indekslemede kalır; her sorgunun MiniLM-üst-K havuz-kesiti
+e5 ile yeniden sıralanır. Faz-2 verisi üstünde simülasyon (61 çift):
+
+- MiniLM-üst-K içinde çapa varken e5'in onu K-dışına atması: **K=5'te 1
+  çift, K=10 ve K=20'de 0 çift** → K=10 güvenli.
+- MiniLM'in kaçırdığı 42 çiftten **20'si e5-top1'e geliyor**; rerank-10 ile
+  beklenen top1 ≈ (19 − 3 e5-kırılan) + 20 = **36/61 (%59)** — tam-swap ile
+  aynı kalite, sorgu-başına ~40 kesit yerine **10 kesit** gömme (~3,7 sn
+  artalan, önbellekli).
+- e5'in kaybettiği 7 çift küçük gerilemeler (1-2 → 2-6); hiçbiri çapa
+  kaybı değil (e5-rank ≤ 6).
+
+**Sonuç:** havuz-rerank, tam-swap'ın kalitesini 1/40 gömme-maliyetiyle
+verir. Uygulama taslağı: hizala_cevap havuzunu MiniLM sırasına göre K=10
+kesite indir → e5 (`passage: ` öneki) ile yeniden sırala → önbelleğe yaz
+(aynı metin-SHA kasası).
+
+### int8 quantize denemesi — ortam-kısıtıyla durdu
+
+- qdrant reposunda quantize varyant yok (yalnız fp32 model.onnx+data).
+- Yerinde `quantize_dynamic` (onnxruntime 1.32 + onnx 1.23) üç denemede de
+  **uygulama-yeniden-başlatması** süreç öldürdü (quantize 10-20 dk
+  kesintisiz istiyor; bu oturumda 4 yeniden-başlatma oldu). Ayrıca 7,9 GB
+  RAM'de 2,2 GB proto + ara-kopya sınırda; TMPDIR=/home gerekti
+  (/tmp tmpfs 2,4 GB'e taşınca Errno 28).
+- CPU: i5-2430M (2 çekirdek/4 iş-parça, **pre-AVX2**) — int8 hızlanması bu
+  kuşakta beklenen ~1,3-2×; 5,4 vektör/sn'de bile 1000-sayfa indeksleme
+  ~1,5 saat → tam-swap kararını çevirmez. Quantize-yeniden-deneme daha
+  güçlü/AVX2 makinede tek-oturumluk iş.
+- CPU-notu: faz-2'nin 2,7 vektör/sn'i 4 iş-parçada zaten doygun
+  (nproc=4) — thread-ayarı kazanım yok.

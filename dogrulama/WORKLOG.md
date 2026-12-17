@@ -5,6 +5,12 @@ top1 (havuz-içi 61 çiftte %31→%59, mean-rank 4,4→2,0) ama gömme ~2,7 vekt
 ve 2,24 GB — tam-swap şimdilik hayır; takip: quantize-ONNX, havuz-rerank,
 26 çiftlik havuz-kaçırma kümesi. Kayıt: dogrulama/aday186-e5-fizibilite-20261217.md
 
+2026-12-17 — aday-186 EK: rerank-K simülasyonu takip-2'yi kanıtladı —
+MiniLM-üst-10'u e5'le yeniden sıralamak tam-swap kalitesini (top1 ~%59)
+1/40 gömme-maliyetiyle veriyor (K=10'da çapa-düşmesi 0). int8-quantize üç
+denemede de uygulama-yeniden-başlatmasına kurban gitti (ortam-kısıtı);
+pre-AVX2 CPU'da beklenen kazanç karar çevirmez, güçlü makineye bırakıldı.
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi
