@@ -156,7 +156,7 @@ def _kdv_kontrol(satirlar: list[str]) -> list[dict]:
         return []
     # KDV-oranı: KDV-satırındaki %değer
     for satir in satirlar:
-        if "kdv" in satir.lower():
+        if "kdv" in _kucuk(satir):  # aday-183: modül-kuralı — çıl .lower() değil
             y = _YUZDE_RE.search(satir)
             if y:
                 ham = y.group(1) or y.group(2)
@@ -275,7 +275,9 @@ def _taksit_kontrol(satirlar: list[str]) -> list[dict]:
     """Taksit-tutarı × adet ≈ Toplam (aynı/izleyen-2-satır)."""
     kontroller: list[dict] = []
     for i, satir in enumerate(satirlar):
-        if "taksit" not in satir.lower():
+        # aday-183: çıl .lower() 'TAKSİT' yüzeyini 'taksi̇t'e (i+U+0307)
+        # bölüyor, anahtar-sözcük-kaçırma → taksit-kontrolü hiç ateşlemiyordu.
+        if "taksit" not in _kucuk(satir):
             continue
         paralar = para_bul(satir)
         if not paralar:

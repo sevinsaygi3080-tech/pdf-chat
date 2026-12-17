@@ -92,9 +92,8 @@ test_standart_uyumu + test_aday90o → 36 passed, 1 skipped. ruff temiz.
 
 - `extract_summary.py:54,86,112`: kendi İ-öncesi-translate'i var; satır-özet
   eşleşmesi kendi içinde tutarlı.
-- `finans_dogrulama.py:159,278`: 'TAKSİT'.lower() → 'taksi̇t' (i̇) deseni
-  kaçırabilir — modülün kendi İ-güvenli yardımcısı (45. satır) var ama o iki
-  nokta çıl-lower. Ayrı aday.
+- `finans_dogrulama.py:159,278`: **aday-183'te onarıldı** (2026-12-17) —
+  `_kucuk` modül-kuralına alındı; kayıt: dogrulama/aday183-finans-cil-lower-20261217.md
 
 ## Dosyalar
 
