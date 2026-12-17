@@ -1,5 +1,10 @@
 # İş günlüğü — çoklu-oturum koordinasyonu
 
+2026-12-17 — aday-186 e5-large fizibilitesi BİTTİ: MiniLM'e karşı +28 puan
+top1 (havuz-içi 61 çiftte %31→%59, mean-rank 4,4→2,0) ama gömme ~2,7 vektör/sn
+ve 2,24 GB — tam-swap şimdilik hayır; takip: quantize-ONNX, havuz-rerank,
+26 çiftlik havuz-kaçırma kümesi. Kayıt: dogrulama/aday186-e5-fizibilite-20261217.md
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi
