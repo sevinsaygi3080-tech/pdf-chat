@@ -80,11 +80,13 @@ test_standart_uyumu + test_aday90o → 36 passed, 1 skipped. ruff temiz.
 - `benchmark_anlam_semantik.py --gate`: semantik-yol kodu aday-182'de
   **değişmedi** (diff: yalnız ogrenen_puanlayici + history_search + merged/
   TurkishNormalizer). Kapının sıcak-kasa marker'ı (tests/.anlam_vektor_cache/
-  kapsama.json) 2026-12-17 01:05-01:47 arasında dış-etkiyle silindi; repo
-  kodunda o dizini silen satır yok (grep-doğrulandı; en olası aday: 01:07'de
-  öldürülen tam-süit koşumunun geniş-temizlikli bir testi). Kasa yeniden
-  dolduruluyor (17.342 vektör ~60-90 dk; koşum bitince marker yeniden
-  yazılır) — bitişte kapı 6. adımda tekrar yeşile döner.
+  kapsama.json) 2026-12-17 gecesi iki kez silindi; **kök-neden teşhis edildi**:
+  00:50'de başlatılan tam-süit pytest koşumunun bash-sarmalayıcısı öldürülmüş
+  ama python-yetimi 3,5 saat daha koşmuş ve içindeki bir-iki test kasa
+  dizinini siliyormuş (silme, yetim öldürülünce durdu; izleyici-dosyasıyla
+  doğrulandı). Yetim öldürüldü; kasa yeniden dolduruldu (276 sn — tahminden
+  çok daha hızlı) ve `--gate --gate-onbellek-ister` **GATE OK** verdi
+  (75,3/86,0/0,831; ilk-madde 47,3 — aday-181 doğrulamasıyla birebir).
 
 ## Kalan risk (kayda geçti, kapsam-dışı)
 
