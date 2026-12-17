@@ -1,3 +1,4 @@
+- 2026-12-17 ~23:40 aday-192 YAPILDI (EXE-sarmalayıcı): `./pdf-chat.sh --exe` uçtan-uca yeşil (SONUC=0, dist elma-sahipli). Üç engel: wine prefix-sahipliği → son-katman chown 1000:1000; SITE-OK'nin /tmp/wine-* root-kalıntısı → aynı katmanda rm -rf; root-owned build/pdfchat_exe → docker rm -rf (bir-kerelik). Pin: tests/test_aday192.py (3); toplam 33 passed. Kayıt: dogrulama/aday192-exe-sarmalayici-20261217.md.
 - 2026-12-17 ~22:30 aday-191 YAPILDI (EXE-hattı): wine-altında pip SSL-ölümü kanıtlandı; konak-site-packages (uv --target) + trixie + spec üç-düzeltme ile EXE derlendi (383 MB) ve ÇALIŞTI (58 INFO, Zeyrek hazır, preloader-tamam; dist/exe_duman.log). Pin: tests/test_aday191.py (5) + test_aday100 güncel; 10 passed. Kayıt: dogrulama/aday191-exe-docker-20261217.md.
 # İş günlüğü — çoklu-oturum koordinasyonu
 

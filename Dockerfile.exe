@@ -58,6 +58,13 @@ RUN mkdir -p /opt/wineprefix/drive_c/Python312 /tmp/xdg && \
 # isteğini yanlışlıkla devreye alıyordu. PyMuPDF YOK (F6/F7: AGPL-sız).
 COPY build/py-site/ /opt/wineprefix/drive_c/Python312/Lib/site-packages/
 RUN wine 'C:\Python312\python.exe' -c "import numpy as np; a=np.arange(6).reshape(2,3); import fastembed, PyInstaller; print('SITE-OK', np.__version__, float((a@a.T).sum()))"
+# aday-192: pdf-chat.sh --exe kapsayıcıyı kullanıcı-uid'iyle (-u 1000:1000) koşturur;
+# wine 10, prefix-sahipliğini denetler ('/opt/wineprefix' is not owned by you) —
+# prefix son katmanda host-uid'e devredilir (SITE-OK root olarak koştuğu için
+# chown ondan SONRA gelir). SITE-OK'nin root-wine'ı /tmp/wine-* (0700, root)
+# bırakır; wine aynı sunucu-dizini adını deterministik türetip kullanıcı olarak
+# chdir edemiyor ('chdir to /tmp/wine-...: Permission denied') → kalıntı silinir.
+RUN chown -R 1000:1000 /opt/wineprefix && rm -rf /tmp/wine-* /tmp/.wine-*
 
 WORKDIR /proje
 # Derleme: docker run -v "$(pwd)":/proje → wine python -m PyInstaller ...
