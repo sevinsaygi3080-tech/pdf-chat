@@ -137,6 +137,9 @@ if [ -e settings.toml ] || compgen -G ".pdfchat-settings-*" >/dev/null; then
   _ci_kaydet gizli-dosya 1 "$(_ci_sure)"
   exit 1
 fi
+# aday-194: geçme-yolu da kayda geçsin — yoksa eski KIRMIZI kaydı panoda
+# sünger gibi kalır (2026-12-16 olayının kaydı 2 gün tazelendi).
+_ci_kaydet gizli-dosya 0 "$(_ci_sure)"
 
 echo "── [1/5] ruff"
 if "$PDFCHAT_PYTHON" -m ruff check . > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
