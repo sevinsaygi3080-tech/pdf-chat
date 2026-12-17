@@ -23,6 +23,12 @@ kural-A tümü-skor-0 parçalarda hiç tetiklenmiyor; varsayılan KAPALI kalır.
 Gerçek onarım kural-B (sayfa-çapa) olurdu; tek başına değer-zayıf,
 e5-rerank ile birleşince değerli.
 
+2026-12-17 — aday-187 (yapılıyor): kural-B v1 uygulandı (env-kapılı
+PDFCHAT_HAVUZ_SAYFA_CAPA, varsayılan KAPALI; pinler test_aday187.py).
+Ölçüm: 1/26 kurtarılan, geriye-düşüş 0, gate GATE OK (75,3/86,0/0,831).
+v1 mihnek-teşhisi: sayfa-düzeyi toplam-skordan açmalı (v2); sıralamayı
+e5-rerank taşımali — birleşik ölçüm sıradaki iş.
+
 **El-değme kuralı (2026-12-16):** Bu depoda aynı gün birden çok oturum
 paralel çalışabilir; her oturum iş bitince buraya en üste bir satır ekler,
 uzun işin ortasındaysa "yapıyor" notu bırakır. Amaç: iki oturumun aynı işi

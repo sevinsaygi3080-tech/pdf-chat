@@ -509,6 +509,29 @@ _VEKTOR_CUMLE_KESITI = 8      # sinyal kesitine eklenen en fazla vektör-adayı 
 _HAVUZ_SKOR0_VARSAYILAN = False  # ölçüm (benchmark_skor0_tamamla) sonrası sabitlenir
 _SKOR0_CUMLE_KESITI = 8       # sinyal kesitine eklenen en fazla skor-0 cümle
 
+# ── aday-187: sayfa-çapa kuyruğu (kural-B) ──
+# aday186 EK-2/EK-3 ölçümü: 26 havuz-kaçağının 16'sında gold sayfa BM25
+# sayfa-sırasında önde (12'si 1-16.) ama gold parçanın cümleleri tümüyle
+# skor=0 — kural-A (≥1 pozitif-cümle şartı) hiç tetiklenmiyor; ayrıca
+# get_top_chunks parça-düzeyi seçtiğinden gold parça top-40 dışında
+# kalabiliyor. Kural-B: üst parçaların açtığı sayfalara ait, top-40'a
+# girmemiş parçaların uygun cümleleri de skor-0 kuyruğa girsin.
+# Varsayılan KAPALI: EK-3, skor-0 adayların sıralama-sinyalini zayıf buldu
+# (mean-rank 4,41→4,69); değer ancak güçlü bir sıralayıcıyla (e5-rerank)
+# birleşince beklenir.
+_HAVUZ_SAYFA_CAPA_VARSAYILAN = False
+_SAYFA_CAPA_SAYFA_ADEDI = 10   # üst parçaların ilk kaç sayfası açılır
+_SAYFA_CAPA_CUMLE_KESITI = 8   # sinyal kesitine eklenen en fazla cümle
+
+def _havuz_sayfa_capa_istek() -> bool:
+    """PDFCHAT_HAVUZ_SAYFA_CAPA: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_HAVUZ_SAYFA_CAPA", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _HAVUZ_SAYFA_CAPA_VARSAYILAN
+
 
 def _havuz_skor0_istek() -> bool:
     """PDFCHAT_HAVUZ_SKOR0: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
@@ -797,6 +820,46 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                     skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
                     adaylar.append((skor, cumle, sayfa_no))
                     vektor_aday_adedi += 1
+    # aday-187: sayfa-çapa kuyruğu (kural-B) — üst parçaların açtığı
+    # sayfalara ait, top-40'a girmemiş parçaların uygun cümleleri skor-0
+    # kuyruğa girer (tümü-skor-0 gold-parça sınıfı; aday186 EK-2/EK-3).
+    # Yinelenen cümleler (aynı sayfa+metin) elenir; blok yalnız kapı
+    # açıkken çalışır, varsayılan KAPALI.
+    sayfa_capa_adedi = 0
+    sayfa_capa_baslangic = len(adaylar)
+    if bm25_index is not None and _havuz_sayfa_capa_istek() and satirlar:
+        try:
+            ust_sayfalar: list[int] = []
+            gorunen_sayfa: set[int] = set()
+            for satir in satirlar:
+                s0 = int(satir[1])
+                if s0 not in gorunen_sayfa:
+                    gorunen_sayfa.add(s0)
+                    ust_sayfalar.append(s0)
+                    if len(ust_sayfalar) >= _SAYFA_CAPA_SAYFA_ADEDI:
+                        break
+            page_map = getattr(bm25_index, "_page_map", None) or []
+            chunklar = list(getattr(bm25_index, "_chunks", None) or [])
+            gorunen = {(int(satir[1]) + 1, _cumle_temizle(c))
+                       for satir in satirlar for c in cumlelere_bol(str(satir[3]))}
+            gorunen |= {(s, _cumle_temizle(c)) for _sk, c, s in adaylar}
+            for i, sayfa0 in enumerate(page_map):
+                if sayfa0 not in ust_sayfalar:
+                    continue
+                parca = str(chunklar[i]) if i < len(chunklar) else ""
+                for cumle in cumlelere_bol(parca):
+                    if (int(sayfa0) + 1, _cumle_temizle(cumle)) in gorunen:
+                        continue
+                    gorunen.add((int(sayfa0) + 1, _cumle_temizle(cumle)))
+                    if _cumle_skoru(cumle, anlam, lemmatizer,
+                                    belge_kokleri, belge_butcesi) > 0:
+                        continue  # pozitifler zaten genel akışta aday
+                    if not _cumle_uygun_mu(_cumle_temizle(cumle)):
+                        continue
+                    adaylar.append((0, cumle, int(sayfa0) + 1))
+                    sayfa_capa_adedi += 1
+        except Exception:
+            sayfa_capa_adedi = 0  # kanal asla hizalamayı çökertmez
     if not adaylar:
         try:
             sayfalar = physical_pages(metin, total_pages)
@@ -833,8 +896,12 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             if _havuz_vektor_istek() and vektor_aday_adedi:
                 kuyruk_gruplari.append((vektor_baslangic, vektor_aday_adedi,
                                         _VEKTOR_CUMLE_KESITI))
+            if _havuz_sayfa_capa_istek() and sayfa_capa_adedi:
+                kuyruk_gruplari.append((sayfa_capa_baslangic, sayfa_capa_adedi,
+                                        _SAYFA_CAPA_CUMLE_KESITI))
             if kuyruk_gruplari:
-                pozitif_toplam = len(adaylar) - (skor0_aday_adedi + vektor_aday_adedi)
+                pozitif_toplam = len(adaylar) - (skor0_aday_adedi + vektor_aday_adedi
+                                                 + sayfa_capa_adedi)
                 oncelik = list(range(min(_SEMANTIK_EN_COK
                                          if _SEMANTIK_EN_COK is not None
                                          else pozitif_toplam, pozitif_toplam)))

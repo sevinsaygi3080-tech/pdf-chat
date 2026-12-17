@@ -173,3 +173,26 @@ Beklenti düşük-tutan not: eklenen skor-0 adayların sıralama-sinyali zayıf
 (aynı MiniLM-cümle-sinyali bunları öne taşımıyor — mean-rank bozuldu).
 Sayfa-çapa ancak e5-rerank ile birleşince değer üretebilir (havuza gir
 ama sıralamayı e5 taşı).
+
+## EK-4 (aday-187): kural-B uygulandı (env-kapılı, varsayılan KAPALI) — v1 ölçümü
+
+Uygulama: `src/pdfchat_yerel_anlam.py` — `PDFCHAT_HAVUZ_SAYFA_CAPA=1` ile
+hizala_cevap, üst parçaların ilk 10 sayfasına ait top-40-dışı parçaların
+uygun cümlelerini skor-0 kuyruğa ekler (`_SAYFA_CAPA_SAYFA_ADEDI=10`,
+`_SAYFA_CAPA_CUMLE_KESITI=8`); aday-178 sinyal kuyruğuna üçüncü grup olarak
+katılır. Pinler: `tests/test_aday187.py` (3 test). Varsayılan kapalı —
+env-unset davranışı değişmez.
+
+Ölçüm (faz-5; `veri_sayfacapa.json`): kurtarılan kaçak **1/26**; geriye-
+düşüş 0; ilk-madde %47,3→%47,3; ortak-çapalı 61 çiftte MiniLM top1 19→19,
+mean 4,41→4,74. Kapılar: `benchmark_havuz_vektor --gate` GATE OK
+(75,3/86,0/0,831 — baseline birebir); ruff temiz; 3 pin geçti.
+
+**v1'in yetersizlik-teşhisi (v2 tasarımı için):** kural-B v1 mihneği
+yanlış — üst **parçaların** sayfalarını açıyor; oysa gold sayfa **parça-
+düzeyi** top-40'ta yok (sayfa-bulgu, sayfa-düzeyi toplam skordan geliyor:
+üst-300 parçanın sayfa-başı toplamı, `benchmark_gercek_derlem._sayfa_siralamasi`
+mantığı). **v2:** sayfa-çapa sayfa-düzeyi toplam-skordan açmalı
+(get_top_chunks(sorgu, 120) → sayfa-başı toplam → üst-10 sayfa) ve
+kuyruk-kesiti (ilk-8) sayfa-çapa için büyütülmeli; sıralamayı ise e5-rerank
+taşımali. Bu birleşim (kural-B v2 + e5-rerank) aday-187'nin kalan işi.
