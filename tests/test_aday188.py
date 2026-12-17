@@ -29,7 +29,9 @@ def test_kapi_degerleri(monkeypatch):
 
 def test_sabitler_pinli():
     import pdfchat_yerel_anlam as ya
-    assert ya._RERANK_KESIT_ADEDI == 10
+    # K=5 (aday-190 süpürmesi): K10 sayfa-kazanımını korur, ilk-madde
+    # bedelini yarıya indirir; dogrulama/aday190 kaydına bakınız.
+    assert ya._RERANK_KESIT_ADEDI == 5
     assert ya._E5_MODEL_ADI == "intfloat/multilingual-e5-large"
 
 

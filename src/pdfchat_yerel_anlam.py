@@ -541,10 +541,119 @@ def _havuz_sayfa_capa_istek() -> bool:
 # korunur. Varsayılan KAPALI — model 2,24 GB, ~2,7 vektör/sn (pre-AVX2
 # CPU); yerel model yoksa kanal sessizce devre dışı (ağ ASLA başlamaz).
 _HAVUZ_RERANK_VARSAYILAN = False
-_RERANK_KESIT_ADEDI = 10
+_RERANK_KESIT_ADEDI = 5   # aday-190 süpürmesi: K=5, K=10'un sayfa-kazanımını
+                          # aynen korur, ilk-madde bedelini yarıya indirir
+                          # (44,1→46,2; taban 47,3) ve çapa-MRR'ı tabanın
+                          # üstüne çıkarır (0,530>0,528). K=3 ilk-maddeyi
+                          # aşar (48,4) ama hit@2 kazancını yitirir.
 _E5_MODEL_ADI = "intfloat/multilingual-e5-large"
 _E5_RERANK_KUTUSU: list = [None, "denenmedi"]   # [motor, durum]
 _E5_OZBELLEK: dict[str, list[float]] = {}
+
+# aday-190 kalıcı önbellek: e5 gömmeleri npz'de saklanır (MiniLM kasasıyla
+# aynı desen; yer: model kasasının yanı). Anahtar düz metin — süreç-içi
+# _E5_OZBELLEK'in tek-namespace davranışıyla aynı (sorgu ve passage aynı
+# havuzda; aynı metin iki rolde kullanılmazsa çakışma yok). 'model' alanı
+# uyuşmazsa önbellek tamamen yok sayılır. Hata her adımda sessiz-yok-sayar:
+# önbellek hiçbir durumda rerank'ı bozamaz.
+_E5_DISK_INDEKS: dict[str, int] = {}
+_E5_DISK_V = None                       # np.ndarray (N, boyut) float32 | None
+_E5_DISK_KUTUSU: list = [False, False]  # [yüklendi, kirli]
+
+
+def _e5_onbellek_istek() -> bool:
+    """PDFCHAT_E5_ONBELLEK: açıkça kapatılmadıysa açık (aday-190)."""
+    ham = _os.environ.get("PDFCHAT_E5_ONBELLEK", "").strip().lower()
+    return ham not in ("0", "false", "off", "no", "hayır", "hayir")
+
+
+def _e5_onbellek_yolu() -> _Path:
+    """Önbellek npz yolu: env yolu, yoksa model kasasının yanı."""
+    yol = _os.environ.get("PDFCHAT_E5_ONBELLEK", "").strip()
+    if yol and yol.lower() not in ("1", "true", "on", "evet"):
+        return _Path(yol)
+    return _Path(_e5_kasa_yolu()) / "goromme-onbellek-e5.npz"
+
+
+def _e5_onbellek_yukle() -> None:
+    """Disk önbelleğini süreç başına bir kez yükler; uyumsuzsa yok sayar."""
+    if _E5_DISK_KUTUSU[0] or not _e5_onbellek_istek():
+        return
+    _E5_DISK_KUTUSU[0] = True
+    global _E5_DISK_V
+    try:
+        import numpy as np
+        yol = _e5_onbellek_yolu()
+        if not yol.is_file():
+            return
+        kayit = np.load(yol, allow_pickle=False)
+        if str(kayit["model"]) != _E5_MODEL_ADI:
+            return
+        vektorler = kayit["vektorler"]
+        anahtarlar = kayit["anahtarlar"]
+        if vektorler.ndim != 2 or len(anahtarlar) != len(vektorler):
+            return
+        _E5_DISK_V = vektorler.astype(np.float32)
+        _E5_DISK_INDEKS.clear()
+        for i, anahtar in enumerate(anahtarlar):
+            _E5_DISK_INDEKS[str(anahtar)] = i
+    except Exception:
+        _E5_DISK_INDEKS.clear()
+        _E5_DISK_V = None
+
+
+def _e5_onbellek_kaydet() -> None:
+    """Kirli önbelleği atomik yazar (tmp + replace); hata sessiz-yok-sayar."""
+    if not _E5_DISK_KUTUSU[1] or not _e5_onbellek_istek():
+        return
+    if _E5_DISK_V is None or len(_E5_DISK_INDEKS) != len(_E5_DISK_V):
+        return
+    try:
+        import numpy as np
+        yol = _e5_onbellek_yolu()
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        anahtarlar = np.array(list(_E5_DISK_INDEKS.keys()), dtype="U512")
+        tmp = yol.with_name(yol.name + ".tmp")
+        with open(tmp, "wb") as akis:   # np.savez yol-son-ekine güvenilmez
+            np.savez(akis, model=np.array(_E5_MODEL_ADI),
+                     anahtarlar=anahtarlar, vektorler=_E5_DISK_V)
+        tmp.replace(yol)
+        _E5_DISK_KUTUSU[1] = False
+    except Exception:
+        pass
+
+
+def _e5_disk_ekle(ciftler: list[tuple[str, list[float]]]) -> None:
+    """(metin, vektör) çiftlerini kalıcı katmana ekler ve kaydeder."""
+    global _E5_DISK_V
+    if not _e5_onbellek_istek() or not ciftler:
+        return
+    try:
+        import numpy as np
+        _e5_onbellek_yukle()
+        yeni_metinler: list[str] = []
+        yeni_satirlar: list = []
+        for metin, v in ciftler:
+            if metin in _E5_DISK_INDEKS or metin in yeni_metinler:
+                continue
+            yeni_metinler.append(metin)
+            yeni_satirlar.append(np.asarray(v, dtype=np.float32))
+        if not yeni_metinler:
+            return
+        blok = np.vstack(yeni_satirlar)
+        onceki = 0 if _E5_DISK_V is None else _E5_DISK_V.shape[0]
+        if _E5_DISK_V is None:
+            _E5_DISK_V = blok
+        elif blok.shape[1] == _E5_DISK_V.shape[1]:
+            _E5_DISK_V = np.vstack((_E5_DISK_V, blok))
+        else:
+            return   # boyut uyuşmazlığı — önbellek yazılmaz
+        for j, metin in enumerate(yeni_metinler):
+            _E5_DISK_INDEKS[metin] = onceki + j
+        _E5_DISK_KUTUSU[1] = True
+        _e5_onbellek_kaydet()
+    except Exception:
+        pass
 
 def _havuz_rerank_istek() -> bool:
     """PDFCHAT_HAVUZ_RERANK: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
@@ -603,25 +712,54 @@ def _e5_motoru():
 
 def _e5_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | None:
     """Soru ↔ cümle e5-kosinüsleri. Önekler ZORUNLU — fastembed 0.7.4
-    e5 öneklerini eklemediği için elle eklenir (aday186 EK bulgusu)."""
+    e5 öneklerini eklemediği için elle eklenir (aday186 EK bulgusu).
+    aday-190: gömmeler kalıcı npz-önbelleğine de yazılır/okunur — sıcak
+    koşumda motor-çağrısı kalmaz (yalnız kosinüs)."""
     motor = _e5_motoru()
     if motor is None or not cumleler:
         return None
     try:
         import numpy as np
-        if sorgu not in _E5_OZBELLEK:
+        _e5_onbellek_yukle()
+
+        def _al(metin: str):
+            v = _E5_OZBELLEK.get(metin)
+            if v is not None:
+                return np.asarray(v, dtype=float)
+            i = _E5_DISK_INDEKS.get(metin)
+            if i is not None and _E5_DISK_V is not None and i < len(_E5_DISK_V):
+                return _E5_DISK_V[i].astype(float)
+            return None
+
+        eksik_sorgu = _al(sorgu) is None
+        eksikler = [c for c in cumleler if _al(c) is None]
+        if eksik_sorgu:
             qv = list(motor.query_embed(["query: " + sorgu]))[0]
             _E5_OZBELLEK[sorgu] = [float(x) for x in qv]
-        eksik = [c for c in cumleler if c not in _E5_OZBELLEK]
-        if eksik:
-            pv = list(motor.passage_embed(["passage: " + c for c in eksik]))
-            for c, v in zip(eksik, pv, strict=True):
+        if eksikler:
+            pv = list(motor.passage_embed(["passage: " + c for c in eksikler]))
+            for c, v in zip(eksikler, pv, strict=True):
                 _E5_OZBELLEK[c] = [float(x) for x in v]
-        q = np.array(_E5_OZBELLEK[sorgu], dtype=float)
+        # aday-190: yenileri kalıcı katmana (hata burada sessiz-yok-sayar)
+        yeni_ciftler: list[tuple[str, list[float]]] = []
+        if eksik_sorgu and sorgu in _E5_OZBELLEK:
+            yeni_ciftler.append((sorgu, _E5_OZBELLEK[sorgu]))
+        for c in eksikler:
+            v = _E5_OZBELLEK.get(c)
+            if v is not None:
+                yeni_ciftler.append((c, v))
+        _e5_disk_ekle(yeni_ciftler)
+
+        q = _al(sorgu)
+        if q is None:
+            return None
         q = q / (np.linalg.norm(q) or 1)
         sonuc: list[float] = []
         for c in cumleler:
-            v = np.array(_E5_OZBELLEK[c], dtype=float)
+            v = _al(c)
+            if v is None:
+                sonuc.append(0.0)   # olmamalı — eksikler üstte hesaplandı
+                continue
             v = v / (np.linalg.norm(v) or 1)
             sonuc.append(float(q @ v))
         return sonuc
