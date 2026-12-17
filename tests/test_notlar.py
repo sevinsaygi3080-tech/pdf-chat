@@ -34,7 +34,9 @@ def test_not_deposu_ekle_oku_sil_temizle(tmp_path):
     assert nmod.not_sil(tmp_path, "Rapor 2026.pdf", "yok") is False
     assert nmod.not_sil(tmp_path, "Rapor 2026.pdf", d["id"]) is True
     tum = nmod.tum_notlar(tmp_path)
-    assert list(tum) == ["Rapor 2026.pdf"]
+    assert len(tum) == 1 and tum[0]["doc"] == "Rapor 2026.pdf"
+    assert len(tum[0]["notlar"]) == 1
+    assert tum[0]["notlar"][0]["metin"] == "sayfasız"
     assert nmod.notlari_temizle(tmp_path, "Rapor 2026.pdf") == 1
     assert nmod.notlari_oku(tmp_path, "Rapor 2026.pdf") == []
     # bozuk JSON asla patlamaz
@@ -42,7 +44,7 @@ def test_not_deposu_ekle_oku_sil_temizle(tmp_path):
     yol.parent.mkdir(parents=True, exist_ok=True)
     yol.write_text("{bozuk", encoding="utf-8")
     assert nmod.notlari_oku(tmp_path, "bozuk.pdf") == []
-    assert nmod.tum_notlar(tmp_path) == {}
+    assert nmod.tum_notlar(tmp_path) == []
 
 
 def test_not_vurgu_kalibi_ve_ozet():
@@ -712,5 +714,80 @@ def test_not_ceviri_hata_sonrasi_devam_eder(monkeypatch, tmp_path):
         icerik = max(dosyalar, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8')
         assert 'The experiment was completed' in icerik
         assert 'Second page note' in icerik
+    finally:
+        w.destroy()
+
+
+def test_tum_notlar_ayni_adli_farkli_kimlikleri_ayri_tutar(tmp_path):
+    k1 = 'pdf-' + '1' * 64
+    k2 = 'pdf-' + '2' * 64
+    n1 = nmod.not_ekle(tmp_path, 'rapor.pdf', 1, 'birinci belge notu', kimlik=k1)
+    n2 = nmod.not_ekle(tmp_path, 'rapor.pdf', 2, 'ikinci belge notu', kimlik=k2)
+    tum = nmod.tum_notlar(tmp_path)
+    assert len(tum) == 2
+    assert {k['kimlik'] for k in tum} == {k1, k2}
+    assert {k['doc'] for k in tum} == {'rapor.pdf'}
+    notlar = [n for k in tum for n in k['notlar']]
+    assert {n['id'] for n in notlar} == {n1['id'], n2['id']}
+    assert [n['id'] for n in nmod.notlari_oku(tmp_path, 'rapor.pdf', kimlik=k1)] == [n1['id']]
+    assert [n['id'] for n in nmod.notlari_oku(tmp_path, 'rapor.pdf', kimlik=k2)] == [n2['id']]
+
+
+@GUI
+def test_notlar_ayni_adli_belgeler_liste_sayi_ceviri(monkeypatch, tmp_path):
+    w = _kur(monkeypatch, tmp_path)
+    try:
+        w.pdfs['/tmp/baska/belge-not.pdf'] = {
+            'text': '--- Sayfa 1 ---\nFarklı belge metni.\f--- Sayfa 2 ---\nBaşka sayfa.',
+            'name': 'belge-not.pdf', 'pages': 2}
+        w.pdf_histories['/tmp/baska/belge-not.pdf'] = []
+        k1 = w._not_kimligi('/tmp/belge-not.pdf')
+        k2 = w._not_kimligi('/tmp/baska/belge-not.pdf')
+        assert k1 != k2
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 1,
+                      'The experiment was completed with clear results shown.',
+                      kimlik=k1)
+        nmod.not_ekle(tmp_path / 'user', 'belge-not.pdf', 2,
+                      'Second page note about translation quality checks.',
+                      kimlik=k2)
+
+        # Tüm notları listeleyen yol iki belgenin notunu da gösterir.
+        w.chat_box.insert('1.0', 'tüm notlarım')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2)
+        icerik = w.history[-1]['content']
+        assert 'Toplam 2 not' in icerik
+        assert 'The experiment was completed' in icerik
+        assert 'Second page note' in icerik
+
+        # Kütüphane özeti tüm notları sayar.
+        win = w._kutuphane_paneli()
+        w.update()
+        metinler = [str(c.cget('text')) for c in _dugmeleri_bul(win)]
+        assert any('kütüphanede 2 not' in m for m in metinler)
+        win.destroy()
+
+        # Aktif PDF yokken not çevirisi tüm belgelerin notlarını çevirir.
+        w.active_pdf_path = ''
+        w.history = []
+        w.chat_box.delete('1.0', 'end')
+        motor = _SahteNotMotoru()
+        monkeypatch.setattr(app, '_ceviri_paket_durumu', lambda c: 'yüklü')
+        monkeypatch.setattr(app, '_ceviri_gerekli_ciftler', lambda k, h: [])
+        monkeypatch.setattr(app, '_YerelCeviri', lambda: motor)
+        monkeypatch.setattr(w, '_belge_ceviri_penceresi', lambda *a, **k: None)
+        w.chat_box.insert('1.0', 'notlarımı türkçeye çevir')
+        w._send()
+        assert _bekle(w, lambda: len(w.history) == 2 and
+                      'Not çevirisi tamamlandı' in w.history[-1]['content'])
+        assert len(motor.cagrilar) == 2
+        cevrilen = ' '.join(m for m, _h in motor.cagrilar)
+        assert 'The experiment was completed' in cevrilen
+        assert 'Second page note' in cevrilen
+        dosyalar = list((tmp_path / 'user' / 'notlar').glob('notlar-*.html'))
+        assert dosyalar
+        html = max(dosyalar, key=lambda p: p.stat().st_mtime).read_text(encoding='utf-8')
+        assert 'The experiment was completed' in html
+        assert 'Second page note' in html
     finally:
         w.destroy()

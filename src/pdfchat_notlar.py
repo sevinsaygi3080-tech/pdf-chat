@@ -46,20 +46,32 @@ def _guvenli_anahtar(kimlik: str) -> str:
     return re.sub(r"[^\w\-]+", "_", str(kimlik))[:80] or "belge"
 
 
+def _eski_dosya(data_dir, doc_adi: str) -> Path:
+    return notlar_klasoru(data_dir) / f"{_guvenli_ad(doc_adi)}.json"
+
+
 def not_dosyasi(data_dir, doc_adi: str, *, kimlik: str | None = None) -> Path:
-    ad = _guvenli_anahtar(kimlik) if kimlik else _guvenli_ad(doc_adi)
-    return notlar_klasoru(data_dir) / f"{ad}.json"
+    if kimlik:
+        return notlar_klasoru(data_dir) / f"{_guvenli_anahtar(kimlik)}.json"
+    return _eski_dosya(data_dir, doc_adi)
+
+
+def _veri_oku(yol: Path) -> dict | None:
+    if not yol.is_file():
+        return None
+    try:
+        veri = json.loads(yol.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return veri if isinstance(veri, dict) else None
 
 
 def _dosyadan_oku(yol: Path) -> list:
-    if not yol.is_file():
+    veri = _veri_oku(yol)
+    if not veri:
         return []
-    try:
-        veri = json.loads(yol.read_text(encoding="utf-8"))
-        notlar = veri.get("notlar", [])
-        return notlar if isinstance(notlar, list) else []
-    except (OSError, ValueError):
-        return []
+    notlar = veri.get("notlar", [])
+    return notlar if isinstance(notlar, list) else []
 
 
 def notlari_oku(data_dir, doc_adi: str, *, kimlik: str | None = None) -> list:
@@ -68,32 +80,24 @@ def notlari_oku(data_dir, doc_adi: str, *, kimlik: str | None = None) -> list:
         yol = not_dosyasi(data_dir, doc_adi, kimlik=kimlik)
         if yol.is_file():
             return _dosyadan_oku(yol)
-        eski = not_dosyasi(data_dir, doc_adi)
-        if eski.is_file():
-            notlar = _dosyadan_oku(eski)
-            try:
-                _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
-            except OSError:
-                pass
-            return notlar
-        return []
-    yol = not_dosyasi(data_dir, doc_adi)
+        eski = _eski_dosya(data_dir, doc_adi)
+        if not eski.is_file():
+            return []
+        notlar = _dosyadan_oku(eski)
+        try:
+            _yaz(data_dir, doc_adi, notlar, kimlik=kimlik)
+            if eski != yol:
+                eski.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return notlar
+    yol = _eski_dosya(data_dir, doc_adi)
     if yol.is_file():
         return _dosyadan_oku(yol)
     # Eski çağrı uyumluluğu: kimlikli dosyada aynı görünen adı ara.
-    klasor = notlar_klasoru(data_dir)
-    if not klasor.is_dir():
-        return []
-    hedef_ad = Path(doc_adi).name
-    for p in sorted(klasor.glob("*.json")):
-        try:
-            veri = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if Path(str(veri.get("doc") or "")).name == hedef_ad:
-            notlar = veri.get("notlar", [])
-            if isinstance(notlar, list):
-                return notlar
+    for kayit in tum_notlar(data_dir):
+        if Path(kayit["doc"]).name == Path(doc_adi).name:
+            return kayit["notlar"]
     return []
 
 
@@ -112,13 +116,6 @@ def _yaz(data_dir, doc_adi: str, notlar: list, *, kimlik: str | None = None) -> 
     tmp.write_text(json.dumps(veri, ensure_ascii=False, indent=1),
                    encoding="utf-8")
     os.replace(tmp, yol)
-    if kimlik:
-        eski = not_dosyasi(data_dir, doc_adi)
-        if eski != yol and eski.is_file():
-            try:
-                eski.unlink()
-            except OSError:
-                pass
 
 
 def not_ekle(data_dir, doc_adi: str, sayfa: int, metin: str,
@@ -202,21 +199,29 @@ def notlari_temizle(data_dir, doc_adi: str, *, kimlik: str | None = None) -> int
     return len(notlar)
 
 
-def tum_notlar(data_dir) -> dict:
-    """data/user/notlar altındaki TÜM belgelerin notları: {doc_adi: [not…]}."""
+def tum_notlar(data_dir) -> list[dict]:
+    """data/user/notlar altındaki TÜM belgelerin notları.
+
+    Her kayıt: {"kimlik": ..., "doc": ..., "notlar": [...]}. Aynı adlı
+    farklı belgeler kimlikleriyle ayrı kayıt olarak döner; biri diğerinin
+    üzerine yazılmaz.
+    """
     klasor = notlar_klasoru(data_dir)
-    sonuc: dict = {}
+    sonuc: list[dict] = []
     if not klasor.is_dir():
         return sonuc
     for yol in sorted(klasor.glob("*.json")):
-        try:
-            veri = json.loads(yol.read_text(encoding="utf-8"))
-            doc = str(veri.get("doc") or yol.stem)
-            notlar = veri.get("notlar", [])
-            if isinstance(notlar, list) and notlar:
-                sonuc[doc] = notlar
-        except (OSError, ValueError):
+        veri = _veri_oku(yol)
+        if not veri:
             continue
+        doc = str(veri.get("doc") or yol.stem)
+        notlar = veri.get("notlar", [])
+        if isinstance(notlar, list) and notlar:
+            sonuc.append({
+                "kimlik": str(veri.get("kimlik") or ""),
+                "doc": doc,
+                "notlar": notlar,
+            })
     return sonuc
 
 

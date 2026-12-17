@@ -16811,8 +16811,7 @@ class App(ctk.CTk):
                     kimlik = "metin-" + hashlib.sha256(metin.encode("utf-8")).hexdigest()
                 else:
                     kimlik = "ad-" + hashlib.sha256(Path(path).name.encode("utf-8")).hexdigest()
-        if isinstance(self.pdfs.get(path), dict):
-            self.pdfs[path]["doc_id"] = kimlik
+        kayit["doc_id"] = kimlik
         return kimlik
 
     def _not_vurgularini_yenile(self) -> None:
@@ -17416,7 +17415,7 @@ class App(ctk.CTk):
             with lock_mgr.acquire("pdf"):
                 oturum = sorted(self.pdfs.items(),
                                 key=lambda o: (o[1].get("name") or Path(o[0]).name).lower())
-            toplam_not = sum(len(ns) for ns in _tum_notlar(DATA_DIR).values())
+            toplam_not = sum(len(k["notlar"]) for k in _tum_notlar(DATA_DIR))
             toplam_sayfa = sum((b.get("pages") or 0) for _p, b in oturum)
             ozet_lbl.configure(text=_ui_metin(_ui_dili(), "kutuphane_ozet").format(
                 belge=len(oturum), sayfa=toplam_sayfa, not_sayisi=toplam_not))
@@ -19860,7 +19859,9 @@ class App(ctk.CTk):
                         _ui_metin(_ui_dili(), "hic_not_yok"))
                     return
                 _ng_bloklar, _ng_toplam = [], 0
-                for _ng_doc, _ng_ns in _ng_tum.items():
+                for _ng_kayit in _ng_tum:
+                    _ng_doc = _ng_kayit["doc"]
+                    _ng_ns = _ng_kayit["notlar"]
                     if _ng_sayfa:
                         _ng_ns = [n for n in _ng_ns
                                   if int(n.get("sayfa", 0) or 0) == _ng_sayfa]
@@ -19919,7 +19920,7 @@ class App(ctk.CTk):
                         kimlik=self._not_kimligi(self.active_pdf_path))
                 else:
                     _nh_adi = "tüm belgeler"
-                    _nh_liste = [n for ns in _tum_notlar(DATA_DIR).values() for n in ns]
+                    _nh_liste = [n for _k in _tum_notlar(DATA_DIR) for n in _k["notlar"]]
                 if not _nh_liste:
                     self._append_local_assistant_notice(
                         _ui_metin(_ui_dili(), "cevrilecek_not_yok"))
