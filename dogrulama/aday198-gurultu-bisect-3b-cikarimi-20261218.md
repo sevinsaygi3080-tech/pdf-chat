@@ -66,3 +66,9 @@ Okuma:
 3. **Kapı-kırmızısı önce suçlu-tespiti, sonra eşik-kararı**: aday-196'daki
    hızlı-floor-düşürme, gerçek-regresyonu gizleyebilirdi (bu kez kendi
    bisect'imiz yakaladı).
+
+## Nihai-kanıt (commit-sonrası yetkili-koşum)
+AppImage commit-sonrası derlendi (BUILD-COMMIT=751ea5f, "duman testleri geçti");
+`ci_yerel.sh tam`: **CI-YEREL YEŞİL — 9 benchmark-kapısı OK (250 sn) +
+tam-suite 4132 passed / 0 FAILED (38dk) + appimage-dumani OK (51 sn)**
+(ci-sonuclari/ci-olaylar.log, 2026-12-18 11:44-12:24).
