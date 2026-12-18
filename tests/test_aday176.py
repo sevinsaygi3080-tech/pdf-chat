@@ -37,7 +37,7 @@ def fallback_class():
     ('şeker', 'seker'),     # ş↔s
     ('ölçü', 'olcu'),       # ö↔o (ü↔u)
     ('iç', 'ic'),           # ç↔c
-    ('2021', '2o2l'),       # 0↔O, 1↔l
+    ('2021', 'bobl'),       # 0↔O, 1↔l, aday-196: 2→b
     ('50', 'so'),           # 5↔S
     ('16', 'lb'),           # 1↔l, 6↔b
     ('80', 'bo'),           # 8↔B
@@ -49,7 +49,7 @@ def test_karisim_sinifi_uyeleri_ayni_koke_iner(sol, sag):
 
 @pytest.mark.parametrize('metin,beklenen', [
     ('şeker çığ ölü', ['seker', 'cig', 'olu']),
-    ('2021', ['2o2l']),
+    ('2021', ['bobl']),   # aday-196: 2→b genişlemesi
     ('fındık findık', ['findik', 'findik']),
 ])
 @pytest.mark.parametrize('engine', ['fast', 'rank'])

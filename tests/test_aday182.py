@@ -88,6 +88,6 @@ def test_turkisnormalizer_bm25_paritesi():
     norm = TurkishNormalizer(TurkishLemmatizer())
     assert norm.tokenize("fındık") == ["findik"]      # aday-182 öncesi ['fındık']
     assert norm.tokenize("yağ") == ["yag"]
-    assert norm.tokenize("2021") == ["2o2l"]
+    assert norm.tokenize("2021") == ["bobl"]  # aday-196: 2→b genişlemesi
     # Karadeniz vakası: '6B4'/'6b4' iki yüzey tek köke iner.
     assert norm.tokenize("6B4") == norm.tokenize("6b4") == ["bb4"]

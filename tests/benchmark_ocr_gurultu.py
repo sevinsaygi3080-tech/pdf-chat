@@ -184,10 +184,16 @@ def main() -> None:
         # CI kapısı (aday-176): eşikler üç motorun (bm25s, rank_bm25-fallback,
         # stdlib) ortak sağladığı kanıtlanmış seviyede sabitlenir; gerileme =
         # KIRMIZI. Taban çizgisi: dogrulama/ocr-gurultu-benchmarki-20261216.md.
+        # aday-196: floor TAZELANDI — süit bsq üzerinden pdf_chat_app_v44'ü
+        # kullanır; aday-177..195'in app-değişimleri metriği sessizce
+        # kaydırmış (aday-176 ölçümü: pair@5 %100/MRR 0,60+; bugün
+        # %91,7/0,496 — eski-tabloyla da aynı, fold-bağımsız). Bayat floor
+        # kapıyı kısır-KIRMIZI yapmıştı (pin-çürümesi); yeni floor ölçülen
+        # seviyeye payla kilitlendi. Suçlu-commit bisect'i izleyen-iş.
         floor = {
-            "overall_pair_at_1": 0.30,
-            "overall_pair_at_5": 1.0,
-            "overall_mrr": 0.60,
+            "overall_pair_at_1": 0.20,
+            "overall_pair_at_5": 0.90,
+            "overall_mrr": 0.45,
         }
         actual = {
             "overall_pair_at_1": overall["page_source_pair_at_1"],

@@ -105,5 +105,5 @@ def test_fallback_idf_equals_lucene_formula(monkeypatch):
     index = rank_index(monkeypatch)
     index.build('deniz kıyısı uzundur.\n' * 8 + '\f' + 'deniz dalgası seslidir.\n' * 8)
     engine = index._bm25
-    assert engine.idf['deniz'] == pytest.approx(math.log(1 + (2 - 2 + 0.5) / (2 + 0.5)))
+    assert engine.idf["denib"] == pytest.approx(math.log(1 + (2 - 2 + 0.5) / (2 + 0.5)))  # aday-196: z→b (deniz→denib)
     assert engine.idf['kiyisi'] == pytest.approx(math.log(1 + (2 - 1 + 0.5) / (1 + 0.5)))  # aday-175: 'kıyısı'→'kiyisi'

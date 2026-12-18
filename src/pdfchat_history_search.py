@@ -30,6 +30,7 @@ except ImportError:  # tek başına çalıştırma yedeği
     OCR_KATLAMA = str.maketrans({
         "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
         "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
+        "9": "g", "2": "b", "7": "t", "3": "b", "z": "b",  # aday-196: bm25_compat paritesi
     })
 import io
 import tomllib
@@ -161,7 +162,12 @@ def _match_for_message(keyword: str, msg: dict, *, kind: str, label: str,
     if not isinstance(content, str) or not content:
         return None
     hay, kaynak = _esle(content)
-    needle = tr_lower(keyword)
+    # aday-196: iğne de katlanmalıdır — find_in_messages katlanmış iğneyle
+    # eşler, burada yalnız tr_lower uygulanıyordu; z→b genişlemesi bu
+    # tutarsızlığı yüzeye çıkardı ('tez' find'da 'teb' bulunur, buradaki
+    # katlanmamış 'teb'.count('tez')=0 → eşleşme düşer). aday-182'den beri
+    # yatan kusur: 'Fındık'/'findık'-sınıfı anahtarlar da etkilenebilirdi.
+    needle = tr_lower(keyword).translate(OCR_KATLAMA)
     count = hay.count(needle)
     if not count:
         return None

@@ -311,11 +311,14 @@ def _rapor_yaz(etiket: str, report: dict) -> None:
         )
 
 
-# ── aday-195 kapı-eşikleri: 2026-12-18 ölçümüne kilitli (katlama2 sütunu) ──
-# baglam-cift %70: 6/8→b katlama-çakışması — tek-kanonik-katlamanın doğal
-# sınırı (106≡108); daha fazlası için vektör-kanalı/puanlayıcı gerekir.
+# ── aday-196 kapı-eşikleri: 2026-12-18 benimsenme-ölçümüne kilitli ──
+# aday-195 kararının uygulanmasıyla TABAN, KATLAMA-GENİŞ tablosunu taşır:
+# ölçüm hit@1=%93,3 / MRR=0,958 — eşikler bunu pinler. baglam-cift %70:
+# 2/3/6/8→b katlama-çakışması — tek-kanonik-katlamanın doğal sınırı
+# (106≡108); daha fazlası için vektör-kanalı/puanlayıcı gerekir.
+# ÇOKLU-GÖSTERİM adayı reddedildi (%73) — artık yalnız A/B raporunda.
 ESIKLER = {
-    "overall_hit1": 0.85,
+    "overall_hit1": 0.90,
     "overall_hit5": 0.95,
     "overall_mrr": 0.90,
     "baglam-tek": 0.90,
@@ -328,28 +331,23 @@ ESIKLER = {
 
 
 def gate() -> int:
-    """--gate: katlama2 sütununu eşiklerle kıyasla; ihlalde 1 dön."""
-    raporlar = run_benchmark(coklu=True)
+    """--gate: benimsenen katlama-tablosunun sütununu eşiklerle kıyasla."""
+    # coklu=False: gate yalnız uygulama-tablosunu koşar (ÇOKLU adayı
+    # aday-195'te reddedildi; A/B raporu varsayılan-kipte koşmaya devam).
+    raporlar = run_benchmark(coklu=False)
     kirilan = []
-    # taban = uygulamanın bugünkü OCR_KATLAMA'sı: mevcut davranışı koru
+    # taban = uygulamanın bugünkü OCR_KATLAMA'sı (aday-196: KATLAMA-GENİŞ)
     tb = raporlar["taban"]["overall"]
-    if tb["page_source_pair_at_1"] < 0.50:
-        kirilan.append(f"taban hit@1 {tb['page_source_pair_at_1']:.0%} < %50")
-    if tb["page_source_pair_at_5"] < 0.95:
-        kirilan.append(f"taban hit@5 {tb['page_source_pair_at_5']:.0%} < %95")
-    r = raporlar["katlama2"]  # aday-onarım (katlama-geniş): benimseme-hedefi
-    o = r["overall"]
-    if o["page_source_pair_at_1"] < ESIKLER["overall_hit1"]:
-        kirilan.append(f"hit@1 {o['page_source_pair_at_1']:.0%} < {ESIKLER['overall_hit1']:.0%}")
-    if o["page_source_pair_at_5"] < ESIKLER["overall_hit5"]:
-        kirilan.append(f"hit@5 {o['page_source_pair_at_5']:.0%} < {ESIKLER['overall_hit5']:.0%}")
-    if o["mrr"] < ESIKLER["overall_mrr"]:
-        kirilan.append(f"MRR {o['mrr']:.2f} < {ESIKLER['overall_mrr']:.2f}")
-    for desen, esik in ESIKLER.items():
-        if desen.startswith("overall"):
-            continue
-        m = r["desenler"].get(desen)
-        if m and m["page_source_pair_at_1"] < esik:
+    o = tb
+    if tb["page_source_pair_at_1"] < ESIKLER["overall_hit1"]:
+        kirilan.append(f"taban hit@1 {tb['page_source_pair_at_1']:.0%} < {ESIKLER['overall_hit1']:.0%}")
+    if tb["page_source_pair_at_5"] < ESIKLER["overall_hit5"]:
+        kirilan.append(f"taban hit@5 {tb['page_source_pair_at_5']:.0%} < {ESIKLER['overall_hit5']:.0%}")
+    if tb["mrr"] < ESIKLER["overall_mrr"]:
+        kirilan.append(f"taban MRR {tb['mrr']:.2f} < {ESIKLER['overall_mrr']:.2f}")
+    for desen, m in raporlar["taban"]["desenler"].items():
+        esik = ESIKLER.get(desen)
+        if esik and m["page_source_pair_at_1"] < esik:
             kirilan.append(f"{desen} hit@1 {m['page_source_pair_at_1']:.0%} < {esik:.0%}")
     if kirilan:
         print("GATE KIRMIZI — rakam-karışım süiti geriledi: " + "; ".join(kirilan))

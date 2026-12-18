@@ -27,12 +27,15 @@ def _feed(h, value):
 # Türkçe-özgü harfler ASCII tabana (ş→s, ğ→g, ç→c, ö→o, ü→u); rakamlar
 # OCR-şaşması harfe (0→o, 1→l, 5→s, 6→b, 8→b). Sorgu ve derlem aynı
 # katlamalı kök uzayında buluşur ('fındık'/'findık' → 'findik',
-# 'yağ'/'yag' → 'yag', '2021'/'2O2l' → '2o2l'). Tablo pipeline_signature'a
-# _tokenize kaynağı üzerinden yansır; değişiklik indeks-önbelleğini
-# geçersiz kılar.
+# 'yağ'/'yag' → 'yag', '2021'/'2O2l' → 'bobl' (aday-196: 2→b)).
+# aday-196: eksik karışım-sınıfları eklendi (9→g, 2→b, 7→t, 3→b, z→b) —
+# benchmark_ocr_rakam A/B kararı: TABAN %58 → GENİŞ %93 hit@1 (60 vaka).
+# Bedel: 2/3/6/8 tek harfe (b) birleşir — farklı gerçek sayılar aynı köke
+# iner (106≡108); doğal sınır, kayıt: aday195-ocr-rakam-suiti-20261218.md.
 OCR_KATLAMA = str.maketrans({
     "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
     "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
+    "9": "g", "2": "b", "7": "t", "3": "b", "z": "b",
 })
 
 
@@ -64,6 +67,10 @@ def pipeline_signature(index, lemma):
         settings = {'stop': sorted(index._STOP_STEMS), 'stop_surface': sorted(index._STOP_SURFACE),
                     'minimum_token': g['MIN_BM25_TOKEN_LEN'],
                     'suffixes': list(app.TURKISH_SUFFIXES), 'minimum_stem': app.MIN_STEM_LEN,
+                    # aday-196: katlama tablosunu İÇERİĞİYLE al — yalnız sözlük-
+                    # değerlerini değiştirmek _tokenize kaynak-metnini aynı
+                    # tutar ve imza bayat-indeksi yanlışlıkla geçerli sayardı.
+                    'ocr_katlama': sorted((k, v) for k, v in OCR_KATLAMA.items()),
                     # v2: rank_bm25 fallback idf'sine Lucene tarzı pozitif taban;
                     # eski kayıtlar bozuk idf'li motoru yeniden kullanmasın.
                     'rank_idf_floor': 2,

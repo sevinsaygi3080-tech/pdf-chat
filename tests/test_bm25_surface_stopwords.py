@@ -23,7 +23,7 @@ def test_exact_function_words_and_question_particle(index,word):
 @pytest.mark.parametrize('word,root',[
     ('iç','ic'),('içi','ic'),('içindeki','ic'),('içmek','ic'),  # aday-176: ç→c katlaması
     ('il','il'),('İL','il'),('iller','il'),('ilde','il'),('mısır','misir'),  # aday-175: ı→i katlaması
-    ('denizde','deniz'),('su','su'),('şu',None),
+    ('denizde','denib'),('su','su'),('şu',None),  # aday-196: z→b
 ])
 def test_content_roots_not_discarded(index,word,root):
     assert index._tokenize(word)==([root] if root else [])
