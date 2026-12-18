@@ -605,3 +605,357 @@ kitap = "orgut"
 sayfa = 57
 soru = "\u00d6\u011frenci hem\u015firelerin \u00fc\u00e7te biri neden e\u011fitimlerini tamamlayam\u0131yor?"
 capa = "Hem\u015firelerin bu kadar \u00e7ok kayg\u0131ya nas\u0131l katlanabildiklerini anlamakta zorland\u0131k"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 12
+soru = "El kitabı hangi ilkeye uygun olarak yazılmıştır?"
+capa = "Bu el kitabı \"depreme hazırlık evden başlar\" ilkesine uy­ gun bir şekilde okurunu evden başlayarak, işyeri ve okulda depreme karşı hazırlamayı amaçlamaktadır."
+
+[[cift]]
+kitap = "deprem"
+sayfa = 39
+soru = "Araçta deprem olduğunu anladığınızda ne yapmalısınız?"
+capa = "D Araçta deprem olduğunu anlayınca ellerinizle direklere ve tutunacak yerlere sıkıca tutunun."
+
+[[cift]]
+kitap = "deprem"
+sayfa = 47
+soru = "Ana depremde binası zarar görmeyenler, zarar gören afetzedelere ne yapmalı?"
+capa = "Binanızın taşıyıcı sistemleri ana depremde zarar görme­ mişse binanıza girin ve binası zarar görmüş olan afetze­ deleri misafir edin."
+
+[[cift]]
+kitap = "deprem"
+sayfa = 60
+soru = "Bir kişinin üç günlük su gereksinimi en az kaç litredir?"
+capa = "Bunlar en azından bir kişinin üç günlük su gereksinimi (en az 12 lit­ re), bir acil durum seti, ilk yardım çantası, levye, balyoz, kri­ ko, (Türkiye'de bulabilirseniz) seyyar tuvalet (ya da tuvalet"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 70
+soru = "Binada 80 cm'ye kadar kapalı çıkma varsa puan kaçtır?"
+capa = "Binada hiç çıkma yok o Yalnızca balkonlar çıkma 1 Binanın bütününde kapalı çıkma var 3 ( 80 cm'ye kadar) Açık çıkmalar duvarlarla kapatılmış 4"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 72
+soru = "Bina plan şemasında yıldız şeklindeki yapı kaç puan alıyor?"
+capa = "Bina Şekli, Plan Şeması: Kare ya da çokgen o Dikdörtgen 1 Yıldız şeklinde 2 Binada derin boşluklar var 3"
+
+[[cift]]
+kitap = "deprem"
+sayfa = 68
+soru = "Bodrum katı hiç rutubet olmayan bina kaç puan alıyor?"
+capa = "Bodrum kat var, hiç rutubet olmuyor o"
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 34
+soru = "Mikroekonomide rasyonel davranış nasıl tanımlanır?"
+capa = "Kişilerin ve üreticilerin elde­ ki im.kanlarla en iyi seçimleri yapması rasyonel davranış olarak tanımlanır."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 56
+soru = "ABD hangi yılda doların altın karşılığı olarak basılması ilkesini terk etti?"
+capa = "Vietnam Savaşının yarattığı mali ve parasal sıkıntılarla bunalan ABD, 1971 yılında doların altın karşılığı olarak basılması ilkesini terk edince kar­ şılıksız kağıt para basan ekonomiler arasına katılmış oldu."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 97
+soru = "Enflasyon artışını yeniden eylemsizlik durumuna getirmek için ne yapılmalı?"
+capa = "Newton'un üçüncü hareket yasasından giderek risk artışı sonucu ortaya çıkan enflasyon artışını yeniden eylemsizlik durumuna getirebilmek için ona eşit bir faiz uygulamak gerekir."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 128
+soru = "Zorunlu karşılıklar neden merkez bankasına yatırılır?"
+capa = "duat olarak kabul ettiğinde bu miktarın merkez bankasınca belirlenmiş bir orandaki tutarını, ileride zor duruma düştüğünde kullanmak üzere, merkez bankasına zorunlu karşılık olarak yatırır."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 131
+soru = "Ülke riski yükselince kredi risk primi (CDS) ne olur?"
+capa = "yatırımcılar buradan çıkmaya çalışacaklar, Güney Kore parası won diğer pa­ ralara karşı hızla değer kaybedecek, ülke riski ve dolayısıyla kredi risk primi (CDS) yükselecek demektir."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 157
+soru = "Yirminci yüzyıla çok kötü başlayan ama zamanla onu lehine çeviren ülke hangisidir?"
+capa = "Türkiye, özellikle 1945 sonrasında yaptığı bazı hatalara ve çözmesi gereken sorunlarını çoğaltmasına karşın, çok kötü başladığı yirminci yüzyılı zaman ilerledikçe lehine çevirmeyi başardı."
+
+[[cift]]
+kitap = "egilmez"
+sayfa = 38
+soru = "Kamu kesiminin gelir dağılımı işlevinde asıl dikkat edilmesi gereken mesele nedir?"
+capa = "Burada dikkat edilmesi gereken mesele, kamu kesiminin bu işlevini ge­ lir dağılımında eşitliği sağlama yaklaşımı dışında servet transferi amaçlı ola­ rak kullanıp kullanmadığıdır."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 116
+soru = "Sudaki polen tanelerinin mikroskop altındaki rastgele hareketine ne ad verilir?"
+capa = "sudaki polen tanelerinin mikroskop altında bakıldığındaki rastgele hareketine (Brown hareketi denir) neden olan moleküllerin rastgele hareketine benzetme yaparlar."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 209
+soru = "Şuurlu deneyimin eşlikçisi olan bir nesneyi işaret etmeye felsefede ne ad verilir?"
+capa = "Felsefe literatüründe çoğu şuurlu deneyimin eşlikçisi olan bir nesneyi işaret etmek kasıtlılık olarak adlandırılır."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 63
+soru = "Budist felsefede madde ve idea alemleri neler olarak adlandırılır?"
+capa = "Budist felsefede, madde ve idea alemleri sırasıyla Nirmanakaya ve Sambhogakaya diye adlandırılır; ama bunların ötesinde, her ikisini de aydınlatan tek şuurun ışığı, Dharmakaya vardır."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 299
+soru = "Merrell-Wolff mükemmel tanıklık halini ne olarak adlandırmıştır?"
+capa = "Mükemmel tanıklık halinin güzel bir tanımı Merrell-Wolff (1973)'da bulunabilir; yazar bunu yüksek aldırmazlık hali olarak adlandırmış."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 98
+soru = "Wigner'in dürtüklemesi olmadan arkadaşının şuuru kedinin durumuna karar verebilir miydi?"
+capa = "kaldığını kabul etmek demektir; yani Wigner'in dürtüklemesi olmaksızın arkadaşının şuuru kedinin ölü mü diri mi olduğuna karar verememiştir."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 67
+soru = "Nasıralı İsa birlik deneyimi hakkında ne demiştir?"
+capa = "Ve son olarak Nasıralı İsa şöyle demişti: \"Babam ve Ben,biriz.\""
+
+[[cift]]
+kitap = "goswami"
+sayfa = 174
+soru = "Zihinsel fenomendeki kuantum-sıçrayış kanıtı özellikle hangi fenomende görülür?"
+capa = "Ek olarak, zihinsel fenomende bolca süreksizlik -kuantum sıçrayışları- kanıtı vardır, özellikle de yaratıcılık fenomeninde."
+
+[[cift]]
+kitap = "goswami"
+sayfa = 93
+soru = "Kitaba göre kedinin ikilemini çözecek olan gözlem yapışımızı özel kılan nedir?"
+capa = "Kedinin şeytani ikilemini çözecek olan bu gözlem yapışımızı böylesine özel kılan nedir?"
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 322
+soru = "Psikofizik alanını kuran ve adlandıran Alman psikoloğu kimdir?"
+capa = "Probleme, psikofizik denilen, Alman psikoloğu ve gizemcisi Gustav Fechner (1807-1887) tarafından kurulup adlandırılmış bir psikoloji alanının ruhuyla yaklaştık."
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 531
+soru = "Aynı seçenek farklı sonuç doğuracak biçimde sunulabilir mi?"
+capa = "Ne var ki aynı seçenek farklı biçimlerde çerçevelenmiş ya da tanımlanmış olabilir (Tversky ve Kahneman 1981)."
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 38
+soru = "Metronoma kurulan sabit-ritim tekniğine kitapta ne ad veriliyor?"
+capa = "Yapacağınız işe 1 Ekleme denir ve şöyle yapılır: Sabit bir ritim vurmaya başlayın (daha da iyisi, bir metronomu 1/saniye'ye kurun)."
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 495
+soru = "Kitapta zihnin işleyişi nasıl tanımlanmıştır?"
+capa = "İKİ SİSTEM Bu kitapta zihnin işleyişi, iki kurmaca karakter arasındaki huzursuz bir etkileşim olarak tanımlandı: otomatik 1."
+
+[[cift]]
+kitap = "kahneman"
+sayfa = 339
+soru = "Kayıptan kaçınmanın varlık-faydası açıklamalarını matematiksel olarak çürüten davranış ekonomisti kimdir?"
+capa = "2000 yılında, davranış ekonomisti Matthew Rabin nihayet, kayıptan kaçınmayı varlığın faydası ile açıklama çabalarının saçma ve başarısızlığa mahkûm olduğunu matematiksel olarak kanıtladı ve kanıtı dikkat çekti."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 14
+soru = "Katrina kasırgasından sağ kurtulanların ruhu hangi gazetede dirençli olarak tanımlanmış?"
+capa = "Ama aynı zamanda koşu ayakkabıları (\"la Repubblica\", 23 Kasım 2000) ve Katrina kasırgasından sağ kurtulanların ruhu da (\"la Repubblica\", 27 Eylül 2005) dirençli olarak tanımlanmaktadır."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 17
+soru = "Dirençlilik hangi söylem düzeninin stratejik kategorisine dönüşmüştür?"
+capa = "Dirençliliğin hegemonik söylem düzeninin stratejik bir kategorisine dönüşmesini destekleyen çok sayıda örnek arasında, sadece ikisini hatırlamaya değer."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 20
+soru = "Dirençliliğin ideolojik karakterini ortaya koymak için hangi metin inceleniyor?"
+capa = "Postmodern kullanımlarında dirençlilik kavramının yüksek derecede ideolojik karakterini ortaya koymak için, Rick Hanson'ın La forza della resilienza (Dirençliliğin Gücü, 2018) adlı metnini ana hatlarıyla inceleyelim."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 27
+soru = "\"Deri-Ben\" (L'io-pelle) eseri kimin ve hangi yıldan?"
+capa = "Didier Anzieu'nün L'io-pelle [Deri-Ben] (1985) adlı eserindeki \"sağlam bir 'psişik zarf'\" inşasıyla aşılması gereken bireysel bir rahatsızlık olarak yaşayan dirençlilik figürünü -tabi olmanın zirvesini- üretir."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 33
+soru = "Toplumsal dönüşüm ütopyalarından vazgeçiş ne tür bir bireyciliğe dönüşür?"
+capa = "Voltaire, Candide Toplumsal dönüşüm ütopyalarından vazgeçiş, diyalektik olarak, durumu mümkün olduğunca kendi lehine çevirmekle yetinen sinik bir bireyciliğe^16 dönüşür."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 49
+soru = "Aile Dayanıklılığı (La resilienza familiare) çalışmasının yazarı kimdir?"
+capa = "Ve ayrıca, Froma Walsh'un Aile Dayanıklılığı [La resilienza familiare] (2008) adlı çalışmasında vurguladığı gibi, dayanıklı tutumun olgunlaşmasında ilişkilerin ve ailenin önemi üzerinde ısrar edilebilir."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 52
+soru = "Yunan mitolojisinde tanrıları kızdırdığı için kayayı tepenin zirvesine çıkarmakla cezalandırılan kral kimdir?"
+capa = "Sisifo: Yunan mitolojisinde tanrıları kızdırdığı için ölümden sonra büyük bir kayayı bir tepenin zirvesine çıkarmakla cezalandırılan kral"
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 56
+soru = "Gerçekliğin dönüştürülebilir olduğuna inanmazsak ne olur?"
+capa = "Gerçekliğin dönüştürülebilir olduğunu düşünmezsek onu dönüştüremeyiz ve her eylemin etkisiz olduğuna önceden inanırsak harekete geçemeyiz."
+
+[[cift]]
+kitap = "kitap1"
+sayfa = 40
+soru = "\"Gerçek bir felsefi utanç kaynağı\" olarak ne tanımlanıyor?"
+capa = "zaten \"gerçek bir felsefi utanç kaynağı\"8 ve tamamen \"gereksiz\" olarak tanımlanan diyalektiğin büyük bir veda töreni olarak çerçevelenebilir."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 11
+soru = "Freud'a göre libido nedir?"
+capa = "\"Libido, 'sevgi' sözcüğü altında toplanabilecek her şeyle ilgili içgüdülerin enerjisidir\" (Freud 1922:37) ve bir grubun bağlayıcı gücünün, libidonun ifadeleri olan üyelerin duygusal bağlarından kaynaklandığını savundu."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 44
+soru = "Kırk kişinin 200 yarda ve yirmi dört saate yayıldığı durum Trist ve Bamforth tarafından ne olarak adlandırıldı?"
+capa = "Bu, Trist ve Bamforth'un 'mekânsal-zamansal yapı' olarak adlandırdıkları, kırk kişinin 200 yarda üzerine yirmi dört saatlik bir süreye yayıldığı bir duruma yol açtı."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 46
+soru = "Otomatik dokuma atölyesinde vardiya amiri kaç kişiyle doğrudan ilişki kurmak zorundaydı?"
+capa = "Bu şema, vardiya amirinin yirmi yedi kişiyle doğrudan ilişki kurmak zorunda kalmasından kaynaklanan karmaşık ilişki ağını açıkça göstermektedir."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 67
+soru = "Üyelerin kaygıyla mücadele ihtiyacı örgütte neyin gelişmesine yol açar?"
+capa = "\"Örgüt üyelerinin onu kaygıyla mücadelede kullanma ihtiyacı, örgütün yapısında, kültüründe ve işleyişinde unsurlar olarak görünen sosyal olarak yapılandırılmış savunma mekanizmalarının gelişmesine yol açar."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 62
+soru = "Yansıtmanın neden yaygın bir savunma olduğu nasıl anlaşılır?"
+capa = "\"Egonun genel olarak deneyim ve pratik yoluyla dışsal tehlikelerle başa çıkmaya daha hazırlıklı olduğunu hatırlarsak, yansıtmanın neden bu kadar yaygın bir savunma olduğunu anlamak kolaydır."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 13
+soru = "Geçmiş ilişkilerden gelen duygu ve tutumların şimdiki ilişkilere yansıtılması (Freud'un en önemli keşiflerinden biri) hangi terimdir?"
+capa = "'Aktarım' [psikanaliz terimi: kişinin geçmiş ilişkilerinden kaynaklanan duygu ve tutumlarını şimdiki ilişkilerine yansıtması] olarak adlandırdığı Freud'un \"en önemli keşiﬂerinden biri\" ﬁkrini kullanmaya başladı."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 34
+soru = "T-grubunda ana sorunlar nasıl ortaya çıkar?"
+capa = "Bu süreçte ana sorunlar farklı zaman noktalarında ortaya çıkar ve gruplar her seferinde daha derin bir anlayış geliştirmeye çalışır.\" (Bennis 1964:269)"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 137
+soru = "Atol kelimesi hangi dilden alınmıştır ve neye denir?"
+capa = "Atol: Maldiv dilinden alınmış bir kelimedir ve yuvarlakça şekillere sahip içinde bir lagün bulunduran mercan kayalıklarına denir."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 167
+soru = "Einstein'ın izafiyet anlatmayla ilgili çok sevdiği söz nedir?"
+capa = "Einstein'ın bu konuda çok sevdiğim bir sözü vardır: \"Barda sana hizmet eden kıza izafiyet teorisini anlatamıyorsan sen de anlamamışsındır demektir.\""
+
+[[cift]]
+kitap = "sengor"
+sayfa = 46
+soru = "1950 seçim yenilgisinde İnönü yenilgiyi nasıl yorumladı?"
+capa = "1950 yılında Demokrat Parti seçimi kazandığında İnö­ nü'ye \"Bu yenilgimiz kötü oldu;' denirken o, \"Benim yenilgim en büyük zaferimdir;' der."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 147
+soru = "Okült bilgiler alanı hangi konuları kapsar?"
+capa = "Okült: Okült bilgiler alanı, spiritüel öğretiler, ezoterik inançlar, mistisizm, parapsi­ koloji, astroloji, sihir, ruhsal kehanet ve diğer doğaüstü veya paranormal fenomenleri inceleyen bir dizi konuyu kapsar."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 133
+soru = "Darwin hangi yıl dünyaya gelmiştir?"
+capa = "Keskin gözlem yeteneği, müthiş yaratıcı zekası ve ele aldığı problemleri çok büyük bir dikkatle çözmesiyle şöhret yapmış bir bilim insanıdır.\" Darwin 1809'da dünyaya gelmiştir."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 81
+soru = "Cengiz Han'ın Çinli danışmanı kimdi?"
+capa = "Mesela Cengiz Han'ın Çinli danışmanı Yelü Chucai, Cengiz Han'a fethedilen yerlerdeki ahaliyi öldürmektense onları vergiye"
+
+[[cift]]
+kitap = "sengor"
+sayfa = 53
+soru = "Fransa hangi yıl Hatay'ı Suriye'ye vermeye kalktı?"
+capa = "Fransa l 937'de Hatay'ı Suriye'ye vermeye kalkar, Atatürk bu konuya son derece karşıdır."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 44
+soru = "Marshall Planı hangi yıllar arasında yürürlüğe konmuştur?"
+capa = "24 Marshall Planı: ikinci Dünya Savaşı sonrasında 1947 yılında önerilen ve 1948- 1951 yılları arasında yürürlüğe konmuş ABD kaynaklı, antikomünist hedefleri olan bir eko­ nomik yardım paketidir."
+
+[[cift]]
+kitap = "sengor"
+sayfa = 28
+soru = "Megali ideanın mimarı kimdir?"
+capa = "Emir dinlemeyen birlikler 13 Venizeloscular: Yunanistan'ın eski başbakanı, Megali ideanın mimarı ve modern Yunanistan'ın en önemli siyasetçilerinden biri olan E lefterios Venizelos (1864-1936) savunucularına verilen isimdir."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 109
+soru = "Kutsal kaynaklara göre doğa ile ve başkaları ile ilişkide olabileceğimiz biricik yer nedir?"
+capa = "Kutsal kaynaklar sürekli olarak bizlerin aydınlıkta ol­ masından ve bizim doğa ile ve başkaları ile ilişkide olabile­ ceğimiz biricik yer olarak da aydınlıktan bahseder."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 252
+soru = "Sınırlar üzerinde çalışmak mağdurlar açısından neye yardımcı olur?"
+capa = "Bu kitapta tanımlanıldığı şekliyle sınırlar üzerinde ça­ lışma, mağdurları eski hallerine döndürmede ve onların şifa bulmasında son derece yardımcı olabilir."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 134
+soru = "Sık rastlanan senaryoda eşlerden birinin kendi ailesiyle ilgili sorunu nedir?"
+capa = "Sık rastlanan bir senaryo, şöyledir: eşlerden biri, içinde büyüdüğü aile - yani kendi ailesi ile ilgili olarak sağlıklı duygusal sınırlara sahip değildir."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 43
+soru = "Duygularını yıllar boyu gözardı etmeye çalışan insanlar ne durumuna gelebilir?"
+capa = "Veya insanlar yıllar boyu neler hissettiklerini gözardı etme­ ye çalışarak, intihar edecek noktaya gelmiş ve depresyona girerek hastaneye kaldırılmıştır?"
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 226
+soru = "İş stresi konusunda sınırlar hangi iki yönde korunmalı?"
+capa = "Doğru sınırları kişisel konular için korumamız ve onları işin dışında tutmamız kadar, işte de bazı sınırları korumalı ve onları evin dışında tutmalıyız."
+
+[[cift]]
+kitap = "orgut"
+sayfa = 28
+soru = "Lewin'e göre psikolojik atmosferler nedir?"
+capa = "Bu deneylere atıfta bulunarak şöyle dedi: \"Psikolojik atmosferler deneysel gerçekliklerdir ve bilimsel olarak tanımlanabilir gerçeklerdir\" (Lewin 1972:201)."
+
+[[cift]]
+kitap = "sinirlar"
+sayfa = 72
+soru = "Çocuk araştırmacıları bu sürece ne ad verir?"
+capa = "Sınırlar Nasıl Geliştirilir 63 Çocuk araştırmacıları tarafından bu süreç, “oluşum” ve­ ya “farklılaşma” olarak adlandırılmaktadır."
