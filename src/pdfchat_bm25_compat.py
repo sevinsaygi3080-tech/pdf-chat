@@ -89,8 +89,12 @@ def pipeline_signature(index, lemma):
                       inspect.getsource(g['tr_lower']), inspect.getsource(type(lemma)),
                       inspect.getsource(app.tr_lower), _stable_file_hash(Path(pdfchat_chunking.__file__))):
             _feed(h, value)
+        k1, b = bm25_ayarlar()
         settings = {'stop': sorted(index._STOP_STEMS), 'stop_surface': sorted(index._STOP_SURFACE),
                     'minimum_token': g['MIN_BM25_TOKEN_LEN'],
+                    # BM25 skor parametreleri motora gömülür; env değişince
+                    # diskteki eski motorun yeniden kurulması gerekir.
+                    'k1': k1, 'b': b,
                     'suffixes': list(app.TURKISH_SUFFIXES), 'minimum_stem': app.MIN_STEM_LEN,
                     # aday-196: katlama tablosunu İÇERİĞİYLE al — yalnız sözlük-
                     # değerlerini değiştirmek _tokenize kaynak-metnini aynı

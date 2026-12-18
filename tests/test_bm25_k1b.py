@@ -1,12 +1,49 @@
-"""aday-201: k1/b ızgara ölçümü — bölme ve eşleştirilmiş anlamlılık testi."""
+"""aday-201: k1/b ızgara ölçümü — bölme, anlamlılık ve önbellek imzası."""
 import sys
 from pathlib import Path
+
+import pytest
 
 KOK = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KOK / "tests"))
 sys.path.insert(0, str(KOK / "src"))
 
 import benchmark_bm25_k1b as kb  # noqa: E402
+
+
+def test_k1b_degisince_pipeline_imzasi_ve_onbellek_tazelenir(bm25_paylasilan_lemma, monkeypatch):
+    pytest.importorskip("bm25s")
+    pytest.importorskip("rank_bm25")
+    import pdf_chat_app_v44 as app
+    from pdfchat_bm25_compat import pipeline_signature
+
+    lemma = bm25_paylasilan_lemma
+    metin = ("--- Sayfa 1 ---\nKitaplar farklı konularda araştırma sunar. " * 4 + "\f"
+             "--- Sayfa 2 ---\nDenizde balıklar ve mercanlar bulunur. " * 4)
+    monkeypatch.delenv("PDFCHAT_BM25_K1", raising=False)
+    monkeypatch.delenv("PDFCHAT_BM25_B", raising=False)
+    eski = app.BM25PageIndex(lemma)
+    eski.build(metin)
+    eski_imza = pipeline_signature(eski, lemma)
+    assert eski_imza
+    eski_kayit = app._serialize_index(eski, "bm25")
+    assert app._deserialize_index(eski_kayit, "bm25", lemma)
+
+    monkeypatch.setenv("PDFCHAT_BM25_K1", "1.8")
+    monkeypatch.setenv("PDFCHAT_BM25_B", "0.4")
+    assert pipeline_signature(eski, lemma) != eski_imza
+    # Eski ayarla yazılmış kayıt yeni env altında kabul edilmez → yeniden kurulum.
+    assert app._deserialize_index(eski_kayit, "bm25", lemma) is None
+
+    yeni = app.BM25PageIndex(lemma)
+    yeni.build(metin)
+    assert (yeni._bm25.k1, yeni._bm25.b) == (1.8, 0.4)
+    yeni_kayit = app._serialize_index(yeni, "bm25")
+    assert app._deserialize_index(yeni_kayit, "bm25", lemma)
+
+    monkeypatch.delenv("PDFCHAT_BM25_K1")
+    monkeypatch.delenv("PDFCHAT_BM25_B")
+    assert app._deserialize_index(yeni_kayit, "bm25", lemma) is None
 
 
 def _ciftler():
