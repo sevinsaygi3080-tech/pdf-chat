@@ -11982,6 +11982,21 @@ if BM25S_PATCH_AVAILABLE:
     log.info("bm25s ultra hızlı BM25PageIndex kullanılacak")
 else:
     # Mevcut rank_bm25 versiyonu (fallback) — paragraf bazlı (Unified Chunk Pipeline)
+
+    def _bm25_ayarlar_v44() -> tuple[float, float]:
+        """aday-201: k1/b env-ayarları (merged_auxiliary_modules.bm25_ayarlar aynası;
+        fallback-sınıf burada tanımlı olduğundan ayna burada da gerekli).
+        Varsayılanlar kütüphane-varsayılanlarıyla aynı (k1=1.5, b=0.75)."""
+        try:
+            k1 = float(os.environ.get("PDFCHAT_BM25_K1") or 1.5)
+        except (TypeError, ValueError):
+            k1 = 1.5
+        try:
+            b = float(os.environ.get("PDFCHAT_BM25_B") or 0.75)
+        except (TypeError, ValueError):
+            b = 0.75
+        return k1, b
+
     class BM25PageIndex:
         """BM25 tabanlı paragraf indeksleme — Unified Chunk Pipeline.
 
@@ -12140,7 +12155,8 @@ else:
                 return
 
             try:
-                self._bm25 = BM25Okapi(self._corpus_tokens)
+                _k1, _b = _bm25_ayarlar_v44()  # aday-201: k1/b env-ayarlanabilir
+                self._bm25 = BM25Okapi(self._corpus_tokens, k1=_k1, b=_b)
                 self._sanitize_rank_bm25_idf(self._bm25)
                 log.debug("BM25 indeksi: %d paragraf (Unified Chunk Pipeline)", len(self._chunks))
             except (OSError, ValueError, AttributeError) as e:

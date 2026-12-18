@@ -2175,6 +2175,24 @@ def sanitize_rank_bm25_idf(engine) -> bool:
     return True
 
 
+def bm25_ayarlar() -> tuple[float, float]:
+    """aday-201: BM25 k1/b ayarı — env ile üstüne-yazılabilir varsayılanlar.
+
+    Varsayılanlar bm25s/rank_bm25 kütüphane-varsayılanlarıyla aynıdır
+    (k1=1.5, b=0.75), yani env verilmeden davranış değişmez.
+    PDFCHAT_BM25_K1 / PDFCHAT_BM25_B.
+    """
+    try:
+        k1 = float(os.environ.get("PDFCHAT_BM25_K1") or 1.5)
+    except (TypeError, ValueError):
+        k1 = 1.5
+    try:
+        b = float(os.environ.get("PDFCHAT_BM25_B") or 0.75)
+    except (TypeError, ValueError):
+        b = 0.75
+    return k1, b
+
+
 class BM25PageIndexFast:
     """
     bm25s tabanli ultra hizli paragraf indeksleme (Unified Chunk Pipeline).
@@ -2336,7 +2354,8 @@ class BM25PageIndexFast:
             return
         if BM25S_AVAILABLE:
             try:
-                engine = bm25s.BM25()
+                _k1, _b = bm25_ayarlar()
+                engine = bm25s.BM25(k1=_k1, b=_b)  # aday-201: k1/b env-ayarlanabilir
                 engine.index(self._corpus_tokens, show_progress=False)
                 self._bm25 = engine
                 self._engine = "bm25s"
@@ -2353,7 +2372,8 @@ class BM25PageIndexFast:
             return
 
         try:
-            self._bm25 = BM25Okapi(self._corpus_tokens)
+            _k1, _b = bm25_ayarlar()  # aday-201: fallback da aynı ayarları izler
+            self._bm25 = BM25Okapi(self._corpus_tokens, k1=_k1, b=_b)
             self._engine = "rank_bm25_fallback"
             sanitize_rank_bm25_idf(self._bm25)
             log.info("rank_bm25 fallback indeks olusturuldu: %s paragraf", len(self._chunks))
