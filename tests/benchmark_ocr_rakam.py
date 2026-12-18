@@ -313,9 +313,10 @@ def _rapor_yaz(etiket: str, report: dict) -> None:
 
 # ── aday-196 kapı-eşikleri: 2026-12-18 benimsenme-ölçümüne kilitli ──
 # aday-195 kararının uygulanmasıyla TABAN, KATLAMA-GENİŞ tablosunu taşır:
-# ölçüm hit@1=%93,3 / MRR=0,958 — eşikler bunu pinler. baglam-cift %70:
-# 2/3/6/8→b katlama-çakışması — tek-kanonik-katlamanın doğal sınırı
-# (106≡108); daha fazlası için vektör-kanalı/puanlayıcı gerekir.
+# ölçüm hit@1=%93,3 / MRR=0,958 — eşikler bunu pinler.
+# aday-198: 3→b çıkarıldı → TABAN %95,0 / MRR 0,969 / katlanmaz2 %100.
+# baglam-cift: katlama-çakışması (2/6/8→b birleşmesi, 106≡108) — tek-kanonik-
+# katlamanın doğal sınırı; daha fazlası vektör-kanalı/puanlayıcı işi.
 # ÇOKLU-GÖSTERİM adayı reddedildi (%73) — artık yalnız A/B raporunda.
 ESIKLER = {
     "overall_hit1": 0.90,

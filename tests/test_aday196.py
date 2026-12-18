@@ -21,15 +21,15 @@ import pytest
 from pdfchat_bm25_compat import OCR_KATLAMA, pipeline_signature
 
 # (kanıt, bozuk-şekil): yeni sınıfların kanıt-çiftleri. 9↔g (940/g40),
-# 2↔b (624/6b4, Karadeniz 6B4), 7↔t (705/t05), 3↔b (324/b24), z↔b
-# (6z4/624). 106/lo6 bilinçli ÇAKIŞMA: ikisi de 'lob'a iner — genişlemenin
-# doğal bedeli, kayıtta belgelendi.
+# 2↔b (624/6b4, Karadeniz 6B4), 7↔t (705/t05), z↔b (6z4/624).
+# 3↔b ÇIKARILDI (aday-198): varyant-tarafı zaten 'b'ye iniyor, 3→b saf-
+# çarpışma-bedeliydi. 106/lo6 bilinçli ÇAKIŞMA: ikisi de 'lob'a iner —
+# genişlemenin doğal bedeli, kayıtta belgelendi.
 YENI_CIFTLER = [
     ('940', 'g40'),
     ('624', '6b4'),
     ('624', '6z4'),
     ('705', 't05'),
-    ('324', 'b24'),
 ]
 CAKISMA_CIFTLER = [('106', 'lo6')]
 
@@ -48,7 +48,7 @@ def test_bilincli_cakisma_belgeli(kanit, bozuk):
 
 def test_tablo_genisligi():
     # 6 Türkçe-harf + 10 rakam/harf-karışım girdisi (0,1,5,6,8,9,2,7,3,z)
-    assert len(OCR_KATLAMA) == 16
+    assert len(OCR_KATLAMA) == 15  # aday-198: 3→b çıkarıldı
 
 
 def test_history_fallback_tablo_paritesi():

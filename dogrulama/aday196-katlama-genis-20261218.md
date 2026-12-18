@@ -44,6 +44,20 @@ gz-TOML araması 1 eşleşme; onarım-öncesi 0). Bu onarım tek-başına aday-1
 değil, tamamen fold-benimsenmesinin yakaladığı tutarlılık-kazancıdır — tam
 olarak "tokenleştirme tutarlılığı" izleyen-iş sınıfının ilk avı.
 
+## DÜZELTME (aday-198, 2026-12-18 — sonradan tespit)
+Bu kayıtta iki hata aday-198 bisect'iyle yakalandı; metin yukarısı olduğu gibi
+korundu (kayıt-sessiz-yeniden-yazım yok):
+1. **"gurultu/gerçek-derlem A/B özdeş" yanlıştı.** Eski-tablo koşumu
+   `PYTHONPATH=/tmp/src_eski` ile yapılmıştı ama süit kendi
+   `sys.path.insert(0, src)`'iyle çalışma-dizini-src'sini öne aldı — iki koşum
+   da YENİ tabloyu ölçtü. Doğru ölçüm (worktree, 62-commit bisect): gurultu
+   pair@5 %100 (7cb4420) → %91,7 (ea820c8) — düşüş bu benimsenmeden.
+2. **"bayat-floor / pin-çürümesi" açıklaması yanlıştı** — kırmızı, app-evrimi
+   değil benimsenen tablonun 3→b girdisiydi. 3→b (aday-198'de çıkarıldı)
+   eşleşmeye katkısızdı (varyant-tarafı zaten 'b'); rakam'ı da düşürüyordu.
+   Ayrıntı + duyarlılık-matrisi: aday198-gurultu-bisect-3b-cikarimi-20261218.md.
+Floor aday-176 orijinaline döndü; tablo: 9g/2b/7t/zb (15 girdi).
+
 ## Kırmızı-ayıklama (tam-suite ilk koşum: 9 FAILED → 0 gerçek)
 | Başarısızlık | Sınıf | Sonuç |
 |---|---|---|

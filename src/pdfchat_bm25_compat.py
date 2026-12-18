@@ -32,10 +32,16 @@ def _feed(h, value):
 # benchmark_ocr_rakam A/B kararı: TABAN %58 → GENİŞ %93 hit@1 (60 vaka).
 # Bedel: 2/3/6/8 tek harfe (b) birleşir — farklı gerçek sayılar aynı köke
 # iner (106≡108); doğal sınır, kayıt: aday195-ocr-rakam-suiti-20261218.md.
+# aday-198 DÜZELTMESİ: 3→b ÇIKARILDI — girdi-bazlı duyarlılık: '3'ün
+# OCR-varyantları ('B','b') tr_lower+identity ile zaten 'b'ye iner; 3→b
+# eşleşmeye katkısız, yalnız rakam-tarafında 2/6/8→b çarpışması üretip
+# gurultu pair@5 %100→%91,7 + rakam %95→%93,3 düşürüyordu. Çıkarma sonrası:
+# rakam 95,0/katlanmaz2 100, gurultu 100/0,611 (aday-176 seviyesi).
+# 2→b ŞART (yoksa rakam 73,3 — Karadeniz 6B4 sınıfı çöker).
 OCR_KATLAMA = str.maketrans({
     "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
     "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
-    "9": "g", "2": "b", "7": "t", "3": "b", "z": "b",
+    "9": "g", "2": "b", "7": "t", "z": "b",
 })
 
 

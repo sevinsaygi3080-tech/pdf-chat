@@ -30,7 +30,7 @@ except ImportError:  # tek başına çalıştırma yedeği
     OCR_KATLAMA = str.maketrans({
         "ı": "i", "ş": "s", "ğ": "g", "ç": "c", "ö": "o", "ü": "u",
         "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
-        "9": "g", "2": "b", "7": "t", "3": "b", "z": "b",  # aday-196: bm25_compat paritesi
+        "9": "g", "2": "b", "7": "t", "z": "b",  # aday-196/198: bm25_compat paritesi (3→b çıkarıldı)
     })
 import io
 import tomllib
