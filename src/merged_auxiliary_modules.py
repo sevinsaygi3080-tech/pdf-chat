@@ -38,7 +38,7 @@ import pdfchat_fitz_compat as _fitz_compat
 _fitz_compat.uygula()
 
 # aday-176: OCR karışım katlaması — yaprak modüldeki paylaşımlı tablo.
-from pdfchat_bm25_compat import OCR_KATLAMA
+from pdfchat_bm25_compat import OCR_KATLAMA, bm25_ayarlar
 
 # requests opsiyonel bağımlılık — ağ erişimi gerektiren exception tipleri için
 try:
@@ -2174,23 +2174,6 @@ def sanitize_rank_bm25_idf(engine) -> bool:
         idf[term] = math.log(1.0 + (size - n + 0.5) / (n + 0.5))
     return True
 
-
-def bm25_ayarlar() -> tuple[float, float]:
-    """aday-201: BM25 k1/b ayarı — env ile üstüne-yazılabilir varsayılanlar.
-
-    Varsayılanlar bm25s/rank_bm25 kütüphane-varsayılanlarıyla aynıdır
-    (k1=1.5, b=0.75), yani env verilmeden davranış değişmez.
-    PDFCHAT_BM25_K1 / PDFCHAT_BM25_B.
-    """
-    try:
-        k1 = float(os.environ.get("PDFCHAT_BM25_K1") or 1.5)
-    except (TypeError, ValueError):
-        k1 = 1.5
-    try:
-        b = float(os.environ.get("PDFCHAT_BM25_B") or 0.75)
-    except (TypeError, ValueError):
-        b = 0.75
-    return k1, b
 
 
 class BM25PageIndexFast:

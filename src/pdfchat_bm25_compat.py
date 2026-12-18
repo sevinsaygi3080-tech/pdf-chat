@@ -11,6 +11,7 @@ import hashlib
 import importlib.metadata
 import inspect
 import json
+import os
 import sys
 import unicodedata
 from pathlib import Path
@@ -43,6 +44,24 @@ OCR_KATLAMA = str.maketrans({
     "0": "o", "1": "l", "5": "s", "6": "b", "8": "b",
     "9": "g", "2": "b", "7": "t", "z": "b",
 })
+
+
+def bm25_ayarlar() -> tuple[float, float]:
+    """BM25 k1/b ayarı — env ile üstüne-yazılabilir varsayılanlar.
+
+    Varsayılanlar bm25s/rank_bm25 kütüphane-varsayılanlarıyla aynıdır
+    (k1=1.5, b=0.75), yani env verilmeden davranış değişmez.
+    PDFCHAT_BM25_K1 / PDFCHAT_BM25_B.
+    """
+    try:
+        k1 = float(os.environ.get("PDFCHAT_BM25_K1") or 1.5)
+    except (TypeError, ValueError):
+        k1 = 1.5
+    try:
+        b = float(os.environ.get("PDFCHAT_BM25_B") or 0.75)
+    except (TypeError, ValueError):
+        b = 0.75
+    return k1, b
 
 
 # Sözlük satır baytları önbelleği: anahtar satırın kendi değerleridir
