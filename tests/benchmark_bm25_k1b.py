@@ -2,8 +2,9 @@
 
 Altın set (tests/gercek_altin_set.toml) kitap bazında deterministik olarak
 ayar/test diye bölünür. Izgara yalnız AYAR bölümünde taranır; kazanan aday
-TEST bölümünde tabana (kütüphane varsayılanı 1.5/0.75) karşı eşleştirilmiş
-bootstrap ile sınanır. Anlamlı iyileşme yoksa varsayılan değişmez.
+TEST bölümünde tabana (kütüphane varsayılanı 1.5/0.75) karşı sınanır:
+%95 GA eşleştirilmiş bootstrap, iki yönlü p işaret-değiştirme permütasyon
+testi ile hesaplanır. Anlamlı iyileşme yoksa varsayılan değişmez.
 
 Run: ``python tests/benchmark_bm25_k1b.py``
 """
@@ -58,9 +59,11 @@ def _puan(rank: int | None) -> float:
 
 def eslesmis_anlamlilik(sira_a: list[int | None], sira_b: list[int | None],
                         adet: int = BOOTSTRAP) -> dict:
-    """A-B farkı için eşleştirilmiş bootstrap (%95 GA, iki yönlü p).
+    """A-B farkı için eşleştirilmiş bootstrap %95 GA ve permütasyon p'si.
 
-    Metrikler: MRR ve pair@5. Aynı sorgu kümesi ve sabit tohum → tekrarlanabilir.
+    Metrikler: MRR ve pair@5. GA soru bazlı yeniden örneklemeyle, p ise
+    işaret-değiştirme permütasyonuyla (A ile B'nin yer değiştirebilirliği
+    varsayımı altında) hesaplanır. Sabit tohum → tekrarlanabilir.
     """
     if len(sira_a) != len(sira_b) or not sira_a:
         raise ValueError("eşleştirilmiş sıralama listeleri boş veya farklı uzunlukta")
@@ -70,31 +73,35 @@ def eslesmis_anlamlilik(sira_a: list[int | None], sira_b: list[int | None],
                  for a, b in zip(sira_a, sira_b)]
     gozlem_mrr = sum(fark_mrr) / n
     gozlem_hit5 = sum(fark_hit5) / n
+
     rng = random.Random(TOHUM)
-    mrr_ornek = []
-    hit5_ornek = []
+    ornek_mrr = []
+    ornek_hit5 = []
     for _ in range(adet):
         indeksler = [rng.randrange(n) for _ in range(n)]
-        mrr_ornek.append(sum(fark_mrr[i] for i in indeksler) / n)
-        hit5_ornek.append(sum(fark_hit5[i] for i in indeksler) / n)
+        ornek_mrr.append(sum(fark_mrr[i] for i in indeksler) / n)
+        ornek_hit5.append(sum(fark_hit5[i] for i in indeksler) / n)
 
-    def _ozet(gozlem: float, ornek: list[float]) -> dict:
+    def _ozet(gozlem: float, farklar: list[float], ornek: list[float]) -> dict:
         sirali = sorted(ornek)
         alt = sirali[int(0.025 * adet)]
-        ust = sirali[int(0.975 * adet) - 1]
-        alt_taraf = sum(1 for x in ornek if x <= 0)
-        ust_taraf = sum(1 for x in ornek if x >= 0)
-        p = min(1.0, 2 * (min(alt_taraf, ust_taraf) + 1) / (adet + 2))
+        ust = sirali[max(int(0.025 * adet), int(0.975 * adet) - 1)]
+        esik = abs(gozlem)
+        asan = 0
+        for _ in range(adet):
+            toplam = sum(x if rng.getrandbits(1) else -x for x in farklar)
+            if abs(toplam / n) >= esik:
+                asan += 1
         return {
             "fark": gozlem,
             "ga95": [alt, ust],
-            "p": p,
+            "p": (asan + 1) / (adet + 1),
         }
 
     return {
         "n": n,
-        "mrr": _ozet(gozlem_mrr, mrr_ornek),
-        "pair_at_5": _ozet(gozlem_hit5, hit5_ornek),
+        "mrr": _ozet(gozlem_mrr, fark_mrr, ornek_mrr),
+        "pair_at_5": _ozet(gozlem_hit5, fark_hit5, ornek_hit5),
     }
 
 
@@ -115,7 +122,7 @@ def _veriyi_yukle():
             print(f"UYARI: {anahtar} sayfa bölmesi uyuşmuyor")
     olculen = [c for c in ciftler if c["kitap"] in metinler]
     if not olculen:
-        return [], {}, []
+        return [], {}
     bozuk = []
     for c in olculen:
         sayfalar = sayfa_metinleri[c["kitap"]]
@@ -128,7 +135,7 @@ def _veriyi_yukle():
         for c, neden in bozuk:
             print(f"ALTIN-SET BOZUK: {c['kitap']} s.{c['sayfa']}: {neden}")
         raise SystemExit(1)
-    return olculen, metinler, sorted(metinler)
+    return olculen, metinler
 
 
 def _indeksleri_kur(metinler: dict[str, str], k1: float, b: float) -> dict:
@@ -137,45 +144,43 @@ def _indeksleri_kur(metinler: dict[str, str], k1: float, b: float) -> dict:
     return {k: gd._indeks_kur(m) for k, m in metinler.items()}
 
 
+def _test_siralamalari(metinler: dict[str, str], test_ciftleri: list[dict],
+                       k1: float, b: float) -> list[int | None]:
+    return _siralamalar(_indeksleri_kur(metinler, k1, b), test_ciftleri)
+
+
 def main() -> None:
-    ciftler, metinler, _kitaplar = _veriyi_yukle()
+    ciftler, metinler = _veriyi_yukle()
     if not ciftler:
         print("ATLANDI: ölçülecek PDF yok.")
         return
     ayar_ciftleri, test_ciftleri = egitim_test_bol(ciftler)
     print(f"Altın set: {len(ciftler)} çift → ayar={len(ayar_ciftleri)}, test={len(test_ciftleri)}")
 
-    sonuclar: dict[tuple[float, float], dict] = {}
+    # Izgara yalnız ayar bölümünde taranır; test ölçümleri buraya karışmaz.
+    ayar_sonuc: dict[tuple[float, float], dict] = {}
     for k1 in K1_IZGARA:
         for b in B_IZGARA:
-            indeksler = _indeksleri_kur(metinler, k1, b)
-            ayar_sira = _siralamalar(indeksler, ayar_ciftleri)
-            test_sira = _siralamalar(indeksler, test_ciftleri)
-            sonuclar[(k1, b)] = {
-                "ayar": gd._metrikler(ayar_sira),
-                "test": gd._metrikler(test_sira),
-                "ayar_sira": ayar_sira,
-                "test_sira": test_sira,
-                "backend": getattr(next(iter(indeksler.values())), "_engine", "?"),
-            }
-            m = sonuclar[(k1, b)]["ayar"]
+            sira = _siralamalar(_indeksleri_kur(metinler, k1, b), ayar_ciftleri)
+            ayar_sonuc[(k1, b)] = gd._metrikler(sira)
+            m = ayar_sonuc[(k1, b)]
             print(f"  k1={k1:<4} b={b:<4} ayar: pair@1={m['pair_at_1']:.3f} "
                   f"pair@5={m['pair_at_5']:.3f} MRR={m['mrr']:.4f}")
 
     def anahtar(sonuc: dict) -> tuple:
-        m = sonuc["ayar"]
-        return (round(m["mrr"], 6), m["pair_at_5"], m["pair_at_1"])
+        return (round(sonuc["mrr"], 6), sonuc["pair_at_5"], sonuc["pair_at_1"])
 
-    kazanan_param = max(sonuclar, key=lambda p: anahtar(sonuclar[p]))
-    kazanan = sonuclar[kazanan_param]
-    taban = sonuclar[TABAN]
+    kazanan_param = max(ayar_sonuc, key=lambda p: anahtar(ayar_sonuc[p]))
     print("\nAyar bölümü en iyisi: k1=%s b=%s (ayar MRR=%.4f, pair@5=%.3f)" % (
         kazanan_param[0], kazanan_param[1],
-        kazanan["ayar"]["mrr"], kazanan["ayar"]["pair_at_5"]))
+        ayar_sonuc[kazanan_param]["mrr"], ayar_sonuc[kazanan_param]["pair_at_5"]))
 
-    test_fark = eslesmis_anlamlilik(kazanan["test_sira"], taban["test_sira"])
+    kazanan_test = _test_siralamalari(metinler, test_ciftleri, *kazanan_param)
+    taban_test = _test_siralamalari(metinler, test_ciftleri, *TABAN)
+    test_fark = eslesmis_anlamlilik(kazanan_test, taban_test)
     print(f"Test bölümü (n={test_fark['n']}):")
-    for ad, m in (("taban", taban["test"]), ("aday", kazanan["test"])):
+    for ad, sira in (("taban", taban_test), ("aday", kazanan_test)):
+        m = gd._metrikler(sira)
         print(f"  {ad}: pair@1={m['pair_at_1']:.3f} pair@5={m['pair_at_5']:.3f} "
               f"MRR={m['mrr']:.4f}")
     for ad in ("mrr", "pair_at_5"):
@@ -192,13 +197,11 @@ def main() -> None:
     else:
         print("KARAR: fark test bölümünde anlamlı değil; varsayılan 1.5/0.75 kalır.")
 
-    # Kanıt tablosu için tam liste (ayar MRR'ye göre azalan).
     print("\nAyar sıralaması (ilk 10):")
-    for p in sorted(sonuclar, key=lambda x: anahtar(sonuclar[x]), reverse=True)[:10]:
-        m = sonuclar[p]["ayar"]
-        t = sonuclar[p]["test"]
-        print(f"  k1={p[0]:<4} b={p[1]:<4} ayar MRR={m['mrr']:.4f} | "
-              f"test MRR={t['mrr']:.4f} pair@5={t['pair_at_5']:.3f}")
+    for p in sorted(ayar_sonuc, key=lambda x: anahtar(ayar_sonuc[x]), reverse=True)[:10]:
+        m = ayar_sonuc[p]
+        print(f"  k1={p[0]:<4} b={p[1]:<4} ayar pair@1={m['pair_at_1']:.3f} "
+              f"pair@5={m['pair_at_5']:.3f} MRR={m['mrr']:.4f}")
 
 
 if __name__ == "__main__":

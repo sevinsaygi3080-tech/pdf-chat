@@ -75,7 +75,8 @@ def test_ayni_siralama_farki_yok():
 
 
 def test_belirgin_iyilesme_anlamli():
-    kotu = [None, 6, 5, 4, None, 3]
+    # Altı sorgunun hepsi iyileşince iki yönlü işaret-değiştirme p'si ~1/2^6.
+    kotu = [6, 6, 6, 6, 6, 6]
     iyi = [1, 1, 1, 1, 1, 1]
     sonuc = kb.eslesmis_anlamlilik(iyi, kotu, adet=1000)
     assert sonuc["mrr"]["fark"] > 0
@@ -91,3 +92,13 @@ def test_ters_yon_simetrik():
     geri = kb.eslesmis_anlamlilik(kotu, iyi, adet=500)
     assert ileri["mrr"]["fark"] == -geri["mrr"]["fark"]
     assert ileri["mrr"]["p"] == geri["mrr"]["p"]
+
+
+def test_tek_sorgu_farki_anlamli_degil():
+    # Yalnız tek sorgu farklıysa işaret her iki yönde de aynı büyüklükte
+    # olduğundan iki yönlü permütasyon p'si 1'dir: kanıt yok.
+    a = [1, 2, 2, 2, 2, 2]
+    b = [2, 2, 2, 2, 2, 2]
+    sonuc = kb.eslesmis_anlamlilik(a, b, adet=500)
+    assert sonuc["mrr"]["fark"] > 0
+    assert sonuc["mrr"]["p"] > 0.9

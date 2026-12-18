@@ -10,7 +10,7 @@
   - Sonuç: **ayar = 79 çift, test = 73 çift**.
 - Izgara: k1 ∈ {0.8, 1.0, 1.2, 1.5, 1.8, 2.0} × b ∈ {0.3, 0.4, 0.5, 0.6, 0.75, 0.9} = **36 nokta**. Her nokta gerçek `BM25PageIndex` kurulumuyla (`PDFCHAT_BM25_K1`/`PDFCHAT_BM25_B`) çalıştırıldı.
 - Seçim: yalnız ayar bölümünde MRR (eşitlikte pair@5, pair@1).
-- Test: seçilen aday, taban (kütüphane varsayılanı 1.5/0.75) ile test bölümünde **eşleştirilmiş bootstrap** (10.000 yeniden örnekleme, tohum 201, %95 GA, iki yönlü p) ile karşılaştırıldı. Karar kuralı: MRR farkı > 0, GA alt sınırı > 0 ve p < 0,05 ise varsayılan değişir.
+- Test: seçilen aday, taban (kütüphane varsayılanı 1.5/0.75) ile test bölümünde **eşleştirilmiş bootstrap** (%95 GA, 10.000 yeniden örnekleme) ve **iki yönlü işaret-değiştirme permütasyon testi** (p, 10.000 permütasyon) ile karşılaştırıldı; tohum 201. Izgara yalnız ayar bölümünde seçildi; test metrikleri seçilen aday ve taban için bir kez hesaplandı. Karar kuralı: MRR farkı > 0, GA alt sınırı > 0 ve p < 0,05 ise varsayılan değişir.
 
 ## Ayar bölümü (79 çift)
 
@@ -44,8 +44,11 @@ Eşleştirilmiş bootstrap (n=73, 10.000 örnek):
 
 | Metrik | Fark (aday−taban) | %95 GA | p |
 |--------|-------------------|--------|---|
-| MRR | +0,0018 | [−0,0204, +0,0269] | 0,8944 |
-| pair@5 | +0,0137 | [0,0000, +0,0411] | 0,7399 |
+| MRR | +0,0018 | [−0,0204, +0,0269] | 0,8031 |
+| pair@5 | +0,0137 | [0,0000, +0,0411] | 1,0000 |
+
+pair@5'te yalnız bir sorgu farklıdır; iki yönlü işaret-değiştirme testinde
+tek farklı sorgunun işareti çevrilince de aynı büyüklük oluştuğu için p=1'dir.
 
 ## Karar
 
