@@ -4811,35 +4811,35 @@ def calc_context_budget(
 # requests.Session resmi olarak thread-safe değildir.
 # Ancak bu uygulamada _worker thread'i send lock (LockManager) ile
 # tek çalışır garantisi altındadır — aynı anda iki worker aktif olamaz.
-# Bu nedenle global session bu uygulamada güvenlidir.
-# Gelecekte eşzamanlı worker desteklenirse threading.local() kullanılmalı.
-_groq_session: requests.Session | None = None
-_ollama_session: requests.Session | None = None
-_groq_session_lock = threading.Lock()
-_ollama_session_lock = threading.Lock()
+# Thread Safety: Her worker thread'i kendi HTTP sesini tutar.
+# requests.Session thread-safe değildir; thread-local.session
+# (bağlantı havuzu tek thread için) kullanılarak kilit/global dependency
+# ortadan kaldırıldı. Eski _groq_session_lock / _ollama_session_lock
+# ve "güvenlidir" notu silindi.
+_groq_local = threading.local()
+_ollama_local = threading.local()
 
 
 def _get_groq_session() -> requests.Session:
-    global _groq_session
-    # Double-checked locking: race condition olmadan singleton oluşturma
-    if _groq_session is None:
-        with _groq_session_lock:
-            if _groq_session is None:
-                _groq_session = requests.Session()
-                _groq_session.headers.update({"Content-Type": "application/json"})
-                log.debug("Groq HTTP session oluşturuldu")
-    return _groq_session
+    try:
+        return _groq_local.session
+    except AttributeError:
+        s = requests.Session()
+        s.headers.update({"Content-Type": "application/json"})
+        _groq_local.session = s
+        log.debug("Groq HTTP session (thread-local) oluşturuldu")
+        return s
 
 
 def _get_ollama_session() -> requests.Session:
-    global _ollama_session
-    if _ollama_session is None:
-        with _ollama_session_lock:
-            if _ollama_session is None:
-                _ollama_session = requests.Session()
-                _ollama_session.headers.update({"Content-Type": "application/json"})
-                log.debug("Ollama HTTP session oluşturuldu")
-    return _ollama_session
+    try:
+        return _ollama_local.session
+    except AttributeError:
+        s = requests.Session()
+        s.headers.update({"Content-Type": "application/json"})
+        _ollama_local.session = s
+        log.debug("Ollama HTTP session (thread-local) oluşturuldu")
+        return s
 
 
 def _check_ollama_cloud_key(api_key: str) -> tuple[str, str]:

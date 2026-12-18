@@ -76,7 +76,6 @@ def uygula() -> str:
         sys.modules["fitz"] = uyum
         return "fitz → pypdfium2 düşüldü (aday-91 F6: pymupdf yok)"
     return "atlandı (fitz zaten yüklü; uyarı verilmiş olabilir)"
-    return _pymupdf_bagla(mevcut)
 
 
 def _pymupdf_bagla(mevcut: object, pymupdf: object) -> str:

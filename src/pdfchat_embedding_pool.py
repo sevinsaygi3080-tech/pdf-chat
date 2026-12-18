@@ -172,14 +172,39 @@ def acquire_embedding(factory, kwargs, identify):
     """
     key = _key(factory, kwargs)
     with _pool_lock:
+        # Try pool lookup by factory+kwargs key first
         candidate = _pool.get(key) if key is not None else None
         if candidate is not None:
             identity = _identify(candidate, identify)
             if identity is not None and identity == candidate._identity:
                 return candidate, identity
+
+        # Key could be None if kwargs contained disallowed types;
+        # fall back to identity-based pooling in that case.
         handle = SharedEmbedding(factory(**kwargs))
         identity = _identify(handle, identify)
-        if key is not None and identity is not None:
+
+        if identity is not None:
+            # Pool by identity when factory+kwargs key is unavailable.
+            # This ensures identical configurations share a session
+            # even when kwargs have complex types.
+            id_key = (identity, factory)
+            existing = None
+            with _pool_lock:
+                for k, v in _pool.items():
+                    if k == id_key or (isinstance(k, tuple) and k[1] is factory and k[0] == identity):
+                        existing = v
+                        break
+            if existing is not None:
+                # Ensure existing handle's identity matches
+                if _identify(existing, identify) == identity:
+                    existing._identity = identity
+                    return existing, identity
+
+            # Store the new handle under an identity-based key
             handle._identity = identity
-            _pool[key] = handle
+            # Use a combined key so future lookups can find it
+            pool_key = (identity, factory) if key is None else key
+            _pool[pool_key] = handle
+
         return handle, identity

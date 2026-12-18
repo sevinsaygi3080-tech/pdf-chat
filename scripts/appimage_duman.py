@@ -110,9 +110,14 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
                 degisiklik = subprocess.run(
                     [git, "-C", str(kok), "log", "--format=%h", f"{bc}..HEAD", "--", "src/"],
                     capture_output=True, text=True, timeout=30)
-                if degisiklik.returncode == 0 and degisiklik.stdout.strip():
-                    ilk = degisiklik.stdout.strip().splitlines()[-1]
-                    adet = len(degisiklik.stdout.strip().splitlines())
+                if degisiklik.returncode != 0:
+                    return (f"BUILD-COMMIT {bc}: src/ degisim denetimi yapilamadi "
+                            f"(exit {degisiklik.returncode}); tazelik dogrulanamiyor. "
+                            f"Bayat sayildi: 'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
+                satirlar = degisiklik.stdout.strip().splitlines()
+                if satirlar:
+                    ilk = satirlar[-1]
+                    adet = len(satirlar)
                     return (f"BUILD-COMMIT {bc} sonrasi src/ degisimi var "
                             f"({adet} commit, ilk: {ilk}); gomulu kod bayat. "
                             f"'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
