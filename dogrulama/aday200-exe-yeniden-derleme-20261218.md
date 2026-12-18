@@ -45,3 +45,13 @@ preloader-tamamlandı. İki koşumda da (timeout 300 ve 600) **tamamı görüld�
   altın-set + i18n tamamlanmaları).
 - Gelecek-iş fikri: EXE-bayatlık-bekçisi (AppImage-bekçisi emsali) — ama EXE-derlemesi
   ~30dk olduğundan ci'ye değil, isteğe-bağlı ayrı kapı olmalı.
+
+## Ci-kırmızısı (bu adayın ilk ci tam'ı, 18:30): scripts/prebuilt dış-silme
+`test_paket_ici_kopyalar_pinlerle_eslesir` KIRMIZI: git-izli
+`scripts/prebuilt/appimagetool-x86_64.AppImage` (b7cb99f, ağsız 2. kaynak-katman)
+tam-suite SIRASINDA (18:04) çalışma-dizininden silinmiş — depo-içi hiçbir test/skript
+silmıyor (grep temiz); paralel-dokunuş şüphesi. `git checkout --` ile geri-yüklendi;
+SHA-256 piniyle (`ed4ce84f…`, appdir_builder.sh:7) birebir doğrulandı; test 4/4
+yerelde yeşil. ci tam yeniden koşuldu → **CI-YEREL: YEŞİL (rc=0, 19:1x)**.
+Ders: git-izli-ama-ağ-kaynaklı dosyaların (prebuilt) silinmesi tek-test-kırmızısı
+yapar; geri-yükleme `git checkout` + pin-SHA doğrulamasıyla iki-komutluk işlem.
