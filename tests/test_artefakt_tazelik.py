@@ -167,6 +167,69 @@ def test_exe_derlemesi_commit_gomger():
     assert 'datas.append((_bc_yol, "."))' in spec
 
 
+_FAKE_APPIMAGE_SCRIPT = '''#!/usr/bin/env python3
+import os, sys
+if len(sys.argv) >= 3 and sys.argv[1] == "--appimage-extract":
+    rel = sys.argv[2]
+    target = os.path.join(os.getcwd(), "squashfs-root", *rel.split("/"))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    sidecar = sys.argv[0] + ".commit"
+    if os.path.isfile(sidecar):
+        with open(sidecar, encoding="utf-8") as fh:
+            data = fh.read()
+        with open(target, "w", encoding="utf-8") as fh:
+            fh.write(data)
+sys.exit(0)
+'''
+
+
+def _appimage_paketi(kok, icerik):
+    dist = kok / "dist"
+    dist.mkdir(exist_ok=True)
+    appimage = dist / "pdf-chat-test-x86_64.AppImage"
+    appimage.write_text(_FAKE_APPIMAGE_SCRIPT, encoding="utf-8")
+    appimage.chmod(0o755)
+    sidecar = dist / "pdf-chat-test-x86_64.AppImage.commit"
+    if icerik is None:
+        sidecar.unlink(missing_ok=True)
+    else:
+        sidecar.write_text(icerik, encoding="utf-8")
+    return appimage
+
+
+def test_appimage_gomulu_commit_okunur(mod, tmp_path):
+    appimage = _appimage_paketi(tmp_path, None)
+    assert mod.appimage_gomulu_commit(appimage) is None
+    (tmp_path / "dist" / "pdf-chat-test-x86_64.AppImage.commit").write_text(
+        "abc1234\n", encoding="utf-8")
+    assert mod.appimage_gomulu_commit(appimage) == "abc1234"
+
+
+def test_appimage_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    assert mod.kontrol(kok, meta) == []
+    assert mod.main(["--repo", str(kok)]) == 0
+
+
+def test_appimage_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
+    kok, meta = depo
+    _appimage_paketi(kok, "abc1234\n")
+    hatalar = mod.kontrol(kok, meta)
+    assert len(hatalar) == 1
+    assert "gömülü" in hatalar[0] and "abc1234" in hatalar[0]
+    assert mod.main(["--repo", str(kok)]) == 1
+
+
+def test_appimage_paketinde_commit_yoksa_kirmizi(mod, depo):
+    kok, meta = depo
+    _appimage_paketi(kok, None)
+    hatalar = mod.kontrol(kok, meta)
+    assert len(hatalar) == 1
+    assert "BUILD-COMMIT yok" in hatalar[0]
+
+
 def test_ci_yerel_baglantisi_var():
     assert "scripts/artefakt_tazelik.py" in CI_YEREL
     assert "_ci_kaydet artefakt-tazeligi" in CI_YEREL

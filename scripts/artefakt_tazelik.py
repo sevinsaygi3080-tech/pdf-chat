@@ -5,6 +5,8 @@
 - meta commit'i HEAD'in atası mı?
 - meta commit'ten sonra HEAD'de kaynak yolunda değişiklik var mı?
 - çalışma ağacında (izlenmemiş dahil) kaynak yolunda değişiklik var mı?
+- AppImage paketi (`dist/pdf-chat-*-x86_64.AppImage`) varsa, paketteki
+  BUILD-COMMIT meta `[appimage].commit` ile aynı mı?
 - EXE paketi (`dist/pdfchat_exe`) varsa, paketteki BUILD-COMMIT meta
   `[exe].commit` ile aynı mı?
 
@@ -23,11 +25,12 @@ from pathlib import Path
 _KOK_SCRIPTS = Path(__file__).resolve().parent
 if str(_KOK_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_KOK_SCRIPTS))
-from artefakt_commit import exe_gomulu_commit  # noqa: E402
+from artefakt_commit import appimage_gomulu_commit, exe_gomulu_commit  # noqa: E402
 
 VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
 VARSAYILAN_EXE = Path("dist") / "pdfchat_exe"
+VARSAYILAN_APPIMAGE_KALIBI = "pdf-chat-*-x86_64.AppImage"
 _GIT = shutil.which("git") or "git"
 
 
@@ -62,6 +65,14 @@ def meta_oku(meta_yolu: Path) -> dict[str, tuple[str, list[str]]]:
 
 def _satirlar(metin: str) -> list[str]:
     return [s.strip() for s in metin.splitlines() if s.strip()]
+
+
+def _appimage_yolu(kok: Path) -> Path | None:
+    """En yeni AppImage paketinin yolu; yoksa None."""
+    adaylar = sorted(
+        (kok / "dist").glob(VARSAYILAN_APPIMAGE_KALIBI),
+        key=lambda p: p.stat().st_mtime,)
+    return adaylar[-1] if adaylar else None
 
 
 def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
@@ -104,6 +115,18 @@ def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
                 f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
                 + ", ".join(yollar[:8])
                 + (" …" if len(yollar) > 8 else ""))
+    appimage = _appimage_yolu(kok)
+    if appimage is not None:
+        commit = meta["appimage"][0]
+        gomulu = appimage_gomulu_commit(appimage)
+        if gomulu is None:
+            hatalar.append(
+                f"appimage: pakette BUILD-COMMIT yok veya geçersiz "
+                f"({appimage})")
+        elif not (gomulu.startswith(commit) or commit.startswith(gomulu)):
+            hatalar.append(
+                f"appimage: meta commit {commit} ile paketteki gömülü "
+                f"commit {gomulu} uyuşmuyor")
     exe_klasor = kok / VARSAYILAN_EXE
     if exe_klasor.exists():
         commit = meta["exe"][0]

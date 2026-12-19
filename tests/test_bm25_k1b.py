@@ -1,5 +1,7 @@
 """aday-201: k1/b ızgara ölçümü — bölme, anlamlılık ve önbellek imzası."""
+import hashlib
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -63,6 +65,41 @@ def test_bolme_deterministik_ve_tabakali():
     for kitap in ("a", "b"):
         assert sum(c["kitap"] == kitap for c in ayar) == 3
         assert sum(c["kitap"] == kitap for c in test) == 3
+
+
+ESKI_KITAP_BOLME_OZETLERI = {
+    "deprem": "ce7675299c3a6ce4",
+    "egilmez": "c56fee16293082b0",
+    "goswami": "c0c9ab85540cd6c8",
+    "kahneman": "59cc4464a3b9c693",
+    "kitap1": "51fdaeee4b1a7b13",
+    "kitap2": "6639d84fc790bd74",
+    "orgut": "4d46330b62ac2b7f",
+    "sengor": "8eb5d4ba97dc74ea",
+    "sinirlar": "f9ffc79463aad9af",
+}
+
+
+def test_eski_kitaplarin_bolmesi_pinli():
+    """Mevcut 9 kitabın ayar/test ataması sabit kalmalı.
+
+    Yeni kitap eklemek bu özetleri değiştirmez; eski bir kitaba çift
+    eklemek/çıkarmak veya bölme tohumunu değiştirmek testi kırmızı yapar.
+    """
+    toml = tomllib.loads(
+        (KOK / "tests" / "gercek_altin_set.toml").read_text(encoding="utf-8"))
+    ayar, test = kb.egitim_test_bol(toml["cift"])
+    gruplar: dict[str, list[str]] = {k: [] for k in ESKI_KITAP_BOLME_OZETLERI}
+    for rol, ciftler in (("ayar", ayar), ("test", test)):
+        for c in ciftler:
+            if c["kitap"] in gruplar:
+                gruplar[c["kitap"]].append(
+                    f"{rol}|{c['sayfa']}|{c['soru']}")
+    ozetler = {
+        k: hashlib.sha256("\n".join(sorted(v)).encode()).hexdigest()[:16]
+        for k, v in gruplar.items()
+    }
+    assert ozetler == ESKI_KITAP_BOLME_OZETLERI
 
 
 def test_ayni_siralama_farki_yok():
