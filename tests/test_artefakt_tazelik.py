@@ -113,6 +113,25 @@ def test_bilinmeyen_meta_commit_i_kirmizi(mod, depo):
     assert all("bulunamadı" in h for h in hatalar)
 
 
+def test_exe_gomulu_commit_okunur(mod, tmp_path):
+    exe = tmp_path / "pdfchat_exe"
+    (exe / "_internal").mkdir(parents=True)
+    (exe / "pdf-chat.exe").write_bytes(b"")
+    assert mod.exe_gomulu_commit(exe) is None
+    (exe / "_internal" / "BUILD-COMMIT").write_text("abc1234\n", encoding="utf-8")
+    assert mod.exe_gomulu_commit(exe / "pdf-chat.exe") == "abc1234"
+
+
+def test_exe_derlemesi_commit_gomger():
+    shell = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
+    govde = shell[shell.index("exe_derle() {"):shell.index("mingw_derle() {")]
+    assert "PDFCHAT_BUILD_COMMIT=" in govde
+    assert "scripts/pdfchat_exe.spec" in govde
+    spec = (KOK / "scripts" / "pdfchat_exe.spec").read_text(encoding="utf-8")
+    assert "PDFCHAT_BUILD_COMMIT" in spec
+    assert 'datas.append((_bc_yol, "."))' in spec
+
+
 def test_ci_yerel_baglantisi_var():
     assert "scripts/artefakt_tazelik.py" in CI_YEREL
     assert "_ci_kaydet artefakt-tazeligi" in CI_YEREL

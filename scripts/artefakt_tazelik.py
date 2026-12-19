@@ -12,6 +12,7 @@ Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
 _GIT = shutil.which("git") or "git"
+_COMMIT_DESEN = re.compile(r"^[0-9a-f]{7,40}$")
 
 
 def _git(kok: Path, *arguman: str) -> subprocess.CompletedProcess:
@@ -54,6 +56,24 @@ def meta_oku(meta_yolu: Path) -> dict[str, tuple[str, list[str]]]:
 
 def _satirlar(metin: str) -> list[str]:
     return [s.strip() for s in metin.splitlines() if s.strip()]
+
+
+def exe_gomulu_commit(exe_yolu: Path) -> str | None:
+    """EXE paketindeki BUILD-COMMIT'i okur (AppImage'deki gibi); yoksa None.
+
+    PyInstaller onedir çıktısında damga `_internal/BUILD-COMMIT` konumundadır
+    (uygulamanın `_build_commit()` okuduğu `__file__` yanı).
+    """
+    exe_yolu = Path(exe_yolu)
+    klasor = exe_yolu if exe_yolu.is_dir() else exe_yolu.parent
+    for aday in (klasor / "_internal" / "BUILD-COMMIT", klasor / "BUILD-COMMIT"):
+        try:
+            ham = aday.read_text(encoding="utf-8", errors="replace").strip().lower()
+        except OSError:
+            continue
+        if _COMMIT_DESEN.match(ham):
+            return ham
+    return None
 
 
 def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:

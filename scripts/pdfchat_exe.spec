@@ -3,6 +3,7 @@
 # Kullanım: wine 'C:\Python312\python.exe' -m PyInstaller scripts/pdfchat_exe.spec
 # Çıktı: dist/pdfchat_exe/pdf-chat.exe (+ _internal klasörü).
 import os
+import re
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 # SPECPATH = spec'in dizini (scripts/) — proje-kökü bir üstü (2026-12-17:
@@ -14,6 +15,15 @@ datas = []
 datas += collect_data_files("customtkinter")      # font/tema-varlıkları
 datas += collect_data_files("tkinterweb")         # HTML-izleyici-kaynakları
 datas += collect_data_files("zeyrek")             # tr/phonetics kaynak-txt'leri
+# Gömülü commit damgası: AppImage'daki usr/src/BUILD-COMMIT gibi, EXE de
+# _internal/BUILD-COMMIT taşır; _build_commit() __file__ yanından okur.
+_bc = os.environ.get("PDFCHAT_BUILD_COMMIT", "").strip().lower()
+if re.fullmatch(r"[0-9a-f]{7,40}", _bc):
+    _bc_yol = os.path.join(kok, "build", "BUILD-COMMIT")
+    os.makedirs(os.path.dirname(_bc_yol), exist_ok=True)
+    with open(_bc_yol, "w", encoding="utf-8", newline="\n") as _f:
+        _f.write(_bc + "\n")
+    datas.append((_bc_yol, "."))
 # (2026-12-17 EXE-dumanı: turkish-letter-names.txt paket-dışı kalınca
 #  FileNotFoundError ile açılış ölüyordu)
 hidden = []

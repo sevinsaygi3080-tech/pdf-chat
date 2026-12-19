@@ -321,6 +321,7 @@ exe_derle() {
     -u "$(id -u):$(id -g)" \
     -v "$ROOT:/proje" -w /proje \
     -e HOME=/tmp \
+    -e "PDFCHAT_BUILD_COMMIT=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)" \
     "$exe_image"     wine 'C:\Python312\python.exe' -m PyInstaller --clean -y --noconfirm \
       scripts/pdfchat_exe.spec
   [[ -f "$ROOT/dist/pdfchat_exe/pdf-chat.exe" ]] \
