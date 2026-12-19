@@ -361,7 +361,11 @@ def test_ci_yerel_baglantisi_var():
                  if s.strip().startswith("_ci_kaydet artefakt-tazeligi 0"))
     assert "_CI_UYARI" in satirlar[kayit]
     assert "grep -c '^UYARI:'" in satirlar[kayit - 1]
-    assert "exit 1" in satirlar[kayit + 2]
+    hata_kayit = next(i for i, s in enumerate(satirlar)
+                      if s.strip().startswith("_ci_kaydet artefakt-tazeligi 1"))
+    assert "_CI_UYARI" in satirlar[hata_kayit]
+    assert "grep -c '^UYARI:'" in satirlar[hata_kayit - 1]
+    assert "exit 1" in satirlar[hata_kayit]
     # Sürüm kipi: tazelik kapısı --strict ile koşar.
     assert '"${_CI_STRICT[@]}"' in satirlar[idx]
     assert '_CI_STRICT=(--strict)' in CI_YEREL
@@ -440,7 +444,10 @@ def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
     assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
     assert "KIRMIZI (--strict)" in sonuc.stdout + sonuc.stderr
     olaylar = (kok / "ci-sonuclari" / "ci-olaylar.log").read_text(encoding="utf-8")
-    assert "artefakt-tazeligi\t1\t" in olaylar
+    satir = next(s for s in olaylar.splitlines() if "artefakt-tazeligi" in s)
+    parca = satir.split("\t")
+    assert parca[1] == "artefakt-tazeligi" and parca[2] == "1"
+    assert parca[4] == "2" and parca[5] == "surum"
 
 
 def test_meta_guncelle_mantigi(mod, depo):

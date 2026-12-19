@@ -123,12 +123,8 @@ trap 'rm -rf "$BASTEMP"' EXIT
 _CI_SONUC_DIR="ci-sonuclari"
 mkdir -p "$_CI_SONUC_DIR"
 _CI_OLAYLAR="$_CI_SONUC_DIR/ci-olaylar.log"
-_ci_kaydet() {  # $1 = adım, $2 = exit-kodu, $3 = süre(sn), $4 = uyarı sayısı (isteğe bağlı)
-  if [ -n "${4:-}" ]; then
-    printf '%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" "$3" "$4" >> "$_CI_OLAYLAR"
-  else
-    printf '%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" "$3" >> "$_CI_OLAYLAR"
-  fi
+_ci_kaydet() {  # $1 = adım, $2 = exit-kodu, $3 = süre(sn), $4 = uyarı sayısı (isteğe bağlı); 6. sütun kip
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" "$3" "${4:-}" "$_CI_KIP" >> "$_CI_OLAYLAR"
 }
 _ci_sure() { echo $(( $(date +%s) - _CI_BASLANGIC )); }
 _ci_adim_basla() { _CI_BASLANGIC=$(date +%s); }
@@ -178,7 +174,8 @@ if "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py "${_CI_STRICT[@]}" > "$_CI_SONU
   _CI_UYARI=$(grep -c '^UYARI:' "$_CI_SONUC_DIR/artefakt-tazeligi.log" || true)
   _ci_kaydet artefakt-tazeligi 0 "$(_ci_sure)" "$_CI_UYARI"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log"
 else
-  _ci_kaydet artefakt-tazeligi 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log" >&2; exit 1
+  _CI_UYARI=$(grep -c '^UYARI:' "$_CI_SONUC_DIR/artefakt-tazeligi.log" || true)
+  _ci_kaydet artefakt-tazeligi 1 "$(_ci_sure)" "$_CI_UYARI"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log" >&2; exit 1
 fi
 _ci_adim_basla
 

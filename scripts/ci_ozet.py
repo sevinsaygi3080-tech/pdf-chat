@@ -7,7 +7,8 @@ Kullanım:
     python3 scripts/ci_ozet.py --kendini-dene
 
 Biçim (ci_yerel.sh _ci_kaydet): tarih \t adım \t exit \t süre(sn) satırları;
-isteğe bağlı 5. sütun uyarı sayısıdır (ör. artefakt-tazeligi drift uyarıları).
+isteğe bağlı 5. sütun uyarı sayısı (ör. artefakt-tazeligi drift uyarıları),
+6. sütun CI kipidir (duman|surum|tam).
 Aynı adım iki kez yazılabilir (önce sonuç, sonra kapı); son satır kazanır.
 Koşu ayrımı: bir adımın önceki satırı, son satırından önce geçen satırdır.
 Bozuk satırlar atlanır, sayı en sonda basılır. Kayıt yoksa exit 1.
@@ -23,26 +24,29 @@ _ADIMLAR = ("ruff", "collect", "duman", "tam", "appimage-dumani")
 
 def _kayitlari_oku(
     yol: Path,
-) -> tuple[list[tuple[str, str, str, int, int | None]], int]:
-    """(tarih, adim, exit, süre, uyari) kayıtları ve bozuk satır sayısı."""
-    kayitlar: list[tuple[str, str, str, int, int | None]] = []
+) -> tuple[list[tuple[str, str, str, int, int | None, str | None]], int]:
+    """(tarih, adim, exit, süre, uyari, kip) kayıtları ve bozuk satır sayısı."""
+    kayitlar: list[tuple[str, str, str, int, int | None, str | None]] = []
     bozuk = 0
     for satir in yol.read_text(encoding="utf-8", errors="replace").splitlines():
         if not satir.strip():
             continue
         parca = satir.split("\t")
-        if len(parca) not in (4, 5):
+        if not (4 <= len(parca) <= 6):
             bozuk += 1
             continue
         tarih, adim, cikis, sure = (p.strip() for p in parca[:4])
+        uyari_metni = parca[4].strip() if len(parca) >= 5 else ""
+        kip_metni = parca[5].strip() if len(parca) == 6 else ""
         try:
             sure_int = int(sure)
             int(cikis)
-            uyari = int(parca[4].strip()) if len(parca) == 5 else None
+            uyari = int(uyari_metni) if uyari_metni else None
         except ValueError:
             bozuk += 1
             continue
-        kayitlar.append((tarih, adim, cikis, sure_int, uyari))
+        kayitlar.append((tarih, adim, cikis, sure_int, uyari,
+                         kip_metni or None))
     return kayitlar, bozuk
 
 
@@ -50,15 +54,20 @@ def oku(yol: Path) -> tuple[dict[str, tuple[str, str, int]], int]:
     """{adim: (tarih, exit, süre)} ve bozuk satır sayısı döndürür."""
     kayitlar, bozuk = _kayitlari_oku(yol)
     son = {adim: (tarih, cikis, sure)
-           for tarih, adim, cikis, sure, _ in kayitlar}
+           for tarih, adim, cikis, sure, _, _ in kayitlar}
     return son, bozuk
 
 
 def uyarilari_oku(yol: Path) -> dict[str, int]:
     """Uyarı sütunu yazılmış adımların son uyarı sayıları."""
     kayitlar, _ = _kayitlari_oku(yol)
-    return {adim: uyari for _, adim, _, _, uyari in kayitlar
-            if uyari is not None}
+    return {k[1]: k[4] for k in kayitlar if k[4] is not None}
+
+
+def kipleri_oku(yol: Path) -> dict[str, str]:
+    """Kip sütunu yazılmış adımların son kip değerleri."""
+    kayitlar, _ = _kayitlari_oku(yol)
+    return {k[1]: k[5] for k in kayitlar if k[5] is not None}
 
 
 def _sure_metni(sn: int) -> str:
@@ -76,7 +85,7 @@ def oku_ayrinti(yol: Path):
     kayitlar, bozuk = _kayitlari_oku(yol)
     son: dict[str, tuple[str, str, int]] = {}
     onceki: dict[str, tuple[str, str, int]] = {}
-    for tarih, adim, cikis, sure_int, _ in kayitlar:
+    for tarih, adim, cikis, sure_int, _, _ in kayitlar:
         if adim in son and son[adim][0] != tarih:
             onceki[adim] = son[adim]
         son[adim] = (tarih, cikis, sure_int)
@@ -114,7 +123,8 @@ def karsilastir(onceki, simdi):
 
 
 def ozetle(son: dict[str, tuple[str, str, int]],
-           uyarilar: dict[str, int] | None = None) -> list[str]:
+           uyarilar: dict[str, int] | None = None,
+           kipler: dict[str, str] | None = None) -> list[str]:
     satirlar = []
     adlar = [a for a in _ADIMLAR if a in son]
     adlar += sorted(a for a in son if a not in _ADIMLAR)
@@ -122,6 +132,8 @@ def ozetle(son: dict[str, tuple[str, str, int]],
         tarih, cikis, sure = son[ad]
         durum = "OK" if cikis == "0" else f"KIRMIZI ({cikis})"
         satir = f"{ad:<16} {durum:<10} {_sure_metni(sure):>7}  son: {tarih}"
+        if kipler is not None and ad in kipler:
+            satir += f"  kip: {kipler[ad]}"
         if uyarilar is not None and ad in uyarilar:
             satir += f"  uyari: {uyarilar[ad]}"
         satirlar.append(satir)
@@ -140,12 +152,13 @@ def main(argv: list[str]) -> int:
               file=sys.stderr)
         return 1
     uyarilar = uyarilari_oku(yol)
+    kipler = kipleri_oku(yol)
     if plan:
         son, onceki, bozuk = oku_ayrinti(yol)
         if not son:
             print(f"HATA: {yol} içinde okunabilir satır yok.", file=sys.stderr)
             return 1
-        for satir in ozetle(son, uyarilar):
+        for satir in ozetle(son, uyarilar, kipler):
             print(satir)
         print("--- onceki kosu ile karsilastirma ---")
         for satir in karsilastir(onceki, son):
@@ -157,7 +170,7 @@ def main(argv: list[str]) -> int:
     if not son:
         print(f"HATA: {yol} içinde okunabilir satır yok.", file=sys.stderr)
         return 1
-    for satir in ozetle(son, uyarilar):
+    for satir in ozetle(son, uyarilar, kipler):
         print(satir)
     if bozuk:
         print(f"({bozuk} bozuk satır atlandı)")
@@ -174,6 +187,7 @@ def _kendini_dene() -> int:
         "bozuk satır\n"
         "2026-12-14 10:10:00\tduman\t0\t65\n"
         "2026-12-14 10:11:00\tartefakt-tazeligi\t0\t1\t2\n"
+        "2026-12-14 10:12:00\tartefakt-tazeligi\t1\t1\t2\tsurum\n"
     )
     with tempfile.TemporaryDirectory() as gecici:
         yol = Path(gecici) / "ci-olaylar.log"
@@ -181,6 +195,7 @@ def _kendini_dene() -> int:
         son, bozuk = oku(yol)
         son2, onceki, bozuk2 = oku_ayrinti(yol)
         uyarilar = uyarilari_oku(yol)
+        kipler = kipleri_oku(yol)
     assert bozuk == 1, bozuk
     assert son["tam"] == ("2026-12-14 10:09:00", "1", 531), son["tam"]
     assert son2 == son and bozuk2 == 1, (son2, bozuk2)
@@ -192,9 +207,10 @@ def _kendini_dene() -> int:
                for s in satirlar), satirlar
     assert any(s.startswith("duman") and "1dk05s" in s for s in satirlar), satirlar
     assert uyarilar["artefakt-tazeligi"] == 2, uyarilar
-    uyarili = ozetle(son, uyarilar)
+    assert kipler["artefakt-tazeligi"] == "surum", kipler
+    uyarili = ozetle(son, uyarilar, kipler)
     assert any(s.startswith("artefakt-tazeligi") and "uyari: 2" in s
-               for s in uyarili), uyarili
+               and "kip: surum" in s for s in uyarili), uyarili
     kars = karsilastir(onceki, son)
     assert any(s.startswith("tam") and "OK->KIRMIZI (1)" in s and "sure ayni" in s for s in kars), kars
     assert any("ruff" in s and "yeni" in s for s in kars), kars
