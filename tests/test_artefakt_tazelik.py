@@ -62,12 +62,18 @@ def _commit_hepsi(kok, mesaj):
 
 def test_temiz_agac_gecer(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     assert mod.kontrol(kok, meta) == []
     assert mod.main(["--repo", str(kok)]) == 0
 
 
 def test_kaydedilmemis_kaynak_degisikligi_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     (kok / "src" / "app.py").write_text("x = 2\n", encoding="utf-8")
     hatalar = mod.kontrol(kok, meta)
     assert len(hatalar) == 2  # appimage + exe
@@ -77,6 +83,9 @@ def test_kaydedilmemis_kaynak_degisikligi_kirmizi(mod, depo):
 
 def test_izlenmeyen_kaynak_dosyasi_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     (kok / "src" / "yeni.py").write_text("y = 1\n", encoding="utf-8")
     hatalar = mod.kontrol(kok, meta)
     assert len(hatalar) == 2
@@ -85,6 +94,9 @@ def test_izlenmeyen_kaynak_dosyasi_kirmizi(mod, depo):
 
 def test_meta_sonrasi_kaynak_commit_i_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     (kok / "src" / "app.py").write_text("x = 3\n", encoding="utf-8")
     _commit_hepsi(kok, "kaynak degisti")
     hatalar = mod.kontrol(kok, meta)
@@ -94,6 +106,9 @@ def test_meta_sonrasi_kaynak_commit_i_kirmizi(mod, depo):
 
 def test_kaynak_disi_degisiklik_gecer(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     (kok / "README.md").write_text("yeni doc\n", encoding="utf-8")
     _commit_hepsi(kok, "sadece doc")
     (kok / "README.md").write_text("kaydedilmemis doc\n", encoding="utf-8")
@@ -109,8 +124,10 @@ def test_bilinmeyen_meta_commit_i_kirmizi(mod, depo):
         encoding="utf-8",
     )
     hatalar = mod.kontrol(kok, meta_yolu)
-    assert len(hatalar) == 2
-    assert all("bulunamadı" in h for h in hatalar)
+    assert len(hatalar) == 4
+    assert all("bulunamadı" in h or "paket yok" in h for h in hatalar)
+    assert sum("bulunamadı" in h for h in hatalar) == 2
+    assert sum("paket yok" in h for h in hatalar) == 2
 
 
 def test_exe_gomulu_commit_okunur(mod, tmp_path):
@@ -122,11 +139,54 @@ def test_exe_gomulu_commit_okunur(mod, tmp_path):
     assert mod.exe_gomulu_commit(exe / "pdf-chat.exe") == "abc1234"
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 def _exe_paketi(kok, icerik):
     exe = kok / "dist" / "pdfchat_exe"
     (exe / "_internal").mkdir(parents=True, exist_ok=True)
     (exe / "pdf-chat.exe").write_bytes(b"")
-    (exe / "_internal" / "BUILD-COMMIT").write_text(icerik, encoding="utf-8")
+    if icerik is None:
+        (exe / "_internal" / "BUILD-COMMIT").unlink(missing_ok=True)
+    else:
+        (exe / "_internal" / "BUILD-COMMIT").write_text(icerik, encoding="utf-8")
     return exe
 
 
@@ -134,13 +194,16 @@ def test_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _exe_paketi(kok, commit + "\n")
+    _appimage_paketi(kok, commit + "\n")
     assert mod.kontrol(kok, meta) == []
     assert mod.main(["--repo", str(kok)]) == 0
 
 
 def test_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _exe_paketi(kok, "abc1234\n")
+    _appimage_paketi(kok, commit + "\n")
     hatalar = mod.kontrol(kok, meta)
     assert len(hatalar) == 1
     assert "gömülü" in hatalar[0] and "abc1234" in hatalar[0]
@@ -149,6 +212,8 @@ def test_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
 
 def test_exe_paketinde_commit_yoksa_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
     exe = kok / "dist" / "pdfchat_exe"
     (exe / "_internal").mkdir(parents=True)
     (exe / "pdf-chat.exe").write_bytes(b"")
@@ -209,13 +274,16 @@ def test_appimage_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
     assert mod.kontrol(kok, meta) == []
     assert mod.main(["--repo", str(kok)]) == 0
 
 
 def test_appimage_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, "abc1234\n")
+    _exe_paketi(kok, commit + "\n")
     hatalar = mod.kontrol(kok, meta)
     assert len(hatalar) == 1
     assert "gömülü" in hatalar[0] and "abc1234" in hatalar[0]
@@ -224,10 +292,37 @@ def test_appimage_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
 
 def test_appimage_paketinde_commit_yoksa_kirmizi(mod, depo):
     kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, None)
+    _exe_paketi(kok, commit + "\n")
     hatalar = mod.kontrol(kok, meta)
     assert len(hatalar) == 1
     assert "BUILD-COMMIT yok" in hatalar[0]
+
+
+def test_paket_yoksa_kirmizi(mod, depo):
+    kok, meta = depo
+    hatalar = mod.kontrol(kok, meta)
+    assert len(hatalar) == 2  # appimage + exe
+    assert all("paket yok" in h for h in hatalar)
+    assert mod.main(["--repo", str(kok)]) == 1
+
+
+def test_rapor_modu_yazdirir(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
+    rapor = mod.rapor(kok, meta)
+    assert "[appimage]" in rapor
+    assert "[exe]" in rapor
+    assert "meta commit: " in rapor
+    assert "kaynak diff: yok" in rapor
+    assert "çalışma ağacı: temiz" in rapor
+    assert "paket: " in rapor
+    assert "gömülü commit: " in rapor
+    # --report flag prints rapor and exits 0
+    assert mod.main(["--repo", str(kok), "--report"]) == 0
 
 
 def test_ci_yerel_baglantisi_var():
