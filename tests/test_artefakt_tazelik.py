@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import importlib.util
+import os
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -371,6 +374,44 @@ def test_ci_yerel_baglantisi_var():
     assert upd < chk
     pdf_chat = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
     assert pdf_chat.count("meta_guncelle") >= 3  # tanım + AppImage + EXE
+
+
+def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
+    """Sürüm kipi: drift varken CI tazelik kapısı --strict ile KIRMIZI olur."""
+    kok, _ = depo
+    scripts = kok / "scripts"
+    scripts.mkdir()
+    for ad in ("ci_yerel.sh", "artefakt_tazelik.py",
+               "artefakt_commit.py", "derleme_meta_guncelle.py"):
+        shutil.copy(KOK / "scripts" / ad, scripts / ad)
+    ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ilk + "\n")
+    _exe_paketi(kok, ilk + "\n")
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+
+    # Sahte python: venv/pip adımlarını hızlı geçer, betikleri gerçek python'a aktarır.
+    sahte_py = tmp_path / "sahte_python"
+    sahte_py.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "${1:-}|${2:-}|${3:-}" in\n'
+        '  "-c||") exit 1 ;;\n'
+        '  "-m|pytest|--version") echo "pytest 8" ;;\n'
+        '  "-m|pip|"*) exit 0 ;;\n'
+        f'  *) exec {sys.executable} "$@" ;;\n'
+        "esac\n",
+        encoding="utf-8",
+    )
+    sahte_py.chmod(0o755)
+    sonuc = subprocess.run(
+        ["bash", "scripts/ci_yerel.sh", "surum"],
+        cwd=kok,
+        env={**os.environ, "PDFCHAT_PYTHON": str(sahte_py)},
+        capture_output=True, text=True, check=False,
+    )
+    assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
+    assert "KIRMIZI (--strict)" in sonuc.stdout + sonuc.stderr
+    olaylar = (kok / "ci-sonuclari" / "ci-olaylar.log").read_text(encoding="utf-8")
+    assert "artefakt-tazeligi\t1\t" in olaylar
 
 
 def test_meta_guncelle_mantigi(mod, depo):
