@@ -376,19 +376,48 @@ def test_ci_yerel_baglantisi_var():
     assert pdf_chat.count("meta_guncelle") >= 3  # tanım + AppImage + EXE
 
 
-def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
-    """Sürüm kipi: drift varken CI tazelik kapısı --strict ile KIRMIZI olur."""
-    kok, _ = depo
+def _driftli_depo_hazirla(kok, *betikler):
+    """Betikleri kopyalar; paketler eski commit'te, kaynak bir commit ileride."""
     scripts = kok / "scripts"
     scripts.mkdir()
-    for ad in ("ci_yerel.sh", "artefakt_tazelik.py",
-               "artefakt_commit.py", "derleme_meta_guncelle.py"):
+    for ad in betikler:
         shutil.copy(KOK / "scripts" / ad, scripts / ad)
     ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, ilk + "\n")
     _exe_paketi(kok, ilk + "\n")
     _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
 
+
+def test_pdf_chat_meta_guncelle_strict_driftte_duser(depo, tmp_path):
+    """pdf-chat.sh meta_guncelle: drift varsa --strict kapısı derlemeyi düşürür."""
+    kok, _ = depo
+    _driftli_depo_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
+                          "derleme_meta_guncelle.py")
+
+    pdf_chat = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
+    govde = pdf_chat[pdf_chat.index("meta_guncelle() {"):]
+    govde = govde[:govde.index("\n}") + 2]
+    betik = tmp_path / "meta_guncelle.sh"
+    betik.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -Eeuo pipefail\n"
+        f'ROOT="{kok}"\n'
+        f"{govde}\n"
+        "meta_guncelle\n",
+        encoding="utf-8",
+    )
+    sonuc = subprocess.run(
+        ["bash", str(betik)], capture_output=True, text=True, check=False,
+    )
+    assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
+    assert "KIRMIZI (--strict)" in sonuc.stdout + sonuc.stderr
+
+
+def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
+    """Sürüm kipi: drift varken CI tazelik kapısı --strict ile KIRMIZI olur."""
+    kok, _ = depo
+    _driftli_depo_hazirla(kok, "ci_yerel.sh", "artefakt_tazelik.py",
+                          "artefakt_commit.py", "derleme_meta_guncelle.py")
     # Sahte python: venv/pip adımlarını hızlı geçer, betikleri gerçek python'a aktarır.
     sahte_py = tmp_path / "sahte_python"
     sahte_py.write_text(

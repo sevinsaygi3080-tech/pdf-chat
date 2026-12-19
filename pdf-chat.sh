@@ -312,10 +312,12 @@ nuitka_derle() {
 }
 
 meta_guncelle() {
-  # Derlenen paketlerin gömülü BUILD-COMMIT'lerini dogrulama/derleme-meta.toml'e eşle.
+  # Derlenen paketlerin gömülü BUILD-COMMIT'lerini dogrulama/derleme-meta.toml'e eşle,
+  # ardından tazelik kapısını --strict ile koş: drift varsa derleme başarısız olur.
   if command -v python3 >/dev/null 2>&1; then
     python3 "$ROOT/scripts/derleme_meta_guncelle.py" --repo "$ROOT" \
-      || echo "UYARI: derleme-meta.toml güncellenemedi; scripts/artefakt_tazelik.py durumu gösterir." >&2
+      || echo "UYARI: derleme-meta.toml güncellenemedi; tazelik kapısı yine de koşuyor." >&2
+    python3 "$ROOT/scripts/artefakt_tazelik.py" --repo "$ROOT" --strict
   fi
 }
 
