@@ -959,3 +959,155 @@ kitap = "sinirlar"
 sayfa = 72
 soru = "Çocuk araştırmacıları bu sürece ne ad verir?"
 capa = "Sınırlar Nasıl Geliştirilir 63 Çocuk araştırmacıları tarafından bu süreç, “oluşum” ve­ ya “farklılaşma” olarak adlandırılmaktadır."
+
+[kaynak.karar]
+dir = "usb"
+dosya = "kitap-prova.pdf"
+
+[kaynak.biat]
+dir = "usb"
+dosya = "Biat Ayrımı İşlenmiş Tez 428.docx.pdf"
+
+[[cift]]
+kitap = "karar"
+sayfa = 40
+soru = "Karşılaştırma sonucundaki en yüksek puan neyi göstermez?"
+capa = "Henüz görünür olmayan bütün olanaklar içinde en iyi seçeneğin bulunduğunu göstermez."
+
+[[cift]]
+kitap = "karar"
+sayfa = 55
+soru = "Bilgi arayışının değerlendirilmesinde hangi üç unsur ayrı tutulabilir?"
+capa = "hangi belirsizliğin azaltılmak istendiği, bilgiye ulaşmanın gerektirdiği bedel ve edinilecek bilginin mevcut karşılaştırmayı değiştirme ihtimali"
+
+[[cift]]
+kitap = "karar"
+sayfa = 70
+soru = "Kararın nedenleri bulunduğunu kabul etmek neyi göstermez?"
+capa = "Kararın nedenleri bulunduğunu kabul etmek, o nedenleri bulmuş olduğumuzu göstermez."
+
+[[cift]]
+kitap = "karar"
+sayfa = 90
+soru = "İki seçeneği karşılaştırırken aynı değeri alan boyutlara ne olur?"
+capa = "Gösterimin önemli bir yararı, iki seçenekte aynı değeri alan boyutların karşılaştırmadan çıkmasıdır."
+
+[[cift]]
+kitap = "karar"
+sayfa = 130
+soru = "Sınanmadan korunmak ile kanıtla desteklenmek arasındaki fark nedir?"
+capa = "Sınanmadan korunmak ile kanıtla desteklenmek farklıdır."
+
+[[cift]]
+kitap = "karar"
+sayfa = 160
+soru = "İrrasyonel kilitlenmenin kapsamına hangi durum girer?"
+capa = "karar alanındaki her daralma değil, gerekçesiz veya sorgulanmamış bir kabulün belirli bir değerlendirme yolunu kapatması"
+
+[[cift]]
+kitap = "karar"
+sayfa = 190
+soru = "Aynı gözlem farklı iddialar için aynı kanıt işlevini görür mü?"
+capa = "Aynı gözlem, farklı iddialar için aynı kanıt işlevini görmez."
+
+[[cift]]
+kitap = "karar"
+sayfa = 220
+soru = "Birden fazla yolun aynı engelden etkilenmesi neyi göstermez?"
+capa = "Birden fazla yolun aynı engelden etkilenmesi, bütün yolların kapandığını göstermez."
+
+[[cift]]
+kitap = "karar"
+sayfa = 260
+soru = "Niyet, taahhüt ve hazır kaynak aynı toplam puanda birleştirilebilir mi?"
+capa = "niyet, taahhüt ve hazır kaynak aynı şey değildir ve aynı toplam puanda birleştirilemez"
+
+[[cift]]
+kitap = "karar"
+sayfa = 300
+soru = "Bir önerme hangi üç farklı dayanağa sahip olabilir?"
+capa = "Kaynak kişinin açık reddini aktarıyordur; anlatıcı davranıştan böyle bir sonuç çıkarıyordur; yahut bu, araştırmacının yorumudur."
+
+[[cift]]
+kitap = "karar"
+sayfa = 340
+soru = "Bir vakanın model açısından verimli olması kilitlenme örneği çıkarmasına bağlı mıdır?"
+capa = "Bir vakanın model açısından verimli olması, mutlaka kilitlenme örneği çıkarmasına bağlı değildir."
+
+[[cift]]
+kitap = "karar"
+sayfa = 540
+soru = "Kararı açıklamak kişi hakkında neyi de açıklamayı gerektirir?"
+capa = "kararı açıklamak, kişinin neden belirli bir seçeneği tercih ettiğini değil, neden o seçeneklerle karşı karşıya kaldığını da açıklamayı gerektirir"
+
+[[cift]]
+kitap = "biat"
+sayfa = 12
+soru = "Bir olayın mümkün olması gerçekleştiğini kanıtlar mı?"
+capa = "Bir olayın mümkün olması, gerçekleştiğinin; anlatının tutarlı olması da doğru olduğunun kanıtı değildir."
+
+[[cift]]
+kitap = "biat"
+sayfa = 20
+soru = "Ebû Mikhnef’in Kerbelâ anlatısına ilişkin malzeme hangi kaynaklar üzerinden yeniden kurulabilmektedir?"
+capa = "Ebû Mikhnef’in Kerbelâ anlatısına ilişkin malzemesi ise esas olarak et-Taberî (ö. 310/923) ve diğer erken tarihçilerin aktarımları üzerinden yeniden kurulabilmektedir."
+
+[[cift]]
+kitap = "biat"
+sayfa = 28
+soru = "Bir hareketin zorunlu koşulu ile yeterli koşulu nasıl ayrılmalıdır?"
+capa = "Belirli bir hareket için zorunlu koşul ile o hareketi tek başına sağlayacak yeterli koşul ayrılmalıdır."
+
+[[cift]]
+kitap = "biat"
+sayfa = 36
+soru = "Müslim’e atfedilen mektuptaki biat ifadesi aktarım denetiminin dışında tutulur mu?"
+capa = "Müslim’e atfedilen mektuptaki biat ifadesi de bu aktarım denetiminin dışına çıkarılmaz."
+
+[[cift]]
+kitap = "biat"
+sayfa = 44
+soru = "Hânî’ye, koruma yükümlülüğünden çıkmak için hangi teklifler atfedilir?"
+capa = "Aynı pasajda Hânî’ye, valiye zarar vermeyeceğine dair güvence veya rehin vermeyi ve Müslim’in evinden ayrılmasını isteyerek koruma yükümlülüğünden çıkmayı öneren sözler de atfedilir."
+
+[[cift]]
+kitap = "biat"
+sayfa = 52
+soru = "Müslim’in infaz emri ile Hüseyin ve beraberindekilere yönelik talimat neden ayrıdır?"
+capa = "Müslim’in infaz emri ile Hüseyin ve beraberindekilere yönelik teslim olmama şartına bağlı öldürme talimatı, zaman, muhatap ve karar bağlamı bakımından ayrıdır."
+
+[[cift]]
+kitap = "biat"
+sayfa = 60
+soru = "On iki bin biat bildirimi neyle birlikte sınanır?"
+capa = "Aynı örgüde sonraki on iki bin biat bildirimi korunurken, katılım sayısının yerleşmiş koordinasyon ve hazır kuvvet yerine kullanılması bu açık karşı veriyle sınanır."
+
+[[cift]]
+kitap = "biat"
+sayfa = 68
+soru = "Türkçe ve Arapça karşılıkların örtüşmesi yeni bir bağımsız tanıklık sayılır mı?"
+capa = "İki ciltteki anlatılar tek bir kesin kronolojiye zorlanmamalıdır; Türkçe ve Arapça karşılıkların örtüşmesi de yeni bir bağımsız tanıklık oluşturmaz."
+
+[[cift]]
+kitap = "biat"
+sayfa = 76
+soru = "Necmî, Zübale’de ölüm haberinin açıklanmasından sonra kafileye katılanları hangi beklentiyle açıklıyor?"
+capa = "Necmî, Zübale’de ölüm haberlerinin açıklanması ve ayrılmak isteyenlere izin verilmesinin ardından, yolculuk sırasında kafileye katılanların Hüseyin’in kendisini destekleyen bir şehre gittiği beklentisiyle hareket ettiklerini ve açıklamadan sonra topluluğun dağıldığını Taberî’ye dayanarak aktarır."
+
+[[cift]]
+kitap = "biat"
+sayfa = 92
+soru = "Açıklamanın mantıksal tutarlılığı aktarımların güvenilirliğini kendiliğinden doğrular mı?"
+capa = "açıklamanın mantıksal tutarlılığı, dayandığı aktarımların güvenilirliğini veya çıkarımın ara bağlantılarını kendiliğinden doğrulamaz."
+
+[[cift]]
+kitap = "biat"
+sayfa = 100
+soru = "Müseyyeb kişisel para armağanına karşı ne yapar?"
+capa = "Müseyyeb kişisel para armağanını reddederken ihtiyaç hâlinde kullanacağı atı kabul eder"
+
+[[cift]]
+kitap = "biat"
+sayfa = 116
+soru = "Sevginin sürmesi ile ortak eylemin zayıflaması birbirini dışlar mı?"
+capa = "Sevginin sürmesiyle ortak eylemin zayıflaması birbirini dışlamaz."
