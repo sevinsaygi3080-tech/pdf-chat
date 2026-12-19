@@ -311,6 +311,14 @@ nuitka_derle() {
     || { echo "Nuitka-derlemesi-üretilemedi — Dockerfile.nuitka-log'una bakın." >&2; return 1; }
 }
 
+meta_guncelle() {
+  # Derlenen paketlerin gömülü BUILD-COMMIT'lerini dogrulama/derleme-meta.toml'e eşle.
+  if command -v python3 >/dev/null 2>&1; then
+    python3 "$ROOT/scripts/derleme_meta_guncelle.py" --repo "$ROOT" \
+      || echo "UYARI: derleme-meta.toml güncellenemedi; scripts/artefakt_tazelik.py durumu gösterir." >&2
+  fi
+}
+
 exe_derle() {
   check_docker
   local exe_image="pdf-chat-exe-builder:dev"
@@ -327,6 +335,7 @@ exe_derle() {
   [[ -f "$ROOT/dist/pdfchat_exe/pdf-chat.exe" ]] \
     && echo "══ EXE hazır: dist/pdfchat_exe/pdf-chat.exe (+ _internal) ══" \
     || { echo "EXE-üretilemedi — Dockerfile.exe-log'una bakın." >&2; return 1; }
+  meta_guncelle
 }
 
 mingw_derle() {
@@ -365,6 +374,7 @@ appimage() {
     -v "$ROOT/src:/app/src:ro" -v "$ROOT/scripts:/app/scripts:ro" \
     -v "$DATA_ROOT:/data" -v "$ROOT/dist:/output" "$IMAGE" bash /app/scripts/appdir_builder.sh
   echo "Çıktı: $ROOT/dist/pdf-chat-$VERSION-x86_64.AppImage"
+  meta_guncelle
 }
 run_gui() {
   ensure_image

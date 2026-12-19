@@ -141,6 +141,22 @@ fi
 # sünger gibi kalır (2026-12-16 olayının kaydı 2 gün tazelendi).
 _ci_kaydet gizli-dosya 0 "$(_ci_sure)"
 
+# Derleme sonrası adım: dist/'te paket varsa meta commit'lerini paketlerin
+# gömülü BUILD-COMMIT'lerine eşle (appdir_builder.sh AppImage içine
+# usr/src/BUILD-COMMIT, pdfchat_exe.spec EXE içine _internal/BUILD-COMMIT yazar).
+echo "── derleme-meta-guncelle"
+_ci_adim_basla
+if compgen -G "dist/pdf-chat-*-x86_64.AppImage" >/dev/null || [ -e dist/pdfchat_exe ]; then
+  if "$PDFCHAT_PYTHON" scripts/derleme_meta_guncelle.py > "$_CI_SONUC_DIR/derleme-meta.log" 2>&1; then
+    _ci_kaydet derleme-meta 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/derleme-meta.log"
+  else
+    _ci_kaydet derleme-meta 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/derleme-meta.log" >&2
+  fi
+else
+  echo "dist/ içinde paket yok; meta güncellemesi atlandı."
+  _ci_kaydet derleme-meta 0 "$(_ci_sure)"
+fi
+
 # Artefakt tazeliği: izlenen derleme meta verisi (dogrulama/derleme-meta.toml)
 # AppImage/EXE için kaynak yollarında sonraki commit veya kaydedilmemiş
 # değişiklik varsa CI KIRMIZI — paketler güncel kodla yeniden derlenmeli.

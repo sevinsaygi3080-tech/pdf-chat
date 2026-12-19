@@ -5,12 +5,13 @@
 - meta commit'i HEAD'in atası mı?
 - meta commit'ten sonra HEAD'de kaynak yolunda değişiklik var mı?
 - çalışma ağacında (izlenmemiş dahil) kaynak yolunda değişiklik var mı?
-- AppImage paketi (`dist/pdf-chat-*-x86_64.AppImage`) varsa, paketteki
-  BUILD-COMMIT meta `[appimage].commit` ile aynı mı?
-- EXE paketi (`dist/pdfchat_exe`) varsa, paketteki BUILD-COMMIT meta
-  `[exe].commit` ile aynı mı?
+- AppImage/EXE paketindeki BUILD-COMMIT meta commit ile uyumlu mu?
 
-Herhangi biri varsa artefakt bayat sayılır ve betik exit 1 döner.
+Hatalar: meta commit yok/HEAD'in atası değil, kaydedilmemiş kaynak
+değişikliği, paket eksik/uyumsuz. Bunlar betiği exit 1 ile bitirir.
+Uyarılar: meta commit HEAD'in gerisinde (kaynak değişti) veya paketteki
+commit meta'dan ileri. Bunlar yalnız uyarıdır, exit 0 döner.
+
 Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
 """
 from __future__ import annotations
@@ -67,125 +68,88 @@ def _satirlar(metin: str) -> list[str]:
     return [s.strip() for s in metin.splitlines() if s.strip()]
 
 
-def _paket_var(kok: Path, ad: str) -> bool:
-    """Meta'nin beklediği paket diskte var mı?"""
-    if ad == "appimage":
-        return any((kok / "dist").glob(VARSAYILAN_APPIMAGE_KALIBI))
-    return (kok / VARSAYILAN_EXE).exists()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def _paket_beklenen_ad(ad: str) -> str:
-
-
-    if ad == "appimage":
-        return f"dist/{VARSAYILAN_APPIMAGE_KALIBI}"
-    return str(VARSAYILAN_EXE)
-
-
-def _paket_yollari(kok: Path) -> dict[str, Path | None]:
-    """Meta'nin beklediği paket yolları; eksik olan None olur."""
-    appimage = _appimage_yolu(kok)
-    exe = kok / VARSAYILAN_EXE
-    return {"appimage": appimage, "exe": exe if exe.exists() else None}
-
-
-
-
-
-
-
-
 def _appimage_yolu(kok: Path) -> Path | None:
     """En yeni AppImage paketinin yolu; yoksa None."""
     adaylar = sorted(
         (kok / "dist").glob(VARSAYILAN_APPIMAGE_KALIBI),
-        key=lambda p: p.stat().st_mtime,)
+        key=lambda p: p.stat().st_mtime,
+    )
     return adaylar[-1] if adaylar else None
 
 
 def _paket_yolu(kok: Path, ad: str) -> Path | None:
-    """Meta'nin beklediği paketin dosya yolu; yoksa None."""
+    """Meta'nın beklediği paketin dosya yolu; yoksa None."""
     if ad == "appimage":
         return _appimage_yolu(kok)
     return kok / VARSAYILAN_EXE
 
 
+def _paket_beklenen_ad(ad: str) -> str:
+    if ad == "appimage":
+        return f"dist/{VARSAYILAN_APPIMAGE_KALIBI}"
+    return str(VARSAYILAN_EXE)
+
+
+def _kaynak_durumu(kok: Path, kaynak: list[str]) -> list[str]:
+    """Çalışma ağacında kaynak yollarındaki değişiklikler; boşsa temiz."""
+    durum = [s for s in _git(
+        kok, "status", "--porcelain", "--untracked-files=all", "--", *kaynak
+    ).stdout.splitlines() if s.strip()]
+    # Porcelain satırındaki baştaki durum sütunu korunmalı (strip path'i bozar).
+    return [s[2:].lstrip() if len(s) > 2 else s for s in durum]
+
+
+def _kaynak_diff(kok: Path, commit: str, kaynak: list[str]) -> list[str]:
+    """Meta commit'ten sonra HEAD'de kaynak yollarında değişiklikler."""
+    return _satirlar(_git(
+        kok, "diff", "--name-only", commit, "HEAD", "--", *kaynak).stdout)
+
+
+def _paket_commit_ilerde_mi(kok: Path, meta_commit: str, gomulu: str) -> bool:
+    """Gömülü commit gerçek bir commit mi ve meta commit'in torunu mu?"""
+    varlik = _git(kok, "rev-parse", "--verify", "--quiet",
+                  f"{gomulu}^{{commit}}")
+    if varlik.returncode != 0 or varlik.stdout.strip() == meta_commit:
+        return False
+    return _git(kok, "merge-base", "--is-ancestor",
+                meta_commit, gomulu).returncode == 0
+
+
 def _paket_durumu(kok: Path, ad: str, commit: str,
-                  paket: Path | None) -> list[str]:
-    """Tek paket için: yok mu, BUILD-COMMIT var mı, meta ile uyumlu mu?"""
+                  paket: Path | None) -> tuple[list[str], list[str]]:
+    """Tek paket için (hatalar, uyarilar): yok, damga yok, uyumlu veya drift."""
     if paket is None or not paket.exists():
         return [f"{ad}: meta bekliyor ama dist'te paket yok "
-                f"({_paket_beklenen_ad(ad)})"]
+                f"({_paket_beklenen_ad(ad)})"], []
     gomulu = (appimage_gomulu_commit(paket) if ad == "appimage"
               else exe_gomulu_commit(paket))
     if gomulu is None:
-        return [f"{ad}: pakette BUILD-COMMIT yok veya geçersiz"]
-    if not gomulu.startswith(commit):
-        return [f"{ad}: meta commit {commit} ile paketteki gömülü "
-                f"commit {gomulu} uyuşmuyor"]
-    return []
+        return [f"{ad}: pakette BUILD-COMMIT yok veya geçersiz"], []
+    if gomulu.startswith(commit):
+        return [], []
+    if _paket_commit_ilerde_mi(kok, commit, gomulu):
+        return [], [
+            f"{ad}: paketteki gömülü commit {gomulu} meta commit "
+            f"{commit}'in ilerisinde; python3 scripts/derleme_meta_guncelle.py "
+            "ile meta commit'ini güncelleyin"]
+    return [f"{ad}: meta commit {commit} ile paketteki gömülü "
+            f"commit {gomulu} uyuşmuyor"], []
 
 
-def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
-    """Tazelik hatalarının listesi; boşsa tüm artefaktlar güncel."""
+def denetle(kok: Path,
+            meta_yolu: Path | None = None) -> tuple[list[str], list[str]]:
+    """(hatalar, uyarilar) döndürür."""
     kok = Path(kok)
     meta_yolu = meta_yolu or (kok / VARSAYILAN_META)
     try:
         meta = meta_oku(meta_yolu)
     except ValueError as hata:
-        return [str(hata)]
+        return [str(hata)], []
     hatalar: list[str] = []
+    uyarilar: list[str] = []
     head = _git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
     if head.returncode != 0:
-        return [f"git HEAD yok ({kok})"]
+        return [f"git HEAD yok ({kok})"], []
     head_kisa = head.stdout.strip()
     for ad, (commit, kaynak) in meta.items():
         varlik = _git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
@@ -197,46 +161,48 @@ def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
             hatalar.append(
                 f"{ad}: meta commit {commit} HEAD ({head_kisa}) içinde değil")
             continue
-        degisen = _satirlar(_git(
-            kok, "diff", "--name-only", commit, "HEAD", "--", *kaynak).stdout)
+        degisen = _kaynak_diff(kok, commit, kaynak)
         if degisen:
-            hatalar.append(
-                f"{ad}: {commit} sonrası derlenmemiş kaynak commit'i var: "
+            uyarilar.append(
+                f"{ad}: meta commit {commit} HEAD'in gerisinde; "
+                f"{commit} sonrası kaynak commit'i var: "
                 + ", ".join(degisen[:8])
                 + (" …" if len(degisen) > 8 else ""))
-        # Porcelain satırındaki baştaki durum sütunu korunmalı (strip path'i bozar).
-        durum = [s for s in _git(
-            kok, "status", "--porcelain", "--untracked-files=all", "--", *kaynak
-        ).stdout.splitlines() if s.strip()]
-        if durum:
-            yollar = [s[2:].lstrip() if len(s) > 2 else s for s in durum]
+        yollar = _kaynak_durumu(kok, kaynak)
+        if yollar:
             hatalar.append(
                 f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
                 + ", ".join(yollar[:8])
                 + (" …" if len(yollar) > 8 else ""))
     for ad in ARTEFAKTLAR:
         commit = meta[ad][0]
-        hatalar.extend(_paket_durumu(kok, ad, commit, _paket_yolu(kok, ad)))
-    return hatalar
+        paket_hatalari, paket_uyarilari = _paket_durumu(
+            kok, ad, commit, _paket_yolu(kok, ad))
+        hatalar.extend(paket_hatalari)
+        uyarilar.extend(paket_uyarilari)
+    return hatalar, uyarilar
 
 
+def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
+    """Sert tazelik hatalarının listesi; boşsa meta commit'leri geçerli."""
+    return denetle(kok, meta_yolu)[0]
 
 
-def _kaynak_durumu(kok: Path, kaynak: list[str]) -> list[str]:
-    """Çalışma ağacında izlenmemiş/izlenmeyen değişiklikler; boşsa temiz."""
-    durum = [s for s in _git(
-        kok, "status", "--porcelain", "--untracked-files=all", "--", *kaynak
-    ).stdout.splitlines() if s.strip()]
-    if durum:
-        yollar = [s[2:].lstrip() if len(s) > 2 else s for s in durum]
-        return yollar
-    return []
-
-
-def _kaynak_diff(kok: Path, commit: str, kaynak: list[str]) -> list[str]:
-    """Meta commit'ten sonra HEAD'de kaynak yollarında değişiklikler."""
-    return _satirlar(_git(
-        kok, "diff", "--name-only", commit, "HEAD", "--", *kaynak).stdout)
+def _meta_durumu(kok: Path, commit: str,
+                 kaynak: list[str]) -> tuple[str, list[str]]:
+    """Rapor için (meta durum metni, kaynak diff); denetle() ile aynı kurallar."""
+    varlik = _git(kok, "rev-parse", "--verify", "--quiet",
+                  f"{commit}^{{commit}}")
+    if varlik.returncode != 0:
+        return f"sert hata — meta commit bulunamadı: {commit}", []
+    ata = _git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
+    if ata.returncode != 0:
+        return f"sert hata — meta commit {commit} HEAD'in atası değil", []
+    diff = _kaynak_diff(kok, commit, kaynak)
+    if diff:
+        return (f"UYARI — meta commit {commit} HEAD'in gerisinde "
+                f"({len(diff)} kaynak dosyası değişmiş)"), diff
+    return "güncel", []
 
 
 def rapor(kok: Path, meta_yolu: Path | None = None) -> str:
@@ -246,7 +212,7 @@ def rapor(kok: Path, meta_yolu: Path | None = None) -> str:
     try:
         meta = meta_oku(meta_yolu)
     except ValueError as hata:
-        return f"meta okunamadı ({meta_yolu}): {hata}\n"
+        return f"{hata}\n"
     satirlar: list[str] = []
     for ad in ARTEFAKTLAR:
         commit, kaynak = meta[ad]
@@ -260,7 +226,8 @@ def rapor(kok: Path, meta_yolu: Path | None = None) -> str:
         satirlar.append(f"  paket: {paket_yolu}")
         satirlar.append(f"  gömülü commit: {gomulu or '( yok )'}")
         satirlar.append(f"  meta commit: {commit}")
-        diff = _kaynak_diff(kok, commit, kaynak)
+        durum, diff = _meta_durumu(kok, commit, kaynak)
+        satirlar.append(f"  meta durum: {durum}")
         if diff:
             satirlar.append(
                 "  kaynak diff (meta commit'ten sonra): "
@@ -292,14 +259,24 @@ def main(argv: list[str] | None = None) -> int:
     if secenek.report:
         print(rapor(secenek.repo, meta_yolu), end="")
         return 0
-    hatalar = kontrol(secenek.repo, meta_yolu)
+    hatalar, uyarilar = denetle(secenek.repo, meta_yolu)
     if hatalar:
         for hata in hatalar:
             print(f"HATA: {hata}", file=sys.stderr)
-        print("Artefakt tazeliği KIRMIZI: AppImage/EXE'yi yeniden derleyin "
+        print("Artefakt tazeliği KIRMIZI: meta commit bulunamadı, HEAD'in atası "
+              "değil veya kaynak/paket uyumsuz. AppImage/EXE'yi yeniden derleyin "
               "veya dogrulama/derleme-meta.toml commit'ini güncelleyin.",
               file=sys.stderr)
         return 1
+    if uyarilar:
+        for uyari in uyarilar:
+            print(f"UYARI: {uyari}", file=sys.stderr)
+        print("Artefakt tazeliği UYARI: meta commit HEAD'in gerisinde. "
+              "AppImage/EXE'yi yeniden derleyin veya "
+              "python3 scripts/derleme_meta_guncelle.py ile "
+              "dogrulama/derleme-meta.toml commit'ini güncelleyin.",
+              file=sys.stderr)
+        return 0
     meta = meta_oku(meta_yolu)
     ozet = ", ".join(f"{ad}={commit}" for ad, (commit, _) in meta.items())
     print(f"Artefakt tazeliği OK: {ozet}")

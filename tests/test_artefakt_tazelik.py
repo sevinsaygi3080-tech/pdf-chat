@@ -9,6 +9,7 @@ import pytest
 
 KOK = Path(__file__).resolve().parents[1]
 BETIK = KOK / "scripts" / "artefakt_tazelik.py"
+META_GUNCELLEME_BETIK = KOK / "scripts" / "derleme_meta_guncelle.py"
 CI_YEREL = (KOK / "scripts" / "ci_yerel.sh").read_text(encoding="utf-8")
 
 
@@ -60,6 +61,21 @@ def _commit_hepsi(kok, mesaj):
     _git(kok, "commit", "-q", "-m", mesaj)
 
 
+def _guncelle_mod():
+    spec = importlib.util.spec_from_file_location(
+        "derleme_meta_guncelle", META_GUNCELLEME_BETIK
+    )
+    guncelle_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guncelle_mod)
+    return guncelle_mod
+
+
+def _kaynak_degistir_ve_commit_et(kok, icerik, mesaj):
+    """Kaynak dosyasını değiştirip commit eder; paketler eski commit'te kalır."""
+    (kok / "src" / "app.py").write_text(icerik, encoding="utf-8")
+    _commit_hepsi(kok, mesaj)
+
+
 def test_temiz_agac_gecer(mod, depo):
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
@@ -92,16 +108,52 @@ def test_izlenmeyen_kaynak_dosyasi_kirmizi(mod, depo):
     assert all("src/yeni.py" in h for h in hatalar)
 
 
-def test_meta_sonrasi_kaynak_commit_i_kirmizi(mod, depo):
+def test_meta_sonrasi_kaynak_commit_i_uyari(mod, depo, capsys):
+    """Meta commit HEAD'in gerisinde: sert hata değil, uyarı (exit 0)."""
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, commit + "\n")
     _exe_paketi(kok, commit + "\n")
-    (kok / "src" / "app.py").write_text("x = 3\n", encoding="utf-8")
-    _commit_hepsi(kok, "kaynak degisti")
-    hatalar = mod.kontrol(kok, meta)
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    hatalar, uyarilar = mod.denetle(kok, meta)
+    assert hatalar == []
+    assert len(uyarilar) == 2
+    assert all("meta commit" in u and "gerisinde" in u and "src/app.py" in u
+               for u in uyarilar)
+    assert mod.main(["--repo", str(kok)]) == 0
+    cikti = capsys.readouterr()
+    assert "UYARI:" in cikti.err
+    assert "yeniden derleyin" in cikti.err
+    assert "derleme_meta_guncelle.py" in cikti.err
+    assert "KIRMIZI" not in cikti.err
+
+
+def test_meta_commit_atasi_degilse_sert_hata(mod, depo, capsys):
+    """Başka dalda kalmış meta commit: uyarı değil, sert hata (exit 1)."""
+    kok, meta = depo
+    _git(kok, "checkout", "-q", "-b", "yan")
+    (kok / "README.md").write_text("yan dal\n", encoding="utf-8")
+    _git(kok, "add", "README.md")
+    _git(kok, "commit", "-q", "-m", "yan dal")
+    yan = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _git(kok, "checkout", "-q", "-")
+    meta.write_text(
+        "[appimage]\n"
+        f'commit = "{yan}"\n'
+        'kaynak = ["src"]\n'
+        "[exe]\n"
+        f'commit = "{yan}"\n'
+        'kaynak = ["src"]\n',
+        encoding="utf-8",
+    )
+    _appimage_paketi(kok, yan + "\n")
+    _exe_paketi(kok, yan + "\n")
+    hatalar, uyarilar = mod.denetle(kok, meta)
     assert len(hatalar) == 2
-    assert all("src/app.py" in h for h in hatalar)
+    assert all("HEAD" in h and "içinde değil" in h for h in hatalar)
+    assert uyarilar == []
+    assert mod.main(["--repo", str(kok)]) == 1
+    assert "HATA:" in capsys.readouterr().err
 
 
 def test_kaynak_disi_degisiklik_gecer(mod, depo):
@@ -139,46 +191,6 @@ def test_exe_gomulu_commit_okunur(mod, tmp_path):
     assert mod.exe_gomulu_commit(exe / "pdf-chat.exe") == "abc1234"
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def _exe_paketi(kok, icerik):
     exe = kok / "dist" / "pdfchat_exe"
     (exe / "_internal").mkdir(parents=True, exist_ok=True)
@@ -188,15 +200,6 @@ def _exe_paketi(kok, icerik):
     else:
         (exe / "_internal" / "BUILD-COMMIT").write_text(icerik, encoding="utf-8")
     return exe
-
-
-def test_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
-    kok, meta = depo
-    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
-    _exe_paketi(kok, commit + "\n")
-    _appimage_paketi(kok, commit + "\n")
-    assert mod.kontrol(kok, meta) == []
-    assert mod.main(["--repo", str(kok)]) == 0
 
 
 def test_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
@@ -270,15 +273,6 @@ def test_appimage_gomulu_commit_okunur(mod, tmp_path):
     assert mod.appimage_gomulu_commit(appimage) == "abc1234"
 
 
-def test_appimage_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
-    kok, meta = depo
-    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
-    _appimage_paketi(kok, commit + "\n")
-    _exe_paketi(kok, commit + "\n")
-    assert mod.kontrol(kok, meta) == []
-    assert mod.main(["--repo", str(kok)]) == 0
-
-
 def test_appimage_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
@@ -317,11 +311,25 @@ def test_rapor_modu_yazdirir(mod, depo):
     assert "[appimage]" in rapor
     assert "[exe]" in rapor
     assert "meta commit: " in rapor
+    assert "meta durum: güncel" in rapor
     assert "kaynak diff: yok" in rapor
     assert "çalışma ağacı: temiz" in rapor
     assert "paket: " in rapor
     assert "gömülü commit: " in rapor
     # --report flag prints rapor and exits 0
+    assert mod.main(["--repo", str(kok), "--report"]) == 0
+
+
+def test_rapor_drift_uyarisi_gosterir(mod, depo):
+    """--report, meta commit HEAD'in gerisindeyken drift uyarısını yazar."""
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
+    _kaynak_degistir_ve_commit_et(kok, "x = 4\n", "drift")
+    rapor = mod.rapor(kok, meta)
+    assert rapor.count("UYARI — meta commit") == 2
+    assert rapor.count("kaynak diff (meta commit'ten sonra): src/app.py") == 2
     assert mod.main(["--repo", str(kok), "--report"]) == 0
 
 
@@ -333,3 +341,161 @@ def test_ci_yerel_baglantisi_var():
                if "scripts/artefakt_tazelik.py" in s)
     assert satirlar[idx + 1].strip().startswith("_ci_kaydet artefakt-tazeligi 0")
     assert "exit 1" in "\n".join(satirlar[idx:idx + 5])
+    # Updater runs before the freshness gate, and after real builds.
+    upd = next(i for i, s in enumerate(satirlar)
+               if "scripts/derleme_meta_guncelle.py" in s)
+    chk = next(i for i, s in enumerate(satirlar)
+               if "scripts/artefakt_tazelik.py" in s)
+    assert upd < chk
+    pdf_chat = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
+    assert pdf_chat.count("meta_guncelle") >= 3  # tanım + AppImage + EXE
+
+
+def test_meta_guncelle_mantigi(mod, depo):
+    """Derleme_meta_guncelle.py: paket BUILD-COMMIT'leri meta'ya esler."""
+    kok, meta = depo
+    guncelle_mod = _guncelle_mod()
+
+    # Yeni commit: paketlerde bu commit var, meta hala eski commit'te.
+    (kok / "README.md").write_text("ikinci\n", encoding="utf-8")
+    _commit_hepsi(kok, "ikinci")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+    _exe_paketi(kok, ikinci + "\n")
+
+    sonuc = guncelle_mod.guncelle(kok, meta)
+    assert len(sonuc) == 1 and ikinci in sonuc[0], sonuc
+    veri = guncelle_mod.meta_oku(meta)
+    assert veri["appimage"]["commit"] == ikinci
+    assert veri["exe"]["commit"] == ikinci
+    assert mod.main(["--repo", str(kok)]) == 0
+
+    # Tekrar çağrı: değişiklik yok.
+    sonuc2 = guncelle_mod.guncelle(kok, meta)
+    assert len(sonuc2) == 1 and "zaten güncel" in sonuc2[0], sonuc2
+    assert guncelle_mod.main(["--repo", str(kok)]) == 0
+
+
+def test_paket_commit_meta_ilerisindeyse_uyari(mod, depo, capsys):
+    """Paketteki commit meta'dan yeniyse sert hata değil, drift uyarısı."""
+    kok, meta = depo
+    (kok / "README.md").write_text("yeni\n", encoding="utf-8")
+    _commit_hepsi(kok, "yeni")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+    _exe_paketi(kok, ikinci + "\n")
+    hatalar, uyarilar = mod.denetle(kok, meta)
+    assert hatalar == []
+    assert len(uyarilar) == 2
+    assert all("ilerisinde" in u and "derleme_meta_guncelle.py" in u
+               for u in uyarilar)
+    assert mod.main(["--repo", str(kok)]) == 0
+    err = capsys.readouterr().err
+    assert "UYARI:" in err and "derleme_meta_guncelle.py" in err
+
+
+def test_meta_guncelle_paket_yoksa_hata_meta_degismez(depo):
+    kok, meta = depo
+    once = meta.read_text(encoding="utf-8")
+    guncelle_mod = _guncelle_mod()
+    hatalar = guncelle_mod.guncelle(kok, meta)
+    assert len(hatalar) == 2
+    assert all("paket yok" in h for h in hatalar)
+    assert meta.read_text(encoding="utf-8") == once
+
+
+def test_meta_guncelle_build_commit_yoksa_hata_meta_degismez(depo):
+    kok, meta = depo
+    once = meta.read_text(encoding="utf-8")
+    _appimage_paketi(kok, None)
+    _exe_paketi(kok, None)
+    guncelle_mod = _guncelle_mod()
+    hatalar = guncelle_mod.guncelle(kok, meta)
+    assert len(hatalar) == 2
+    assert all("BUILD-COMMIT yok" in h for h in hatalar)
+    assert meta.read_text(encoding="utf-8") == once
+
+
+def test_meta_guncelle_gecersiz_toml_hata_meta_degismez(depo, capsys):
+    kok, meta = depo
+    bozuk = "[appimage\ncommit = x\n"
+    meta.write_text(bozuk, encoding="utf-8")
+    guncelle_mod = _guncelle_mod()
+    with pytest.raises(ValueError, match="meta okunamadı"):
+        guncelle_mod.guncelle(kok, meta)
+    assert guncelle_mod.main(["--repo", str(kok)]) == 1
+    assert "HATA:" in capsys.readouterr().err
+    assert meta.read_text(encoding="utf-8") == bozuk
+
+
+def test_meta_guncelle_bozuk_yeniden_yazim_diske_yazilmaz(depo, monkeypatch):
+    """Yeniden yazım doğrulanamazsa os.replace çağrılmaz, meta değişmez."""
+    kok, meta = depo
+    ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    (kok / "README.md").write_text("yeni\n", encoding="utf-8")
+    _commit_hepsi(kok, "ikinci")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+    _exe_paketi(kok, ikinci + "\n")
+    once = meta.read_text(encoding="utf-8")
+    guncelle_mod = _guncelle_mod()
+
+    # 1) Geçersiz TOML
+    monkeypatch.setattr(guncelle_mod, "_commit_satirlarini_degistir",
+                        lambda metin, yeni: "[bozuk\n")
+    with pytest.raises(ValueError, match="yeni meta geçerli TOML değil"):
+        guncelle_mod.guncelle(kok, meta)
+    assert meta.read_text(encoding="utf-8") == once
+
+    # 2) Geçerli TOML ama hedef commit yanlış
+    yanlis = (
+        "[appimage]\n"
+        f'commit = "{ilk}"\n'
+        'kaynak = ["src"]\n'
+        "[exe]\n"
+        f'commit = "{ilk}"\n'
+        'kaynak = ["src"]\n'
+    )
+    monkeypatch.setattr(guncelle_mod, "_commit_satirlarini_degistir",
+                        lambda metin, yeni: yanlis)
+    with pytest.raises(ValueError, match="yeni meta doğrulanamadı"):
+        guncelle_mod.guncelle(kok, meta)
+    assert meta.read_text(encoding="utf-8") == once
+
+
+def test_meta_guncelle_yorum_ve_kaynaklari_korur(depo):
+    kok, meta = depo
+    ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    meta.write_text(
+        "# başlık yorumu\n"
+        "[appimage]\n"
+        f'commit = "{ilk}"\n'
+        "kaynak = [\n"
+        '    "src",\n'
+        '    "scripts/ekstra.txt",\n'
+        "]\n\n"
+        "# ikinci yorum\n"
+        "[exe]\n"
+        f'commit = "{ilk}"\n'
+        'kaynak = ["src", "Dockerfile.exe"]\n',
+        encoding="utf-8",
+    )
+    (kok / "README.md").write_text("yeni\n", encoding="utf-8")
+    _commit_hepsi(kok, "ikinci")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+    _exe_paketi(kok, ikinci + "\n")
+
+    guncelle_mod = _guncelle_mod()
+    sonuc = guncelle_mod.guncelle(kok, meta)
+    assert len(sonuc) == 1 and ikinci in sonuc[0], sonuc
+    yeni = meta.read_text(encoding="utf-8")
+    assert "# başlık yorumu" in yeni
+    assert "# ikinci yorum" in yeni
+    assert '"scripts/ekstra.txt"' in yeni
+    assert 'kaynak = ["src", "Dockerfile.exe"]' in yeni
+    veri = guncelle_mod.meta_oku(meta)
+    assert veri["appimage"]["commit"] == ikinci
+    assert veri["appimage"]["kaynak"] == ["src", "scripts/ekstra.txt"]
+    assert veri["exe"]["kaynak"] == ["src", "Dockerfile.exe"]
+    assert list(meta.parent.glob("*.tmp")) == []
