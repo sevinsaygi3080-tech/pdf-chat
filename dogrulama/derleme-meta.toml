@@ -15,7 +15,7 @@ kaynak = [
 ]
 
 [exe]
-commit = "b886a18"
+commit = "88e4595"
 kaynak = [
     "src",
     "scripts/pdfchat_exe.spec",

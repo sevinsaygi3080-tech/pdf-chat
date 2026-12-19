@@ -122,6 +122,41 @@ def test_exe_gomulu_commit_okunur(mod, tmp_path):
     assert mod.exe_gomulu_commit(exe / "pdf-chat.exe") == "abc1234"
 
 
+def _exe_paketi(kok, icerik):
+    exe = kok / "dist" / "pdfchat_exe"
+    (exe / "_internal").mkdir(parents=True, exist_ok=True)
+    (exe / "pdf-chat.exe").write_bytes(b"")
+    (exe / "_internal" / "BUILD-COMMIT").write_text(icerik, encoding="utf-8")
+    return exe
+
+
+def test_meta_ile_gomulu_commit_uyusursa_gecer(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _exe_paketi(kok, commit + "\n")
+    assert mod.kontrol(kok, meta) == []
+    assert mod.main(["--repo", str(kok)]) == 0
+
+
+def test_gomulu_commit_meta_ile_uyusmazsa_kirmizi(mod, depo):
+    kok, meta = depo
+    _exe_paketi(kok, "abc1234\n")
+    hatalar = mod.kontrol(kok, meta)
+    assert len(hatalar) == 1
+    assert "gömülü" in hatalar[0] and "abc1234" in hatalar[0]
+    assert mod.main(["--repo", str(kok)]) == 1
+
+
+def test_exe_paketinde_commit_yoksa_kirmizi(mod, depo):
+    kok, meta = depo
+    exe = kok / "dist" / "pdfchat_exe"
+    (exe / "_internal").mkdir(parents=True)
+    (exe / "pdf-chat.exe").write_bytes(b"")
+    hatalar = mod.kontrol(kok, meta)
+    assert len(hatalar) == 1
+    assert "BUILD-COMMIT yok" in hatalar[0]
+
+
 def test_exe_derlemesi_commit_gomger():
     shell = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
     govde = shell[shell.index("exe_derle() {"):shell.index("mingw_derle() {")]

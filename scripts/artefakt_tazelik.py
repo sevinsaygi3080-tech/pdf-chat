@@ -5,6 +5,8 @@
 - meta commit'i HEAD'in atası mı?
 - meta commit'ten sonra HEAD'de kaynak yolunda değişiklik var mı?
 - çalışma ağacında (izlenmemiş dahil) kaynak yolunda değişiklik var mı?
+- EXE paketi (`dist/pdfchat_exe`) varsa, paketteki BUILD-COMMIT meta
+  `[exe].commit` ile aynı mı?
 
 Herhangi biri varsa artefakt bayat sayılır ve betik exit 1 döner.
 Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
@@ -25,6 +27,7 @@ from artefakt_commit import exe_gomulu_commit  # noqa: E402
 
 VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
+VARSAYILAN_EXE = Path("dist") / "pdfchat_exe"
 _GIT = shutil.which("git") or "git"
 
 
@@ -101,6 +104,17 @@ def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
                 f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
                 + ", ".join(yollar[:8])
                 + (" …" if len(yollar) > 8 else ""))
+    exe_klasor = kok / VARSAYILAN_EXE
+    if exe_klasor.exists():
+        commit = meta["exe"][0]
+        gomulu = exe_gomulu_commit(exe_klasor)
+        if gomulu is None:
+            hatalar.append(
+                f"exe: pakette BUILD-COMMIT yok veya geçersiz ({exe_klasor})")
+        elif not (gomulu.startswith(commit) or commit.startswith(gomulu)):
+            hatalar.append(
+                f"exe: meta commit {commit} ile paketteki gömülü "
+                f"commit {gomulu} uyuşmuyor")
     return hatalar
 
 
