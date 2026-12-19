@@ -5,14 +5,22 @@
 # CI'nin-yerine tüm-kapılar tek-komutta. Paket sonrası bütünlük-guard'ı:
 #   python3 scripts/paket_dogrula.py  (kurulu-ağaçta, MANIFEST vs disk)
 #
-# Kullanım: bash scripts/ci_yerel.sh [duman|tam]
+# Kullanım: bash scripts/ci_yerel.sh [duman|surum|tam]
 #   duman (varsayılan): ruff + collect + hızlı-batch (aday-60/64 + lifecycle +
 #             inceleme + core; aynı-process kompozisyonu)
+#   surum:          duman koşumu + artefakt tazeliği --strict (sürüm kontrolü;
+#             drift uyarısı CI'yı KIRMIZI yapar)
 #   tam:            TÜM test-suite headless (uzun; Docker-host'ta önerilir)
 #
 # Python-seçimi: PDFCHAT_PYTHON env → yoksa .venv/bin/python → python3
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+_CI_KIP="${1:-duman}"
+_CI_STRICT=()
+if [ "$_CI_KIP" = "surum" ]; then
+  _CI_STRICT=(--strict)
+fi
 
 # AppImage-oturumu sızıntısı (2026-12-16): Vibe-Desktop AppImage içinden
 # koşulduğunda LD_LIBRARY_PATH, AppImage'in kendi libstdc++'ını sızdırıyor;
@@ -166,7 +174,7 @@ fi
 # değişiklik varsa CI KIRMIZI — paketler güncel kodla yeniden derlenmeli.
 echo "── [0/5] artefakt-tazeligi"
 _ci_adim_basla
-if "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py > "$_CI_SONUC_DIR/artefakt-tazeligi.log" 2>&1; then
+if "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py "${_CI_STRICT[@]}" > "$_CI_SONUC_DIR/artefakt-tazeligi.log" 2>&1; then
   _CI_UYARI=$(grep -c '^UYARI:' "$_CI_SONUC_DIR/artefakt-tazeligi.log" || true)
   _ci_kaydet artefakt-tazeligi 0 "$(_ci_sure)" "$_CI_UYARI"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log"
 else
@@ -265,11 +273,11 @@ else
   _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1
 fi
 
-if [ "${1:-duman}" = "tam" ]; then
+if [ "$_CI_KIP" = "tam" ]; then
   echo "── [5/5] tam-suite (headless; uzun)"
   _ci_kos tam ../tests $_CI_PARALEL --basetemp="$BASTEMP/tam"
 else
-  echo "── [5/5] atlandı (tam-suite için: bash scripts/ci_yerel.sh tam)"
+  echo "── [5/5] atlandı (tam: ... tam; sürüm: ... surum)"
 fi
 
 # aday-160: derlenmiş AppImage varsa kendi-denemelerini koş (derleme yok).

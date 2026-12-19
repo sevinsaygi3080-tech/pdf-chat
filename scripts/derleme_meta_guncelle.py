@@ -8,6 +8,7 @@ yorumlar korunur. Dosya önce aynı klasörde geçici bir dosyaya yazılır,
 sonra `os.replace` ile tek adımda yerine konur.
 
 Kullanım: python3 scripts/derleme_meta_guncelle.py [--repo KOK] [--meta YOL]
+         [--dry-run]
 """
 from __future__ import annotations
 
@@ -131,11 +132,13 @@ def _guvenli_yaz(meta_yolu: Path, yeni_icerik: str) -> None:
                 pass
 
 
-def guncelle(kok: Path, meta_yolu: Path | None = None) -> list[str]:
+def guncelle(kok: Path, meta_yolu: Path | None = None,
+             kuru: bool = False) -> list[str]:
     """Meta commit'lerini paketlerdeki BUILD-COMMIT'lere eşler.
 
     Hata listesi döner (boş değilse dosya yazılmaz) veya tek satırlık
-    sonuç mesajı döner.
+    sonuç mesajı döner. `kuru=True` iken dosya yazılmaz; değişecek
+    commit'ler satır satır döner.
     """
     kok = Path(kok)
     meta_yolu = meta_yolu or (kok / VARSAYILAN_META)
@@ -184,6 +187,11 @@ def guncelle(kok: Path, meta_yolu: Path | None = None) -> list[str]:
         for ad in ARTEFAKTLAR
     }
     _yeni_metayi_dogrula(yeni_metin, beklenen)
+    if kuru:
+        return [
+            f"{ad}: {meta[ad]['commit'].strip()} -> {yeni_commitler[ad]}"
+            for ad in ARTEFAKTLAR if ad in yeni_commitler
+        ]
     _guvenli_yaz(meta_yolu, yeni_metin)
 
     ozet = ", ".join(
@@ -197,10 +205,12 @@ def main(argv: list[str] | None = None) -> int:
     ayar = argparse.ArgumentParser(description=__doc__)
     ayar.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
     ayar.add_argument("--meta", type=Path, default=None)
+    ayar.add_argument("--dry-run", dest="kuru", action="store_true",
+                      help="değişecek commit'leri yazdır, dosyayı değiştirme")
     secenek = ayar.parse_args(argv)
 
     try:
-        sonuc = guncelle(secenek.repo, secenek.meta)
+        sonuc = guncelle(secenek.repo, secenek.meta, kuru=secenek.kuru)
     except (OSError, ValueError) as hata:
         print(f"HATA: {hata}", file=sys.stderr)
         return 1

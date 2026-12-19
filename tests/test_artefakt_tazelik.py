@@ -142,6 +142,7 @@ def test_strict_modu_drift_uyarisini_kirmizi_yapar(mod, depo, capsys):
     assert "KIRMIZI (--strict)" in err
 
 
+
 def test_meta_commit_atasi_degilse_sert_hata(mod, depo, capsys):
     """Başka dalda kalmış meta commit: uyarı değil, sert hata (exit 1)."""
     kok, meta = depo
@@ -358,6 +359,10 @@ def test_ci_yerel_baglantisi_var():
     assert "_CI_UYARI" in satirlar[kayit]
     assert "grep -c '^UYARI:'" in satirlar[kayit - 1]
     assert "exit 1" in satirlar[kayit + 2]
+    # Sürüm kipi: tazelik kapısı --strict ile koşar.
+    assert '"${_CI_STRICT[@]}"' in satirlar[idx]
+    assert '_CI_STRICT=(--strict)' in CI_YEREL
+    assert 'if [ "$_CI_KIP" = "surum" ]' in CI_YEREL
     # Updater runs before the freshness gate, and after real builds.
     upd = next(i for i, s in enumerate(satirlar)
                if "scripts/derleme_meta_guncelle.py" in s)
@@ -409,6 +414,25 @@ def test_paket_commit_meta_ilerisindeyse_uyari(mod, depo, capsys):
     assert mod.main(["--repo", str(kok)]) == 0
     err = capsys.readouterr().err
     assert "UYARI:" in err and "derleme_meta_guncelle.py" in err
+
+
+def test_meta_guncelle_kuru_calisma_dosyayi_degistirmez(depo, capsys):
+    """--dry-run: değişecek commit'leri yazar, meta dosyasına dokunmaz."""
+    kok, meta = depo
+    ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    (kok / "README.md").write_text("yeni\n", encoding="utf-8")
+    _commit_hepsi(kok, "ikinci")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+    _exe_paketi(kok, ikinci + "\n")
+    once = meta.read_text(encoding="utf-8")
+    guncelle_mod = _guncelle_mod()
+
+    assert guncelle_mod.main(["--repo", str(kok), "--dry-run"]) == 0
+    cikti = capsys.readouterr().out
+    assert f"appimage: {ilk} -> {ikinci}" in cikti
+    assert f"exe: {ilk} -> {ikinci}" in cikti
+    assert meta.read_text(encoding="utf-8") == once
 
 
 def test_meta_guncelle_paket_yoksa_atlar_meta_degismez(depo):
