@@ -4,7 +4,7 @@ Ayar/test bölmesi ve anlamlılık testi `benchmark_bm25_k1b.py` ile ortaktır.
 Izgara yalnız AYAR bölümünde taranır; kazanan aday TEST bölümünde tabana
 (lucene, idf=lucene, delta=0.5 — bugünkü varsayılan) karşı sınanır.
 Kapsam: method (lucene/robertson/atire/bm25l/bm25+), idf_method
-(None=method, lucene, robertson, atire) ve BM25L/BM25+ için delta (0.5, 1.0).
+(lucene, robertson, atire) ve BM25L/BM25+ için delta (0.5, 1.0).
 k1/b sabit 1.5/0.75 (aday-201 kararı).
 
 Run: ``python tests/benchmark_bm25_varyant.py``
@@ -28,20 +28,17 @@ B = 0.75
 TABAN = ("lucene", "lucene", 0.5)  # idf_method=None → method (lucene)
 
 
+IDF_SECENEKLERI = ("lucene", "robertson", "atire")
+
+
 def varyantlar() -> list[tuple[str, str, float]]:
-    """(method, idf_method, delta) listesi — tekrarsız, deterministik."""
-    gorulen: set[tuple[str, str, float]] = set()
+    """(method, idf_method, delta) listesi — 21 varyant, deterministik."""
     sonuc: list[tuple[str, str, float]] = []
     for method in ("lucene", "robertson", "atire", "bm25l", "bm25+"):
-        idfler = ("lucene", "robertson", "atire")
-        # None (=method) ve method'un kendisi aynı etkiye sahiptir; tekilleştir.
-        for idf in (method,) + tuple(x for x in idfler if x != method):
-            deltalar = (0.5, 1.0) if method in ("bm25l", "bm25+") else (0.5,)
+        deltalar = (0.5, 1.0) if method in ("bm25l", "bm25+") else (0.5,)
+        for idf in IDF_SECENEKLERI:
             for delta in deltalar:
-                anahtar = (method, idf, delta)
-                if anahtar not in gorulen:
-                    gorulen.add(anahtar)
-                    sonuc.append(anahtar)
+                sonuc.append((method, idf, delta))
     return sonuc
 
 

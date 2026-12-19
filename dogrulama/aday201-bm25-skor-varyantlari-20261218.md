@@ -8,8 +8,9 @@
   ayar/test bölmesi ve anlamlılık testi `benchmark_bm25_k1b.py`'den ortak:
   ayar=79, test=73 (kitap bazlı, tohum 201).
 - Kapsam: method ∈ {lucene, robertson, atire, bm25l, bm25+}; idf_method ∈
-  {method, lucene, robertson, atire}; BM25L/BM25+ için delta ∈ {0.5, 1.0}.
-  Toplam **25 tekrarsız varyant**. k1=1.5, b=0.75 sabit (aday-201 kararı).
+  {lucene, robertson, atire} (method=None varsayılanı method'un kendisiyle aynı
+  olduğundan ayrı koşulmaz); BM25L/BM25+ için delta ∈ {0.5, 1.0}.
+  Toplam **21 varyant**. k1=1.5, b=0.75 sabit (aday-201 kararı).
 - Taban: **method=lucene, idf_method=lucene, delta=0.5** (bugünkü varsayılan).
 - Izgara yalnız ayar bölümünde seçildi (MRR; eşitlikte pair@5, pair@1). Test
   ölçümü kazanan ve taban için bir kez; %95 GA eşleştirilmiş bootstrap ve
@@ -34,9 +35,9 @@
 | bm25+ | lucene | 0.5 | %55,7 | %86,1 | 0,6942 |
 
 Tam liste: BM25+ en iyi 0,6942 (idf=lucene, delta=0.5); BM25L en iyi 0,6433
-(idf=lucene/bm25l, delta=0.5); BM25L/BM25+ delta=1.0 hepsinde daha düşük
-(en iyi 0,6364 / 0,6126). Toplam 25 varyantın hepsi ayar bölümünde taban
-0,8231'in ya üstünde ya altında; kazanan üçlü 0,8292 ile aynı skorda.
+(idf=lucene, delta=0.5); BM25L/BM25+ delta=1.0 hepsinde daha düşük
+(en iyi 0,6364 / 0,6126). Kalan 21 varyantın tamamı taban 0,8231'in ya
+üstünde ya altında; kazanan üçlü 0,8292 ile aynı skorda.
 
 Not (bm25s 0.2.14 formülleri): lucene ve robertson terim-sıklığı bileşeni
 birebir aynıdır; atire bunun `(k1+1)` katıdır — sıralamayı değiştirmez.
