@@ -123,7 +123,7 @@ def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
             hatalar.append(
                 f"appimage: pakette BUILD-COMMIT yok veya geçersiz "
                 f"({appimage})")
-        elif not (gomulu.startswith(commit) or commit.startswith(gomulu)):
+        elif not gomulu.startswith(commit):
             hatalar.append(
                 f"appimage: meta commit {commit} ile paketteki gömülü "
                 f"commit {gomulu} uyuşmuyor")
@@ -134,7 +134,7 @@ def kontrol(kok: Path, meta_yolu: Path | None = None) -> list[str]:
         if gomulu is None:
             hatalar.append(
                 f"exe: pakette BUILD-COMMIT yok veya geçersiz ({exe_klasor})")
-        elif not (gomulu.startswith(commit) or commit.startswith(gomulu)):
+        elif not gomulu.startswith(commit):
             hatalar.append(
                 f"exe: meta commit {commit} ile paketteki gömülü "
                 f"commit {gomulu} uyuşmuyor")
