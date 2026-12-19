@@ -339,8 +339,11 @@ def test_ci_yerel_baglantisi_var():
     satirlar = CI_YEREL.splitlines()
     idx = next(i for i, s in enumerate(satirlar)
                if "scripts/artefakt_tazelik.py" in s)
-    assert satirlar[idx + 1].strip().startswith("_ci_kaydet artefakt-tazeligi 0")
-    assert "exit 1" in "\n".join(satirlar[idx:idx + 5])
+    kayit = next(i for i, s in enumerate(satirlar)
+                 if s.strip().startswith("_ci_kaydet artefakt-tazeligi 0"))
+    assert "_CI_UYARI" in satirlar[kayit]
+    assert "grep -c '^UYARI:'" in satirlar[kayit - 1]
+    assert "exit 1" in satirlar[kayit + 2]
     # Updater runs before the freshness gate, and after real builds.
     upd = next(i for i, s in enumerate(satirlar)
                if "scripts/derleme_meta_guncelle.py" in s)
@@ -394,14 +397,31 @@ def test_paket_commit_meta_ilerisindeyse_uyari(mod, depo, capsys):
     assert "UYARI:" in err and "derleme_meta_guncelle.py" in err
 
 
-def test_meta_guncelle_paket_yoksa_hata_meta_degismez(depo):
+def test_meta_guncelle_paket_yoksa_atlar_meta_degismez(depo):
     kok, meta = depo
     once = meta.read_text(encoding="utf-8")
     guncelle_mod = _guncelle_mod()
-    hatalar = guncelle_mod.guncelle(kok, meta)
-    assert len(hatalar) == 2
-    assert all("paket yok" in h for h in hatalar)
+    sonuc = guncelle_mod.guncelle(kok, meta)
+    assert len(sonuc) == 1 and "zaten güncel" in sonuc[0], sonuc
     assert meta.read_text(encoding="utf-8") == once
+
+
+def test_meta_guncelle_tek_paket_gunceller(depo):
+    """Sadece AppImage paketi varsa meta yalnız AppImage'ı günceller."""
+    kok, meta = depo
+    ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    (kok / "README.md").write_text("yeni\n", encoding="utf-8")
+    _commit_hepsi(kok, "ikinci")
+    ikinci = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, ikinci + "\n")
+
+    guncelle_mod = _guncelle_mod()
+    sonuc = guncelle_mod.guncelle(kok, meta)
+    assert len(sonuc) == 1, sonuc
+    assert f"appimage={ikinci}" in sonuc[0] and f"exe={ilk}" in sonuc[0]
+    veri = guncelle_mod.meta_oku(meta)
+    assert veri["appimage"]["commit"] == ikinci
+    assert veri["exe"]["commit"] == ilk
 
 
 def test_meta_guncelle_build_commit_yoksa_hata_meta_degismez(depo):
@@ -413,6 +433,35 @@ def test_meta_guncelle_build_commit_yoksa_hata_meta_degismez(depo):
     hatalar = guncelle_mod.guncelle(kok, meta)
     assert len(hatalar) == 2
     assert all("BUILD-COMMIT yok" in h for h in hatalar)
+    assert meta.read_text(encoding="utf-8") == once
+
+
+def test_meta_guncelle_sahte_veya_ilerdeki_commit_reddedilir(depo):
+    """Paketteki commit gerçek değilse ya da HEAD'in ilerisindeyse meta yazılmaz."""
+    kok, meta = depo
+    guncelle_mod = _guncelle_mod()
+    once = meta.read_text(encoding="utf-8")
+
+    # 1) Sahte commit: gerçek bir git commit'i değil.
+    _appimage_paketi(kok, "deadbee\n")
+    _exe_paketi(kok, "deadbee\n")
+    hatalar = guncelle_mod.guncelle(kok, meta)
+    assert len(hatalar) == 2
+    assert all("gerçek bir git commit değil" in h for h in hatalar)
+    assert meta.read_text(encoding="utf-8") == once
+
+    # 2) HEAD'in ilerisindeki commit (başka dalda kalmış).
+    _git(kok, "checkout", "-q", "-b", "yan")
+    (kok / "README.md").write_text("yan dal\n", encoding="utf-8")
+    _git(kok, "add", "README.md")
+    _git(kok, "commit", "-q", "-m", "yan dal")
+    yan = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _git(kok, "checkout", "-q", "-")
+    _appimage_paketi(kok, yan + "\n")
+    _exe_paketi(kok, yan + "\n")
+    hatalar = guncelle_mod.guncelle(kok, meta)
+    assert len(hatalar) == 2
+    assert all("HEAD'in atası değil" in h for h in hatalar)
     assert meta.read_text(encoding="utf-8") == once
 
 

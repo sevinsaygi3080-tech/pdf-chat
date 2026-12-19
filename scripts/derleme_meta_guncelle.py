@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -27,6 +29,25 @@ VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
 VARSAYILAN_EXE = Path("dist") / "pdfchat_exe"
 VARSAYILAN_APPIMAGE_KALIBI = "pdf-chat-*-x86_64.AppImage"
+_GIT = shutil.which("git") or "git"
+
+
+def _git(kok: Path, *arguman: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [_GIT, "-C", str(kok), *arguman],
+        capture_output=True, text=True, check=False,
+    )
+
+
+def _commit_head_atasi_mi(kok: Path, commit: str) -> str | None:
+    """Commit gerçek ve HEAD'in atası mı? Değilse hata metni döner."""
+    varlik = _git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    if varlik.returncode != 0:
+        return f"{commit} gerçek bir git commit değil"
+    ata = _git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
+    if ata.returncode != 0:
+        return f"{commit} HEAD'in atası değil"
+    return None
 
 
 def _paket_yolu(kok: Path, ad: str) -> Path | None:
@@ -39,10 +60,7 @@ def _paket_yolu(kok: Path, ad: str) -> Path | None:
     return kok / VARSAYILAN_EXE
 
 
-def _build_commit(kok: Path, ad: str) -> str | None:
-    paket = _paket_yolu(kok, ad)
-    if paket is None or not paket.exists():
-        return None
+def _paket_commit(paket: Path, ad: str) -> str | None:
     if ad == "appimage":
         return appimage_gomulu_commit(paket)
     return exe_gomulu_commit(paket)
@@ -134,11 +152,20 @@ def guncelle(kok: Path, meta_yolu: Path | None = None) -> list[str]:
         if not isinstance(mevcut, str) or not mevcut.strip():
             hatalar.append(f"[{ad}].commit boş veya metin değil")
             continue
-        gomulu = _build_commit(kok, ad)
+        paket = _paket_yolu(kok, ad)
+        if paket is None or not paket.exists():
+            continue  # paket yoksa bu artefaktı atla
+        gomulu = _paket_commit(paket, ad)
         if gomulu is None:
             hatalar.append(
-                f"{ad}: paket yok veya pakette BUILD-COMMIT yok — "
-                "commit güncellenemedi"
+                f"{ad}: pakette BUILD-COMMIT yok — commit güncellenemedi"
+            )
+            continue
+        sorun = _commit_head_atasi_mi(kok, gomulu)
+        if sorun is not None:
+            hatalar.append(
+                f"{ad}: paketteki gömülü commit geçersiz — {sorun}; "
+                "paketi geçerli bir commit'ten yeniden derleyin"
             )
             continue
         if gomulu != mevcut.strip():

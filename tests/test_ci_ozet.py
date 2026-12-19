@@ -148,6 +148,22 @@ def test_karsilastirma_kayip_ve_ilk_kosu(mod):
     assert mod.karsilastir({}, simdi)
 
 
+def test_uyari_sayisi_logdan_okunur_ve_ozetde_gorunur(mod, tmp_path, capsys):
+    yol = _yaz(
+        tmp_path,
+        "2026-12-14 10:00:00\truff\t0\t3\n"
+        "2026-12-14 10:00:01\tartefakt-tazeligi\t0\t1\t2\n",
+    )
+    son, bozuk = mod.oku(yol)
+    assert bozuk == 0
+    assert son["artefakt-tazeligi"] == ("2026-12-14 10:00:01", "0", 1)
+    assert mod.uyarilari_oku(yol) == {"artefakt-tazeligi": 2}
+    assert mod.main(["ci_ozet.py", str(yol)]) == 0
+    cikti = capsys.readouterr().out
+    assert "artefakt-tazeligi" in cikti and "uyari: 2" in cikti
+    assert "ruff" in cikti and "uyari:" not in cikti.splitlines()[0]
+
+
 def test_cift_satir_onceki_kosuyu_bozmaz(mod, tmp_path, capsys):
     yol = _yaz(
         tmp_path,
