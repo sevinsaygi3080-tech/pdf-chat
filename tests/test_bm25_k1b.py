@@ -94,6 +94,19 @@ def test_ters_yon_simetrik():
     assert ileri["mrr"]["p"] == geri["mrr"]["p"]
 
 
+def test_varyant_listesi_kapsamli_ve_tekil():
+    pytest.importorskip("bm25s")
+    import benchmark_bm25_varyant as bv
+
+    v = bv.varyantlar()
+    assert len(v) == len(set(v)) == 25
+    assert bv.TABAN in v
+    assert {x[0] for x in v} == {"lucene", "robertson", "atire", "bm25l", "bm25+"}
+    assert all(x[2] == 0.5 for x in v if x[0] in ("lucene", "robertson", "atire"))
+    assert {(x[0], x[2]) for x in v if x[0] in ("bm25l", "bm25+")} == {
+        ("bm25l", 0.5), ("bm25l", 1.0), ("bm25+", 0.5), ("bm25+", 1.0)}
+
+
 def test_tek_sorgu_farki_anlamli_degil():
     # Yalnız tek sorgu farklıysa işaret her iki yönde de aynı büyüklükte
     # olduğundan iki yönlü permütasyon p'si 1'dir: kanıt yok.
