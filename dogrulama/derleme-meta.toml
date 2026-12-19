@@ -1,0 +1,25 @@
+# AppImage/EXE derleme meta verisi (izlenen dosya).
+# Her yeniden derlemede ilgili commit güncellenir.
+# `kaynak`: o artefaktı etkileyen kaynak yolları; bu yollarda sonraki
+# commit veya kaydedilmemiş değişiklik CI'da kırmızı yapar
+# (scripts/artefakt_tazelik.py).
+
+[appimage]
+commit = "6fd9d80"
+kaynak = [
+    "src",
+    "scripts/appdir_builder.sh",
+    "scripts/install_fastembed_model.py",
+    "requirements.txt",
+    "requirements-optional.txt",
+]
+
+[exe]
+commit = "b886a18"
+kaynak = [
+    "src",
+    "scripts/pdfchat_exe.spec",
+    "requirements.txt",
+    "requirements-exe.txt",
+    "Dockerfile.exe",
+]

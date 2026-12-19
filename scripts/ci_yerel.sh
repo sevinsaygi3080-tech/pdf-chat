@@ -141,6 +141,18 @@ fi
 # sünger gibi kalır (2026-12-16 olayının kaydı 2 gün tazelendi).
 _ci_kaydet gizli-dosya 0 "$(_ci_sure)"
 
+# Artefakt tazeliği: izlenen derleme meta verisi (dogrulama/derleme-meta.toml)
+# AppImage/EXE için kaynak yollarında sonraki commit veya kaydedilmemiş
+# değişiklik varsa CI KIRMIZI — paketler güncel kodla yeniden derlenmeli.
+echo "── [0/5] artefakt-tazeligi"
+_ci_adim_basla
+if "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py > "$_CI_SONUC_DIR/artefakt-tazeligi.log" 2>&1; then
+  _ci_kaydet artefakt-tazeligi 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log"
+else
+  _ci_kaydet artefakt-tazeligi 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log" >&2; exit 1
+fi
+_ci_adim_basla
+
 echo "── [1/5] ruff"
 if "$PDFCHAT_PYTHON" -m ruff check . > "$_CI_SONUC_DIR/ruff.log" 2>&1; then
   _ci_kaydet ruff 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/ruff.log"
