@@ -128,6 +128,20 @@ def test_meta_sonrasi_kaynak_commit_i_uyari(mod, depo, capsys):
     assert "KIRMIZI" not in cikti.err
 
 
+def test_strict_modu_drift_uyarisini_kirmizi_yapar(mod, depo, capsys):
+    """--strict: drift uyarısı varken exit 1; temiz depoda exit 0."""
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
+    assert mod.main(["--repo", str(kok), "--strict"]) == 0
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    assert mod.main(["--repo", str(kok), "--strict"]) == 1
+    err = capsys.readouterr().err
+    assert "UYARI:" in err
+    assert "KIRMIZI (--strict)" in err
+
+
 def test_meta_commit_atasi_degilse_sert_hata(mod, depo, capsys):
     """Başka dalda kalmış meta commit: uyarı değil, sert hata (exit 1)."""
     kok, meta = depo

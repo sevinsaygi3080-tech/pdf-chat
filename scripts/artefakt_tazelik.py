@@ -10,9 +10,11 @@
 Hatalar: meta commit yok/HEAD'in atası değil, kaydedilmemiş kaynak
 değişikliği, paket eksik/uyumsuz. Bunlar betiği exit 1 ile bitirir.
 Uyarılar: meta commit HEAD'in gerisinde (kaynak değişti) veya paketteki
-commit meta'dan ileri. Bunlar yalnız uyarıdır, exit 0 döner.
+commit meta'dan ileri. Bunlar yalnız uyarıdır, exit 0 döner; `--strict`
+ile sert hata sayılır ve exit 1 döner.
 
 Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
+         [--report] [--strict]
 """
 from __future__ import annotations
 
@@ -254,6 +256,8 @@ def main(argv: list[str] | None = None) -> int:
     ayar.add_argument("--report", action="store_true",
                       help="her artefakt için paket yolu, gömülü commit, "
                       "meta commit, kaynak diff ve temiz/kirli durum yazdır")
+    ayar.add_argument("--strict", action="store_true",
+                      help="drift uyarılarını sert hata say (exit 1)")
     secenek = ayar.parse_args(argv)
     meta_yolu = secenek.meta or (secenek.repo / VARSAYILAN_META)
     if secenek.report:
@@ -271,12 +275,15 @@ def main(argv: list[str] | None = None) -> int:
     if uyarilar:
         for uyari in uyarilar:
             print(f"UYARI: {uyari}", file=sys.stderr)
-        print("Artefakt tazeliği UYARI: meta commit HEAD'in gerisinde. "
-              "AppImage/EXE'yi yeniden derleyin veya "
-              "python3 scripts/derleme_meta_guncelle.py ile "
-              "dogrulama/derleme-meta.toml commit'ini güncelleyin.",
-              file=sys.stderr)
-        return 0
+        baslik = ("KIRMIZI (--strict): drift uyarıları var" if secenek.strict
+                  else "UYARI: meta commit HEAD'in gerisinde")
+        print(
+            f"Artefakt tazeliği {baslik}. AppImage/EXE'yi yeniden derleyin "
+            "veya python3 scripts/derleme_meta_guncelle.py ile "
+            "dogrulama/derleme-meta.toml commit'ini güncelleyin.",
+            file=sys.stderr,
+        )
+        return 1 if secenek.strict else 0
     meta = meta_oku(meta_yolu)
     ozet = ", ".join(f"{ad}={commit}" for ad, (commit, _) in meta.items())
     print(f"Artefakt tazeliği OK: {ozet}")
