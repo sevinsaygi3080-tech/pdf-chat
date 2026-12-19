@@ -33,6 +33,11 @@ import tempfile
 import time
 from pathlib import Path
 
+_KOK_SCRIPTS = Path(__file__).resolve().parent
+if str(_KOK_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_KOK_SCRIPTS))
+from artefakt_commit import appimage_gomulu_commit  # noqa: E402
+
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -68,24 +73,7 @@ def _bul_appimage(arg: str | None) -> Path | None:
 
 def _build_commit_pakette(appimage: Path) -> str | None:
     """Paket icindeki usr/src/BUILD-COMMIT'i okur; yoksa None doner."""
-    calisma = Path(tempfile.mkdtemp(prefix="pdfchat-bc-"))
-    cedem = str(appimage.resolve())
-    try:
-        subprocess.run(
-            [cedem, "--appimage-extract", "usr/src/BUILD-COMMIT"],
-            cwd=calisma,
-            capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        shutil.rmtree(calisma, ignore_errors=True)
-        return None
-    dosya = calisma / "squashfs-root" / "usr" / "src" / "BUILD-COMMIT"
-    try:
-        ham = dosya.read_text(encoding="utf-8", errors="replace").strip().lower()
-    except OSError:
-        shutil.rmtree(calisma, ignore_errors=True)
-        return None
-    shutil.rmtree(calisma, ignore_errors=True)
-    return ham or None
+    return appimage_gomulu_commit(appimage)
 
 
 def _bayat_mi(appimage: Path, kok: Path) -> str | None:
