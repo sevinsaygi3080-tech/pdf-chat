@@ -490,6 +490,39 @@ def test_ci_yerel_baglantisi_var():
     assert pdf_chat.count("meta_guncelle") >= 3  # tanım + AppImage + EXE
 
 
+@pytest.fixture()
+def tam_depo(tmp_path, depo):
+    """Gerçek CI koşumu için düzgün paketlere sahip boş git deposu."""
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _surum_paketleri(kok, commit)
+    _exe_paketi(kok, commit + "\n")
+    return kok, meta
+
+
+@pytest.fixture()
+def tam_mod(mod):
+    """Gerçek script modülü (kopya değil)."""
+    return mod
+
+
+def _ci_yerel_hazirla(kok, *betikler):
+    """CI betiklerini ve betik modüllerini deposa kopyalar."""
+    scripts = kok / "scripts"
+    scripts.mkdir()
+    for ad in betikler:
+        shutil.copy(KOK / "scripts" / ad, scripts / ad)
+
+
+def _surum_paketleri(kok, commit, ad="pdf-chat-3.12.0-x86_64.AppImage"):
+    """Güncel AppImage ve sha256 var, EXE paketi yok."""
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n", ad=ad)
+    _surum_sha_yaz(kok, ad)
+    _paket_yaslarini_tazele(kok)
+    return commit
+
+
 def _surum_sha_yaz(kok, ad="pdf-chat-3.12.0-x86_64.AppImage"):
     (kok / "dist" / (ad + ".sha256")).write_text("0" * 64 + f"  {ad}\n",
                                                  encoding="utf-8")
@@ -507,6 +540,44 @@ def _surum_paketleri(kok, commit, ad="pdf-chat-3.12.0-x86_64.AppImage"):
     _exe_paketi(kok, commit + "\n")
     _paket_yaslarini_tazele(kok)
     return appimage
+
+
+def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
+    """Gerçek ci_yerel.sh surum: meta güncellemesi, gate ve sürümler bağlanır."""
+    kok, meta = tam_depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _ci_yerel_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
+                      "derleme_meta_guncelle.py", "dist_dosyalari.py")
+    shutil.copy(KOK / "scripts" / "ci_yerel.sh", kok / "ci_yerel.sh")
+    _surum_paketleri(kok, commit)
+    _exe_paketi(kok, commit + "\n")
+
+    # 1) Derleme-meta güncellemesi gerçek koşum içinde çalışır.
+    sonuc = subprocess.run(
+        [sys.executable, "scripts/derleme_meta_guncelle.py"],
+        cwd=kok, capture_output=True, text=True, check=False,
+    )
+    assert sonuc.returncode == 0, sonuc.stdout + sonuc.stderr
+    assert "zaten güncel" in sonuc.stdout
+
+    # 2) Aynı kaynak üzerinden tazelik kapısı temiz gece.
+    assert tam_mod.main(["--repo", str(kok)]) == 0
+
+    # 3) Kaynak commit'i paketten sonrasına atsa, gerçek CI koşumu KIRMIZI olur.
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    sonuc = subprocess.run(
+        ["bash", "scripts/ci_yerel.sh", "surum"],
+        cwd=kok,
+        env={**os.environ, "PDFCHAT_PYTHON": sys.executable},
+        capture_output=True, text=True, check=False,
+    )
+    assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
+    assert "KIRMIZI (--strict)" in sonuc.stdout + sonuc.stderr
+    olaylar = (kok / "ci-sonuclari" / "ci-olaylar.log").read_text(encoding="utf-8")
+    parcalar = [s.split("\t") for s in olaylar.splitlines()
+                if s.split("\t")[1] == "artefakt-tazeligi"]
+    assert len(parcalar) == 1 and parcalar[0][2] == "1" and parcalar[0][5] == "surum"
+    assert "derleme-meta" in olaylar  # meta güncellemesi de kayda geçti
 
 
 def test_surum_denetimi_temiz_paketlerle_gecer(mod, depo):
@@ -553,12 +624,57 @@ def test_surum_denetimi_eski_tarihli_dosyayi_reddeder(mod, depo):
                for h in hatalar)
 
 
+def _depo_tek_paketle_hazirla(kok, ad):
+    """Güncel AppImage ve sha256 var, EXE paketi yok."""
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n", ad=ad)
+    _surum_sha_yaz(kok, ad)
+    _paket_yaslarini_tazele(kok)
+    return commit
+
+
+def test_surum_denetimi_eski_appimage_dosyasini_reddeder(mod, depo, capsys):
+    kok, meta = depo
+    commit = _depo_tek_paketle_hazirla(kok, "pdf-chat-3.11.0-x86_64.AppImage")
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("güncel sürüm paketi yok" in h and "3.12.0" in h
+               for h in hatalar)
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 1
+    assert "HATA:" in capsys.readouterr().err
+    # EXE paketini de ekleyip yeni paketi ekle: eski paket de kapıyı kırmızı yapar.
+    _exe_paketi(kok, commit + "\n")
+    _surum_paketleri(kok, commit)
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("eski sürüm" in h and "3.11.0" in h for h in hatalar)
+
+
+def test_surum_denetimi_eski_tarihli_paketi_reddeder(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _surum_paketleri(kok, commit)
+    _exe_paketi(kok, commit + "\n")
+    _paket_yaslarini_tazele(kok)
+    son = mod._son_kaynak_zamani(kok, ["src"])
+    os.utime(kok / "dist" / "pdf-chat-3.12.0-x86_64.AppImage",
+             (son - 100, son - 100))
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("appimage" in h and "kaynak commit'inden eski" in h
+               for h in hatalar)
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 1
+
+
 def _driftli_depo_hazirla(kok, *betikler):
     """Betikleri kopyalar; paketler eski commit'te, kaynak bir commit ileride."""
     scripts = kok / "scripts"
     scripts.mkdir()
     for ad in betikler:
         shutil.copy(KOK / "scripts" / ad, scripts / ad)
+    if "dist_dosyalari.py" in betikler:
+        (scripts / "dist_dosyalari.py").write_text(
+            (KOK / "scripts" / "dist_dosyalari.py").read_text(encoding="utf-8"),
+            encoding="utf-8")
     ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _appimage_paketi(kok, ilk + "\n", ad="pdf-chat-3.12.0-x86_64.AppImage")
     _surum_sha_yaz(kok)
@@ -571,7 +687,7 @@ def test_pdf_chat_meta_guncelle_strict_driftte_duser(depo, tmp_path):
     """pdf-chat.sh meta_guncelle: drift varsa --strict kapısı derlemeyi düşürür."""
     kok, _ = depo
     _driftli_depo_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
-                          "derleme_meta_guncelle.py")
+                          "derleme_meta_guncelle.py", "dist_dosyalari.py")
 
     pdf_chat = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
     govde = pdf_chat[pdf_chat.index("meta_guncelle() {"):]
@@ -596,7 +712,8 @@ def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
     """Sürüm kipi: drift varken CI tazelik kapısı --strict ile KIRMIZI olur."""
     kok, _ = depo
     _driftli_depo_hazirla(kok, "ci_yerel.sh", "artefakt_tazelik.py",
-                          "artefakt_commit.py", "derleme_meta_guncelle.py")
+                          "artefakt_commit.py", "derleme_meta_guncelle.py",
+                          "dist_dosyalari.py")
     # Sahte python: venv/pip adımlarını hızlı geçer, betikleri gerçek python'a aktarır.
     sahte_py = tmp_path / "sahte_python"
     sahte_py.write_text(

@@ -36,6 +36,7 @@ _KOK_SCRIPTS = Path(__file__).resolve().parent
 if str(_KOK_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_KOK_SCRIPTS))
 from artefakt_commit import appimage_gomulu_commit, exe_gomulu_commit  # noqa: E402
+from dist_dosyalari import taninan_dist_dosyalari  # noqa: E402
 
 VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
@@ -176,6 +177,24 @@ def _surum_hatalari(kok: Path,
     return hatalar
 
 
+def _beklenen_dosya_hatalari(kok: Path) -> list[str]:
+    """Release kipi: dist/'te tanınmayan dosya varsa hata."""
+    dist = kok / "dist"
+    if not dist.is_dir():
+        return []
+    if dist.is_symlink():
+        return [f"dist: dizin sembol bağlantısı ({dist.name})"]
+    tanin = taninan_dist_dosyalari(kok)
+    fark = sorted(str(yol.relative_to(dist)) for yol in dist.rglob("*")
+                 if yol.is_file() and not yol.name.startswith(".")
+                 and str(yol.relative_to(dist)) not in tanin)
+    if fark:
+        return ["dist: bilinmeyen dosya var: " + ", ".join(fark[:8])
+                + (" …" if len(fark) > 8 else "")
+                + "; istenen paketler dışındaysa silin"]
+    return []
+
+
 def _paket_durumu(kok: Path, ad: str, commit: str,
                   paket: Path | None) -> tuple[list[str], list[str]]:
     """Tek paket için (hatalar, uyarilar): yok, damga yok, uyumlu veya drift."""
@@ -243,6 +262,7 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
         uyarilar.extend(paket_uyarilari)
     if surum:
         hatalar.extend(_surum_hatalari(kok, meta))
+        hatalar.extend(_beklenen_dosya_hatalari(kok))
     return hatalar, uyarilar
 
 
