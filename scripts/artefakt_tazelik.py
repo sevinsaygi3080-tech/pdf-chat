@@ -13,16 +13,22 @@ Uyarılar: meta commit HEAD'in gerisinde (kaynak değişti) veya paketteki
 commit meta'dan ileri. Bunlar yalnız uyarıdır, exit 0 döner; `--strict`
 ile sert hata sayılır ve exit 1 döner.
 
+Sürüm denetimi (`--surum-denetimi`, CI surum kipi): dist'te güncel APP_VERSION
+adlı AppImage ve sha256 dosyası olmalı, eski sürüm adlı AppImage kalmamalı;
+paket dosyaları son kaynak commit'inden yeni olmalı.
+
 Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
-         [--report | --json] [--strict]
+         [--report | --json] [--strict] [--surum-denetimi]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from pathlib import Path
 
@@ -35,6 +41,8 @@ VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
 ARTEFAKTLAR = ("appimage", "exe")
 VARSAYILAN_EXE = Path("dist") / "pdfchat_exe"
 VARSAYILAN_APPIMAGE_KALIBI = "pdf-chat-*-x86_64.AppImage"
+SURUM_DOSYASI = Path("src") / "pdf_chat_app_v44.py"
+_SURUM_DESEN = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
 _GIT = shutil.which("git") or "git"
 
 
@@ -118,6 +126,56 @@ def _paket_commit_ilerde_mi(kok: Path, meta_commit: str, gomulu: str) -> bool:
                 meta_commit, gomulu).returncode == 0
 
 
+def _surum_oku(kok: Path) -> str | None:
+    try:
+        metin = (kok / SURUM_DOSYASI).read_text(encoding="utf-8")
+    except OSError:
+        return None
+    eslesme = _SURUM_DESEN.search(metin)
+    return eslesme.group(1) if eslesme else None
+
+
+def _son_kaynak_zamani(kok: Path, kaynak: list[str]) -> int:
+    r = _git(kok, "log", "-1", "--format=%ct", "HEAD", "--", *kaynak)
+    return int(r.stdout.strip() or "0")
+
+
+def _surum_hatalari(kok: Path,
+                    meta: dict[str, tuple[str, list[str]]]) -> list[str]:
+    """Sürüm kipi: dist paket adları ve dosya yaşları güncel sürümle uyumlu mu?"""
+    surum = _surum_oku(kok)
+    if surum is None:
+        return [f"sürüm denetimi: {SURUM_DOSYASI} içinde APP_VERSION bulunamadı"]
+    dist = kok / "dist"
+    beklenen = dist / f"pdf-chat-{surum}-x86_64.AppImage"
+    if not beklenen.exists():
+        return [f"appimage: güncel sürüm paketi yok ({beklenen.name})"]
+    hatalar: list[str] = []
+    eski = sorted(p.name for p in dist.glob(VARSAYILAN_APPIMAGE_KALIBI)
+                  if p != beklenen)
+    if eski:
+        hatalar.append("appimage: dist'te eski sürüm paketi var: "
+                       + ", ".join(eski))
+    sha = beklenen.with_name(beklenen.name + ".sha256")
+    if not sha.exists():
+        hatalar.append(f"appimage: sha256 dosyası yok ({sha.name})")
+    paket_dosyalari = (("appimage", [beklenen, sha]),
+                       ("exe", [kok / VARSAYILAN_EXE / "pdf-chat.exe"]))
+    for ad, dosyalar in paket_dosyalari:
+        son = _son_kaynak_zamani(kok, meta[ad][1])
+        for yol in dosyalar:
+            if not yol.exists() or not son:
+                continue
+            mtime = yol.stat().st_mtime
+            if mtime < son:
+                hatalar.append(
+                    f"{ad}: {yol.name} kaynak commit'inden eski "
+                    f"({time.strftime('%Y-%m-%d %H:%M', time.localtime(mtime))} < "
+                    f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(son))}); "
+                    "yeniden derleyin")
+    return hatalar
+
+
 def _paket_durumu(kok: Path, ad: str, commit: str,
                   paket: Path | None) -> tuple[list[str], list[str]]:
     """Tek paket için (hatalar, uyarilar): yok, damga yok, uyumlu veya drift."""
@@ -139,8 +197,8 @@ def _paket_durumu(kok: Path, ad: str, commit: str,
             f"commit {gomulu} uyuşmuyor"], []
 
 
-def denetle(kok: Path,
-            meta_yolu: Path | None = None) -> tuple[list[str], list[str]]:
+def denetle(kok: Path, meta_yolu: Path | None = None,
+            surum: bool = False) -> tuple[list[str], list[str]]:
     """(hatalar, uyarilar) döndürür."""
     kok = Path(kok)
     meta_yolu = meta_yolu or (kok / VARSAYILAN_META)
@@ -183,6 +241,8 @@ def denetle(kok: Path,
             kok, ad, commit, _paket_yolu(kok, ad))
         hatalar.extend(paket_hatalari)
         uyarilar.extend(paket_uyarilari)
+    if surum:
+        hatalar.extend(_surum_hatalari(kok, meta))
     return hatalar, uyarilar
 
 
@@ -262,12 +322,16 @@ def main(argv: list[str] | None = None) -> int:
                        help="denetim sonucunu JSON olarak yazdır")
     ayar.add_argument("--strict", action="store_true",
                       help="drift uyarılarını sert hata say (exit 1)")
+    ayar.add_argument("--surum-denetimi", action="store_true",
+                      help="dist paket adlarını ve dosya yaşlarını güncel "
+                      "sürümle denetle")
     secenek = ayar.parse_args(argv)
     meta_yolu = secenek.meta or (secenek.repo / VARSAYILAN_META)
     if secenek.report:
         print(rapor(secenek.repo, meta_yolu), end="")
         return 0
-    hatalar, uyarilar = denetle(secenek.repo, meta_yolu)
+    hatalar, uyarilar = denetle(secenek.repo, meta_yolu,
+                               surum=secenek.surum_denetimi)
     if secenek.json:
         durum = "error" if hatalar else "warning" if uyarilar else "ok"
         print(json.dumps({"status": durum, "strict": secenek.strict,

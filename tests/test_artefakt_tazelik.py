@@ -44,6 +44,8 @@ def depo(tmp_path):
     _git(kok, "config", "user.name", "Test")
     (kok / "src").mkdir()
     (kok / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (kok / "src" / "pdf_chat_app_v44.py").write_text(
+        'APP_VERSION = "3.12.0"\n', encoding="utf-8")
     (kok / "README.md").write_text("doc\n", encoding="utf-8")
     _git(kok, "add", ".")
     _git(kok, "commit", "-q", "-m", "ilk")
@@ -338,13 +340,13 @@ sys.exit(0)
 '''
 
 
-def _appimage_paketi(kok, icerik):
+def _appimage_paketi(kok, icerik, ad="pdf-chat-test-x86_64.AppImage"):
     dist = kok / "dist"
     dist.mkdir(exist_ok=True)
-    appimage = dist / "pdf-chat-test-x86_64.AppImage"
+    appimage = dist / ad
     appimage.write_text(_FAKE_APPIMAGE_SCRIPT, encoding="utf-8")
     appimage.chmod(0o755)
-    sidecar = dist / "pdf-chat-test-x86_64.AppImage.commit"
+    sidecar = dist / (ad + ".commit")
     if icerik is None:
         sidecar.unlink(missing_ok=True)
     else:
@@ -474,9 +476,9 @@ def test_ci_yerel_baglantisi_var():
     assert "_CI_UYARI" in satirlar[hata_kayit]
     assert "grep -c '^UYARI:'" in satirlar[hata_kayit - 1]
     assert "exit 1" in satirlar[hata_kayit]
-    # Sürüm kipi: tazelik kapısı --strict ile koşar.
+    # Sürüm kipi: tazelik kapısı --strict ve --surum-denetimi ile koşar.
     assert '"${_CI_STRICT[@]}"' in satirlar[idx]
-    assert '_CI_STRICT=(--strict)' in CI_YEREL
+    assert '_CI_STRICT=(--strict --surum-denetimi)' in CI_YEREL
     assert 'if [ "$_CI_KIP" = "surum" ]' in CI_YEREL
     # Updater runs before the freshness gate, and after real builds.
     upd = next(i for i, s in enumerate(satirlar)
@@ -488,6 +490,69 @@ def test_ci_yerel_baglantisi_var():
     assert pdf_chat.count("meta_guncelle") >= 3  # tanım + AppImage + EXE
 
 
+def _surum_sha_yaz(kok, ad="pdf-chat-3.12.0-x86_64.AppImage"):
+    (kok / "dist" / (ad + ".sha256")).write_text("0" * 64 + f"  {ad}\n",
+                                                 encoding="utf-8")
+
+
+def _paket_yaslarini_tazele(kok):
+    for yol in (kok / "dist").rglob("*"):
+        if yol.is_file() and not yol.name.startswith("."):
+            os.utime(yol, None)
+
+
+def _surum_paketleri(kok, commit, ad="pdf-chat-3.12.0-x86_64.AppImage"):
+    appimage = _appimage_paketi(kok, commit + "\n", ad=ad)
+    _surum_sha_yaz(kok, ad)
+    _exe_paketi(kok, commit + "\n")
+    _paket_yaslarini_tazele(kok)
+    return appimage
+
+
+def test_surum_denetimi_temiz_paketlerle_gecer(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _surum_paketleri(kok, commit)
+    assert mod.kontrol(kok, meta) == []
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 0
+
+
+def test_surum_denetimi_eski_adli_paketi_reddeder(mod, depo, capsys):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _surum_paketleri(kok, commit, ad="pdf-chat-3.11.0-x86_64.AppImage")
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("güncel sürüm paketi yok" in h and "3.12.0" in h
+               for h in hatalar)
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 1
+    assert "HATA:" in capsys.readouterr().err
+    # Güncel paketin yanında kalan eski paket de kapıyı kırmızı yapar.
+    _surum_paketleri(kok, commit)
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("eski sürüm" in h and "3.11.0" in h for h in hatalar)
+
+
+def test_surum_denetimi_eski_tarihli_dosyayi_reddeder(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    appimage = _surum_paketleri(kok, commit)
+    son = mod._son_kaynak_zamani(kok, ["src"])
+    os.utime(appimage, (son - 100, son - 100))
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("appimage" in h and "kaynak commit'inden eski" in h
+               for h in hatalar)
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 1
+    exe = kok / "dist" / "pdfchat_exe" / "pdf-chat.exe"
+    os.utime(appimage, (son + 10, son + 10))
+    os.utime(exe, (son - 100, son - 100))
+    hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert any("exe: pdf-chat.exe" in h and "kaynak commit'inden eski" in h
+               for h in hatalar)
+
+
 def _driftli_depo_hazirla(kok, *betikler):
     """Betikleri kopyalar; paketler eski commit'te, kaynak bir commit ileride."""
     scripts = kok / "scripts"
@@ -495,9 +560,11 @@ def _driftli_depo_hazirla(kok, *betikler):
     for ad in betikler:
         shutil.copy(KOK / "scripts" / ad, scripts / ad)
     ilk = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
-    _appimage_paketi(kok, ilk + "\n")
+    _appimage_paketi(kok, ilk + "\n", ad="pdf-chat-3.12.0-x86_64.AppImage")
+    _surum_sha_yaz(kok)
     _exe_paketi(kok, ilk + "\n")
     _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    _paket_yaslarini_tazele(kok)
 
 
 def test_pdf_chat_meta_guncelle_strict_driftte_duser(depo, tmp_path):

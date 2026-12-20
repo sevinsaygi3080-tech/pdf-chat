@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 _CI_KIP="${1:-duman}"
 _CI_STRICT=()
 if [ "$_CI_KIP" = "surum" ]; then
-  _CI_STRICT=(--strict)
+  _CI_STRICT=(--strict --surum-denetimi)
 fi
 
 # AppImage-oturumu sızıntısı (2026-12-16): Vibe-Desktop AppImage içinden
