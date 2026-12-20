@@ -269,17 +269,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     hatalar, uyarilar = denetle(secenek.repo, meta_yolu)
     if secenek.json:
-        if hatalar:
-            durum, kod = "error", 1
-        elif uyarilar:
-            durum = "warning"
-            kod = 1 if secenek.strict else 0
-        else:
-            durum, kod = "ok", 0
+        durum = "error" if hatalar else "warning" if uyarilar else "ok"
         print(json.dumps({"status": durum, "strict": secenek.strict,
                           "errors": hatalar, "warnings": uyarilar},
                          ensure_ascii=False, indent=2))
-        return kod
+        return 1 if hatalar or (uyarilar and secenek.strict) else 0
     if hatalar:
         for hata in hatalar:
             print(f"HATA: {hata}", file=sys.stderr)

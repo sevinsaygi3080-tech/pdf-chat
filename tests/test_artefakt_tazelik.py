@@ -178,6 +178,43 @@ def test_json_ciktisi_durumlari_ve_exit_kodunu_verir(mod, depo, capsys):
     assert veri["status"] == "error" and len(veri["errors"]) == 2
 
 
+def test_json_strict_sureci_json_ile_exit_kodunu_uyumlu_verir(depo):
+    """Sürüm kontrolü komutu: --json --strict JSON ve exit kodu tutarlı."""
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
+
+    def calistir():
+        return subprocess.run(
+            [sys.executable, str(BETIK), "--repo", str(kok),
+             "--meta", str(meta), "--json", "--strict"],
+            capture_output=True, text=True, check=False,
+        )
+
+    sonuc = calistir()
+    veri = json.loads(sonuc.stdout)
+    assert sonuc.returncode == 0
+    assert veri == {"status": "ok", "strict": True,
+                    "errors": [], "warnings": []}
+    assert sonuc.stderr == ""
+
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    sonuc = calistir()
+    veri = json.loads(sonuc.stdout)
+    assert sonuc.returncode == 1
+    assert veri["status"] == "warning" and veri["errors"] == []
+    assert len(veri["warnings"]) == 2
+    assert sonuc.stderr == ""
+
+    (kok / "src" / "app.py").write_text("x = 4\n", encoding="utf-8")
+    sonuc = calistir()
+    veri = json.loads(sonuc.stdout)
+    assert sonuc.returncode == 1
+    assert veri["status"] == "error" and len(veri["errors"]) == 2
+    assert sonuc.stderr == ""
+
+
 def test_meta_commit_atasi_degilse_sert_hata(mod, depo, capsys):
     """Başka dalda kalmış meta commit: uyarı değil, sert hata (exit 1)."""
     kok, meta = depo
