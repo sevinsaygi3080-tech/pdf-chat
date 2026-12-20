@@ -391,6 +391,21 @@ def _kok_cumlede_mi(tokenlar: set[str], kok: str) -> bool:
     return False
 
 
+def _sira_bonusu_agirligi() -> float:
+    """Deneysel aday-sırası bonusu ağırlığı (varsayılan 2).
+
+    BM25 parça sırası (adayların geliş sırası) bileşiğe küçük azalan bir
+    öncelik olarak eklenir: ``bonus / (1 + aday_sirasi)``. Env ile
+    ``PDFCHAT_ANLAM_SIRA_BONUSU`` ile üstüne yazılabilir; 0 eski sırayı döner.
+    Semantik açık (üretim yolu) ve kapalı ikisinde de hit@1/MRR kazancı
+    doğrulandı; ilk-madde oranı değişmez.
+    """
+    try:
+        return max(0.0, float(_os.environ.get("PDFCHAT_ANLAM_SIRA_BONUSU") or 2.0))
+    except (TypeError, ValueError):
+        return 2.0
+
+
 def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
                         anlam: Anlam,
                         benzerlikler: list[float] | None = None
@@ -439,6 +454,9 @@ def _ayirt_edici_sirala(adaylar: list[tuple[float, str, int]],
         bilesik = skor + 3.0 * (agirlikli / toplam_agirlik) + 2.5 * min(deyim, 2)
         if benzerlikler is not None:
             bilesik += w * benzerlikler[i]
+        # Deneysel: BM25 parça sırası (adayların geliş sırası) bileşiğe küçük
+        # azalan bir öncelik olarak katılabilir; varsayılan ağırlık 2'dir.
+        bilesik += _sira_bonusu_agirligi() / (1.0 + i)
         yenilenen.append((bilesik, sayfa_no, skor, cumle))
     yenilenen.sort(key=lambda x: (-x[0], x[1]))
     return [(skor, cumle, sayfa) for _bilesik, sayfa, skor, cumle in yenilenen]
@@ -1163,9 +1181,10 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         adaylar = _ayirt_edici_sirala(adaylar, anlam, benzerlikler)
     elif benzerlikler is not None:
         w_kucuk = _tip_w(anlam)  # aday-181: tip-koşullu sinyal ağırlığı
-        esli = [(skor + w_kucuk * benz, sayfa_no, cumle)
-                for (skor, cumle, sayfa_no), benz
-                in zip(adaylar, benzerlikler, strict=True)]
+        sira_agirlik = _sira_bonusu_agirligi()
+        esli = [(skor + w_kucuk * benz + sira_agirlik / (1.0 + i), sayfa_no, cumle)
+                for i, ((skor, cumle, sayfa_no), benz)
+                in enumerate(zip(adaylar, benzerlikler, strict=True))]
         esli.sort(key=lambda x: (-x[0], x[1]))
         adaylar = [(skor, cumle, sayfa_no)
                    for skor, sayfa_no, cumle in esli]
