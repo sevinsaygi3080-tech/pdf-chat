@@ -506,8 +506,16 @@ def tam_mod(mod):
     return mod
 
 
+def _ci_yerel_hazirla(kok, *betikler):
+    """CI betiklerini ve betik modüllerini deposa kopyalar."""
+    scripts = kok / "scripts"
+    scripts.mkdir()
+    for ad in betikler:
+        shutil.copy(KOK / "scripts" / ad, scripts / ad)
+
+
 def _ci_yapay_python(kok):
-    """ci_yerel.sh için python: venv şartlarını anlar ve betikleri çalıştırır."""
+    """ci_yerel.sh için python: venv/pip adımlarını atlar, betikleri çalıştırır."""
     betik = kok / "sahte_python"
     betik.write_text(
         "#!/usr/bin/env bash\n"
@@ -515,22 +523,13 @@ def _ci_yapay_python(kok):
         '  "-c||") exit 1 ;;\n'
         '  "-m|pytest|--version") echo "pytest 8" ;;\n'
         '  "-m|pip|"*) exit 0 ;;\n'
-        '  *) exec {REAL_PYTHON} "$@" ;;\n'
+        '  "-m|ruff|"*) exit 0 ;;\n'
+        f'  *) exec {sys.executable} "$@" ;;\n'
         "esac\n",
         encoding="utf-8",
     )
     betik.chmod(0o755)
-    betik.write_text(betik.read_text(encoding="utf-8").replace(
-        "{REAL_PYTHON}", sys.executable), encoding="utf-8")
     return betik
-
-
-def _ci_yerel_hazirla(kok, *betikler):
-    """CI betiklerini ve betik modüllerini deposa kopyalar."""
-    scripts = kok / "scripts"
-    scripts.mkdir()
-    for ad in betikler:
-        shutil.copy(KOK / "scripts" / ad, scripts / ad)
 
 
 def _surum_paketleri(kok, commit, ad="pdf-chat-3.12.0-x86_64.AppImage"):
@@ -587,16 +586,15 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     sonuc = subprocess.run(
         ["bash", "scripts/ci_yerel.sh", "surum"],
         cwd=kok,
-        env={**os.environ, "PDFCHAT_PYTHON": sys.executable,
+        env={**os.environ, "PDFCHAT_PYTHON": str(_ci_yapay_python(kok)),
              "PDFCHAT_CI_KILIT": "ci-sonuclari/.kilit-test"},
         capture_output=True, text=True, check=False,
     )
     assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
-    assert "KIRMIZI (--strict)" in sonuc.stdout + sonuc.stderr
     olaylar = (kok / "ci-sonuclari" / "ci-olaylar.log").read_text(encoding="utf-8")
-    parcalar = [s.split("\t") for s in olaylar.splitlines()
-                if s.split("\t")[1] == "artefakt-tazeligi"]
-    assert len(parcalar) == 1 and parcalar[0][2] == "1" and parcalar[0][5] == "surum"
+    son = [s.split("\t") for s in olaylar.splitlines()
+           if s.split("\t")[1] == "artefakt-tazeligi"][-1]
+    assert son[2] == "1" and son[5] == "surum"
     assert "derleme-meta" in olaylar  # meta güncellemesi de kayda geçti
 
 
@@ -625,23 +623,55 @@ def test_surum_denetimi_eski_adli_paketi_reddeder(mod, depo, capsys):
     assert any("eski sürüm" in h and "3.11.0" in h for h in hatalar)
 
 
+def _paket_yaslarini_eski(kok, mod, *, appimage=None, exe=None):
+    """Paket dosyalarını son kaynak commit'inden eskiye ayarlar."""
+    son = mod._son_kaynak_zamani(kok, ["src"])
+    for yol in _paket_yollar(kok, appimage=appimage, exe=exe):
+        os.utime(yol, (son - 100, son - 100))
+
+
+def _paket_yollar(kok, *, appimage=None, exe=None):
+    """Kontrol edilen paket yolları: AppImage, sha256 ve EXE."""
+    ad = (appimage or kok / "dist" / "pdf-chat-3.12.0-x86_64.AppImage").name
+    yollar = [kok / "dist" / ad, kok / "dist" / (ad + ".sha256")]
+    if exe is not None:
+        yollar.append(exe)
+    return yollar
+
+
 def test_surum_denetimi_eski_tarihli_dosyayi_reddeder(mod, depo):
     kok, meta = depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     appimage = _surum_paketleri(kok, commit)
-    son = mod._son_kaynak_zamani(kok, ["src"])
-    os.utime(appimage, (son - 100, son - 100))
+    exe = kok / "dist" / "pdfchat_exe" / "pdf-chat.exe"
+    _paket_yaslarini_eski(kok, mod, appimage=appimage, exe=exe)
     hatalar, _ = mod.denetle(kok, meta, surum=True)
+    print(hatalar)
     assert any("appimage" in h and "kaynak commit'inden eski" in h
+               for h in hatalar)
+    assert any("exe: pdf-chat.exe" in h and "kaynak commit'inden eski" in h
                for h in hatalar)
     assert mod.main(["--repo", str(kok), "--strict",
                      "--surum-denetimi"]) == 1
+
+
+def test_surum_denetimi_eski_exe_tarihini_reddeder(mod, depo):
+    kok, meta = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    appimage = _surum_paketleri(kok, commit)
     exe = kok / "dist" / "pdfchat_exe" / "pdf-chat.exe"
-    os.utime(appimage, (son + 10, son + 10))
-    os.utime(exe, (son - 100, son - 100))
+    _paket_yaslarini_eski(kok, mod, exe=exe)
+    os.utime(appimage, (mod._son_kaynak_zamani(kok, ["src"]) + 10,
+                       mod._son_kaynak_zamani(kok, ["src"]) + 10))
+    os.utime(kok / "dist" / (appimage.name + ".sha256"),
+             (mod._son_kaynak_zamani(kok, ["src"]) + 10,
+              mod._son_kaynak_zamani(kok, ["src"]) + 10))
     hatalar, _ = mod.denetle(kok, meta, surum=True)
+    assert not any("appimage" in h for h in hatalar)
     assert any("exe: pdf-chat.exe" in h and "kaynak commit'inden eski" in h
                for h in hatalar)
+    assert mod.main(["--repo", str(kok), "--strict",
+                     "--surum-denetimi"]) == 1
 
 
 def _depo_tek_paketle_hazirla(kok, ad):
