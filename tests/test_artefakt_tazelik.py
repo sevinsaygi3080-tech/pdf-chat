@@ -548,11 +548,12 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _ci_yerel_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
                       "derleme_meta_guncelle.py", "dist_dosyalari.py")
-    shutil.copy(KOK / "scripts" / "ci_yerel.sh", kok / "ci_yerel.sh")
+    shutil.copy(KOK / "scripts" / "ci_yerel.sh", kok / "scripts" / "ci_yerel.sh")
     _surum_paketleri(kok, commit)
     _exe_paketi(kok, commit + "\n")
 
     # 1) Derleme-meta güncellemesi gerçek koşum içinde çalışır.
+    _ci_kayit_yazmak_iptal = None
     sonuc = subprocess.run(
         [sys.executable, "scripts/derleme_meta_guncelle.py"],
         cwd=kok, capture_output=True, text=True, check=False,
@@ -568,7 +569,8 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     sonuc = subprocess.run(
         ["bash", "scripts/ci_yerel.sh", "surum"],
         cwd=kok,
-        env={**os.environ, "PDFCHAT_PYTHON": sys.executable},
+        env={**os.environ, "PDFCHAT_PYTHON": sys.executable,
+             "PDFCHAT_CI_KILIT": "ci-sonuclari/.kilit-test"},
         capture_output=True, text=True, check=False,
     )
     assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
