@@ -573,6 +573,7 @@ def test_skor0_vektor_kuyruklari_kesit_onceligi(monkeypatch):
     monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
     monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "1")
     monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    monkeypatch.setenv("PDFCHAT_ANLAM_KOMSU_CUMLE", "0")  # birleşik adaylar bu pin dışında
     indeks = _skor0_orami()
     monkeypatch.setattr(ya, "_vektor_parcalar",
                         lambda *a, **k: [(0.9, 4, "Ekim yağmurları toprağı doyurur.")])

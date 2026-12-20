@@ -391,6 +391,17 @@ def _kok_cumlede_mi(tokenlar: set[str], kok: str) -> bool:
     return False
 
 
+def _komsu_cumle_istek() -> bool:
+    """Komşu cümle birleştirme kapısı (varsayılan AÇIK; ölçüm destekli).
+
+    176 çiftlik gerçek sette semantik açık/kapalı ikisinde de ilk-madde
+    kazancı doğrulandı (bkz. commit notu); ``PDFCHAT_ANLAM_KOMSU_CUMLE=0``
+    ile kapatılır.
+    """
+    ham = _os.environ.get("PDFCHAT_ANLAM_KOMSU_CUMLE", "").strip().lower()
+    return ham not in ("0", "false", "off", "no", "hayır", "hayir")
+
+
 def _sira_bonusu_agirligi() -> float:
     """Deneysel aday-sırası bonusu ağırlığı (varsayılan 2).
 
@@ -1026,19 +1037,33 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             satirlar = []
         # aday-180: kural-A — parça-bazlı skor-0 toplama (kuyruğa eklenecek)
         skor0_toplanan: list[tuple[float, str, int]] = []
+        komsu_adaylar: list[tuple[float, str, int]] = []
         for satir in satirlar:
             sayfa_no = int(satir[1]) + 1  # 0-tabanlı sayfa indeksi → fiziksel no
             pozitif_var = False
             parca_skor0: list[tuple[float, str, int]] = []
-            for cumle in cumlelere_bol(str(satir[3])):
+            parca_cumleler = list(cumlelere_bol(str(satir[3])))
+            for sira, cumle in enumerate(parca_cumleler):
                 skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
                 if skor > 0:
                     adaylar.append((skor, cumle, sayfa_no))
                     pozitif_var = True
                 elif _havuz_skor0_istek() and _cumle_uygun_mu(_cumle_temizle(cumle)):
                     parca_skor0.append((skor, cumle, sayfa_no))
+                # Çapa-sınır sınıfı: çapa iki ardışık cümleye bölünmüşse birleşik
+                # aday tek maddede çapayı taşır. Birleşikler tek cümlelerin
+                # sırasını bozmayacak şekilde kuyruğa toplanır; kapı kapalıyken
+                # davranış aynıdır.
+                if _komsu_cumle_istek() and sira + 1 < len(parca_cumleler):
+                    birlesik = cumle + " " + parca_cumleler[sira + 1]
+                    b_skor = _cumle_skoru(birlesik, anlam, lemmatizer,
+                                          belge_kokleri, belge_butcesi)
+                    if b_skor > 0:
+                        komsu_adaylar.append((b_skor, birlesik, sayfa_no))
+                        pozitif_var = True
             if pozitif_var:
                 skor0_toplanan.extend(parca_skor0)
+        adaylar.extend(komsu_adaylar)
         if skor0_toplanan:
             gorunen = {(sayfa, _cumle_temizle(c)) for _s, c, sayfa in adaylar}
             skor0_baslangic = len(adaylar)
@@ -1240,6 +1265,11 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             continue
         temiz = _cumle_temizle(cumle)
         if not temiz:
+            continue
+        # Birleşik (komşu) aday, bileşen cümlesini de seçtirmesin: aynı sayfada
+        # alt-dizge ilişkisi varsa yinelenen içerik ikinci kez yazılmaz.
+        if any(sayfa2 == sayfa_no and (temiz in secilen_temiz or secilen_temiz in temiz)
+               for secilen_temiz, sayfa2 in secilen):
             continue
         if uzunluk + len(temiz) > budce:
             continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
