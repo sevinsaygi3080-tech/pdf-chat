@@ -14,11 +14,12 @@ commit meta'dan ileri. Bunlar yalnız uyarıdır, exit 0 döner; `--strict`
 ile sert hata sayılır ve exit 1 döner.
 
 Kullanım: python3 scripts/artefakt_tazelik.py [--repo KOK] [--meta YOL]
-         [--report] [--strict]
+         [--report | --json] [--strict]
 """
 from __future__ import annotations
 
 import argparse
+import json
 import shutil
 import subprocess
 import sys
@@ -253,9 +254,12 @@ def main(argv: list[str] | None = None) -> int:
     ayar = argparse.ArgumentParser(description=__doc__)
     ayar.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
     ayar.add_argument("--meta", type=Path, default=None)
-    ayar.add_argument("--report", action="store_true",
-                      help="her artefakt için paket yolu, gömülü commit, "
-                      "meta commit, kaynak diff ve temiz/kirli durum yazdır")
+    cikti = ayar.add_mutually_exclusive_group()
+    cikti.add_argument("--report", action="store_true",
+                       help="her artefakt için paket yolu, gömülü commit, "
+                       "meta commit, kaynak diff ve temiz/kirli durum yazdır")
+    cikti.add_argument("--json", action="store_true",
+                       help="denetim sonucunu JSON olarak yazdır")
     ayar.add_argument("--strict", action="store_true",
                       help="drift uyarılarını sert hata say (exit 1)")
     secenek = ayar.parse_args(argv)
@@ -264,6 +268,18 @@ def main(argv: list[str] | None = None) -> int:
         print(rapor(secenek.repo, meta_yolu), end="")
         return 0
     hatalar, uyarilar = denetle(secenek.repo, meta_yolu)
+    if secenek.json:
+        if hatalar:
+            durum, kod = "error", 1
+        elif uyarilar:
+            durum = "warning"
+            kod = 1 if secenek.strict else 0
+        else:
+            durum, kod = "ok", 0
+        print(json.dumps({"status": durum, "strict": secenek.strict,
+                          "errors": hatalar, "warnings": uyarilar},
+                         ensure_ascii=False, indent=2))
+        return kod
     if hatalar:
         for hata in hatalar:
             print(f"HATA: {hata}", file=sys.stderr)

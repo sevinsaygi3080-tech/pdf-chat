@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -144,6 +147,35 @@ def test_strict_modu_drift_uyarisini_kirmizi_yapar(mod, depo, capsys):
     assert "UYARI:" in err
     assert "KIRMIZI (--strict)" in err
 
+
+
+def test_json_ciktisi_durumlari_ve_exit_kodunu_verir(mod, depo, capsys):
+    """--json: temiz, drift (normal/strict) ve sert hata için JSON döndürür."""
+    kok, _ = depo
+    commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    _appimage_paketi(kok, commit + "\n")
+    _exe_paketi(kok, commit + "\n")
+
+    assert mod.main(["--repo", str(kok), "--json"]) == 0
+    veri = json.loads(capsys.readouterr().out)
+    assert veri == {"status": "ok", "strict": False,
+                    "errors": [], "warnings": []}
+
+    _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "drift")
+    assert mod.main(["--repo", str(kok), "--json"]) == 0
+    veri = json.loads(capsys.readouterr().out)
+    assert veri["status"] == "warning" and len(veri["warnings"]) == 2
+
+    assert mod.main(["--repo", str(kok), "--json", "--strict"]) == 1
+    cikti = capsys.readouterr()
+    veri = json.loads(cikti.out)
+    assert veri["status"] == "warning" and veri["strict"] is True
+    assert veri["errors"] == [] and cikti.err == ""
+
+    (kok / "src" / "app.py").write_text("x = 4\n", encoding="utf-8")
+    assert mod.main(["--repo", str(kok), "--json"]) == 1
+    veri = json.loads(capsys.readouterr().out)
+    assert veri["status"] == "error" and len(veri["errors"]) == 2
 
 
 def test_meta_commit_atasi_degilse_sert_hata(mod, depo, capsys):
@@ -349,6 +381,45 @@ def test_rapor_drift_uyarisi_gosterir(mod, depo):
     assert rapor.count("UYARI — meta commit") == 2
     assert rapor.count("kaynak diff (meta commit'ten sonra): src/app.py") == 2
     assert mod.main(["--repo", str(kok), "--report"]) == 0
+
+
+def _kapsar(kaynak, yol):
+    """Yol, kaynak listesindeki bir yolun kendisi veya altında mı?"""
+    return any(yol == k or yol.startswith(k.rstrip("/") + "/") for k in kaynak)
+
+
+def test_kaynak_listeleri_gercek_derleme_girdilerini_kapsar():
+    """Meta kaynak listeleri derleme dosyalarının kullandığı girdileri kapsar."""
+    meta = tomllib.loads(
+        (KOK / "dogrulama" / "derleme-meta.toml").read_text(encoding="utf-8")
+    )
+    dockerfile = (KOK / "Dockerfile").read_text(encoding="utf-8")
+    appdir = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
+    exe_docker = (KOK / "Dockerfile.exe").read_text(encoding="utf-8")
+    spec = (KOK / "scripts" / "pdfchat_exe.spec").read_text(encoding="utf-8")
+
+    appimage_girdileri = {"Dockerfile", "scripts/appdir_builder.sh"}
+    appimage_girdileri |= set(re.findall(r"requirements[\w.-]*\.txt", dockerfile))
+    appimage_girdileri |= {
+        p.removesuffix("/.").rstrip("/")
+        for p in re.findall(r"/app/([\w./-]+)", appdir)
+    }
+
+    exe_girdileri = {"Dockerfile.exe", "scripts/pdfchat_exe.spec"}
+    exe_girdileri |= set(re.findall(r"requirements[\w.-]*\.txt", exe_docker))
+    izlenen = set(subprocess.run(
+        ["git", "-C", str(KOK), "ls-files"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines())
+    for yol in re.findall(r'os\.path\.join\(kok,\s*"([^"]+)"', spec):
+        if any(_kapsar({yol}, t) for t in izlenen):
+            exe_girdileri.add(yol)
+
+    for artefakt, girdiler in (("appimage", appimage_girdileri),
+                               ("exe", exe_girdileri)):
+        kaynak = meta[artefakt]["kaynak"]
+        eksik = sorted(g for g in girdiler if not _kapsar(kaynak, g))
+        assert eksik == [], f"{artefakt} kaynak listesinde eksik: {eksik}"
 
 
 def test_ci_yerel_baglantisi_var():

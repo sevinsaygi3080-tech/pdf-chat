@@ -10,6 +10,9 @@ kaynak = [
     "src",
     "scripts/appdir_builder.sh",
     "scripts/install_fastembed_model.py",
+    "scripts/migrate-data-dirs.sh",
+    "scripts/prebuilt",
+    "Dockerfile",
     "requirements.txt",
     "requirements-optional.txt",
 ]
