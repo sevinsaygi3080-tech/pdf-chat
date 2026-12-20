@@ -193,7 +193,19 @@ def main() -> None:
     if "--kitap" in args:
         i = args.index("--kitap")
         kitap_suzgeci = set(args[i + 1:])
-    rapor = run_benchmark(kitap_suzgeci=kitap_suzgeci)
+    # Aynı soru/cümle gömmeleri anlam-semantik benchmarkı kasasında tutulur;
+    # gecikmeli içe aktarım döngüsel bağı (o modül bu modülü içe aktarır) önler.
+    gercek_vektorle = ya._vektorle
+    try:
+        from benchmark_anlam_semantik import _onbellekli_vektorle
+
+        ya._vektorle = _onbellekli_vektorle
+    except Exception:
+        pass
+    try:
+        rapor = run_benchmark(kitap_suzgeci=kitap_suzgeci)
+    finally:
+        ya._vektorle = gercek_vektorle
     if rapor.get("atlandi"):
         print("ATLANDI:", rapor.get("neden") or "ölçülecek kitap yok")
         return
