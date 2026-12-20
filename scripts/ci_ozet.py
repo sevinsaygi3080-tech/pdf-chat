@@ -130,8 +130,7 @@ def ozetle(son: dict[str, tuple[str, str, int]],
     adlar += sorted(a for a in son if a not in _ADIMLAR)
     for ad in adlar:
         tarih, cikis, sure = son[ad]
-        durum = "OK" if cikis == "0" else f"KIRMIZI ({cikis})"
-        satir = f"{ad:<16} {durum:<10} {_sure_metni(sure):>7}  son: {tarih}"
+        satir = f"{ad:<16} {_durum(cikis):<10} {_sure_metni(sure):>7}  son: {tarih}"
         if kipler is not None and ad in kipler:
             satir += f"  kip: {kipler[ad]}"
         if uyarilar is not None and ad in uyarilar:
