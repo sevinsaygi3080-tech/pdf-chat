@@ -506,6 +506,25 @@ def tam_mod(mod):
     return mod
 
 
+def _ci_yapay_python(kok):
+    """ci_yerel.sh için python: venv şartlarını anlar ve betikleri çalıştırır."""
+    betik = kok / "sahte_python"
+    betik.write_text(
+        "#!/usr/bin/env bash\n"
+        'case "${1:-}|${2:-}|${3:-}" in\n'
+        '  "-c||") exit 1 ;;\n'
+        '  "-m|pytest|--version") echo "pytest 8" ;;\n'
+        '  "-m|pip|"*) exit 0 ;;\n'
+        '  *) exec {REAL_PYTHON} "$@" ;;\n'
+        "esac\n",
+        encoding="utf-8",
+    )
+    betik.chmod(0o755)
+    betik.write_text(betik.read_text(encoding="utf-8").replace(
+        "{REAL_PYTHON}", sys.executable), encoding="utf-8")
+    return betik
+
+
 def _ci_yerel_hazirla(kok, *betikler):
     """CI betiklerini ve betik modüllerini deposa kopyalar."""
     scripts = kok / "scripts"
@@ -553,7 +572,6 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     _exe_paketi(kok, commit + "\n")
 
     # 1) Derleme-meta güncellemesi gerçek koşum içinde çalışır.
-    _ci_kayit_yazmak_iptal = None
     sonuc = subprocess.run(
         [sys.executable, "scripts/derleme_meta_guncelle.py"],
         cwd=kok, capture_output=True, text=True, check=False,

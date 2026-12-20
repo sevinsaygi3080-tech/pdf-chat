@@ -264,7 +264,8 @@ if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/be
    && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_fusion.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_anlam_semantik.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && PDFCHAT_EMBED_ISLEM=yerel "$PDFCHAT_PYTHON" tests/benchmark_havuz_vektor.py --gate --gate-onbellek-ister >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
-   && "$PDFCHAT_PYTHON" tests/benchmark_performans.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
+   && "$PDFCHAT_PYTHON" tests/benchmark_performans.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+   && "$PDFCHAT_PYTHON" tests/benchmark_puanlayici.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
   _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
 else
   _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1

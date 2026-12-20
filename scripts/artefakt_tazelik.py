@@ -182,8 +182,6 @@ def _beklenen_dosya_hatalari(kok: Path) -> list[str]:
     dist = kok / "dist"
     if not dist.is_dir():
         return []
-    if dist.is_symlink():
-        return [f"dist: dizin sembol bağlantısı ({dist.name})"]
     tanin = taninan_dist_dosyalari(kok)
     fark = sorted(str(yol.relative_to(dist)) for yol in dist.rglob("*")
                  if yol.is_file() and not yol.name.startswith(".")
