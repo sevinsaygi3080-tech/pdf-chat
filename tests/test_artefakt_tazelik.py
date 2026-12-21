@@ -78,6 +78,11 @@ def _guncelle_mod():
     return guncelle_mod
 
 
+def _meta_oku(meta):
+    """Meta dosyasını ham TOML sözlüğü olarak okur."""
+    return tomllib.loads(meta.read_text(encoding="utf-8"))
+
+
 def _kaynak_degistir_ve_commit_et(kok, icerik, mesaj):
     """Kaynak dosyasını değiştirip commit eder; paketler eski commit'te kalır."""
     (kok / "src" / "app.py").write_text(icerik, encoding="utf-8")
@@ -565,7 +570,8 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     kok, meta = tam_depo
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _ci_yerel_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
-                      "derleme_meta_guncelle.py", "dist_dosyalari.py")
+                      "derleme_meta_guncelle.py", "dist_dosyalari.py",
+                      "artefakt_ortak.py")
     shutil.copy(KOK / "scripts" / "ci_yerel.sh", kok / "scripts" / "ci_yerel.sh")
     _surum_paketleri(kok, commit)
     _exe_paketi(kok, commit + "\n")
@@ -737,7 +743,8 @@ def test_pdf_chat_meta_guncelle_strict_driftte_duser(depo, tmp_path):
     """pdf-chat.sh meta_guncelle: drift varsa --strict kapısı derlemeyi düşürür."""
     kok, _ = depo
     _driftli_depo_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
-                          "derleme_meta_guncelle.py", "dist_dosyalari.py")
+                          "derleme_meta_guncelle.py", "dist_dosyalari.py",
+                          "artefakt_ortak.py")
 
     pdf_chat = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
     govde = pdf_chat[pdf_chat.index("meta_guncelle() {"):]
@@ -763,7 +770,7 @@ def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
     kok, _ = depo
     _driftli_depo_hazirla(kok, "ci_yerel.sh", "artefakt_tazelik.py",
                           "artefakt_commit.py", "derleme_meta_guncelle.py",
-                          "dist_dosyalari.py")
+                          "dist_dosyalari.py", "artefakt_ortak.py")
     # Sahte python: venv/pip adımlarını hızlı geçer, betikleri gerçek python'a aktarır.
     sahte_py = tmp_path / "sahte_python"
     sahte_py.write_text(
@@ -806,7 +813,7 @@ def test_meta_guncelle_mantigi(mod, depo):
 
     sonuc = guncelle_mod.guncelle(kok, meta)
     assert len(sonuc) == 1 and ikinci in sonuc[0], sonuc
-    veri = guncelle_mod.meta_oku(meta)
+    veri = _meta_oku(meta)
     assert veri["appimage"]["commit"] == ikinci
     assert veri["exe"]["commit"] == ikinci
     assert mod.main(["--repo", str(kok)]) == 0
@@ -876,7 +883,7 @@ def test_meta_guncelle_tek_paket_gunceller(depo):
     sonuc = guncelle_mod.guncelle(kok, meta)
     assert len(sonuc) == 1, sonuc
     assert f"appimage={ikinci}" in sonuc[0] and f"exe={ilk}" in sonuc[0]
-    veri = guncelle_mod.meta_oku(meta)
+    veri = _meta_oku(meta)
     assert veri["appimage"]["commit"] == ikinci
     assert veri["exe"]["commit"] == ilk
 
@@ -1000,7 +1007,7 @@ def test_meta_guncelle_yorum_ve_kaynaklari_korur(depo):
     assert "# ikinci yorum" in yeni
     assert '"scripts/ekstra.txt"' in yeni
     assert 'kaynak = ["src", "Dockerfile.exe"]' in yeni
-    veri = guncelle_mod.meta_oku(meta)
+    veri = _meta_oku(meta)
     assert veri["appimage"]["commit"] == ikinci
     assert veri["appimage"]["kaynak"] == ["src", "scripts/ekstra.txt"]
     assert veri["exe"]["kaynak"] == ["src", "Dockerfile.exe"]

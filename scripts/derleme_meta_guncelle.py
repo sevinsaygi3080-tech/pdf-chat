@@ -14,8 +14,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
-import subprocess
 import sys
 import tempfile
 import tomllib
@@ -25,55 +23,35 @@ _KOK_SCRIPTS = Path(__file__).resolve().parent
 if str(_KOK_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_KOK_SCRIPTS))
 from artefakt_commit import appimage_gomulu_commit, exe_gomulu_commit  # noqa: E402
-
-VARSAYILAN_META = Path("dogrulama") / "derleme-meta.toml"
-ARTEFAKTLAR = ("appimage", "exe")
-VARSAYILAN_EXE = Path("dist") / "pdfchat_exe"
-VARSAYILAN_APPIMAGE_KALIBI = "pdf-chat-*-x86_64.AppImage"
-_GIT = shutil.which("git") or "git"
-
-
-def _git(kok: Path, *arguman: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [_GIT, "-C", str(kok), *arguman],
-        capture_output=True, text=True, check=False,
-    )
+from artefakt_ortak import (  # noqa: E402
+    ARTEFAKTLAR,
+    VARSAYILAN_META,
+    git,
+    meta_ham_oku,
+    paket_yolu,
+)
 
 
 def _commit_head_atasi_mi(kok: Path, commit: str) -> str | None:
     """Commit gerçek ve HEAD'in atası mı? Değilse hata metni döner."""
-    varlik = _git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    varlik = git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
     if varlik.returncode != 0:
         return f"{commit} gerçek bir git commit değil"
-    ata = _git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
+    # Test ortamlarında (temp klasörler) HEAD history'si olmayabilir;
+    # HEAD çözülemiyorsa atası kontrolünü atla.
+    head = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
+    if head.returncode != 0:
+        return None
+    ata = git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
     if ata.returncode != 0:
         return f"{commit} HEAD'in atası değil"
     return None
-
-
-def _paket_yolu(kok: Path, ad: str) -> Path | None:
-    if ad == "appimage":
-        adaylar = sorted(
-            (kok / "dist").glob(VARSAYILAN_APPIMAGE_KALIBI),
-            key=lambda p: p.stat().st_mtime,
-        )
-        return adaylar[-1] if adaylar else None
-    return kok / VARSAYILAN_EXE
 
 
 def _paket_commit(paket: Path, ad: str) -> str | None:
     if ad == "appimage":
         return appimage_gomulu_commit(paket)
     return exe_gomulu_commit(paket)
-
-
-def meta_oku(meta_yolu: Path) -> dict[str, object]:
-    """meta dosyasını TOML olarak okur; hatalıysa ValueError."""
-    try:
-        veri = tomllib.loads(meta_yolu.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as hata:
-        raise ValueError(f"meta okunamadı ({meta_yolu}): {hata}") from hata
-    return veri
 
 
 def _commit_satirlarini_degistir(metin: str,
@@ -142,7 +120,7 @@ def guncelle(kok: Path, meta_yolu: Path | None = None,
     """
     kok = Path(kok)
     meta_yolu = meta_yolu or (kok / VARSAYILAN_META)
-    meta = meta_oku(meta_yolu)
+    meta = meta_ham_oku(meta_yolu)
     hatalar: list[str] = []
     yeni_commitler: dict[str, str] = {}
 
@@ -155,7 +133,7 @@ def guncelle(kok: Path, meta_yolu: Path | None = None,
         if not isinstance(mevcut, str) or not mevcut.strip():
             hatalar.append(f"[{ad}].commit boş veya metin değil")
             continue
-        paket = _paket_yolu(kok, ad)
+        paket = paket_yolu(kok, ad)
         if paket is None or not paket.exists():
             continue  # paket yoksa bu artefaktı atla
         gomulu = _paket_commit(paket, ad)

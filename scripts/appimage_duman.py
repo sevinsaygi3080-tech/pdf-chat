@@ -37,6 +37,7 @@ _KOK_SCRIPTS = Path(__file__).resolve().parent
 if str(_KOK_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_KOK_SCRIPTS))
 from artefakt_commit import appimage_gomulu_commit  # noqa: E402
+from artefakt_ortak import appimage_yolu, git  # noqa: E402
 
 
 def _sha256(path: Path) -> str:
@@ -65,10 +66,7 @@ def _en_genis_bos(yollar: list[Path]) -> Path:
 def _bul_appimage(arg: str | None) -> Path | None:
     if arg:
         return Path(arg)
-    kok = Path(__file__).resolve().parent.parent
-    adaylar = sorted((kok / "dist").glob("pdf-chat-*-x86_64.AppImage"),
-                     key=lambda p: p.stat().st_mtime)
-    return adaylar[-1] if adaylar else None
+    return appimage_yolu(Path(__file__).resolve().parent.parent)
 
 
 def _build_commit_pakette(appimage: Path) -> str | None:
@@ -89,16 +87,12 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
        eski olamaz (mtime karsilastirmasi).
     """
     bc = _build_commit_pakette(appimage)
-    git = shutil.which("git") or "git"
     if bc:
         try:
-            r = subprocess.run(
-                [git, "-C", str(kok), "merge-base", "--is-ancestor", bc, "HEAD"],
-                capture_output=True, timeout=30)
+            r = git(kok, "merge-base", "--is-ancestor", bc, "HEAD", timeout=30)
             if r.returncode == 0:
-                degisiklik = subprocess.run(
-                    [git, "-C", str(kok), "log", "--format=%h", f"{bc}..HEAD", "--", "src/"],
-                    capture_output=True, text=True, timeout=30)
+                degisiklik = git(kok, "log", "--format=%h", f"{bc}..HEAD",
+                                 "--", "src/", timeout=30)
                 if degisiklik.returncode == 0 and degisiklik.stdout.strip():
                     ilk = degisiklik.stdout.strip().splitlines()[-1]
                     adet = len(degisiklik.stdout.strip().splitlines())
@@ -106,9 +100,8 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
                             f"({adet} commit, ilk: {ilk}); gomulu kod bayat. "
                             f"'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
                 return None
-            baslik = subprocess.run(
-                [git, "-C", str(kok), "rev-parse", "--short=8", "HEAD"],
-                capture_output=True, text=True, timeout=30).stdout.strip()
+            baslik = git(kok, "rev-parse", "--short=8", "HEAD",
+                         timeout=30).stdout.strip()
             if r.returncode == 1:
                 return (f"BUILD-COMMIT {bc} gecerli HEAD'in atas degil "
                         f"(HEAD: {baslik}); "
@@ -121,9 +114,7 @@ def _bayat_mi(appimage: Path, kok: Path) -> str | None:
                     f"tazelik dogrulanamiyor. Bayat sayildi: "
                     f"'bash ./pdf-chat.sh --appimage' ile yeniden derleyin.")
     try:
-        r = subprocess.run(
-            [git, "-C", str(kok), "log", "-1", "--format=%ct", "--", "src/"],
-            capture_output=True, text=True, timeout=30)
+        r = git(kok, "log", "-1", "--format=%ct", "--", "src/", timeout=30)
         son_src = int(r.stdout.strip() or "0")
     except (OSError, subprocess.SubprocessError, ValueError):
         son_src = 0
