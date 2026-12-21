@@ -27,17 +27,21 @@ from artefakt_ortak import (  # noqa: E402
     ARTEFAKTLAR,
     VARSAYILAN_META,
     git,
+    git_deposu_mu,
     meta_ham_oku,
     paket_yolu,
 )
 
 
 def _commit_head_atasi_mi(kok: Path, commit: str) -> str | None:
-    """Commit gerçek ve HEAD'in atası mı? Değilse hata metni döner."""
-    # Test ortamlarında (temp klasörler) HEAD history'si olmayabilir;
-    # HEAD çözülemiyorsa commit kontrollerini atla (artefakt_tazelik.py gibi).
-    head = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
-    if head.returncode != 0:
+    """Commit gerçek ve HEAD'in atası mı? Değilse hata metni döner.
+
+    Git deposu yoksa (sahte test projesi) commit kontrolü atlanır; depo
+    varsa ama HEAD çözülemiyorsa hata döner.
+    """
+    if git(kok, "rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+        if git_deposu_mu(kok):
+            return "HEAD çözülemiyor; commit doğrulanamadı"
         return None
     varlik = git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
     if varlik.returncode != 0:

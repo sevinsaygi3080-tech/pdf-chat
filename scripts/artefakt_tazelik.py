@@ -38,6 +38,7 @@ from artefakt_ortak import (  # noqa: E402
     VARSAYILAN_EXE,
     VARSAYILAN_META,
     git,
+    git_deposu_mu,
     meta_ham_oku,
     paket_yolu,
 )
@@ -202,47 +203,38 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
         return [str(hata)], []
     hatalar: list[str] = []
     uyarilar: list[str] = []
-    # HEAD kontrolü: test ortamlarında (temp klasörler) geçerli git history'si olmayabilir.
-    # HEAD yoksa veya geçersizse, commit kontrollerini atla (manifest ve paket kontrolü yine de yapılır).
+    # Git deposu yoksa (sahte test projesi) commit kontrolleri atlanır.
+    # Depo varsa ama HEAD çözülemiyorsa bu bir sert hatadır.
     head = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
     if head.returncode != 0:
-        head_kisa = None
+        if git_deposu_mu(kok):
+            hatalar.append("HEAD çözülemiyor; meta commit'ler doğrulanamadı")
     else:
         head_kisa = head.stdout.strip()
-    # HEAD yoksa (test ortamları), git kontrollerini atla ancak paket tazeliğini kontrol et
-    if head_kisa is None:
-        for ad in ARTEFAKTLAR:
-            commit = meta[ad][0]
-            paket_hatalari, paket_uyarilari = _paket_durumu(
-                kok, ad, commit, paket_yolu(kok, ad))
-            hatalar.extend(paket_hatalari)
-            uyarilar.extend(paket_uyarilari)
-        return hatalar, uyarilar
-    for ad, (commit, kaynak) in meta.items():
-        varlik = git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
-        if varlik.returncode != 0:
-            hatalar.append(f"{ad}: meta commit bulunamadı: {commit}")
-            continue
-        # HEAD yoksa (test ortamları), merge-base kontrolörünü atla
-        if head_kisa is not None:
+        for ad, (commit, kaynak) in meta.items():
+            varlik = git(kok, "rev-parse", "--verify", "--quiet",
+                          f"{commit}^{{commit}}")
+            if varlik.returncode != 0:
+                hatalar.append(f"{ad}: meta commit bulunamadı: {commit}")
+                continue
             ata = git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
             if ata.returncode != 0:
                 hatalar.append(
                     f"{ad}: meta commit {commit} HEAD ({head_kisa}) içinde değil")
                 continue
-        degisen = _kaynak_diff(kok, commit, kaynak)
-        if degisen:
-            uyarilar.append(
-                f"{ad}: meta commit {commit} HEAD'in gerisinde; "
-                f"{commit} sonrası kaynak commit'i var: "
-                + ", ".join(degisen[:8])
-                + (" …" if len(degisen) > 8 else ""))
-        yollar = _kaynak_durumu(kok, kaynak)
-        if yollar:
-            hatalar.append(
-                f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
-                + ", ".join(yollar[:8])
-                + (" …" if len(yollar) > 8 else ""))
+            degisen = _kaynak_diff(kok, commit, kaynak)
+            if degisen:
+                uyarilar.append(
+                    f"{ad}: meta commit {commit} HEAD'in gerisinde; "
+                    f"{commit} sonrası kaynak commit'i var: "
+                    + ", ".join(degisen[:8])
+                    + (" …" if len(degisen) > 8 else ""))
+            yollar = _kaynak_durumu(kok, kaynak)
+            if yollar:
+                hatalar.append(
+                    f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
+                    + ", ".join(yollar[:8])
+                    + (" …" if len(yollar) > 8 else ""))
     for ad in ARTEFAKTLAR:
         commit = meta[ad][0]
         paket_hatalari, paket_uyarilari = _paket_durumu(

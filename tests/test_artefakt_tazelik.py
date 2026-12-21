@@ -800,3 +800,23 @@ def test_paket_commit_meta_ilerisindeyse_uyari(mod, depo, capsys):
     assert mod.main(["--repo", str(kok)]) == 0
     err = capsys.readouterr().err
     assert "UYARI:" in err and "derleme_meta_guncelle.py" in err
+
+
+def test_git_deposunda_head_yoksa_kirmizi(mod, tmp_path):
+    """Git deposu var ama HEAD yoksa sert hata; sessizce atlanmaz."""
+    kok = tmp_path / "bosdepo"
+    kok.mkdir()
+    _git(kok, "init", "-q")
+    meta = kok / "dogrulama" / "derleme-meta.toml"
+    meta.parent.mkdir()
+    meta.write_text(
+        '[appimage]\ncommit = "abc1234"\nkaynak = ["src"]\n'
+        '[exe]\ncommit = "abc1234"\nkaynak = ["src"]\n',
+        encoding="utf-8",
+    )
+    _appimage_paketi(kok, "abc1234\n")
+    _exe_paketi(kok, "abc1234\n")
+    hatalar, uyarilar = mod.denetle(kok, meta)
+    assert any("HEAD çözülemiyor" in h for h in hatalar)
+    assert uyarilar == []
+    assert mod.main(["--repo", str(kok)]) == 1

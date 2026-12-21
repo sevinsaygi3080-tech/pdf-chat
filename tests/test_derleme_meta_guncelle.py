@@ -313,3 +313,25 @@ def test_meta_guncelle_yorum_ve_kaynaklari_korur(depo):
     assert veri["appimage"]["kaynak"] == ["src", "scripts/ekstra.txt"]
     assert veri["exe"]["kaynak"] == ["src", "Dockerfile.exe"]
     assert list(meta.parent.glob("*.tmp")) == []
+
+
+def test_meta_guncelle_git_deposunda_head_yoksa_hata(tmp_path):
+    """Git deposu var ama HEAD yoksa sahte kabul edilmez; meta yazılmaz."""
+    kok = tmp_path / "bosdepo"
+    kok.mkdir()
+    _git(kok, "init", "-q")
+    meta = kok / "dogrulama" / "derleme-meta.toml"
+    meta.parent.mkdir()
+    meta.write_text(
+        '[appimage]\ncommit = "abc1234"\nkaynak = ["src"]\n'
+        '[exe]\ncommit = "abc1234"\nkaynak = ["src"]\n',
+        encoding="utf-8",
+    )
+    _appimage_paketi(kok, "abc1234\n")
+    _exe_paketi(kok, "abc1234\n")
+    once = meta.read_text(encoding="utf-8")
+    guncelle_mod = _guncelle_mod()
+    hatalar = guncelle_mod.guncelle(kok, meta)
+    assert len(hatalar) == 2
+    assert all("HEAD çözülemiyor" in h for h in hatalar)
+    assert meta.read_text(encoding="utf-8") == once

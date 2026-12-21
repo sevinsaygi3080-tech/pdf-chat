@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -71,3 +72,12 @@ def test_git_sarmalayici_cikti_ve_kod_dondurur(ortak_mod, tmp_path):
     sonuc = ortak_mod.git(tmp_path, "version")
     assert sonuc.returncode == 0
     assert sonuc.stdout.startswith("git version")
+
+
+def test_git_deposu_mu_depo_olup_olmadigini_soyler(ortak_mod, tmp_path):
+    """Git deposu olmayan klasör False; git init edilen klasör True."""
+    assert ortak_mod.git_deposu_mu(tmp_path) is False
+    depo = tmp_path / "depo"
+    depo.mkdir()
+    subprocess.run(["git", "-C", str(depo), "init", "-q"], check=True)
+    assert ortak_mod.git_deposu_mu(depo) is True

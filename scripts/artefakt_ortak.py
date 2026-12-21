@@ -22,6 +22,11 @@ def git(kok: Path, *arguman: str,
     )
 
 
+def git_deposu_mu(kok: Path) -> bool:
+    """Kök bir git çalışma ağacı içinde mi?"""
+    return git(kok, "rev-parse", "--is-inside-work-tree").returncode == 0
+
+
 def meta_ham_oku(meta_yolu: Path) -> dict[str, object]:
     """Meta dosyasını TOML sözlüğü olarak okur; hatalıysa ValueError."""
     try:
