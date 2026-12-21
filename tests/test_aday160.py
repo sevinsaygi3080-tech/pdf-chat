@@ -176,6 +176,22 @@ def test_160_temp_dir_ve_tmpdir_ayni(mod, tmp_path, monkeypatch):
     assert not Path(gorulen2["TMPDIR"]).is_relative_to(dist)
 
 
+def test_160_eski_duman_klasorleri_temizlenir(mod, tmp_path, monkeypatch):
+    """Kesilen kosumdan kalan pdfchat-duman-* silinir; baska klasore dokunulmaz."""
+    p = _sahte_appimage(tmp_path)
+    istenen = tmp_path / "calisma"
+    eski = istenen / "pdfchat-duman-eski"
+    eski.mkdir(parents=True)
+    (eski / "artik").write_text("x", encoding="utf-8")
+    baska = istenen / "baska"
+    baska.mkdir()
+    monkeypatch.setattr(mod, "_kos", lambda *a, **k: True)
+    monkeypatch.setenv("DISPLAY", ":99")
+    assert mod.main([str(p), "--temp-dir", str(istenen), "--gui", "skip"]) == 0
+    assert list(istenen.glob("pdfchat-duman-*")) == []
+    assert baska.is_dir()
+
+
 def test_160_kos_hata_kodu_uzun_cikti_kesilmez(mod, tmp_path):
     """_kos: sifir-disi cikis False doner; timeout False doner."""
     import sys

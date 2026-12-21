@@ -167,6 +167,13 @@ def _temizle(kok: Path, deneme: int = 5) -> None:
         print(f"UYARI: gecici klasor silinemedi: {kok}", file=sys.stderr)
 
 
+def _eski_dumanlari_temizle(kok: Path) -> None:
+    """Onceki kesilen kosumlardan kalan pdfchat-duman-* klasorlerini sil."""
+    for eski in kok.glob("pdfchat-duman-*"):
+        if eski.is_dir() and not eski.is_symlink():
+            _temizle(eski)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="AppImage duman testi (aday-160)")
     ap.add_argument("yol", nargs="?", help="AppImage yolu (yoksa dist/ taranir)")
@@ -214,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
     # kapisini kirar (2026-12-21 bulgusu).
     kok = Path(a.temp_dir) if a.temp_dir else _en_genis_bos(
         [Path(tempfile.gettempdir()), KOK_REPO])
+    _eski_dumanlari_temizle(kok)
     # ignore_cleanup_errors: gecikmeli yazim silmeyi bozarsa test kalmasin.
     with tempfile.TemporaryDirectory(prefix="pdfchat-duman-", dir=str(kok),
                                      ignore_cleanup_errors=True) as tmp:

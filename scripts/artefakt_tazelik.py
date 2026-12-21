@@ -216,7 +216,7 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
             ata = git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
             if ata.returncode != 0:
                 hatalar.append(
-                    f"{ad}: meta commit {commit} HEAD ({head}) içinde değil")
+                    f"{ad}: meta commit {commit} HEAD ({head[:7]}) içinde değil")
                 continue
             degisen = _kaynak_diff(kok, commit, kaynak)
             if degisen:

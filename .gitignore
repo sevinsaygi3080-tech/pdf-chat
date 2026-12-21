@@ -21,3 +21,6 @@ tests/.anlam_vektor_cache/
 /settings.toml
 /.pdfchat-settings-*
 build/
+
+# AppImage dumani gecici klasoru (kesilen kosum kalintisi)
+pdfchat-duman-*/
