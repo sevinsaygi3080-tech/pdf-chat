@@ -24,8 +24,8 @@ kodları (Katlama-Geniş, rakam-kapısı, i18n, altın-set genişletmesi...) EXE
 aday-191'in barı: kapsayıcıda xvfb+wine, ConfigManager → preloader → "Zeyrek hazır" →
 preloader-tamamlandı. İki koşumda da (timeout 300 ve 600) **tamamı görüldü**:
 `Zeyrek hazır: zeyrek` ve `Sistem veri preloader tamamlandı: {'NLTK punkt_tab':
-'indirildi', ...}` — 53+ INFO satırı (`dist/exe_duman.log`, bugün-tarihli ×2).
-- Komut (betik: `dist/.exe_duman.sh` — geçici): imajda xvfb YOK → koşum-içinde
+'indirildi', ...}` — 53+ INFO satırı (`/tmp/exe_duman.log`, bugün-tarihli ×2; günlük `dist/` dışına yazılır).
+- Komut (betik: `/tmp/.exe_duman.sh` — geçici): imajda xvfb YOK → koşum-içinde
   `apt-get install xvfb` (root) + dumanı `setpriv --reuid=1000` ile çalıştır
   (wine-prefix 1000-sahipliği korunur; aday-192 dersi).
 - **Sınır (dürüst kayıt):** `--gui-self-test` rc'si wine-altında alınamadı —

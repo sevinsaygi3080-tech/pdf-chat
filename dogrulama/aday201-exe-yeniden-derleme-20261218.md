@@ -17,10 +17,11 @@
 ## Duman (aday-191/200 standardı)
 
 - Kapsayıcı: `pdf-chat-exe-builder:dev`, xvfb koşum-içinde kuruldu,
-  `setpriv --reuid=1000` ile `dist/.exe_duman.sh` (wine + `--gui-self-test`,
+  `setpriv --reuid=1000` ile `/tmp/.exe_duman.sh` (wine + `--gui-self-test`,
   `timeout 600`).
 - Sonuç: 58 INFO satırı; **"Zeyrek hazır"** ve **"Sistem veri preloader
-  tamamlandı"** görüldü; `dist/exe_duman.log` (23:30:59) yazıldı.
+  tamamlandı"** görüldü; `/tmp/exe_duman.log` (23:30:59) yazıldı. Günlük
+  `dist/` dışına yazılır; `dist/` içindeki dosya tazelik kapısını kırar.
 - Sınır (önceki kayıtlarla aynı): `--gui-self-test` GUI ana döngüsünde
   beklediği için `DUMAN-RC=124` (600 sn zaman aşımı). Bu, aday-200'deki
   kabul barıyla aynı; Windows-gerçek koşumda self-test doğrulaması kullanıcı

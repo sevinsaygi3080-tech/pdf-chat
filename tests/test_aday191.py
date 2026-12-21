@@ -1,6 +1,6 @@
 # aday-191: Windows-EXE hattı (PBS-zip + konak-site-packages) yapı-pinleri.
 # Kanıt: docker build pdfchat-exe (SONUC=0, 3,99 GB), PyInstaller EXE (383 MB),
-# EXE-ÇALIŞMA dumanı (58 INFO, "Zeyrek hazır", preloader-tamam; dist/exe_duman.log).
+# EXE-ÇALIŞMA dumanı (58 INFO, "Zeyrek hazır", preloader-tamam; /tmp/exe_duman.log).
 # Geçmiş: wine-altında pip SSL-ölümü (truststore/winsock; --no-index ile bile),
 # bcryptprimitives.dll eksikliği (wine 8.0) -> trixie-slim, uv --target marker farkı.
 

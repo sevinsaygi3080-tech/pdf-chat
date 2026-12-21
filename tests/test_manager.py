@@ -198,6 +198,29 @@ def test_models_invokes_docker_with_persistent_data(tmp_path):
     assert f'{data_dis}:/data' in command
 
 
+def test_models_sahte_projede_head_hatasi_yazmaz(tmp_path):
+    """Sahte projede (git deposu yok) --models çıktısında yanlış HEAD HATA satırı yok."""
+    project, env = _mock_project(tmp_path)
+    _manifest_yaz(project)
+    result = subprocess.run(['bash', str(project / 'pdf-chat.sh'), '--models'], env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert 'HATA' not in result.stdout + result.stderr
+
+
+def test_exe_sahte_projede_head_hatasi_yazmaz(tmp_path):
+    """Sahte projede --exe meta güncellemesi yanlış HEAD HATA satırı yazmaz."""
+    project, env = _mock_project(tmp_path)
+    shutil.copy2(PROJECT / 'Dockerfile.exe', project / 'Dockerfile.exe')
+    _sahte_artefaktlar_yaz(project)
+    (project / 'dist/pdfchat_exe/pdf-chat.exe').write_text('x', encoding='utf-8')
+    _manifest_yaz(project)
+    result = subprocess.run(['bash', str(project / 'pdf-chat.sh'), '--exe'], env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert 'HATA' not in result.stdout + result.stderr
+
+
 def test_old_image_missing_packages_is_rebuilt(tmp_path):
     project = tmp_path / 'project'
     project.mkdir()

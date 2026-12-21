@@ -43,8 +43,8 @@ kanıtla onardı.
 - `dist/pdfchat_exe/pdf-chat.exe` + `_internal` = **383 MB**; `Building EXE ... completed
   successfully`, SONUC=0 (`exe_pyinstaller5.log`).
 - **EXE-ÇALIŞMA** (aday-100 standardı): kapsayıcıda xvfb+wine dumanı — **58 INFO satırı**,
-  ConfigManager → preloader → **"Zeyrek hazır"** → preloader-tamamlandı (`dist/exe_duman.log`,
-  DUMAN=0). Görünen "başarısız/yok" satırları isteğe-bağlı paketlerin tasarım-davranışı
+  ConfigManager → preloader → **"Zeyrek hazır"** → preloader-tamamlandı (`/tmp/exe_duman.log`,
+  DUMAN=0). Günlük `dist/` dışına yazılır; `dist/` içindeki dosya tazelik kapısını kırar. Görünen "başarısız/yok" satırları isteğe-bağlı paketlerin tasarım-davranışı
   (NLTK-data, FastEmbed-modeli, GGUF, Argos — kapsayıcıda ağ yok, kullanıcı-onaylı indirmeler).
 
 ## Yapı-pinleri
