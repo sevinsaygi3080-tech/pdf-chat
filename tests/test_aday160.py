@@ -164,6 +164,17 @@ def test_160_temp_dir_ve_tmpdir_ayni(mod, tmp_path, monkeypatch):
     assert gorulen["env"]["TMPDIR"].startswith(str(istenen))
     assert gorulen["env"]["PDFCHAT_DATA_DIR"].startswith(str(istenen))
 
+    # Varsayilan calisma koku dist/ disinda olmali: kesilen kosum kalintisi
+    # tazelik kapisini kirmasin.
+    dist = tmp_path / "depo" / "dist"
+    dist.mkdir(parents=True)
+    p2 = _sahte_appimage(dist)
+    gorulen2 = {}
+    monkeypatch.setattr(mod, "_kos",
+                        lambda cmd, env, timeout, ad: gorulen2.update(env) or True)
+    assert mod.main([str(p2), "--gui", "skip"]) == 0
+    assert not Path(gorulen2["TMPDIR"]).is_relative_to(dist)
+
 
 def test_160_kos_hata_kodu_uzun_cikti_kesilmez(mod, tmp_path):
     """_kos: sifir-disi cikis False doner; timeout False doner."""

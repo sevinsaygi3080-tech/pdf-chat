@@ -39,6 +39,8 @@ if str(_KOK_SCRIPTS) not in sys.path:
 from artefakt_commit import appimage_gomulu_commit  # noqa: E402
 from artefakt_ortak import appimage_yolu, git  # noqa: E402
 
+KOK_REPO = Path(__file__).resolve().parents[1]
+
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -66,7 +68,7 @@ def _en_genis_bos(yollar: list[Path]) -> Path:
 def _bul_appimage(arg: str | None) -> Path | None:
     if arg:
         return Path(arg)
-    return appimage_yolu(Path(__file__).resolve().parent.parent)
+    return appimage_yolu(KOK_REPO)
 
 
 def _build_commit_pakette(appimage: Path) -> str | None:
@@ -187,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"Duman testi: {appimage} ({appimage.stat().st_size // (1 << 20)} MiB)")
 
-    bayat = _bayat_mi(appimage, Path(__file__).resolve().parent.parent)
+    bayat = _bayat_mi(appimage, KOK_REPO)
     if bayat:
         print(f"HATA: {bayat}", file=sys.stderr)
         return 1
@@ -207,9 +209,11 @@ def main(argv: list[str] | None = None) -> int:
         appimage.chmod(appimage.stat().st_mode | 0o111)
 
     gecen = True
-    # AppImage acma alani buyuk; /tmp kucuk tmpfs ise ana diske tasi.
+    # AppImage acma alani buyuk; /tmp kucuk tmpfs ise repoya tasi.
+    # Gecici klasor dist/ icine acilmaz: kesilen kosum kalintisi tazelik
+    # kapisini kirar (2026-12-21 bulgusu).
     kok = Path(a.temp_dir) if a.temp_dir else _en_genis_bos(
-        [Path(tempfile.gettempdir()), appimage.resolve().parent])
+        [Path(tempfile.gettempdir()), KOK_REPO])
     # ignore_cleanup_errors: gecikmeli yazim silmeyi bozarsa test kalmasin.
     with tempfile.TemporaryDirectory(prefix="pdfchat-duman-", dir=str(kok),
                                      ignore_cleanup_errors=True) as tmp:
