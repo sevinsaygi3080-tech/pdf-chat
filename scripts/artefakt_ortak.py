@@ -22,11 +22,6 @@ def git(kok: Path, *arguman: str,
     )
 
 
-def git_deposu_mu(kok: Path) -> bool:
-    """Kök bir git çalışma ağacı içinde mi?"""
-    return git(kok, "rev-parse", "--is-inside-work-tree").returncode == 0
-
-
 def head_oku(kok: Path) -> tuple[str | None, str | None]:
     """(HEAD özeti, hata metni) döndürür.
 
@@ -36,7 +31,7 @@ def head_oku(kok: Path) -> tuple[str | None, str | None]:
     sonuc = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
     if sonuc.returncode == 0:
         return sonuc.stdout.strip(), None
-    if git_deposu_mu(kok):
+    if git(kok, "rev-parse", "--is-inside-work-tree").returncode == 0:
         return None, "HEAD çözülemiyor"
     return None, None
 
