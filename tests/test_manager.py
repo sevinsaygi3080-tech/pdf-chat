@@ -5,8 +5,10 @@ tmp_path/'data-dis'). Mock-docker model-dosyalarını bu köke yazar; legacy
 data/home testleri taşıma-zinciri-sonrası (data_dis) yollarını doğrular."""
 import hashlib
 import os
-import subprocess
+import re
 import shutil
+import subprocess
+import tomllib
 import pytest
 from pathlib import Path
 
@@ -32,6 +34,41 @@ def _manifest_yaz(project):
         rel = yol.relative_to(project).as_posix()
         satirlar.append(f"{hashlib.sha256(yol.read_bytes()).hexdigest()}  {rel}\n")
     (project / 'MANIFEST.sha256').write_text(''.join(satirlar), encoding='utf-8')
+
+
+def _meta_kopyala(project):
+    """derleme-meta.toml'u mock projeye kopyalar; tazelik kapısı meta okur."""
+    if (PROJECT / 'dogrulama' / 'derleme-meta.toml').exists():
+        shutil.copytree(PROJECT / 'dogrulama', project / 'dogrulama',
+                        ignore=shutil.ignore_patterns('*.md'))
+
+
+def _sahte_artefaktlar_yaz(project):
+    """Derlenmiş AppImage/EXE paketlerini taklit eder; tazelik kapısı geçsin.
+
+    Docker taklit edildiği için gerçek paket üretilmez; kapı paket ister.
+    Paketlerin gömülü BUILD-COMMIT'i meta commit'iyle aynı olmalıdır.
+    """
+    meta = tomllib.loads(
+        (project / 'dogrulama' / 'derleme-meta.toml').read_text(encoding='utf-8'))
+    surum = re.search(
+        r'^APP_VERSION\s*=\s*"([^"]+)"',
+        (project / 'src' / 'pdf_chat_app_v44.py').read_text(encoding='utf-8'),
+        re.M).group(1)
+    dist = project / 'dist'
+    dist.mkdir(exist_ok=True)
+    appimage = dist / f'pdf-chat-{surum}-x86_64.AppImage'
+    appimage.write_text(
+        '#!/bin/sh\n'
+        'mkdir -p squashfs-root/usr/src\n'
+        f"printf '%s\\n' {meta['appimage']['commit']} >"
+        ' squashfs-root/usr/src/BUILD-COMMIT\n',
+        encoding='utf-8')
+    appimage.chmod(0o755)
+    ic = dist / 'pdfchat_exe' / '_internal'
+    ic.mkdir(parents=True)
+    (ic / 'BUILD-COMMIT').write_text(
+        meta['exe']['commit'] + '\n', encoding='utf-8')
 
 
 def _sahte_df_yaz(fakebin):
@@ -67,9 +104,11 @@ def test_all_invokes_expected_steps(tmp_path):
     data_dis = tmp_path / 'data-dis'
     for name in ['pdf-chat.sh', 'Dockerfile', 'requirements.txt', 'requirements-optional.txt']:
         shutil.copy2(PROJECT / name, project / name)
+    _meta_kopyala(project)
     shutil.copytree(PROJECT / 'src', project / 'src', ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(PROJECT / 'scripts', project / 'scripts')
     shutil.copytree(PROJECT / 'tests', project / 'tests', ignore=shutil.ignore_patterns('__pycache__'))
+    _sahte_artefaktlar_yaz(project)
     _manifest_yaz(project)
     result = subprocess.run(['bash', str(project / 'pdf-chat.sh'), '--all'], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
@@ -196,6 +235,7 @@ def _mock_project(tmp_path):
     project.mkdir()
     for name in ['pdf-chat.sh', 'Dockerfile', 'requirements.txt', 'requirements-optional.txt']:
         shutil.copy2(PROJECT / name, project / name)
+    _meta_kopyala(project)
     shutil.copytree(PROJECT / 'src', project / 'src', ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(PROJECT / 'scripts', project / 'scripts')
     fakebin = tmp_path / 'bin'
@@ -450,6 +490,7 @@ exit 0
 
 def test_appimage_docker_run_has_init(tmp_path):
     project, env = _mock_project(tmp_path)
+    _sahte_artefaktlar_yaz(project)
     _manifest_yaz(project)
     result=subprocess.run(['bash',str(project/'pdf-chat.sh'),'--appimage'],env=env,
                           capture_output=True,text=True,timeout=30)
@@ -487,6 +528,7 @@ def test_docker_test_mounts_all_live_project_files_not_stale_image(tmp_path):
 
 def test_appimage_uses_live_scripts_directory(tmp_path):
     project, env = _mock_project(tmp_path)
+    _sahte_artefaktlar_yaz(project)
     _manifest_yaz(project)
     result=subprocess.run(['bash',str(project/'pdf-chat.sh'),'--appimage'],env=env,
                           capture_output=True,text=True,timeout=30)
