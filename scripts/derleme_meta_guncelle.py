@@ -34,14 +34,14 @@ from artefakt_ortak import (  # noqa: E402
 
 def _commit_head_atasi_mi(kok: Path, commit: str) -> str | None:
     """Commit gerçek ve HEAD'in atası mı? Değilse hata metni döner."""
-    varlik = git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
-    if varlik.returncode != 0:
-        return f"{commit} gerçek bir git commit değil"
     # Test ortamlarında (temp klasörler) HEAD history'si olmayabilir;
-    # HEAD çözülemiyorsa atası kontrolünü atla.
+    # HEAD çözülemiyorsa commit kontrollerini atla (artefakt_tazelik.py gibi).
     head = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
     if head.returncode != 0:
         return None
+    varlik = git(kok, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}")
+    if varlik.returncode != 0:
+        return f"{commit} gerçek bir git commit değil"
     ata = git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
     if ata.returncode != 0:
         return f"{commit} HEAD'in atası değil"
