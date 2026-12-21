@@ -27,6 +27,20 @@ def git_deposu_mu(kok: Path) -> bool:
     return git(kok, "rev-parse", "--is-inside-work-tree").returncode == 0
 
 
+def head_oku(kok: Path) -> tuple[str | None, str | None]:
+    """(HEAD özeti, hata metni) döndürür.
+
+    Git deposu yoksa (None, None): commit kontrolleri atlanır. Depo var
+    ama HEAD çözülemiyorsa (None, hata) döner.
+    """
+    sonuc = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
+    if sonuc.returncode == 0:
+        return sonuc.stdout.strip(), None
+    if git_deposu_mu(kok):
+        return None, "HEAD çözülemiyor"
+    return None, None
+
+
 def meta_ham_oku(meta_yolu: Path) -> dict[str, object]:
     """Meta dosyasını TOML sözlüğü olarak okur; hatalıysa ValueError."""
     try:

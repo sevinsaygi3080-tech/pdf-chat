@@ -81,3 +81,20 @@ def test_git_deposu_mu_depo_olup_olmadigini_soyler(ortak_mod, tmp_path):
     depo.mkdir()
     subprocess.run(["git", "-C", str(depo), "init", "-q"], check=True)
     assert ortak_mod.git_deposu_mu(depo) is True
+
+
+def test_head_oku_depo_yok_head_yok_head_var(ortak_mod, tmp_path):
+    """Depo yoksa (None, None); boş depoda hata; commit varsa özet döner."""
+    assert ortak_mod.head_oku(tmp_path) == (None, None)
+    depo = tmp_path / "depo"
+    depo.mkdir()
+    subprocess.run(["git", "-C", str(depo), "init", "-q"], check=True)
+    ozet, sorun = ortak_mod.head_oku(depo)
+    assert ozet is None and sorun == "HEAD çözülemiyor"
+    subprocess.run(
+        ["git", "-C", str(depo), "-c", "user.email=t@e.co", "-c",
+         "user.name=T", "commit", "-q", "--allow-empty", "-m", "ilk"],
+        check=True,
+    )
+    ozet, sorun = ortak_mod.head_oku(depo)
+    assert sorun is None and ozet is not None and len(ozet) == 40

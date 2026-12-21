@@ -38,7 +38,7 @@ from artefakt_ortak import (  # noqa: E402
     VARSAYILAN_EXE,
     VARSAYILAN_META,
     git,
-    git_deposu_mu,
+    head_oku,
     meta_ham_oku,
     paket_yolu,
 )
@@ -203,14 +203,10 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
         return [str(hata)], []
     hatalar: list[str] = []
     uyarilar: list[str] = []
-    # Git deposu yoksa (sahte test projesi) commit kontrolleri atlanır.
-    # Depo varsa ama HEAD çözülemiyorsa bu bir sert hatadır.
-    head = git(kok, "rev-parse", "--verify", "--quiet", "HEAD")
-    if head.returncode != 0:
-        if git_deposu_mu(kok):
-            hatalar.append("HEAD çözülemiyor; meta commit'ler doğrulanamadı")
-    else:
-        head_kisa = head.stdout.strip()
+    head, sorun = head_oku(kok)
+    if sorun is not None:
+        hatalar.append(f"{sorun}; meta commit'ler doğrulanamadı")
+    elif head is not None:
         for ad, (commit, kaynak) in meta.items():
             varlik = git(kok, "rev-parse", "--verify", "--quiet",
                           f"{commit}^{{commit}}")
@@ -220,7 +216,7 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
             ata = git(kok, "merge-base", "--is-ancestor", commit, "HEAD")
             if ata.returncode != 0:
                 hatalar.append(
-                    f"{ad}: meta commit {commit} HEAD ({head_kisa}) içinde değil")
+                    f"{ad}: meta commit {commit} HEAD ({head}) içinde değil")
                 continue
             degisen = _kaynak_diff(kok, commit, kaynak)
             if degisen:
