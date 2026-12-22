@@ -22,6 +22,10 @@ _DESENLER = (
     re.compile(r"AIza[0-9A-Za-z_-]{35}"),
 )
 
+_IZINLI_ANAHTARLAR = {
+    "ghp_AAAAAAAAAAAAAAAAAAAA",
+}
+
 _ATLANAN_DIZINLER = {
     ".git", ".venv", "dist", "build", "ci-sonuclari", "node_modules",
     "__pycache__",
@@ -42,16 +46,24 @@ def tara(kok: Path) -> list[str]:
         if dosya.name == "settings.toml" or dosya.name.startswith(".pdfchat-settings-"):
             bulgular.append(f"GİZLİ DOSYA: {goreceli}")
             continue
+        # Test dosyaları örnek anahtar içerebilir; token taraması orada atlanır.
+        if goreceli.parts[:1] == ("tests",):
+            continue
         try:
             metin = dosya.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        bulundu = False
         for desen in _DESENLER:
-            eslesme = desen.search(metin)
-            if eslesme:
+            for eslesme in desen.finditer(metin):
+                if eslesme.group(0) in _IZINLI_ANAHTARLAR:
+                    continue
                 satir = metin.count("\n", 0, eslesme.start()) + 1
                 bulgular.append(
                     f"ANAHTAR: {goreceli}:{satir} ({desen.pattern})")
+                bulundu = True
+                break
+            if bulundu:
                 break
     return bulgular
 

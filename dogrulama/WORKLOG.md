@@ -176,3 +176,11 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 - 2026-12-22 — ana-oturum: yapıldı — GitHub Actions CI'ye PR ve push için gizli anahtar tarama job'u eklendi.
 - 2026-12-22 — ana-oturum: yapıldı — tarayıcı bulguyu artık dosya:satır biçiminde raporluyor; PR job'u merge öncesi kapı olarak çalışıyor.
 - 2026-12-22 — ana-oturum: yapıldı — CI job adı 'Secret scan' olarak netleştirildi.
+- 2026-12-22 — ana-oturum: yapıldı — bilinen güvenli test token'ı için izin listesi eklendi; testler literal token kullanıyor, tarayıcı repo'da temiz.
+- 2026-12-22 — ana-oturum: yapıldı — test dizininde token taraması atlanıyor, izin listesi korunuyor. Test: 4 passed; ruff temiz.
+- 2026-12-22 — ana-oturum: yapıldı — gizli anahtar sızıntısı için kısa yanıt runbook'u eklendi (`docs/GIZLI-ANAHTAR-YANIT.md`).
+- 2026-12-22 — ana-oturum: yapıldı — gizli anahtar ve odaklı testler için yerel kısayol eklendi (`scripts/gizli_kontrol.sh`).
+- 2026-12-22 — ana-oturum: yapıldı — dry-run release kapısı eklendi (`scripts/release_dry_run.sh`); manifest stale alias girdileri temizlendi ve `ci_yerel.sh` hash'i tazelendi.
+- 2026-12-22 — ana-oturum: yapıldı — eski CI basetemp klasörlerini temizleyen güvenli betik eklendi (`scripts/ci_temizle.sh`).
+- 2026-12-22 — ana-oturum: yapıldı — CI'ye ayrı `Manifest check` job'u eklendi (`python scripts/paket_dogrula.py`).
+- 2026-12-22 — ana-oturum: yapıldı — release job'unda SURUM etiketten doğrulanarak GitHub Release başlığına eklendi.
