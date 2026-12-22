@@ -6,13 +6,15 @@ import pathlib
 
 KOK = pathlib.Path(__file__).resolve().parents[1]
 APP = (KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
+CFG = (KOK / "src" / "pdfchat_config.py").read_text(encoding="utf-8")  # aday-202
 
 
-def blok(fon_adi: str) -> str:
+def blok(fon_adi: str, kaynak: str | None = None) -> str:
     import re
-    m = re.search(rf"^{re.escape(fon_adi)}\(", APP, re.M)
+    kaynak = APP if kaynak is None else kaynak
+    m = re.search(rf"^{re.escape(fon_adi)}\(", kaynak, re.M)
     assert m, f"{fon_adi} bulunamadı"
-    satirlar = APP[m.start():].splitlines(keepends=True)
+    satirlar = kaynak[m.start():].splitlines(keepends=True)
     parca = [satirlar[0]]
     for satir in satirlar[1:]:
         if satir and not satir[0].isspace():
@@ -46,10 +48,11 @@ def test_resolve_fail_closed():
 
 def test_config_get_tipi_ve_save_finally():
     # [8] falsy-default tipi korunur
-    assert 'default if default is not None else ""' in APP
-    assert 'default or "")' not in APP
+    # aday-202 modülerleştirme: ConfigManager pdfchat_config'ye taşındı
+    assert 'default if default is not None else ""' in CFG
+    assert 'default or "")' not in CFG
     # [5] save finally-temizliği
-    g = blok("    def save")
+    g = blok("    def save", CFG)
     assert "finally:" in g
     assert "os.unlink(tmp)" in g
     assert "UnboundLocalError" in g

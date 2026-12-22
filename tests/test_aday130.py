@@ -142,7 +142,9 @@ def test_130_rozet_mantigi(monkeypatch, kilit_durumu):
 
 def test_130_kaynak_pinleri():
     kaynak = (KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
-    assert '"gizlilik.yalniz_yerel": True' in kaynak
+    # aday-202 modülerleştirme: ConfigManager.DEFAULTS pdfchat_config'ye taşındı
+    cfg = (KOK / "src" / "pdfchat_config.py").read_text(encoding="utf-8")
+    assert '"gizlilik.yalniz_yerel": True' in cfg
     assert "def _yalniz_yerel_aktif" in kaynak
     assert "def _yalniz_yerel_yaz" in kaynak
     assert "def _yalniz_yerel_kilidi" in kaynak
