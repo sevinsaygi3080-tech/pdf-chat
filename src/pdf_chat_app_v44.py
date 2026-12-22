@@ -275,7 +275,7 @@ try:
 except ImportError:
     tomli_w = None  # type: ignore[assignment]
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -891,7 +891,6 @@ except ImportError:
     _cohere_module = None  # type: ignore[assignment]
     _cohere_errors = None  # type: ignore[assignment]
     COHERE_AVAILABLE = False
-from collections import OrderedDict
 from collections import deque
 from contextlib import contextmanager
 # aday-202 modülerleştirme: eşzamanlılık yardımcıları leaf-modüle taşındı;
