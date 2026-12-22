@@ -23,6 +23,7 @@ def test_github_token_yakalanir(tmp_path):
     bulgular = _mod().tara(tmp_path)
     assert len(bulgular) == 1
     assert "ANAHTAR:" in bulgular[0]
+    assert ":1" in bulgular[0]
 
 
 def test_gizli_dosya_yakalanir(tmp_path):

@@ -47,8 +47,11 @@ def tara(kok: Path) -> list[str]:
         except OSError:
             continue
         for desen in _DESENLER:
-            if desen.search(metin):
-                bulgular.append(f"ANAHTAR: {goreceli} ({desen.pattern})")
+            eslesme = desen.search(metin)
+            if eslesme:
+                satir = metin.count("\n", 0, eslesme.start()) + 1
+                bulgular.append(
+                    f"ANAHTAR: {goreceli}:{satir} ({desen.pattern})")
                 break
     return bulgular
 
