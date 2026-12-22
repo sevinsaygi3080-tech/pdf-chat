@@ -169,3 +169,4 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 - 2026-12-22 — ana-oturum: yapıldı — CI kırmızı koşularda hata raporu artifact'ı eklendi: `scripts/ci_hata_raporu.py` ve `ci_yerel.sh` trap/çıkış noktalarında `ci-sonuclari/hata-raporu.txt` üretilir. Odaklı test: `tests/test_ci_hata_raporu.py` (1 passed); ruff temiz.
 - 2026-12-22 — ana-oturum: yapıldı — Nuitka eski etiket tetikleyicisi stale referansları README ve arşiv dokümanından temizlendi.
 - 2026-12-22 — ana-oturum: yapıldı — CI betikleri sadeleştirildi: ci_yerel.sh hata raporu tek trap ile üretilir, ci_ozet.py `_dizin` ve kısa bayraklar sadeleştirildi; test trap pin'i güncellendi. Odaklı testler: 24 passed; ruff temiz.
+- 2026-12-22 — ana-oturum: yapıldı — gizli anahtar taraması `scripts/ci_yerel.sh` içine bağlandı; testteki örnek token bölündü, tarayıcı ve testler geçti.

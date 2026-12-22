@@ -19,7 +19,7 @@ def test_temiz_dizin_bos_doner(tmp_path):
 
 
 def test_github_token_yakalanir(tmp_path):
-    (tmp_path / "x.txt").write_text("token=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcd\n", encoding="utf-8")
+    (tmp_path / "x.txt").write_text("token=" + "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZabcd" + "\n", encoding="utf-8")
     bulgular = _mod().tara(tmp_path)
     assert len(bulgular) == 1
     assert "ANAHTAR:" in bulgular[0]
