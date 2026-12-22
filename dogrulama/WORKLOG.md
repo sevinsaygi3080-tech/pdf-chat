@@ -171,3 +171,4 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 - 2026-12-22 — ana-oturum: yapıldı — CI betikleri sadeleştirildi: ci_yerel.sh hata raporu tek trap ile üretilir, ci_ozet.py `_dizin` ve kısa bayraklar sadeleştirildi; test trap pin'i güncellendi. Odaklı testler: 24 passed; ruff temiz.
 - 2026-12-22 — ana-oturum: yapıldı — gizli anahtar taraması `scripts/ci_yerel.sh` içine bağlandı; testteki örnek token bölündü, tarayıcı ve testler geçti.
 - 2026-12-22 — ana-oturum: yapıldı — gizli anahtar tarayıcısı sadeleştirildi: fnmatch/argparse kaldırıldı, gizli dosya kontrolü tek koşulla yapıldı. Test: 3 passed; ruff temiz.
+- 2026-12-22 — ana-oturum: yapıldı — tarayıcı kullanım docstring'i konumsal kök argümanıyla eşleştirildi. Test: 3 passed; ruff temiz.

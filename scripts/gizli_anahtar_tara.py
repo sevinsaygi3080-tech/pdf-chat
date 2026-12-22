@@ -3,7 +3,7 @@
 
 Kullanım:
     python3 scripts/gizli_anahtar_tara.py           # tara, bulursa exit 1
-    python3 scripts/gizli_anahtar_tara.py --yol .   # başka kök
+    python3 scripts/gizli_anahtar_tara.py .         # başka kök
 """
 from __future__ import annotations
 
