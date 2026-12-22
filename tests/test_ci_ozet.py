@@ -91,7 +91,9 @@ def test_ci_yerel_basetemp_proje_ici():
     # mkdir ebeveyni basetemp satırından önce gelmeli (pytest parents=False).
     assert 'mkdir -p ci-sonuclari' in satirlar[idx - 1]
     # Trap (EXIT-temizliği) aynen durur.
-    assert any(s.strip() == "trap 'rm -rf \"$BASTEMP\"' EXIT" for s in satirlar)
+    trap_satirlari = [s for s in satirlar if s.strip().startswith("trap '") and "EXIT" in s]
+    assert len(trap_satirlari) == 1
+    assert 'rm -rf \"$BASTEMP\"' in trap_satirlari[0]
 
 
 def test_ci_yerel_xvfb_ekran_secimi_var():
@@ -185,3 +187,72 @@ def test_cift_satir_onceki_kosuyu_bozmaz(mod, tmp_path, capsys):
     assert "KIRMIZI (1)->OK" in cikti
     assert "+131" not in cikti
     assert "-2dk11s" in cikti
+
+
+def test_test_sayisini_oku_collecttan(mod, tmp_path):
+    (tmp_path / "collect.log").write_text("4226 tests collected in 21.70s\n", encoding="utf-8")
+    assert mod.test_sayisini_oku(tmp_path) == 4226
+    assert mod.test_sayisini_oku(tmp_path / "ci-olaylar.log") == 4226
+
+
+def test_test_sayisini_oku_xml_yedek(mod, tmp_path):
+    (tmp_path / "duman.xml").write_text(
+        '<?xml version="1.0"?><testsuite tests="112" failures="0" errors="0" skipped="0"></testsuite>\n',
+        encoding="utf-8")
+    assert mod.test_sayisini_oku(tmp_path) == 112
+
+
+def test_junit_ozetleri_oku(mod, tmp_path):
+    (tmp_path / "duman.xml").write_text(
+        '<?xml version="1.0"?><testsuite tests="112" failures="1" errors="2" skipped="3"></testsuite>\n',
+        encoding="utf-8")
+    (tmp_path / "tam.xml").write_text(
+        '<?xml version="1.0"?><testsuite tests="10" failures="0" errors="0" skipped="1"></testsuite>\n',
+        encoding="utf-8")
+    ozetler = mod.junit_ozetleri_oku(tmp_path)
+    assert [o["ad"] for o in ozetler] == ["duman", "tam"]
+    assert ozetler[0]["tests"] == 112
+    assert ozetler[0]["failures"] == 1
+    assert ozetler[0]["errors"] == 2
+    assert ozetler[0]["skipped"] == 3
+
+
+def test_kapsam_oku_oran(mod, tmp_path):
+    (tmp_path / "collect.log").write_text("100 tests collected in 1.0s\n", encoding="utf-8")
+    (tmp_path / "duman.xml").write_text(
+        '<?xml version="1.0"?><testsuite tests="25" failures="0" errors="0" skipped="0"></testsuite>\n',
+        encoding="utf-8")
+    kap = mod.kapsam_oku(tmp_path)
+    assert kap["toplam"] == 100
+    assert kap["kosulan"] == 25
+    assert kap["oran"] == 25.0
+
+
+def test_kisa_ozet_kapi_test_sayisi_kapsam(mod, tmp_path):
+    _yaz(tmp_path,
+         "2026-12-14 10:00:00\truff\t0\t3\t\tsurum\n"
+         "2026-12-14 10:00:10\tcollect\t0\t5\t\tsurum\n"
+         "2026-12-14 10:00:20\tduman\t1\t20\t\tsurum\n")
+    (tmp_path / "collect.log").write_text("50 tests collected in 2.0s\n", encoding="utf-8")
+    (tmp_path / "duman.xml").write_text(
+        '<?xml version="1.0"?><testsuite tests="12" failures="1" errors="0" skipped="0"></testsuite>\n',
+        encoding="utf-8")
+    satirlar = mod.kisa_ozet(tmp_path)
+    metin = "\n".join(satirlar)
+    assert "kapsam: surum" in metin
+    assert "test sayısı: 50" in metin
+    assert "duman: 12 test, 1 başarısız, 0 hata, 0 atlandı" in metin
+    assert any("duman" in s and "KIRMIZI (1)" in s for s in satirlar)
+
+
+def test_main_kisa_bayragi_dizinle(mod, tmp_path, capsys):
+    _yaz(tmp_path,
+         "2026-12-14 10:00:00\truff\t0\t3\t\tduman\n"
+         "2026-12-14 10:00:10\tcollect\t0\t5\t\tduman\n")
+    (tmp_path / "collect.log").write_text("7 tests collected in 0.1s\n", encoding="utf-8")
+    rc = mod.main(["ci_ozet.py", "--kisa", str(tmp_path)])
+    cikti = capsys.readouterr().out
+    assert rc == 0
+    assert "test sayısı: 7" in cikti
+    assert "kapsam: duman" in cikti
+

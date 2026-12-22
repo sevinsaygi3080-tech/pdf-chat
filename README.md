@@ -563,6 +563,7 @@ Detay: dogrulama/dis-rapor-9-…md (aday-66-bölümü).
 - **Yerel-CI (dr7-O1):** `.github`-YOK bilinçli-süreç-kararı (ZIP/Drive-
   dağıtımı; GitHub-host-yok) → yerine `scripts/ci_yerel.sh`: tüm-kapı-zinciri
   tek-komutta (ortam→ruff→collect→duman-testleri→paket+MANIFEST-dogrula).
+- **CI kısa özeti:** `python3 scripts/ci_ozet.py ci-sonuclari` test sayısı, kapsam ve kapı sonuçlarını yazar; kısa görünüm için `python3 scripts/ci_ozet.py --kisa ci-sonuclari`.
 - **_send-refactor (dr7-Y1):** YAPILMAMA-kararı — gözlem-gerçek-ama-defect-değil;
   942-satırlık-GUI-metodunda-partial-test-örtüsüyle-cerrahi-risk >> okunabilirlik-
   kazancı (aday-65-decision-deseni). Ters-karar-için-açık-kullanıcı-işi gerekli.
@@ -953,8 +954,8 @@ onayı yerel-Ollama için sorulmaz).
 (cross-compile-yok). Hazır-yollar: `scripts/nuitka_derle.sh` (Linux),
 `scripts/nuitka_derle_windows.ps1` (Windows-PC) ve
 `.github/workflows/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
-alternatif/elle yol; `exe-*` etiketi tetiklemesi yok; sürüm yayını
-release.yml Docker+wine `--exe` yoluyla yapılır). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
+alternatif/elle yol; sürüm yayını release.yml Docker+wine `--exe`
+yoluyla yapılır). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
 gcc-14, hello-standalone derlendi ve çalıştı (NK-SMOKE-OK).
 
 **Yerel senaryolar (aday-98/99) — yerel-öncelik:** Belge + soru eşleşirse

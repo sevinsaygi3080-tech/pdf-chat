@@ -116,7 +116,7 @@ mkdir -p ci-sonuclari  # basetemp ebeveyni + sonuç klasörü (aşağıda yenile
 BASTEMP="${PDFCHAT_CI_BASETEMP:-$(mktemp -d "$PWD/ci-sonuclari/basetemp-XXXXXX")}"
 export PDFCHAT_CI_BASETEMP="$BASTEMP"
 mkdir -p "$BASTEMP"  # pytest-8.4 --basetemp parents=False: ebeveyn garantisi (aday-124)
-trap 'rm -rf "$BASTEMP"' EXIT
+trap '_rc=$?; if [ "$_rc" -ne 0 ]; then "$PDFCHAT_PYTHON" scripts/ci_hata_raporu.py "$_CI_SONUC_DIR" "$_CI_OLAYLAR" >/dev/null 2>&1 || true; echo "CI-YEREL HATA RAPORU: $_CI_SONUC_DIR/hata-raporu.txt" >&2; fi; rm -rf "$BASTEMP"' EXIT
 
 # Adım sonuçları projede kalır: /tmp yeniden-başlatmada silinir; burada
 # her adımın çıktısı ve exit-kodu tek dosyaya yazılır (duman/tam/sonuc).
@@ -268,7 +268,8 @@ if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/be
    && "$PDFCHAT_PYTHON" tests/benchmark_puanlayici.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1; then
   _ci_kaydet benchmark 0 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log"
 else
-  _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2; exit 1
+  _ci_kaydet benchmark 1 "$(_ci_sure)"; cat "$_CI_SONUC_DIR/benchmark.log" >&2
+  exit 1
 fi
 
 if [ "$_CI_KIP" = "tam" ]; then

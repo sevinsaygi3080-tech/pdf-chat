@@ -142,7 +142,7 @@ def ozetle(son: dict[str, tuple[str, str, int]],
 
 def _dizin(yol) -> Path:
     p = Path(yol)
-    return p if p.is_dir() else (p.parent if str(p.parent) else Path("."))
+    return p if p.is_dir() else p.parent
 
 
 def test_sayisini_oku(yol) -> int | None:
@@ -240,10 +240,7 @@ ci_ozet_kisa = kisa_ozet
 kisa_ozetle = kisa_ozet
 
 
-_KISA_BAYRAKLAR = {
-    "--kisa", "--kisa-ozet", "--ozet-kisa", "--kisa-ozetle", "--ozet",
-    "--kapsam", "--test-sayisi", "--test-sayisi-ve-kapsam",
-}
+_KISA_BAYRAKLAR = {"--kisa"}
 
 
 def main(argv: list[str]) -> int:

@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gizli-anahtar-tara
+        name: gizli anahtar taraması
+        entry: python3 scripts/gizli_anahtar_tara.py
+        language: system
+        pass_filenames: false
