@@ -314,6 +314,12 @@ nuitka_derle() {
 meta_guncelle() {
   # Derlenen paketlerin gömülü BUILD-COMMIT'lerini dogrulama/derleme-meta.toml'e eşle,
   # ardından tazelik kapısını --strict ile koş: drift varsa derleme başarısız olur.
+  # CI paket derlemesi bu adımı PDFCHAT_META_GUNCELLE=0 ile atlar; iki paket
+  # ayrı işlerde derlenir ve depoda meta güncellemesi yapılmaz.
+  if [[ "${PDFCHAT_META_GUNCELLE:-1}" == 0 ]]; then
+    echo 'meta_guncelle atlandı (PDFCHAT_META_GUNCELLE=0).'
+    return 0
+  fi
   if command -v python3 >/dev/null 2>&1; then
     python3 "$ROOT/scripts/derleme_meta_guncelle.py" --repo "$ROOT" \
       || echo "UYARI: derleme-meta.toml güncellenemedi; tazelik kapısı yine de koşuyor." >&2

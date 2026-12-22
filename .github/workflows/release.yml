@@ -1,0 +1,154 @@
+name: Sürüm Paketleri
+
+# Sürüm etiketi (v3.12.0 gibi) push edilince AppImage ve Windows EXE derlenir
+# ve GitHub Release sayfasına yüklenir. Elle de başlatılabilir.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: 'Sürüm etiketi (ör. v3.12.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surum-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Disk alanı boşalt
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+
+      - name: Sürüm etiketini doğrula
+        run: |
+          set -euo pipefail
+          [[ "$ETIKET" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "HATA: etiket v ile başlayan bir sürüm olmalı: $ETIKET" >&2; exit 1; }
+          surum="${ETIKET#v}"
+          kod_surum=$(python3 -c 'import pathlib, re; m = re.search(r"^APP_VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("src/pdf_chat_app_v44.py").read_text(encoding="utf-8"), re.M); print(m.group(1) if m else "")')
+          [[ "$surum" == "$kod_surum" ]] || { echo "HATA: etiket sürümü ($surum) APP_VERSION ($kod_surum) ile uyuşmuyor." >&2; exit 1; }
+          echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: AppImage derle
+        env:
+          PDFCHAT_META_GUNCELLE: '0'
+        run: |
+          set -euo pipefail
+          surum="${ETIKET#v}"
+          APP_VERSION="$surum" bash ./pdf-chat.sh --appimage
+
+      - name: Release dosyalarını hazırla
+        run: |
+          set -euo pipefail
+          surum="${ETIKET#v}"
+          mkdir -p release-dosyalari
+          cp "dist/pdf-chat-$surum-x86_64.AppImage" \
+             "dist/pdf-chat-$surum-x86_64.AppImage.sha256" release-dosyalari/
+
+      - name: AppImage paketini yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: appimage-paketi
+          path: release-dosyalari/
+
+  exe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: uv kur
+        run: python3 -m pip install uv
+
+      - name: Sürüm etiketini doğrula
+        run: |
+          set -euo pipefail
+          [[ "$ETIKET" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "HATA: etiket v ile başlayan bir sürüm olmalı: $ETIKET" >&2; exit 1; }
+          surum="${ETIKET#v}"
+          kod_surum=$(python3 -c 'import pathlib, re; m = re.search(r"^APP_VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("src/pdf_chat_app_v44.py").read_text(encoding="utf-8"), re.M); print(m.group(1) if m else "")')
+          [[ "$surum" == "$kod_surum" ]] || { echo "HATA: etiket sürümü ($surum) APP_VERSION ($kod_surum) ile uyuşmuyor." >&2; exit 1; }
+          echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Konak site-packages hazırla
+        run: bash scripts/exe_site_hazirla.sh
+
+      - name: Windows EXE derle
+        env:
+          PDFCHAT_META_GUNCELLE: '0'
+        run: bash ./pdf-chat.sh --exe
+
+      - name: Release dosyalarını hazırla
+        run: |
+          set -euo pipefail
+          surum="${ETIKET#v}"
+          mkdir -p release-dosyalari
+          (cd dist/pdfchat_exe && zip -r -q "../../release-dosyalari/pdf-chat-$surum-windows-x86_64.zip" .)
+          (cd release-dosyalari && sha256sum "pdf-chat-$surum-windows-x86_64.zip" > "pdf-chat-$surum-windows-x86_64.zip.sha256")
+
+      - name: EXE paketini yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-paketi
+          path: release-dosyalari/
+
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - appimage
+      - exe
+    permissions:
+      contents: write
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Paketleri indir
+        uses: actions/download-artifact@v4
+        with:
+          path: release-dosyalari
+          merge-multiple: true
+
+      - name: GitHub Release'e yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          surum="${ETIKET#v}"
+          dosyalar=(release-dosyalari/*)
+          [[ ${#dosyalar[@]} -gt 0 ]] || { echo 'HATA: yüklenecek dosya yok.' >&2; exit 1; }
+          if gh release view "$ETIKET" >/dev/null 2>&1; then
+            gh release upload "$ETIKET" "${dosyalar[@]}" --clobber
+          else
+            gh release create "$ETIKET" "${dosyalar[@]}" \
+              --verify-tag --title "PDF Chat $surum" --generate-notes
+          fi

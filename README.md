@@ -29,7 +29,16 @@ chmod +x dist/pdf-chat-3.12.0-x86_64.AppImage
 ./dist/pdf-chat-3.12.0-x86_64.AppImage
 ```
 
-Depoda sabit bir indirme veya GitHub Release bağlantısı yoktur; yukarıdaki komut yerel derleme içindir.
+Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme içindir.
+
+## Sürüm paketleri (GitHub Release)
+
+`v3.12.0` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+
+- `pdf-chat-3.12.0-x86_64.AppImage` ve `.sha256` dosyası
+- `pdf-chat-3.12.0-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
+
+İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
 ## Belgeler
 
