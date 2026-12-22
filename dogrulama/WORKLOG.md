@@ -173,3 +173,4 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 - 2026-12-22 — ana-oturum: yapıldı — gizli anahtar tarayıcısı sadeleştirildi: fnmatch/argparse kaldırıldı, gizli dosya kontrolü tek koşulla yapıldı. Test: 3 passed; ruff temiz.
 - 2026-12-22 — ana-oturum: yapıldı — tarayıcı kullanım docstring'i konumsal kök argümanıyla eşleştirildi. Test: 3 passed; ruff temiz.
 - 2026-12-22 — ana-oturum: yapıldı — tarayıcı daha da sadeleştirildi; sabit isimler satır içine alındı, test tokeni kısaltıldı. Test: 3 passed; ruff temiz.
+- 2026-12-22 — ana-oturum: yapıldı — GitHub Actions CI'ye PR ve push için gizli anahtar tarama job'u eklendi.
