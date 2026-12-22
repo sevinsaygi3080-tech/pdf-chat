@@ -329,6 +329,10 @@ meta_guncelle() {
 
 exe_derle() {
   check_docker
+  if [[ ! -d "$ROOT/build/py-site" ]]; then
+    echo 'HATA: build/py-site eksik. Önce şu komutu çalıştırın: bash scripts/exe_site_hazirla.sh' >&2
+    return 1
+  fi
   local exe_image="pdf-chat-exe-builder:dev"
   builder_imaji "$exe_image" Dockerfile.exe "$ROOT/dist/.builder-stamp/exe.sha256" \
     "EXE-derleme imajı (wine + Windows Python)"

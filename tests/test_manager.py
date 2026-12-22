@@ -208,6 +208,21 @@ def test_models_sahte_projede_head_hatasi_yazmaz(tmp_path):
     assert 'HATA' not in result.stdout + result.stderr
 
 
+def test_exe_site_yoksa_net_hata_verir(tmp_path):
+    """--exe, build/py-site yoksa docker derlemesine geçmeden yönlendirir."""
+    project, env = _mock_project(tmp_path)
+    shutil.rmtree(project / 'build')
+    shutil.copy2(PROJECT / 'Dockerfile.exe', project / 'Dockerfile.exe')
+    _manifest_yaz(project)
+    result = subprocess.run(['bash', str(project / 'pdf-chat.sh'), '--exe'], env=env,
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode != 0
+    assert 'build/py-site eksik' in result.stderr
+    assert 'scripts/exe_site_hazirla.sh' in result.stderr
+    log = tmp_path / 'docker.log'
+    assert not log.exists() or 'build ' not in log.read_text()
+
+
 def test_exe_sahte_projede_head_hatasi_yazmaz(tmp_path):
     """Sahte projede --exe meta güncellemesi yanlış HEAD HATA satırı yazmaz."""
     project, env = _mock_project(tmp_path)
@@ -261,6 +276,7 @@ def _mock_project(tmp_path):
     _meta_kopyala(project)
     shutil.copytree(PROJECT / 'src', project / 'src', ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(PROJECT / 'scripts', project / 'scripts')
+    (project / 'build' / 'py-site').mkdir(parents=True)
     fakebin = tmp_path / 'bin'
     fakebin.mkdir()
     _sahte_df_yaz(fakebin)  # aday-126

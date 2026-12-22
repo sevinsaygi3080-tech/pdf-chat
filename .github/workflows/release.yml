@@ -12,6 +12,11 @@ on:
         description: 'Sürüm etiketi (ör. v3.12.0)'
         required: true
         type: string
+      taslak:
+        description: 'Taslak release oluştur (yayımlamadan sakla)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -38,10 +43,7 @@ jobs:
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
-          [[ "$ETIKET" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "HATA: etiket v ile başlayan bir sürüm olmalı: $ETIKET" >&2; exit 1; }
-          surum="${ETIKET#v}"
-          kod_surum=$(python3 -c 'import pathlib, re; m = re.search(r"^APP_VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("src/pdf_chat_app_v44.py").read_text(encoding="utf-8"), re.M); print(m.group(1) if m else "")')
-          [[ "$surum" == "$kod_surum" ]] || { echo "HATA: etiket sürümü ($surum) APP_VERSION ($kod_surum) ile uyuşmuyor." >&2; exit 1; }
+          surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
       - name: AppImage derle
@@ -49,16 +51,14 @@ jobs:
           PDFCHAT_META_GUNCELLE: '0'
         run: |
           set -euo pipefail
-          surum="${ETIKET#v}"
-          APP_VERSION="$surum" bash ./pdf-chat.sh --appimage
+          APP_VERSION="$SURUM" bash ./pdf-chat.sh --appimage
 
       - name: Release dosyalarını hazırla
         run: |
           set -euo pipefail
-          surum="${ETIKET#v}"
           mkdir -p release-dosyalari
-          cp "dist/pdf-chat-$surum-x86_64.AppImage" \
-             "dist/pdf-chat-$surum-x86_64.AppImage.sha256" release-dosyalari/
+          cp "dist/pdf-chat-$SURUM-x86_64.AppImage" \
+             "dist/pdf-chat-$SURUM-x86_64.AppImage.sha256" release-dosyalari/
 
       - name: AppImage paketini yükle
         uses: actions/upload-artifact@v4
@@ -77,6 +77,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Disk alanı boşalt
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
+
       - name: Python 3.12 kur
         uses: actions/setup-python@v5
         with:
@@ -88,10 +91,7 @@ jobs:
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
-          [[ "$ETIKET" =~ ^v[0-9][0-9A-Za-z._-]*$ ]] || { echo "HATA: etiket v ile başlayan bir sürüm olmalı: $ETIKET" >&2; exit 1; }
-          surum="${ETIKET#v}"
-          kod_surum=$(python3 -c 'import pathlib, re; m = re.search(r"^APP_VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("src/pdf_chat_app_v44.py").read_text(encoding="utf-8"), re.M); print(m.group(1) if m else "")')
-          [[ "$surum" == "$kod_surum" ]] || { echo "HATA: etiket sürümü ($surum) APP_VERSION ($kod_surum) ile uyuşmuyor." >&2; exit 1; }
+          surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
       - name: Konak site-packages hazırla
@@ -105,10 +105,9 @@ jobs:
       - name: Release dosyalarını hazırla
         run: |
           set -euo pipefail
-          surum="${ETIKET#v}"
           mkdir -p release-dosyalari
-          (cd dist/pdfchat_exe && zip -r -q "../../release-dosyalari/pdf-chat-$surum-windows-x86_64.zip" .)
-          (cd release-dosyalari && sha256sum "pdf-chat-$surum-windows-x86_64.zip" > "pdf-chat-$surum-windows-x86_64.zip.sha256")
+          (cd dist/pdfchat_exe && zip -r -q "../../release-dosyalari/pdf-chat-$SURUM-windows-x86_64.zip" .)
+          (cd release-dosyalari && sha256sum "pdf-chat-$SURUM-windows-x86_64.zip" > "pdf-chat-$SURUM-windows-x86_64.zip.sha256")
 
       - name: EXE paketini yükle
         uses: actions/upload-artifact@v4
@@ -126,6 +125,7 @@ jobs:
       contents: write
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+      TASLAK: ${{ github.event.inputs.taslak || vars.TASLAK_RELEASE || 'false' }}
     steps:
       - name: Depoyu çek
         uses: actions/checkout@v4
@@ -143,12 +143,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          surum="${ETIKET#v}"
           dosyalar=(release-dosyalari/*)
           [[ ${#dosyalar[@]} -gt 0 ]] || { echo 'HATA: yüklenecek dosya yok.' >&2; exit 1; }
+          taslak_bayragi=()
+          if [[ "$TASLAK" == "true" ]]; then
+            taslak_bayragi=(--draft)
+          fi
           if gh release view "$ETIKET" >/dev/null 2>&1; then
             gh release upload "$ETIKET" "${dosyalar[@]}" --clobber
           else
             gh release create "$ETIKET" "${dosyalar[@]}" \
-              --verify-tag --title "PDF Chat $surum" --generate-notes
+              --verify-tag --title "PDF Chat $SURUM" --generate-notes "${taslak_bayragi[@]}"
           fi
