@@ -556,7 +556,7 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
     commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
     _ci_yerel_hazirla(kok, "artefakt_tazelik.py", "artefakt_commit.py",
                       "derleme_meta_guncelle.py", "dist_dosyalari.py",
-                      "artefakt_ortak.py")
+                      "artefakt_ortak.py", "gizli_anahtar_tara.py")
     shutil.copy(KOK / "scripts" / "ci_yerel.sh", kok / "scripts" / "ci_yerel.sh")
     _surum_paketleri(kok, commit)
     _exe_paketi(kok, commit + "\n")
@@ -755,7 +755,8 @@ def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
     kok, _ = depo
     _driftli_depo_hazirla(kok, "ci_yerel.sh", "artefakt_tazelik.py",
                           "artefakt_commit.py", "derleme_meta_guncelle.py",
-                          "dist_dosyalari.py", "artefakt_ortak.py")
+                          "dist_dosyalari.py", "artefakt_ortak.py",
+                          "gizli_anahtar_tara.py")
     # Sahte python: venv/pip adımlarını hızlı geçer, betikleri gerçek python'a aktarır.
     sahte_py = tmp_path / "sahte_python"
     sahte_py.write_text(

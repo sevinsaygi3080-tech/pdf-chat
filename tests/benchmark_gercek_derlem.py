@@ -32,7 +32,34 @@ CIFT_DOSYASI = Path(__file__).resolve().parent / "gercek_altin_set.toml"
 
 
 def _metin_duz(metin: str) -> str:
+    # PyMuPDF çıkarımı ligature kullanır (ﬁ/ﬂ/ﬀ/ﬃ/ﬄ); altın-set çapaları
+    # düz metin yazılır. Karşılaştırmayı çıkarım farkına duyarsız kılmak için
+    # ligature'ları ASCII karşılıklarına indirge, sonra boşlukları normalize et.
+    for ligature, duz in (("ﬃ", "ffi"), ("ﬄ", "ffl"), ("ﬁ", "fi"),
+                          ("ﬂ", "fl"), ("ﬀ", "ff")):
+        metin = metin.replace(ligature, duz)
     return " ".join(metin.split())
+
+
+def _kanit_penceresi(sayfalar: list[str], sayfa_no: int) -> str:
+    """Kayıtlı kanıt sayfası + hemen önceki sayfayı normalleştirilmiş birleştirir.
+
+    Bazı çapalar sayfa sınırını aşar (ör. kitap1 s.15: '1992 ile 2014...' s.14
+    sonu, '...72 kez yer almıştır' s.15 başı). Her sayfanın başındaki
+    '--- Sayfa N ---' işareti ve SONUNDAKI footer numarası ayıklanır; metin
+    içindeki numaralar (ör. bölüm başlığındaki '63') korunur. Veri değiştirilmez;
+    yalnızca doğrulama çıkarım farklarına (ligature + sayfa sonu) dayanıklı olur.
+    """
+    import re
+
+    def temiz(sayfa: str) -> str:
+        sayfa = re.sub(r"--- Sayfa \d+ ---\s*", "", sayfa)
+        sayfa = re.sub(r"\s*\d{1,3}\s*$", "", sayfa)  # yalnızca sayfa footer'ı
+        return sayfa
+
+    baslangic = max(0, sayfa_no - 2)  # sayfa_no 1-tabanlı; önceki sayfa dahil
+    bitis = min(len(sayfalar), sayfa_no)
+    return _metin_duz(" ".join(temiz(s) for s in sayfalar[baslangic:bitis]))
 
 
 def _kitap_yollari(kaynak: dict) -> dict[str, Path | None]:
@@ -126,7 +153,7 @@ def run_benchmark() -> dict:
         if not (1 <= c["sayfa"] <= len(sayfalar)):
             bozuk.append((c, "sayfa aralık-dışı"))
             continue
-        if _metin_duz(c["capa"]) not in _metin_duz(sayfalar[c["sayfa"] - 1]):
+        if _metin_duz(c["capa"]) not in _kanit_penceresi(sayfalar, c["sayfa"]):
             bozuk.append((c, "çapa sayfada yok"))
     if bozuk:
         print("ALTIN-SET BOZUK — çapa doğrulaması geçemedi:")
