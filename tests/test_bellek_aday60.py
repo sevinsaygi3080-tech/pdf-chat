@@ -118,12 +118,16 @@ def test_y2_ayni_thread_is_held_tutarli():
 
 def test_pinler():
     v44 = (ROOT / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
-    assert "self._sahip: dict[str, int] = {}" in v44
-    assert v44.count("self._sahip[name] = thread_id") == 2      # acquire + try_acquire
-    assert "sahip = self._sahip.pop(name" in v44                # 2 salım-yolu
+    # aday-202 modülerleştirme: LockManager pdfchat_concurrency'ye taşındı;
+    # v44 hâlâ adı import edip ihrak eder (v44.LockManager geçerli).
+    cc = (ROOT / "src" / "pdfchat_concurrency.py").read_text(encoding="utf-8")
+    assert "from pdfchat_concurrency import CancelSignal, LockManager, LRUCache" in v44
+    assert "self._sahip: dict[str, int] = {}" in cc
+    assert cc.count("self._sahip[name] = thread_id") == 2      # acquire + try_acquire
+    assert "sahip = self._sahip.pop(name" in cc                # 2 salım-yolu
     assert "Path(_temp_dir).is_relative_to(_sys_tmp)" in v44
     assert "_temp_dir.startswith(_sys_tmp)" not in v44
-    assert v44.count("def is_held(") == 1                        # dokunulmadı
+    assert cc.count("def is_held(") == 1                        # dokunulmadı
     o = (ROOT / "src" / "pdfchat_okuma.py").read_text(encoding="utf-8")
     assert "def _klasor_oku(" in o
     assert o.count("_yaz_atomik(_klasor(data_dir)") == 5         # yazma-yolları mkdir'li kalır (aday-70: +yer_imi_duzenle)
