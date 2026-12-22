@@ -38,6 +38,42 @@ jobs:
       - name: Verify MANIFEST.sha256
         run: python scripts/paket_dogrula.py
 
+  release-dry-run:
+    name: Release dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt ruff
+
+      - name: Validate release tag
+        run: |
+          set -euo pipefail
+          surum=$(grep -m1 'APP_VERSION' src/pdf_chat_app_v44.py | sed -E 's/.*"([^"]+)".*/\1/')
+          python3 scripts/surum_etiketi_dogrula.py "v$surum"
+
+      - name: Verify manifest
+        run: python scripts/paket_dogrula.py
+
+      - name: Scan for secrets
+        run: python scripts/gizli_anahtar_tara.py
+
+      - name: Run ruff and focused tests
+        run: |
+          python -m ruff check scripts/gizli_anahtar_tara.py tests/test_gizli_anahtar_tara.py
+          python -m pytest tests/test_gizli_anahtar_tara.py -p no:cacheprovider -q
+
   validate:
     runs-on: ubuntu-latest
     steps:
