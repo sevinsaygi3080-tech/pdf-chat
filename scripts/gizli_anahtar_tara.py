@@ -7,8 +7,6 @@ Kullanım:
 """
 from __future__ import annotations
 
-import argparse
-import fnmatch
 import re
 import sys
 from pathlib import Path
@@ -25,7 +23,7 @@ _DESENLER = (
 )
 
 _GIZLI_DOSYALAR = ("settings.toml",)
-_GIZLI_DESENLER = (".pdfchat-settings-*",)
+_GIZLI_ONEK = ".pdfchat-settings-"
 
 _ATLANAN_DIZINLER = {
     ".git", ".venv", "dist", "build", "ci-sonuclari", "node_modules",
@@ -48,31 +46,23 @@ def tara(kok: Path) -> list[str]:
             continue
         if _atla_yol(dosya, kok):
             continue
-        if dosya.name in _GIZLI_DOSYALAR:
+        if dosya.name in _GIZLI_DOSYALAR or dosya.name.startswith(_GIZLI_ONEK):
             bulgular.append(f"GİZLİ DOSYA: {dosya.relative_to(kok)}")
             continue
-        for desen in _GIZLI_DESENLER:
-            if fnmatch.fnmatch(dosya.name, desen):
-                bulgular.append(f"GİZLİ DOSYA: {dosya.relative_to(kok)}")
+        try:
+            metin = dosya.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for desen in _DESENLER:
+            if desen.search(metin):
+                bulgular.append(
+                    f"ANAHTAR: {dosya.relative_to(kok)} ({desen.pattern})")
                 break
-        else:
-            try:
-                metin = dosya.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
-                continue
-            for desen in _DESENLER:
-                if desen.search(metin):
-                    bulgular.append(
-                        f"ANAHTAR: {dosya.relative_to(kok)} ({desen.pattern})")
-                    break
     return bulgular
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--yol", default=".")
-    args = parser.parse_args(argv[1:])
-    kok = Path(args.yol).resolve()
+    kok = Path(argv[1]).resolve() if len(argv) > 1 else Path(".").resolve()
     bulgular = tara(kok)
     if bulgular:
         for b in bulgular:
