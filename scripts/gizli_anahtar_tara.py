@@ -22,21 +22,10 @@ _DESENLER = (
     re.compile(r"AIza[0-9A-Za-z_-]{35}"),
 )
 
-_GIZLI_DOSYALAR = ("settings.toml",)
-_GIZLI_ONEK = ".pdfchat-settings-"
-
 _ATLANAN_DIZINLER = {
     ".git", ".venv", "dist", "build", "ci-sonuclari", "node_modules",
     "__pycache__",
 }
-
-
-def _atla_yol(yol: Path, kok: Path) -> bool:
-    try:
-        parcalar = yol.relative_to(kok).parts
-    except ValueError:
-        return False
-    return any(p in _ATLANAN_DIZINLER for p in parcalar)
 
 
 def tara(kok: Path) -> list[str]:
@@ -44,10 +33,14 @@ def tara(kok: Path) -> list[str]:
     for dosya in kok.rglob("*"):
         if not dosya.is_file():
             continue
-        if _atla_yol(dosya, kok):
+        try:
+            goreceli = dosya.relative_to(kok)
+        except ValueError:
             continue
-        if dosya.name in _GIZLI_DOSYALAR or dosya.name.startswith(_GIZLI_ONEK):
-            bulgular.append(f"GİZLİ DOSYA: {dosya.relative_to(kok)}")
+        if any(parca in _ATLANAN_DIZINLER for parca in goreceli.parts):
+            continue
+        if dosya.name == "settings.toml" or dosya.name.startswith(".pdfchat-settings-"):
+            bulgular.append(f"GİZLİ DOSYA: {goreceli}")
             continue
         try:
             metin = dosya.read_text(encoding="utf-8", errors="ignore")
@@ -55,8 +48,7 @@ def tara(kok: Path) -> list[str]:
             continue
         for desen in _DESENLER:
             if desen.search(metin):
-                bulgular.append(
-                    f"ANAHTAR: {dosya.relative_to(kok)} ({desen.pattern})")
+                bulgular.append(f"ANAHTAR: {goreceli} ({desen.pattern})")
                 break
     return bulgular
 
