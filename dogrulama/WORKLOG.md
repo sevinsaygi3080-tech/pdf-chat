@@ -185,3 +185,4 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 - 2026-12-22 — ana-oturum: yapıldı — CI'ye ayrı `Manifest check` job'u eklendi (`python scripts/paket_dogrula.py`).
 - 2026-12-22 — ana-oturum: yapıldı — release job'unda SURUM etiketten doğrulanarak GitHub Release başlığına eklendi.
 - 2026-12-22 — ana-oturum: yapıldı — CI'ye `Release dry-run` job'u eklendi; yayın yapmadan sürüm etiketi, manifest, gizli anahtar ve odaklı testler doğrulanır.
+- 2026-12-22 — ana-oturum: yapıldı — tarayıcıda gereksiz break mantığı kaldırıldı; tüm eşleşmeler raporlanır.

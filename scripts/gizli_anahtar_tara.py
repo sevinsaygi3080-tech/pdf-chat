@@ -53,7 +53,6 @@ def tara(kok: Path) -> list[str]:
             metin = dosya.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        bulundu = False
         for desen in _DESENLER:
             for eslesme in desen.finditer(metin):
                 if eslesme.group(0) in _IZINLI_ANAHTARLAR:
@@ -61,10 +60,6 @@ def tara(kok: Path) -> list[str]:
                 satir = metin.count("\n", 0, eslesme.start()) + 1
                 bulgular.append(
                     f"ANAHTAR: {goreceli}:{satir} ({desen.pattern})")
-                bulundu = True
-                break
-            if bulundu:
-                break
     return bulgular
 
 
