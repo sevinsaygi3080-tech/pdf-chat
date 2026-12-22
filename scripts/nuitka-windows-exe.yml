@@ -1,14 +1,14 @@
 # aday-97: Nuitka-Windows-EXE (CI-matrix-yolu — Nuitka'nın-önerdiği-şekil).
-# Tetik: manuel (workflow_dispatch) veya 'exe-*' etiketi. Windows-exe yalnız
-# Windows-runner'da üretilir (cross-compile-yok — dis-rapor-aday-97).
-# aday-100-NOT: birincil-yol Artık ./pdf-chat.sh --exe (Docker+wine);
+# Kullanım: yalnızca elle (workflow_dispatch). Etiket tetikleyicisi
+# kaldırıldı: sürüm yayını .github/workflows/release.yml içindeki
+# Docker+wine (--exe) yoluyla yapılır; bu dosya alternatif/elle yol olarak
+# kalır ve release zincirine bağlı değildir.
+# Windows-exe yalnız Windows-runner'da üretilir (cross-compile-yok).
+# aday-100-NOT: birincil-yol ./pdf-chat.sh --exe (Docker+wine);
 # bu-workflow Alternatif (Nuitka; Windows-runner-gerektirir).
 name: Nuitka Windows EXE
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - 'exe-*'
 jobs:
   derle:
     runs-on: windows-latest

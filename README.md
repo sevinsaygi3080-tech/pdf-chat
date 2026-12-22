@@ -40,6 +40,8 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
+EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde xvfb + wine ile EXE'yi açar. Günlükte "Zeyrek hazır" ve "Sistem veri preloader tamamlandı" satırları yoksa iş akışı durur ve release oluşmaz.
+
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
 ## Belgeler
@@ -950,8 +952,9 @@ onayı yerel-Ollama için sorulmaz).
 **Nuitka (aday-97):** Windows-exe yalnız hedef-platformda derlenir
 (cross-compile-yok). Hazır-yollar: `scripts/nuitka_derle.sh` (Linux),
 `scripts/nuitka_derle_windows.ps1` (Windows-PC) ve
-`.github/workflows/nuitka-windows-exe.yml` (CI; workflow_dispatch veya
-`exe-*` etiketi → exe-artefaktı). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
+`.github/workflows/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
+alternatif/elle yol; `exe-*` etiketi tetiklemesi yok; sürüm yayını
+release.yml Docker+wine `--exe` yoluyla yapılır). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
 gcc-14, hello-standalone derlendi ve çalıştı (NK-SMOKE-OK).
 
 **Yerel senaryolar (aday-98/99) — yerel-öncelik:** Belge + soru eşleşirse

@@ -31,9 +31,16 @@ push ve release yayımlama yapılmadı.
   - `meta_guncelle` adımı `PDFCHAT_META_GUNCELLE=0` ile atlanır.
   - `--exe`, `build/py-site` yoksa net hata verir ve `exe_site_hazirla.sh`
     komutunu söyler.
+- `scripts/exe_duman.sh`
+  - Docker imajı içinde xvfb + wine ile EXE'yi açar (aday-191/200 barı).
+  - `--gui-self-test` ana döngüde bekler; 0 ve 124 kabul, diğer kod hata.
+  - Günlükte iki satır aranır: "Zeyrek hazır", "Sistem veri preloader
+    tamamlandı". Eksikse betik sıfır dışı döner.
+  - Çıktı klasörüne `exe_duman.log`, `exe_stdout.log`, `duman-ozet.txt` yazar.
 - `tests/test_release_akisi.py`
   - İş akışı tetikleri, izin, taslak modu, derleme adımları, sürüm betiği,
-    YAML ayrıştırma ve meta atlama anahtarını pinler.
+    YAML ayrıştırma ve meta atlama anahtarını pinler. EXE dumanının paket
+    yüklemesinden önce koştuğunu ve betiğin dört durumunu da sınar.
 
 ## Kullanım
 
@@ -48,8 +55,16 @@ Gerçek deneme: depoya `v3.12.0` etiketi push edilince iş akışı çalışır.
 Etiket yayımlanmadan önce `workflow_dispatch` ile `taslak=true` seçilip
 paketler kontrol edilebilir. GitHub Release yalnız taslak kapatılınca görünür.
 
+## EXE dumanı akışı
+
+`exe` işi sırayla çalışır: derle, duman testi, günlüğü yükle, paketle, yükle.
+Duman testi düşerse iş durur. `release` işi `exe` işini beklediği için release
+oluşmaz. Duman günlüğü her durumda `exe-duman-logu` adlı iş akışı eki olarak
+yüklenir; release dosyalarına girmez.
+
 ## Sınır
 
 - GitHub Actions koşumu bu makinede sınanmadı. Runner disk alanı, derleme
   süreleri ve `gh release` adımı ilk gerçek koşuda görülecek.
-- EXE duman testi iş akışında yok. EXE yalnız derlenir ve paketlenir.
+- Duman testi betiği sahte Docker ile test edildi. Gerçek wine + xvfb koşumu
+  ilk gerçek iş akışı koşusunda doğrulanacak.

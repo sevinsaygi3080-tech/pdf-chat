@@ -68,6 +68,10 @@ def test_97_ci_workflow_pini():
         encoding="utf-8")
     assert "runs-on: windows-latest" in y
     assert "workflow_dispatch" in y
+    # Etiket tetikleyicisi yok: sürüm yolu release.yml (Docker+wine --exe).
+    assert "exe-*" not in y
+    assert "tags:" not in y
+    assert "release.yml" in y
     assert "requirements-build.txt" in y
     assert "--enable-plugin=tk-inter" in y
     assert "pdf-chat.exe" in y

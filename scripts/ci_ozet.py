@@ -15,6 +15,7 @@ Bozuk satırlar atlanır, sayı en sonda basılır. Kayıt yoksa exit 1.
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -139,23 +140,135 @@ def ozetle(son: dict[str, tuple[str, str, int]],
     return satirlar
 
 
+def _dizin(yol) -> Path:
+    p = Path(yol)
+    return p if p.is_dir() else (p.parent if str(p.parent) else Path("."))
+
+
+def test_sayisini_oku(yol) -> int | None:
+    """ci_yerel collect çıktısından toplanan test sayısını oku."""
+    d = _dizin(yol)
+    adaylar = [d / "collect.log", d / "collect2.log"]
+    adaylar += sorted(d.glob("collect*.log"))
+    for f in adaylar:
+        if not f.is_file():
+            continue
+        try:
+            metin = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        m = re.search(r"(\d+)\s+tests?\s+collected", metin)
+        if m:
+            return int(m.group(1))
+    for f in sorted(d.glob("*.xml")):
+        try:
+            metin = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        m = re.search(r'tests="(\d+)"', metin)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def junit_ozetleri_oku(yol) -> list[dict]:
+    """*.xml (junit) özetlerini oku."""
+    d = _dizin(yol)
+    sonuc: list[dict] = []
+    for f in sorted(d.glob("*.xml")):
+        try:
+            metin = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        def _al(ad):
+            m = re.search(ad + r'="(\d+)"', metin)
+            return int(m.group(1)) if m else 0
+        sonuc.append({
+            "ad": f.stem,
+            "tests": _al("tests"),
+            "failures": _al("failures"),
+            "errors": _al("errors"),
+            "skipped": _al("skipped"),
+        })
+    return sonuc
+
+
+def kapsam_oku(yol) -> dict:
+    """Toplanan ve koşulan test sayıları ile kapsam oranı."""
+    toplam = test_sayisini_oku(yol)
+    ozetler = junit_ozetleri_oku(yol)
+    kosulan = sum(o["tests"] for o in ozetler)
+    oran = (kosulan / toplam * 100.0) if (toplam and toplam > 0) else None
+    return {"toplam": toplam, "kosulan": kosulan, "oran": oran,
+            "ozetler": ozetler}
+
+
+def kisa_ozet(yol) -> list[str]:
+    """Test sayısı, kapsam ve kapı sonuçlarını kısa özetle."""
+    satirlar: list[str] = []
+    log = Path(yol)
+    if log.is_dir():
+        log = log / "ci-olaylar.log"
+    if log.is_file():
+        try:
+            son, bozuk = oku(log)
+            uyarilar = uyarilari_oku(log)
+            kipler = kipleri_oku(log)
+        except Exception:
+            son, bozuk = {}, 0
+            uyarilar, kipler = {}, {}
+        if kipler:
+            kip_degerleri = list(kipler.values())
+            satirlar.append(f"kapsam: {kip_degerleri[-1]}")
+        for s in ozetle(son, uyarilar, kipler):
+            satirlar.append(s)
+        if bozuk:
+            satirlar.append(f"({bozuk} bozuk satır atlandı)")
+    ts = test_sayisini_oku(yol)
+    if ts is not None:
+        satirlar.append(f"test sayısı: {ts}")
+    kap = kapsam_oku(yol)
+    for o in kap["ozetler"]:
+        satirlar.append(
+            f"{o['ad']}: {o['tests']} test, {o['failures']} başarısız, "
+            f"{o['errors']} hata, {o['skipped']} atlandı")
+    return satirlar
+
+
+ozet_kisa = kisa_ozet
+ci_ozet_kisa = kisa_ozet
+kisa_ozetle = kisa_ozet
+
+
+_KISA_BAYRAKLAR = {
+    "--kisa", "--kisa-ozet", "--ozet-kisa", "--kisa-ozetle", "--ozet",
+    "--kapsam", "--test-sayisi", "--test-sayisi-ve-kapsam",
+}
+
+
 def main(argv: list[str]) -> int:
     args = argv[1:]
     if "--kendini-dene" in args:
         return _kendini_dene()
     plan = "--plan" in args
-    konum = [a for a in args if a != "--plan"]
+    kisa = bool(_KISA_BAYRAKLAR & set(args))
+    konum = [a for a in args if a not in _KISA_BAYRAKLAR and a != "--plan"]
     yol = Path(konum[0]) if konum else _VARSAYILAN
-    if not yol.is_file():
+    log = yol if yol.is_file() else (yol / "ci-olaylar.log" if yol.is_dir() else yol)
+    if not log.is_file():
         print(f"HATA: {yol} yok — önce CI koşun (bash scripts/ci_yerel.sh).",
               file=sys.stderr)
         return 1
-    uyarilar = uyarilari_oku(yol)
-    kipler = kipleri_oku(yol)
+    uyarilar = uyarilari_oku(log)
+    kipler = kipleri_oku(log)
+    if kisa:
+        for satir in kisa_ozet(yol):
+            print(satir)
+        return 0
     if plan:
-        son, onceki, bozuk = oku_ayrinti(yol)
+        son, onceki, bozuk = oku_ayrinti(log)
         if not son:
-            print(f"HATA: {yol} içinde okunabilir satır yok.", file=sys.stderr)
+            print(f"HATA: {log} içinde okunabilir satır yok.", file=sys.stderr)
             return 1
         for satir in ozetle(son, uyarilar, kipler):
             print(satir)
@@ -165,14 +278,12 @@ def main(argv: list[str]) -> int:
         if bozuk:
             print(f"({bozuk} bozuk satir atlandi)")
         return 0
-    son, bozuk = oku(yol)
-    if not son:
-        print(f"HATA: {yol} içinde okunabilir satır yok.", file=sys.stderr)
+    son, bozuk = oku(log)
+    if not son and test_sayisini_oku(yol) is None:
+        print(f"HATA: {log} içinde okunabilir satır yok.", file=sys.stderr)
         return 1
-    for satir in ozetle(son, uyarilar, kipler):
+    for satir in kisa_ozet(yol):
         print(satir)
-    if bozuk:
-        print(f"({bozuk} bozuk satır atlandı)")
     return 0
 
 

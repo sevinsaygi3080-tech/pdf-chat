@@ -102,6 +102,16 @@ jobs:
           PDFCHAT_META_GUNCELLE: '0'
         run: bash ./pdf-chat.sh --exe
 
+      - name: EXE duman testi (xvfb + wine)
+        run: bash scripts/exe_duman.sh duman-sonucu
+
+      - name: EXE duman günlüğünü yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-duman-logu
+          path: duman-sonucu/
+
       - name: Release dosyalarını hazırla
         run: |
           set -euo pipefail

@@ -74,6 +74,99 @@ def test_surum_etiketi_dogrula_cikti_ve_hata():
     assert r.returncode == 1 and "HATA:" in r.stderr
 
 
+def test_release_exe_dumani_yuklemeden_once_kosar():
+    y = AKIS.read_text(encoding="utf-8")
+    assert "bash scripts/exe_duman.sh duman-sonucu" in y
+    assert "exe-duman-logu" in y and "if: always()" in y
+    exe_blogu = y.split("\n  exe:\n", 1)[1].split("\n  release:\n", 1)[0]
+    assert exe_blogu.index("Windows EXE derle") < exe_blogu.index("EXE duman testi")
+    assert exe_blogu.index("EXE duman testi") < exe_blogu.index("Release dosyalarını hazırla")
+    assert exe_blogu.index("Release dosyalarını hazırla") < exe_blogu.index("EXE paketini yükle")
+
+
+def test_exe_duman_script_pinleri():
+    s = (KOK / "scripts" / "exe_duman.sh").read_text(encoding="utf-8")
+    assert "xvfb-run -a" in s and "wine 'Z:\\proje\\dist\\pdfchat_exe\\pdf-chat.exe'" in s
+    assert "Zeyrek hazır" in s and "Sistem veri preloader tamamlandı" in s
+    assert '"$rc" != 0 && "$rc" != 124' in s
+    assert "grep -qF" in s
+    r = subprocess.run(["bash", "-n", str(KOK / "scripts" / "exe_duman.sh")],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def _sahte_docker_duman(tmp_path):
+    fakebin = tmp_path / "bin"
+    fakebin.mkdir()
+    docker = fakebin / "docker"
+    docker.write_text('''#!/bin/sh
+printf "%s\\n" "$*" >> "$DOCKER_LOG"
+case "$1" in
+  info|image) exit 0;;
+  run)
+    duman=""
+    for a in "$@"; do
+      case "$a" in *:/duman) duman="${a%:/duman}";; esac
+    done
+    [ -z "${DUMAN_TEST_LOG:-}" ] || {
+      mkdir -p "$duman/user/logs"
+      printf '%s\\n' "$DUMAN_TEST_LOG" > "$duman/user/logs/pdfchat.log"
+    }
+    [ -z "${DUMAN_TEST_RC:-}" ] || printf '%s\\n' "$DUMAN_TEST_RC" > "$duman/duman_rc.txt"
+    exit 0;;
+esac
+exit 0
+''')
+    docker.chmod(0o755)
+    return fakebin
+
+
+def _exe_duman_kos(tmp_path, log, rc):
+    import os
+    fakebin = _sahte_docker_duman(tmp_path)
+    env = os.environ.copy()
+    env.update(PATH=f'{fakebin}:{env["PATH"]}',
+               DOCKER_LOG=str(tmp_path / "docker.log"))
+    env["DUMAN_TEST_LOG"] = log
+    env["DUMAN_TEST_RC"] = rc
+    cikti = tmp_path / "duman-sonucu"
+    r = subprocess.run(
+        ["bash", str(KOK / "scripts" / "exe_duman.sh"), str(cikti)],
+        env=env, capture_output=True, text=True, timeout=30)
+    return r, cikti
+
+
+def test_exe_duman_basarili(tmp_path):
+    r, cikti = _exe_duman_kos(
+        tmp_path, "INFO Zeyrek hazır: zeyrek_combined\nINFO Sistem veri preloader tamamlandı: {}", "124")
+    assert r.returncode == 0, r.stderr
+    assert "EXE dumanı OK" in r.stdout
+    assert (cikti / "exe_duman.log").is_file()
+    assert (cikti / "duman-ozet.txt").is_file()
+    assert "rc=124" in (cikti / "duman-ozet.txt").read_text(encoding="utf-8")
+
+
+def test_exe_duman_eksik_satirda_duser(tmp_path):
+    r, _ = _exe_duman_kos(tmp_path, "INFO Zeyrek hazır: zeyrek_combined", "124")
+    assert r.returncode != 0
+    assert "beklenen satır yok" in r.stderr
+    assert "Sistem veri preloader tamamlandı" in r.stderr
+
+
+def test_exe_duman_hata_kodunda_duser(tmp_path):
+    r, _ = _exe_duman_kos(
+        tmp_path, "INFO Zeyrek hazır\nINFO Sistem veri preloader tamamlandı", "1")
+    assert r.returncode != 0
+    assert "beklenmeyen kodla" in r.stderr
+
+
+def test_exe_duman_rc_yoksa_duser(tmp_path):
+    r, _ = _exe_duman_kos(
+        tmp_path, "INFO Zeyrek hazır\nINFO Sistem veri preloader tamamlandı", "")
+    assert r.returncode != 0
+    assert "duman_rc.txt yok" in r.stderr
+
+
 def test_exe_site_hazirla_betik_pinleri():
     s = (KOK / "scripts" / "exe_site_hazirla.sh").read_text(encoding="utf-8")
     assert "uv pip install --target build/py-site" in s
