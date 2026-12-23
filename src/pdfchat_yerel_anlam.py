@@ -556,16 +556,15 @@ def _tipi_w_istek() -> bool:
     return ham not in ("0", "false", "off", "no", "hayır", "hayir")
 
 # ── aday-179: havuza vektör-kanalı ──
-# 4e teşhisi (dogrulama/4e-teshis-birlestirme-derinlik-20261216.md): kalan
-# ilk-madde kaçıntılarının kök-nedeni sözcüksel boşluk — sorgu ile çapa-
-# paragrafı 0-3 ortak lemme paylaşıyor; BM25 o parçayı hangi derinlikte
-# olursa olsun sıralayamıyor, derinlik/birleştirme de sıfır etki. Kanal:
-# soru ↔ parça kosinüsü (yerel MiniLM, BM25'in ASLA görmediği parçaları
+# 4e teşhisi: kalan ilk-madde kaçıntılarının kök-nedeni sözcüksel boşluk.
+# Kanal: soru ↔ parça kosinüsü (yerel MiniLM, BM25'in ASLA görmediği parçaları
 # aday havuzuna sokar) + cümle-seviyesi aday-178 sinyali sıralamayı taşır.
-_HAVUZ_VEKTOR_VARSAYILAN = False  # ölçüm (benchmark_havuz_vektor) sonrası sabitlenir
-_VEKTOR_PARCA_ADEDI = 10      # kanalın havuza soktuğu en-yakın parça sayısı
-_VEKTOR_PARCA_BENZ_TABANI = 0.30  # parça-kosinüsü bu tabanın altındaysa parça gelmez
-_VEKTOR_CUMLE_KESITI = 8      # sinyal kesitine eklenen en fazla vektör-adayı cümle
+# aday-204: varsayılan AÇIK; yalnız BM25 top-40 sayfaları HARIÇ arar,
+# yüksek taban (0.45) ile gürültü engellenir. top40-disi 23 çifti hedefler.
+_HAVUZ_VEKTOR_VARSAYILAN = True
+_VEKTOR_PARCA_ADEDI = 10
+_VEKTOR_PARCA_BENZ_TABANI = 0.45
+_VEKTOR_CUMLE_KESITI = 8
 
 # ── aday-180: skor-0 tamamlama (kural-A) ──
 # 4e teşhisinin kosu-tumu-elisti sınıfı (7 çift): çapa-parçası top-40'ta AMA
@@ -897,7 +896,8 @@ def _parca_vektorleri(indeks) -> tuple[list[str], object] | None:
 
 def _vektor_parcalar(indeks, anlam: Anlam,
                      adet: int = _VEKTOR_PARCA_ADEDI,
-                     taban: float = _VEKTOR_PARCA_BENZ_TABANI) -> list[tuple[float, int, str]]:
+                     taban: float = _VEKTOR_PARCA_BENZ_TABANI,
+                      exclude_pages: set[int] | None = None) -> list[tuple[float, int, str]]:
     """Soru ↔ tüm-parça kosinüsü ile en-yakın parçalar (BM25'ten bağımsız kanal).
 
     Dönüş: [(parça-benzerliği, 0-tabanlı-sayfa, parça-metni)] — benzerlik
@@ -927,6 +927,8 @@ def _vektor_parcalar(indeks, anlam: Anlam,
             if benz < taban:
                 continue
             sayfa0 = int(sayfa_map[i]) if i < len(sayfa_map) else 0
+            if exclude_pages and (sayfa0 + 1) in exclude_pages:
+                continue
             sonuc.append((benz, sayfa0, chunklar[i]))
         return sonuc
     except Exception:
@@ -1155,7 +1157,9 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
     vektor_baslangic = len(adaylar)
     if bm25_index is not None and _havuz_vektor_istek():
         try:
-            vektor_parcalar = _vektor_parcalar(bm25_index, anlam)
+            # BM25 top-40 sayfalarını hariç tut (dilüvasyon engelleme)
+            bm25_sayfalar = {int(satir[1]) + 1 for satir in satirlar}
+            vektor_parcalar = _vektor_parcalar(bm25_index, anlam, exclude_pages=bm25_sayfalar)
         except Exception:
             vektor_parcalar = []
         if vektor_parcalar:
