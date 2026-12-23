@@ -540,6 +540,8 @@ def test_skor0_kural_a_pozitif_parca_aday_sokar(monkeypatch):
 def test_skor0_env0_havuz_ayni(monkeypatch):
     monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "0")
     monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
+    monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
     monkeypatch.setattr(ya, "_semantik_benzerlikler", _sinyal_hepsi_bir)
     anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
     govde, _kaynak = ya.hizala_cevap(anlam, _MINI_BELGE, 1,
@@ -551,6 +553,8 @@ def test_skor0_env0_havuz_ayni(monkeypatch):
 def test_skor0_yinelenen_cumle_tek_aday(monkeypatch):
     monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
     monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
+    monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
+    monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
     monkeypatch.setattr(ya, "_semantik_benzerlikler", _sinyal_hepsi_bir)
     # iki parça da pozitif ve aynı skor-0 cümleyi taşıyor → tek madde
     parcalar = [
@@ -573,7 +577,9 @@ def test_skor0_vektor_kuyruklari_kesit_onceligi(monkeypatch):
     monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
     monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "1")
     monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
-    monkeypatch.setenv("PDFCHAT_ANLAM_KOMSU_CUMLE", "0")  # birleşik adaylar bu pin dışında
+    monkeypatch.setenv("PDFCHAT_ANLAM_KOMSU_CUMLE", "0")
+    monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
+    monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
     indeks = _skor0_orami()
     monkeypatch.setattr(ya, "_vektor_parcalar",
                         lambda *a, **k: [(0.9, 4, "Ekim yağmurları toprağı doyurur.")])

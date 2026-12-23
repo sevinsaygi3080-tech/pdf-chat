@@ -30,6 +30,7 @@ import hashlib
 import json
 import os
 import sys
+import zipfile
 import time
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def _kutu_yukle() -> tuple[dict[str, np.ndarray], str]:
             anahtarlar = [str(a) for a in kayit["anahtarlar"]]
             matris = kayit["matris"]
             return {a: matris[i] for i, a in enumerate(anahtarlar)}, str(kayit["model"])
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as e:
         print(f"UYARI: anlam vektör önbelleği okunamadı ({e}); yeniden gömülüyor")
         return {}, ""
 
@@ -82,8 +83,17 @@ def _kutu_kaydet(kutu: dict[str, np.ndarray]) -> None:
     dosya = VEKTOR_OZBELLEK / "vektorler.npz"
     anahtarlar = sorted(kutu)
     matris = np.stack([np.asarray(kutu[a], dtype=np.float32) for a in anahtarlar])
-    np.savez_compressed(dosya, anahtarlar=np.array(anahtarlar), matris=matris,
-                        model=np.array(_model_adi()))
+    # atomik yazım: eşzamanlı koşumlar aynı npz'yi bozmasın (tmp + replace)
+    import os
+    tmp = dosya.with_name(f"vektorler.{os.getpid()}.tmp.npz")
+    try:
+        with open(tmp, "wb") as akis:  # np.savez dosya-uzantısı ekleyebilir
+            np.savez_compressed(akis, anahtarlar=np.array(anahtarlar),
+                                matris=matris, model=np.array(_model_adi()))
+        os.replace(tmp, dosya)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def _onbellekli_vektorle(motor, metinler: list[str]) -> list:

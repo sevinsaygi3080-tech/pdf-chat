@@ -402,6 +402,45 @@ def _komsu_cumle_istek() -> bool:
     return ham not in ("0", "false", "off", "no", "hayır", "hayir")
 
 
+# ── aday-203: komşu-parça sınır birleşikleri ──
+# 62 çapa-dışı çiftin sınıflandırmasında en büyük adreslenebilir sınıf çapanın
+# PARÇA (paragraf) sınırını aşması: parça-içi komşu birleştirme aynı parçadaki
+# ardışık cümleleri birleştirir, parça sınırını göremez. Kanal: top-40 parçasının
+# aynı sayfadaki fiziksel komşu parçasıyla sınır cümleleri de birleşik aday olur
+# (skor>0 şartıyla). 176-çift ölçümü: BASE %50,6 → AB %54,0 (+3,4 pn, her
+# metrik iyileşti). Varsayılan AÇIK.
+_KOMSU_PARCA_VARSAYILAN = True
+
+
+def _komsu_parca_istek() -> bool:
+    """PDFCHAT_KOMSU_PARCA: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_KOMSU_PARCA", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _KOMSU_PARCA_VARSAYILAN
+
+
+# ── aday-203: uzatmalı bastırma ──
+# Seçimde aynı sayfada "seçilen ⊂ yeni aday" yönü de bastırılıyordu: kısa
+# bileşen önce seçildiğinde çapayı taşıyan uzun birleşik aday düşüyordu
+# (biat s.20: birleşik skor=7,6, tam çapa EVET, ama bastırıldı). Uzatma kanalı
+# yeni adayı düşürmek yerine seçileni YERİNDE uzatır (bütçe izin verirse).
+# 176-çift ölçümü: BASE %50,6 → AB %54,0. Varsayılan AÇIK.
+_UZAT_VARSAYILAN = True
+
+
+def _uzat_istek() -> bool:
+    """PDFCHAT_BASTIRMA_UZAT: açıkça 0 ise kapalı, 1 ise açık, unset → varsayılan."""
+    ham = _os.environ.get("PDFCHAT_BASTIRMA_UZAT", "").strip().lower()
+    if ham in ("0", "false", "off", "no", "hayır", "hayir"):
+        return False
+    if ham in ("1", "true", "on", "evet"):
+        return True
+    return _UZAT_VARSAYILAN
+
+
 def _sira_bonusu_agirligi() -> float:
     """Deneysel aday-sırası bonusu ağırlığı (varsayılan 2).
 
@@ -1063,6 +1102,40 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                         pozitif_var = True
             if pozitif_var:
                 skor0_toplanan.extend(parca_skor0)
+        # aday-203: komşu-parça sınır birleşikleri — çapa paragraf sınırını
+        # aştığında (parça-içi birleştirmenin erişemediği sınıf) aynı sayfadaki
+        # fiziksel komşu parçaların sınır cümleleri de tek aday olur.
+        if _komsu_parca_istek():
+            try:
+                page_map = list(getattr(bm25_index, "_page_map", None) or [])
+                chunklar = list(getattr(bm25_index, "_chunks", None) or [])
+                if page_map and chunklar:
+                    gorunen = {(s, _cumle_temizle(c2)) for _x, c2, s in adaylar}
+                    gorunen |= {(s, _cumle_temizle(c2)) for _x, c2, s in komsu_adaylar}
+                    top_idx = sorted({int(satir[0]) for satir in satirlar})
+                    for i in top_idx:
+                        for j in (i - 1, i + 1):
+                            if not (0 <= j < len(page_map)) or page_map[j] != page_map[i]:
+                                continue
+                            a, b = (i, j) if j == i + 1 else (j, i)
+                            if a >= len(chunklar) or b >= len(chunklar):
+                                continue
+                            a_cumleler = list(cumlelere_bol(str(chunklar[a])))
+                            b_cumleler = list(cumlelere_bol(str(chunklar[b])))
+                            if not a_cumleler or not b_cumleler:
+                                continue
+                            birlesik = a_cumleler[-1] + " " + b_cumleler[0]
+                            sayfa_b = int(page_map[b]) + 1
+                            anahtar = (sayfa_b, _cumle_temizle(birlesik))
+                            if anahtar in gorunen:
+                                continue
+                            b_skor = _cumle_skoru(birlesik, anlam, lemmatizer,
+                                                  belge_kokleri, belge_butcesi)
+                            if b_skor > 0:
+                                komsu_adaylar.append((b_skor, birlesik, sayfa_b))
+                                gorunen.add(anahtar)
+            except Exception:
+                pass  # kanal asla hizalamayı çökertmez (skor0/vektör kanallarıyla aynı)
         adaylar.extend(komsu_adaylar)
         if skor0_toplanan:
             gorunen = {(sayfa, _cumle_temizle(c)) for _s, c, sayfa in adaylar}
@@ -1268,8 +1341,33 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             continue
         # Birleşik (komşu) aday, bileşen cümlesini de seçtirmesin: aynı sayfada
         # alt-dizge ilişkisi varsa yinelenen içerik ikinci kez yazılmaz.
-        if any(sayfa2 == sayfa_no and (temiz in secilen_temiz or secilen_temiz in temiz)
-               for secilen_temiz, sayfa2 in secilen):
+        # aday-203: seçilen ⊂ yeni aday yönünde uzatma kapısı açıksa yeni adayı
+        # elemek yerine seçileni YERİNDE uzat (kısa bileşen, çapayı taşıyan
+        # uzun birleşiği bastırmasın); kapalıyken eski simetrik bastırma sürer.
+        bastirildi = False
+        for k2, (secilen_temiz, sayfa2) in enumerate(secilen):
+            if sayfa2 != sayfa_no:
+                continue
+            if temiz in secilen_temiz:
+                bastirildi = True
+                break
+            if secilen_temiz in temiz:
+                if _uzat_istek():
+                    delta = len(temiz) - len(secilen_temiz)
+                    cikar = [len(t2) for k3, (t2, s2) in enumerate(secilen)
+                             if k3 != k2 and s2 == sayfa_no and t2 in temiz]
+                    if uzunluk + delta - sum(cikar) <= budce:
+                        secilen = [
+                            (temiz, sayfa_no) if k3 == k2 else (t2, s2)
+                            for k3, (t2, s2) in enumerate(secilen)
+                            if k3 == k2 or not (s2 == sayfa_no and t2 in temiz)
+                        ]
+                        uzunluk += delta - sum(cikar)
+                        bastirildi = True
+                        break
+                bastirildi = True
+                break
+        if bastirildi:
             continue
         if uzunluk + len(temiz) > budce:
             continue  # aday 10: sığmayan uzun cümle sonraki kısa adayları engellemez
