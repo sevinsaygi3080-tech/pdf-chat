@@ -148,6 +148,28 @@ def cumlelere_bol(metin: str, spacy_nlp=None) -> list[str]:
     return _unmask(_CUMLE_BOL_REGEX.split(_mask(metin)))
 
 
+def _chunk_cumleleri(metin: str) -> list[str]:
+    """BM25 chunk metnini cümlelere böler; elision işaretini kaldırır.
+
+    Chunklar (pdfchat_chunking) bir sonraki parçanın başını ``\\n[...]``
+    işaretiyle taşır; işaret bölmede kalırsa yapay parça-cümleleri oluşur
+    ve parça-sınırını aşan çapalar hiçbir pencerede oluşamaz (aday-208
+    teşhisi: 30 çift sayfada var ama tek chunk'ta yoktu). İşaret kalkınca
+    chunk, özgün metnin sürekli bir penceresi olur.
+    """
+    return cumlelere_bol(str(metin).replace("\n[...]", ""))
+
+
+def _parca_govdesi(metin: str) -> str:
+    """Chunk metninin elision öncesi gövdesi (kendi parçası).
+
+    Sınır pencereleri için kullanılır: chunk_a gövdesi + chunk_b gövdesi
+    özgün metinde ardışık parçalardır; işaret sonrası eklenen başlık
+    parçası gövdeye ait değildir.
+    """
+    return str(metin).split("\n[...]", 1)[0]
+
+
 # ── Kök çıkarma (Zeyrek isteğe bağlı) ───────────────────────────────
 
 _DURAK = frozenset(
@@ -1039,7 +1061,7 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
         komsu_adaylar: list[tuple[float, str, int]] = []
         for satir in satirlar:
             sayfa_no = int(satir[1]) + 1  # 0-tabanlı sayfa indeksi → fiziksel no
-            parca_cumleler = list(cumlelere_bol(str(satir[3])))
+            parca_cumleler = _chunk_cumleleri(str(satir[3]))
             for sira, cumle in enumerate(parca_cumleler):
                 skor = _cumle_skoru(cumle, anlam, lemmatizer, belge_kokleri, belge_butcesi)
                 if skor > 0:
@@ -1082,8 +1104,8 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                             a, b = (i, j) if j == i + 1 else (j, i)
                             if a >= len(chunklar) or b >= len(chunklar):
                                 continue
-                            a_cumleler = list(cumlelere_bol(str(chunklar[a])))
-                            b_cumleler = list(cumlelere_bol(str(chunklar[b])))
+                            a_cumleler = _chunk_cumleleri(_parca_govdesi(str(chunklar[a])))
+                            b_cumleler = _chunk_cumleleri(_parca_govdesi(str(chunklar[b])))
                             if not a_cumleler or not b_cumleler:
                                 continue
                             # aday-206: 2+1 / 1+2 sınır pencereleri de dene
@@ -1126,10 +1148,10 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
             vektor_parcalar = []
         if vektor_parcalar:
             gorunen = {(int(satir[1]) + 1, _cumle_temizle(cumle))
-                       for satir in satirlar for cumle in cumlelere_bol(str(satir[3]))}
+                       for satir in satirlar for cumle in _chunk_cumleleri(str(satir[3]))}
             for _parca_benz, sayfa0, parca in vektor_parcalar:
                 sayfa_no = int(sayfa0) + 1
-                for cumle in cumlelere_bol(str(parca)):
+                for cumle in _chunk_cumleleri(str(parca)):
                     if (sayfa_no, _cumle_temizle(cumle)) in gorunen:
                         continue
                     gorunen.add((sayfa_no, _cumle_temizle(cumle)))
