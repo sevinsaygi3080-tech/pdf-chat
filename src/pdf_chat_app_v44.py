@@ -21409,6 +21409,25 @@ class App(ctk.CTk):
                 if notices:
                     stream_clean = stream_clean.rstrip() + "\n\n" + "\n\n".join(notices)
                 _stream_tbl_buf.finalize()  # kalan buffer'ı flush et
+                # aday-209: geçmiş kaydını worker thread'inde yaz — UI
+                # thread'indeki bloklayan history kilidi pompa kuyruğunu
+                # durduruyordu (normal worker ile aynı desen).
+                if not ctx.cancelled_ref[0]:
+                    with lock_mgr.acquire("history"):
+                        self._response_counter += 1
+                        _entry: dict[str, Any] = {
+                            "role": "assistant",
+                            "content": stream_clean,
+                            "show_tables": True,
+                            "sources": stream_sources or [],
+                            "confidence": stream_confidence or "",
+                            "ts": datetime.now().strftime("%H:%M"),
+                            "model": ctx.model,
+                            "response_num": self._response_counter,
+                        }
+                        if target_path in self.pdf_histories:
+                            self.pdf_histories[target_path].append(_entry)
+                            self.history = list(self.pdf_histories[target_path])
                 # Katman 2: Streaming bütünlük kontrolü — yarım yanıt tespiti
                 try:
                     _fr = _pop_last_finish_reason()
@@ -21425,23 +21444,7 @@ class App(ctk.CTk):
                     return
                 sources, confidence, clean = stream_sources, stream_confidence, stream_clean
 
-                # History'ye ekle
-                with lock_mgr.acquire("history"):
-                    self._response_counter += 1
-                    entry: dict[str, Any] = {
-                        "role": "assistant",
-                        "content": clean,
-                        "show_tables": True,
-                        "sources": sources or [],
-                        "confidence": confidence or "",
-                        "ts": datetime.now().strftime("%H:%M"),
-                        "model": ctx.model,
-                        "response_num": self._response_counter,
-                    }
-                    if target_path in self.pdf_histories:
-                        self.pdf_histories[target_path].append(entry)
-                        self.history = list(self.pdf_histories[target_path])
-
+                # Geçmiş kaydı worker'da yazıldı (aday-209); burada yalnız UI güncellenir.
                 # Butonu düzelt ve status güncelle
                 self.send_btn.configure(
                     text="➤",
@@ -21612,6 +21615,11 @@ class App(ctk.CTk):
         self.msg_area._streaming_active = False
         self.send_btn.configure(text="➤", fg_color=C["accent"], hover_color=C["accent_deep"],
                                 state="normal", command=self._send)
+        # aday-209: sessiz temizlik yerine görünür durum. Yerel/çevrimdışı
+        # düşüş yolları kendi bildirimini ayrıca verir; hata yolları ardışık
+        # _set_status ile bildirilir — burada yalnız iptal gösterilir.
+        if ctx.cancelled_ref[0]:
+            self._set_status("warn", "İptal edildi")
 
     def _schedule_streaming_reflow(self, text_widget: ctk.CTkTextbox) -> None:
         """Akış kutusunu gerçek satırlara göre büyüt; aşırı uzun yanıtı kaydır."""
