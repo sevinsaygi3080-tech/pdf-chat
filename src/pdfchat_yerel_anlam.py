@@ -1102,6 +1102,17 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                     if b_skor > 0:
                         komsu_adaylar.append((b_skor, birlesik, sayfa_no))
                         pozitif_var = True
+                # aday-206: üçlü pencere — pencere teşhisinde 21 skorlu-ama-
+                # oluşmamış çapanın çoğu üç ardışık cümleye yayılmıştı;
+                # ikili pencere bunlara erişmiyor.
+                if _komsu_cumle_istek() and sira + 2 < len(parca_cumleler):
+                    uclu = (cumle + " " + parca_cumleler[sira + 1]
+                            + " " + parca_cumleler[sira + 2])
+                    u_skor = _cumle_skoru(uclu, anlam, lemmatizer,
+                                          belge_kokleri, belge_butcesi)
+                    if u_skor > 0:
+                        komsu_adaylar.append((u_skor, uclu, sayfa_no))
+                        pozitif_var = True
             if pozitif_var:
                 skor0_toplanan.extend(parca_skor0)
         # aday-203: komşu-parça sınır birleşikleri — çapa paragraf sınırını
@@ -1126,16 +1137,27 @@ def hizala_cevap(anlam: Anlam, pdf_text: str, total_pages: int, *,
                             b_cumleler = list(cumlelere_bol(str(chunklar[b])))
                             if not a_cumleler or not b_cumleler:
                                 continue
-                            birlesik = a_cumleler[-1] + " " + b_cumleler[0]
+                            # aday-206: 2+1 / 1+2 sınır pencereleri de dene
+                            # (çapa sınırın iki yanında 2+1 ya da 1+2 dağılabilir)
+                            sinir_pencereleri = [a_cumleler[-1] + " " + b_cumleler[0]]
+                            if len(a_cumleler) >= 2:
+                                sinir_pencereleri.append(
+                                    a_cumleler[-2] + " " + a_cumleler[-1]
+                                    + " " + b_cumleler[0])
+                            if len(b_cumleler) >= 2:
+                                sinir_pencereleri.append(
+                                    a_cumleler[-1] + " " + b_cumleler[0]
+                                    + " " + b_cumleler[1])
                             sayfa_b = int(page_map[b]) + 1
-                            anahtar = (sayfa_b, _cumle_temizle(birlesik))
-                            if anahtar in gorunen:
-                                continue
-                            b_skor = _cumle_skoru(birlesik, anlam, lemmatizer,
-                                                  belge_kokleri, belge_butcesi)
-                            if b_skor > 0:
-                                komsu_adaylar.append((b_skor, birlesik, sayfa_b))
-                                gorunen.add(anahtar)
+                            for birlesik in sinir_pencereleri:
+                                anahtar = (sayfa_b, _cumle_temizle(birlesik))
+                                if anahtar in gorunen:
+                                    continue
+                                b_skor = _cumle_skoru(birlesik, anlam, lemmatizer,
+                                                      belge_kokleri, belge_butcesi)
+                                if b_skor > 0:
+                                    komsu_adaylar.append((b_skor, birlesik, sayfa_b))
+                                    gorunen.add(anahtar)
             except Exception:
                 pass  # kanal asla hizalamayı çökertmez (skor0/vektör kanallarıyla aynı)
         adaylar.extend(komsu_adaylar)
