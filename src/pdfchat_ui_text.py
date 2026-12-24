@@ -383,6 +383,7 @@ METINLER: dict[str, dict[str, str]] = {
     "izin_sohbet": {"tr": "Bu sohbet için izin ver", "en": "Allow for this chat", "de": "Für diesen Chat erlauben"},
     "izin_belge_hatirla": {"tr": "Bu belge için hatırla", "en": "Remember for this document", "de": "Für dieses Dokument merken"},
     "iptal": {"tr": "İptal", "en": "Cancel", "de": "Abbrechen"},
+    "durum_iptal_edildi": {"tr": "İptal edildi", "en": "Cancelled", "de": "Abgebrochen"},
     "rozet_pdf_hazir": {"tr": "  ✓ PDF Hazır  ", "en": "  ✓ PDF Ready  ", "de": "  ✓ PDF bereit  "},
     "rozet_capraz_mod": {"tr": "  ⚡ Çapraz Mod  ", "en": "  ⚡ Cross Mode  ", "de": "  ⚡ Kreuzmodus  "},
     "gecmiste_ara": {"tr": "Geçmişte ara…", "en": "Search history…", "de": "Im Verlauf suchen…"},

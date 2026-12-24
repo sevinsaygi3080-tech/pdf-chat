@@ -21619,7 +21619,7 @@ class App(ctk.CTk):
         # düşüş yolları kendi bildirimini ayrıca verir; hata yolları ardışık
         # _set_status ile bildirilir — burada yalnız iptal gösterilir.
         if ctx.cancelled_ref[0]:
-            self._set_status("warn", "İptal edildi")
+            self._set_status("warn", _ui_metin(_ui_dili(), "durum_iptal_edildi"))
 
     def _schedule_streaming_reflow(self, text_widget: ctk.CTkTextbox) -> None:
         """Akış kutusunu gerçek satırlara göre büyüt; aşırı uzun yanıtı kaydır."""
