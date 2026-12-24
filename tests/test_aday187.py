@@ -45,4 +45,4 @@ def test_sabitler_pinli():
     assert ya._SAYFA_CAPA_CUMLE_KESITI == 8
     # vektör-kanalı sabitleri dokunulmadı (aday-179/187 ayrımı)
     assert ya._VEKTOR_PARCA_ADEDI == 10
-    assert ya._VEKTOR_PARCA_BENZ_TABANI == 0.30
+    assert ya._VEKTOR_PARCA_BENZ_TABANI == 0.45  # aday-204: dilüvasyon engeli
