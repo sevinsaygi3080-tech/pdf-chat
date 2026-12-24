@@ -30,8 +30,6 @@ def test_sizinti_temizleme(monkeypatch):
 def test_sizinti_kapilari_pinli():
     assert set(bh._SIZINTI_KAPILARI) == {
         "PDFCHAT_HAVUZ_RERANK",
-        "PDFCHAT_HAVUZ_SKOR0",
-        "PDFCHAT_HAVUZ_SAYFA_CAPA",
     }
 
 

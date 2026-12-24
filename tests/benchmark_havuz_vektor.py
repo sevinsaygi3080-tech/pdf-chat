@@ -279,8 +279,6 @@ def _kapsama_yolu() -> Path:
 # "rerank-açık vs rerank-açık" ölçtü (dogrulama/aday186 EK-6).
 _SIZINTI_KAPILARI = (
     "PDFCHAT_HAVUZ_RERANK",
-    "PDFCHAT_HAVUZ_SKOR0",
-    "PDFCHAT_HAVUZ_SAYFA_CAPA",
 )
 
 

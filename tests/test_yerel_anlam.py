@@ -488,99 +488,25 @@ def test_hizala_vektor_kanali_env0_havuz_ayni(monkeypatch):
     assert cagri == []  # kanal kapalı: parça-aramasına hiç girilmez
 
 
-# ── aday-180: skor-0 tamamlama (kural-A) ─────────────────────────────
-# 4e teşhisinin kosu-tumu-elisti sınıfı (7 çift): çapa-parçası top-40'ta
-# ama çapa-cümleleri skor=0 → `skor > 0` şartı havuza sokmuyordu.
-
-def test_havuz_skor0_env_kapisi(monkeypatch):
-    monkeypatch.delenv("PDFCHAT_HAVUZ_SKOR0", raising=False)
-    assert ya._havuz_skor0_istek() is ya._HAVUZ_SKOR0_VARSAYILAN
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "0")
-    assert ya._havuz_skor0_istek() is False
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
-    assert ya._havuz_skor0_istek() is True
-
-
-_SKOR0_PARCALAR = [
-    # parça-0: pozitif cümle + skor-0 cümle (kural-A onu da sokmalı)
-    "Fındık üretimi Giresun'da zirvededir. Yaylalar bu mevsimde bambaşkadır.",
-    # parça-1: yalnız skor-0 cümleler (kural-A SOKMAZ — parça pozitif değil)
-    "Deniz kıyısında martılar uçuşur.",
-]
-
-
-def _skor0_orami():
-    indeks = _SahteIndeks(_SKOR0_PARCALAR, list(range(len(_SKOR0_PARCALAR))))
-
-    def get_top_chunks(sorgu, n=40):
-        return [(i, i, 1.0, m) for i, m in enumerate(_SKOR0_PARCALAR)]
-
-    indeks.get_top_chunks = get_top_chunks
-    return indeks
-
+# ── aday-207: vektör kuyruğu kesit önceliği ──────────────────────────
+# (aday-180 skor-0 tamamlama + aday-187 sayfa-çapa kuyruğu aday-205'te
+# ölçümle çürütülüp kaldırıldı; kesit önceliği vektör kuyruğu için sürer.)
 
 def _sinyal_hepsi_bir(sorgu, cumleler, oncelik=None):
     return [1.0] * len(cumleler)
 
 
-def test_skor0_kural_a_pozitif_parca_aday_sokar(monkeypatch):
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
-    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
-    monkeypatch.setattr(ya, "_semantik_benzerlikler", _sinyal_hepsi_bir)
-    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
-    govde, _kaynak = ya.hizala_cevap(anlam, _MINI_BELGE, 1,
-                                     bm25_index=_skor0_orami(),
-                                     lemmatizer=None) or ("", [])
-    # parça-0'ın skor-0 cümlesi (pozitif cümlesi olan parçadan) havuza girdi
-    assert "Yaylalar bu mevsimde" in govde
-    # parça-1'in cümlesi (pozitifsiz parça) SOKULMADI (kural-A)
-    assert "martılar" not in govde
-
-
-def test_skor0_env0_havuz_ayni(monkeypatch):
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "0")
-    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
-    monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
-    monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
-    monkeypatch.setattr(ya, "_semantik_benzerlikler", _sinyal_hepsi_bir)
-    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
-    govde, _kaynak = ya.hizala_cevap(anlam, _MINI_BELGE, 1,
-                                     bm25_index=_skor0_orami(),
-                                     lemmatizer=None) or ("", [])
-    assert "Yaylalar bu mevsimde" not in govde  # skor-0 cümle dışarıda
-
-
-def test_skor0_yinelenen_cumle_tek_aday(monkeypatch):
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
-    monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
-    monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
-    monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
-    monkeypatch.setattr(ya, "_semantik_benzerlikler", _sinyal_hepsi_bir)
-    # iki parça da pozitif ve aynı skor-0 cümleyi taşıyor → tek madde
-    parcalar = [
-        "Fındık üretimi Giresun'da zirvededir. Yaylalar bu mevsimde bambaşkadır.",
-        "Fındık üretimi Ordu'da da yaygındır. Yaylalar bu mevsimde bambaşkadır.",
-    ]
-    indeks = _SahteIndeks(parcalar, list(range(len(parcalar))))
-    indeks.get_top_chunks = lambda s, n=40: [
-        (i, i, 1.0, m) for i, m in enumerate(parcalar)]
-    anlam = ya.anla("fındık üretimi kaç ton?", lemmatizer=None)
-    govde, _kaynak = ya.hizala_cevap(anlam, _MINI_BELGE, 1,
-                                     bm25_index=indeks,
-                                     lemmatizer=None) or ("", [])
-    assert govde.count("Yaylalar bu mevsimde") == 1
-
-
-def test_skor0_vektor_kuyruklari_kesit_onceligi(monkeypatch):
-    # iki kuyruk-grubu (skor-0 + vektör) kesit önceliğinde pozitif-ilk-N'nin
-    # ardına eklenir; hizalama bozulmaz (benzerlikler girdi-sırasıyla).
-    monkeypatch.setenv("PDFCHAT_HAVUZ_SKOR0", "1")
+def test_vektor_kuyrugu_kesit_onceligi(monkeypatch):
+    # vektör kuyruğu kesit önceliğinde pozitif-ilk-N'nin ardından eklenir;
+    # hizalama bozulmaz (benzerlikler girdi-sırasıyla).
     monkeypatch.setenv("PDFCHAT_HAVUZ_VEKTOR", "1")
     monkeypatch.setenv("PDFCHAT_ANLAM_SEMANTIK", "1")
     monkeypatch.setenv("PDFCHAT_ANLAM_KOMSU_CUMLE", "0")
     monkeypatch.setenv("PDFCHAT_KOMSU_PARCA", "0")
     monkeypatch.setenv("PDFCHAT_BASTIRMA_UZAT", "0")
-    indeks = _skor0_orami()
+    parcalar = ["Fındık üretimi Giresun'da zirvededir. Yaylalar bu mevsimde bambaşkadır."]
+    indeks = _SahteIndeks(parcalar, [0])
+    indeks.get_top_chunks = lambda s, n=40: [(0, 0, 1.0, parcalar[0])]
     monkeypatch.setattr(ya, "_vektor_parcalar",
                         lambda *a, **k: [(0.9, 4, "Ekim yağmurları toprağı doyurur.")])
     gorulen = {}
@@ -595,9 +521,15 @@ def test_skor0_vektor_kuyruklari_kesit_onceligi(monkeypatch):
     ya.hizala_cevap(anlam, _MINI_BELGE, 1, bm25_index=indeks, lemmatizer=None)
     onc = gorulen["oncelik"]
     assert len(onc) == len(set(onc))  # yinelenen gömme yok
-    # pozitif-aday (1 cümle: parça-1 pozitifsiz) başta; kuyruk indeksleri ardından
-    assert onc[:1] == [0]
-    assert set(onc[1:]) == {1, 2}  # skor-0 cümle (1) + vektör cümlesi (2)
+    assert onc[:1] == [0]             # pozitif aday başta
+    assert onc[1:] == [1]             # vektör kuyruğu ardından
+
+
+def test_vektor_sabitleri_pinli():
+    assert ya._HAVUZ_VEKTOR_VARSAYILAN is True
+    assert ya._VEKTOR_PARCA_ADEDI == 10
+    assert ya._VEKTOR_PARCA_BENZ_TABANI == 0.45  # aday-204: dilüvasyon engeli
+    assert ya._VEKTOR_CUMLE_KESITI == 8
 
 
 # ── aday-181: tip-koşullu W ──────────────────────────────────────────
