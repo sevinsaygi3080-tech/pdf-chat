@@ -18,7 +18,10 @@ log = logging.getLogger(__name__)
 # HTTP üzerinden indirme container dosya sistemlerinde daha taşınabilirdir.
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
-MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+VARSAYILAN_MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+# Aday-210b: Türkçe-güçlü model A/B seçimi için env geçersiz kılması.
+# Varsayılan değişmez; gömülü model yolu yalnız VARSAYILAN_MODEL_NAME için kullanılır.
+MODEL_NAME = (os.environ.get("PDFCHAT_EMBEDDING_MODEL") or VARSAYILAN_MODEL_NAME).strip()
 
 
 def system_dir() -> Path:
@@ -198,7 +201,7 @@ def fastembed_kwargs(model_name: str = MODEL_NAME, threads: int | None = None) -
               'threads': threads if threads and int(threads) > 0 else _env_thread_count(),
               'cache_dir': str(fastembed_dir()),
               'local_files_only': os.environ.get('PDFCHAT_AUTO_DOWNLOAD', '1') == '0'}
-    if model_name == MODEL_NAME:
+    if model_name == VARSAYILAN_MODEL_NAME:
         # Gömülü model önce kullanıcı verisine bir kez kopyalanır (kalıcıdır);
         # kopya varsa imaj/AppImage silinse de model veri dizininden yaşar.
         directory, _status = resolve_bundled_fastembed()

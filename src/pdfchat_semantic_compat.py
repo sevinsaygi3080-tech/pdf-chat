@@ -15,7 +15,9 @@ from pdfchat_models import MODEL_NAME
 import pdfchat_chunking
 
 # Bump when SemanticIndex.build's embedding/slicing/aggregation recipe changes.
-SEMANTIC_BUILD_RECIPE = 'token-bounded-weighted-by-codepoints-v1'
+# +e5-prefix-v1: e5-large için query:/passage: ön eklendi (eski diske yazılmış
+# e5 vektörleri ön eksiz olduğundan geçersiz sayılır).
+SEMANTIC_BUILD_RECIPE = 'token-bounded-weighted-by-codepoints-v2+e5-prefix-v1'
 _PROBES = ('Kısa bir Türkçe cümle: deniz ve orman.',
            'Second test, 12.3 and Unicode: şğü e\u0301.',
            'embedding compatibility check with several tokens')

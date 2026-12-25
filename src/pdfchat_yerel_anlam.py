@@ -795,10 +795,10 @@ def _e5_benzerlikler(sorgu: str, cumleler: list[str]) -> list[float] | None:
         eksik_sorgu = _al(sorgu) is None
         eksikler = [c for c in cumleler if _al(c) is None]
         if eksik_sorgu:
-            qv = list(motor.query_embed(["query: " + sorgu]))[0]
+            qv = list(motor.query_embed([_model_rol_metni(sorgu, "sorgu")]))[0]
             _E5_OZBELLEK[sorgu] = [float(x) for x in qv]
         if eksikler:
-            pv = list(motor.passage_embed(["passage: " + c for c in eksikler]))
+            pv = list(motor.passage_embed([_model_rol_metni(c, "parca") for c in eksikler]))
             for c, v in zip(eksikler, pv, strict=True):
                 _E5_OZBELLEK[c] = [float(x) for x in v]
         # aday-190: yenileri kalıcı katmana (hata burada sessiz-yok-sayar)
@@ -862,7 +862,7 @@ def _parca_vektorleri(indeks) -> tuple[list[str], object] | None:
         return None
     try:
         import numpy as np
-        ham_vektorler = _vektorle(motor, chunklar)
+        ham_vektorler = _vektorle(motor, [_model_rol_metni(c, "parca") for c in chunklar])
         matris = np.stack([_birim_vektor(v) for v in ham_vektorler])
     except Exception:
         # Motor bayatlamış olabilir (havuz boşaltması): kutuyu boşalt; memo
@@ -899,7 +899,7 @@ def _vektor_parcalar(indeks, anlam: Anlam,
         return []
     try:
         import numpy as np
-        sorgu_v = _birim_vektor(_vektorle(motor, [anlam.sorgu])[0])
+        sorgu_v = _birim_vektor(_vektorle(motor, [_model_rol_metni(anlam.sorgu, "sorgu")])[0])
         benzerlikler = matris @ sorgu_v
         sayfa_map = getattr(indeks, "_page_map", None) or []
         adet = max(0, min(int(adet), len(chunklar)))
@@ -988,6 +988,18 @@ def _vektorle(motor, metinler: list[str]) -> list:
     return list(motor.embed(metinler))
 
 
+def _model_rol_metni(metin: str, rol: str) -> str:
+    """e5 ailesi sorgu/passage öneki ister (fastembed 0.7.4 eklemez)."""
+    try:
+        from pdfchat_models import MODEL_NAME
+        e5 = "e5" in MODEL_NAME.lower()
+    except Exception:
+        e5 = False
+    if not e5:
+        return metin
+    return ("query: " if rol == "sorgu" else "passage: ") + (metin or "")
+
+
 def _birim_vektor(v):
     import numpy as np
     v = np.asarray(v, dtype=float)  # dikiş liste döndürse de çalışsın
@@ -1020,7 +1032,11 @@ def _semantik_benzerlikler(sorgu: str, cumleler: list[str],
             kesit_i = [i for i in oncelik
                        if isinstance(i, int) and 0 <= i < len(cumleler)]
             kesit_i = list(dict.fromkeys(kesit_i))  # yinelenen gömme yapma
-        vektorler = _vektorle(motor, [sorgu] + [cumleler[i] for i in kesit_i])
+        vektorler = _vektorle(
+            motor,
+            [_model_rol_metni(sorgu, "sorgu")]
+            + [_model_rol_metni(cumleler[i], "parca") for i in kesit_i],
+        )
         sorgu_v = _birim_vektor(vektorler[0])
         sonuc = [0.0] * len(cumleler)
         for j, v in enumerate(vektorler[1:]):

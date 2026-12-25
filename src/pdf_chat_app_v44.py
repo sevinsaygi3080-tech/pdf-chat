@@ -10643,6 +10643,7 @@ if SEMANTIC_SEARCH_AVAILABLE:
             # FastEmbed tokenizer'ın gerçek sınırından uzun içerikleri sessizce
             # kesmesin. Parça kimliği değişmez; alt parça vektörleri birleştirilir.
             from pdfchat_chunking import embedding_slices, split_token_bounded
+            from pdfchat_yerel_anlam import _model_rol_metni
             tokenizer = getattr(getattr(self.model, "model", None), "tokenizer", None)
             safe_tokenizer = None
             limit = None
@@ -10664,13 +10665,17 @@ if SEMANTIC_SEARCH_AVAILABLE:
             if safe_tokenizer is None:
                 self._cache_signature = None
                 log.warning("Embedding token sınırı okunamadı; ihtiyatlı bayt parçaları kullanılıyor, kesinlik yok")
+            # e5 ön eki token sınırından yer kaplar; diğer modellerde pay 0.
+            on_ek = _model_rol_metni("", "parca")
+            pay = (len(safe_tokenizer.encode(on_ek, add_special_tokens=False).ids)
+                   if safe_tokenizer is not None and on_ek else 0)
             segments = []
             owners = []
             weights = []
             for idx, chunk in enumerate(self._chunks):
                 extra = metadata_search_text(self._chunk_metadata[idx])
                 embedding_input = chunk + ("\n" + extra if extra else "")
-                parts = (split_token_bounded(embedding_input, safe_tokenizer, limit)
+                parts = (split_token_bounded(embedding_input, safe_tokenizer, limit - pay)
                          if safe_tokenizer is not None else embedding_slices(embedding_input, 100))
                 for part in parts:
                     segments.append(part)
@@ -10680,7 +10685,7 @@ if SEMANTIC_SEARCH_AVAILABLE:
             totals = np.zeros(len(self._chunks), dtype=np.float32)
             produced = 0
             _build_t0 = time.monotonic()
-            for owner, weight, vector in zip(owners, weights, self.model.embed(segments, batch_size=16), strict=True):
+            for owner, weight, vector in zip(owners, weights, self.model.embed([_model_rol_metni(s, "parca") for s in segments], batch_size=16), strict=True):
                 vec = np.asarray(vector, dtype=np.float32)
                 if accumulator is None:
                     accumulator = np.zeros((len(self._chunks), vec.shape[0]), dtype=np.float32)
@@ -10777,7 +10782,8 @@ if SEMANTIC_SEARCH_AVAILABLE:
                     return []
 
             # Query embedding (FastEmbed generator döndürür)
-            q_emb_gen = self.model.embed([query])
+            from pdfchat_yerel_anlam import _model_rol_metni
+            q_emb_gen = self.model.embed([_model_rol_metni(query, "sorgu")])
             q_emb = np.array(list(q_emb_gen))[0]
 
             # Arama: FAISS veya NumPy
