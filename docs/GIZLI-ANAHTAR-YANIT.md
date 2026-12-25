@@ -11,6 +11,7 @@ Bu belge kısa bir yanıt planıdır.
 
 - Sızan anahtarı hemen iptal et veya döndür (rotate).
 - Etkilenen serviste yeni anahtar üret.
+- 5 sağlayıcının rotasyon adımları ve yerel keyring güncellemesi: `docs/ANAHTAR-ROTASYONU.md`.
 
 ## 3. Temizle
 

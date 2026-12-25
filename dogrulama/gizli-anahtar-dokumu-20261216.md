@@ -41,4 +41,7 @@ ispatlanamaz. Ayrıca 0755 izni mkstemp+replace (0600) ile çelişir → dosya
 ## AÇIK: anahtar-rotate (kullanıcı kararı)
 Dosya sohbete eklendi (makine-dışı kopya oluştu) → **5 anahtar da riskli
 sayılmalı; sağlayıcı panellerinden yenilenmeli**. Git geçmişi temiz olduğundan
-depo-taraflı işlem gerekmiyor.
+depo-taraflı işlem gerekmiyor. Yerel keyring'de 5 eski anahtar hâlâ kayıtlı
+(değer okunmadan 2026-12-25'te VAR doğrulandı); panelde iptal+yeni anahtar
+sonrası `scripts/anahtar_rotasyonu.py` ile güncellenmeli. Adım adım kontrol
+listesi: `docs/ANAHTAR-ROTASYONU.md`.
