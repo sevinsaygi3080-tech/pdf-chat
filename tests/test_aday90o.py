@@ -16,8 +16,10 @@ import pytest
 
 app = pytest.importorskip("pdf_chat_app_v44")  # src PYTHONPATH ile gelir
 
-SRC = (pathlib.Path(__file__).resolve().parents[1] / "src"
-       / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
+_KOK = pathlib.Path(__file__).resolve().parents[1] / "src"
+SRC = (_KOK / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
+# aday-210: intent ayrıştırıcıları yaprak modüle taşındı; pin iki kaynağı kapsar.
+KOMUT_SRC = (_KOK / "pdfchat_komut_ayristirma.py").read_text(encoding="utf-8")
 
 GUI = pytest.mark.skipif(not __import__("os").environ.get("DISPLAY"),
                          reason="X11 gerekli")
@@ -31,8 +33,8 @@ def test_90o_pinleri():
     assert SRC.count('_GROQ_STREAM_DUSUK["value"] += 1') == 1
     assert SRC.count("_log_groq_dusuk()") >= 3  # def+iptal+normal-bitiş
     # intent: düz-lower YOK; üç-yerde tr_lower
-    assert SRC.count('lowered = sorgu.lower().replace("i\\u0307", "i")') == 0
-    assert SRC.count("lowered = tr_lower(sorgu)  # aday-90o") == 3
+    assert (SRC + KOMUT_SRC).count('lowered = sorgu.lower().replace("i\\u0307", "i")') == 0
+    assert (SRC + KOMUT_SRC).count("lowered = tr_lower(sorgu)  # aday-90o") == 3
 
 
 # ════════════════ parser-sayaç ════════════════
