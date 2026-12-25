@@ -3330,8 +3330,11 @@ class SemanticIntentResolver:
             # release_model() ile boşta bırakıldı; yalnızca modeli geri yükle —
             # şablon vektörleri korunur, yeniden embed edilmez.
             try:
-                from pdfchat_models import MODEL_NAME as _resolver_model_name, fastembed_kwargs
-                self._model = TextEmbedding(**fastembed_kwargs(_resolver_model_name))
+                # Şablon vektörleriyle aynı model olmalı (env MODEL_NAME'i değil;
+                # e5-large seçiliyse 1024-dim sorgu 384-dim şablonla çarpılır).
+                from pdfchat_models import fastembed_kwargs
+                self._model = TextEmbedding(**fastembed_kwargs(
+                    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"))
             except Exception as e:
                 log.warning("SemanticIntentResolver model geri yüklenemedi: %s", e, exc_info=True)  # aday-66: traceback-koru
                 return []

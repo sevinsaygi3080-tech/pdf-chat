@@ -166,6 +166,49 @@ def test_semantic_page_intent_requires_page_cue(monkeypatch):
     assert resolver.resolve('s. 20 göster')[0][0]=='page_write'
 
 
+def test_semantic_intent_resolver_reload_always_minilm(monkeypatch):
+    """release_model() sonrası resolve, MODEL_NAME (env) yerine MiniLM'i yüklemeli.
+
+    Şablonlar MiniLM (384-boyut) ile embed edildiği için, e5-large seçiliyse
+    1024-boyutlu sorgu 384-boyutlu şablonla çarpıp niyet çözümlemeyi bozar.
+    """
+    import pdfchat_models as m
+    monkeypatch.setenv("PDFCHAT_EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
+    # import sonrası MODEL_NAME env'den okunur
+    import importlib
+    importlib.reload(m)
+    assert m.MODEL_NAME == "intfloat/multilingual-e5-large"
+
+    resolver = aux.SemanticIntentResolver()
+    assert resolver._ensure_loaded() is True
+    assert resolver._model.model_name == "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+
+    # release_model() ile modeli boşalt
+    resolver.release_model()
+    assert resolver._model is None
+
+    # reload sırasında hangi model isteniyor kaydet
+    loaded = []
+    orig_te = aux.TextEmbedding
+
+    def recording_te(**kwargs):
+        loaded.append(kwargs.get("model_name"))
+        return type("Embed", (), {
+            "model_name": kwargs.get("model_name"),
+            "embed": lambda self, qs: iter([[1.0, 0.0]]),
+        })()
+
+    monkeypatch.setattr(aux, "TextEmbedding", recording_te)
+
+    # _loaded=True ile _ensure_loaded'ı atla; resolve reload yolda gitmeli
+    resolver._loaded = True
+    resolver._template_embeddings = np.array([[1.0, 0.0], [0.8, 0.6]])
+    resolver._template_labels = [("page_write", 1.0), ("general_search", 1.0)]
+
+    resolver.resolve("merhaba")
+    assert loaded == ["sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"], loaded
+
+
 @pytest.mark.skipif(not os.environ.get('DISPLAY'),reason='X11 gerekli')
 def test_groq_model_error_does_not_switch_models_and_ui_can_retry(monkeypatch):
     monkeypatch.setattr(app.App,'_async_preload_system_data',lambda self:None)
