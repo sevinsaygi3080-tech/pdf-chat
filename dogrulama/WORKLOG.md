@@ -163,13 +163,21 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 
 ## Sıradaki işler (değer sırası, 2026-12-16 itibarıyla)
 
+> **Kapanış durumu (2026-12-25):** ilk-madde-çapa hedefi %60 → **%69,9 kapalı / %69,3 açık**
+> (176 çift, aday-208; CI duman s15 YEŞİL, AppImage/EXE `f0dbce5` taze ve `--strict` OK).
+> Aşağıdaki maddelerin tamamı tamamlandı veya çürütüldü; geriye yalnızca
+> kullanıcı kararı/onayı gerektiren üç konu kalıyor: (1) Türkçe-güçlü embedding
+> model değişimi, (2) 5 sızdırmış anahtarın rotate'i
+> (`docs/GIZLI-ANAHTAR-YANIT.md`), (3) `pdf_chat_app_v44.py` bölmesi.
+> Tarihsel liste iz kaydı olarak korunuyor.
+
 1. ~~Getirme kalitesine CI kapısı~~ — **yapıldı** (dört benchmark `--gate`, ci_yerel [4/5]).
 2. ~~Gerçek-derlem altın seti~~ — **yapıldı: v1, 93 çift + kapı**; 50-100 üstüne çıkmak istersen set büyümeye hazır.
 3. ~~OCR gürültü süiti: karışım matrisi + rakamlar~~ — **yapıldı** (aday-176); çoklu-gösterim indeksleme adayı katlama ile ölçüldü, pair@5 %100.
 4. ~~Fusion uçtan uca benchmark'ı~~ — **yapıldı** (fusion pair@1 %77,4, +9,7 puan; kapısı ci_yerel [4/5]'te); alt-işler kayıtta: kitap1'in 4 fusion-kaçağı, ağırlık taraması.
 4b. ~~Öğrenen puanlayıcıyı gerçek setle değerlendir~~ — **yapıldı**: nötr-hafif-negatif (MRR 0,762→0,758) — sentetik-2-kitap overfit doğrulandı; yeniden-eğitimden ÖNCE ilk-madde tabanı (%40,9) düzelmeli (kayıtta teşhis).
 4c. ~~Extractive ilk-madde kalitesi~~ — **aday-177 yapıldı**: %40,9→%43,0 ilk-madde, kanıt-sayfa hit@1 %72,0; kalan kaçıntılar sözcüksel-boşluk sınıfı → sıradaki aday: cümle-seviyesi semantic aday (fusion altyapısı hazır).
-4d. Cümle-seviyesi semantic aday (aday-178 adayı): hizala_cevap adaylarına FastEmbed sorgu-cümle benzerliği sinyali — sözcüksel-boşluk sınıfını (sıralama-25'in kalanı + aday-kümesi-dışı-15'in bir kısmı) hedefler.
+4d. ~~Cümle-seviyesi semantic aday~~ — **aday-178 yapıldı** (aşağıda 4d kaydına bakın).
 5. ~~Windows-EXE: zip-Python yolu~~ — **yapıldı** (PBS hattı, f1e6fc3); docker-build kanıtı bekliyor.
 6. ~~Tokenleştirme tutarlılık denetimi~~ — **yapıldı (aday-182)**: 7 nokta envanteri; 3 sapma onarıldı (puanlayıcı çıl-lower, history OCR-katlama, normalizer BM25-paritesi) + 7 birleşim pini; kalıntı: finans_dogrulama 2 nokta (kayıtta).
 7. pdf_chat_app_v44.py bölmesi — ertelendi (kullanıcı kararı).
