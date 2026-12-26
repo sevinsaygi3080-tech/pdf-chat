@@ -61,3 +61,18 @@ python3 scripts/gizli_anahtar_tara.py
 
 Son olarak `dogrulama/WORKLOG.md` içine **hangi sağlayıcıların döndürüldüğünü**
 yazın (canlı anahtar değerini asla yazmayın).
+
+## 4. Sızıntıyı tekrarlamamak için (aday-213)
+
+- **GitHub PAT:** sohbete yapıştırılan `ghp_` token'ı GitHub
+  Settings → Developer settings → Personal access tokens üzerinden **iptal edin**;
+  yerine yalnızca gerekli kapsam ve kısa ömürlü bir token üretin (mümkünse
+  fine-grained token / GitHub App).
+- **Ek ve geçici dosyalar:** anahtar içeren `.cloud-attachments/*`,
+  `settings.toml`, `.env` gibi dosyalar git-ignored olsa bile makine-dışı
+  kopya oluşturur. Paylaştırmadan önce `python3 scripts/gizli_anahtar_tara.py`
+  ile tarayın; bulgu varsa dosyayı silip ilgili kimliği rotate edin.
+- **Yerel commit koruması (isteğe bağlı):**
+  `git config core.hooksPath .githooks` → her commit'te gizli anahtar taraması
+  + MANIFEST tazeleme + paket doğrulaması çalışır. CI zaten aynı taramayı
+  her koşumda yapar (`scripts/gizli_anahtar_tara.py`, değer yazdırmaz).

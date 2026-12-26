@@ -19,7 +19,13 @@ _DESENLER = (
     re.compile(r"ghs_[A-Za-z0-9]{20,}"),
     re.compile(r"ghr_[A-Za-z0-9]{20,}"),
     re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"sk-proj-[A-Za-z0-9_-]{30,}"),
+    re.compile(r"sk-or-v1-[A-Za-z0-9]{25,}"),       # OpenRouter
+    re.compile(r"gsk_[A-Za-z0-9]{25,}"),            # Groq
+    re.compile(r"nvapi-[A-Za-z0-9_-]{25,}"),        # NVIDIA
     re.compile(r"AIza[0-9A-Za-z_-]{35}"),
+    # Genel atama biçimi (sağlayıcı öneki olmayan anahtarlar için)
+    re.compile(r"(?i)(api[_-]?key|secret|token)\s*[:=]\s*['\"][A-Za-z0-9_-]{28,}['\"]"),
 )
 
 _IZINLI_ANAHTARLAR = {

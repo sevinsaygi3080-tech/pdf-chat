@@ -26,6 +26,12 @@ if [ "${#MAPFILE[@]}" -eq 0 ]; then
   exit 0
 fi
 
+# Gizli anahtar kapısı:.commit öncesi tüm çalışma ağacını tara (değer yazdırmaz).
+"$PY" scripts/gizli_anahtar_tara.py || {
+  echo "githooks/pre-commit: gizli anahtar bulundu — commit durduruldu." >&2
+  exit 1
+}
+
 "$PY" scripts/manifest_guncelle.py "${MAPFILE[@]}"
 git add MANIFEST.sha256
 "$PY" scripts/paket_dogrula.py || {
