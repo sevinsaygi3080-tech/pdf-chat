@@ -60,6 +60,32 @@ sonraki-madde sınıfında.
 4. **Sözcüksel boşluk (9 çift, +5,1 pn tavan):** BM25 dışı kanal ( embedding /
    eş-anlamlı genişletme ) gerekir; model A/B’si (sıra #6) buraya yönelik.
 
+## Denenen ve ölçümle çürütülen kaldıraç (aday-211 pilotu)
+
+`hizala_cevap` seçim sonrasında, seçilen maddelerin sırasını yalnızca
+sorgu↔madde MiniLM kosinüsüyle yeniden sıralayan env-kapılı (`PDFCHAT_MADDE_RERANK`)
+iki kip denendi; içerik, bütçe ve seçilen maddeler birebir korundu. 176 çift:
+
+| Kip | puanlayıcı | ilk-madde | çapa-dışı | çapa hit@2 / MRR | kaynak hit@1 / MRR |
+|---|---|---:|---:|---:|---:|
+| `0` (BASE) | açık | **122 (%69,3)** | 31 | 0,773 / 0,747 | 0,847 / 0,887 |
+| `0` (BASE) | kapalı | **123 (%69,9)** | 32 | 0,778 / 0,750 | 0,864 / 0,899 |
+| `sayfa` (sayfa-içi) | açık | 116 (%65,9) | 31 | 0,727 / 0,718 | 0,847 / 0,887 |
+| `sayfa` | kapalı | 117 (%66,5) | 32 | 0,739 / 0,724 | 0,864 / 0,899 |
+| `1` (tüm madde) | açık | 97 (%55,1) | 31 | 0,642 / 0,639 | 0,705 / 0,796 |
+| `1` | kapalı | 87 (%49,4) | 32 | 0,602 / 0,602 | 0,642 / 0,759 |
+
+**Sonuç:** her iki kip de geriledi → kod geri alındı, varsayılan değişmedi,
+artefakt yenilenmesi gerekmedi. Genel sorgu↔madde kosinüsü bu 23 çift için
+**yanlış sinyal**: seçilen maddeler birbirine anlamsal olarak çok yakın olduğundan
+kosinüs, çapayı taşıyan uzun/ayrıntılı madde yerine kısa geniş maddeleri öne
+çıkarıyor (`1` kipinde kaynak hit@1 −14,2 pn). Dolayısıyla `sirada_sonraki_madde`
+sınıfı embedding benzerliğiyle değil, **etiketsiz yapısal/kanıt-bütünlüğü
+sinyaliyle** (ör. sorgu-kökü kapsama yoğunluğu, sayfa+paragraf tutarlılığı,
+öğrenen puanlayıcıya çapa-kapsama özelliği ekleme) ele alınmalı. Bu bulgu
+model A/B'si (#6) beklentisini de daraltır: yalnız model değiştirmek bu sınıfı
+çözmez.
+
 ## Çürütülmüş / kapalı sınıflar
 
 `skor0` (0), `sayfa_siniri` (0), BM25 derinliği K=80/120, kör sayfa bonusu,
