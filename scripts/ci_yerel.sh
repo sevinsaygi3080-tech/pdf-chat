@@ -7,7 +7,8 @@
 #
 # Kullanım: bash scripts/ci_yerel.sh [duman|surum|tam]
 #   duman (varsayılan): ruff + collect + hızlı-batch (aday-60/64 + lifecycle +
-#             inceleme + core; aynı-process kompozisyonu)
+#             inceleme + core + e5/intent-resolver sözleşmesi; aynı-process
+#             kompozisyonu)
 #   surum:          duman koşumu + artefakt tazeliği --strict (sürüm kontrolü;
 #             drift uyarısı CI'yı KIRMIZI yapar)
 #   tam:            TÜM test-suite headless (uzun; Docker-host'ta önerilir)
@@ -234,6 +235,10 @@ _ci_kos duman \
     ../tests/test_ui_sozluk.py \
     ../tests/test_i18n_tara.py \
     ../tests/test_aday184.py \
+    ../tests/test_embedding_model_secimi.py \
+    ../tests/test_e5_prefix.py \
+    ../tests/test_semantic_intent_resolver_model.py \
+    ../tests/test_semantic_index_on_ek.py \
     --basetemp="$BASTEMP/duman"
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
