@@ -89,7 +89,43 @@ def test_on_ek_mpnet_icin_noop():
     ) == "merhaba | merhaba"
 
 
-# ── 3. Disk önbellek anahtarı ────────────────────────────────────────
+# ── 3. _model_rol_metni edge case'leri ──────────────────────────────
+
+def test_on_ek_bos_metin():
+    kod = (
+        "import sys; sys.path.insert(0, 'src'); "
+        "import pdfchat_yerel_anlam as ya; "
+        "print(repr(ya._model_rol_metni('', 'sorgu')), '|', "
+        "repr(ya._model_rol_metni('', 'parca')))"
+    )
+    assert _calistir({"PDFCHAT_EMBEDDING_MODEL": "intfloat/multilingual-e5-large"}, kod) == (
+        "'query: ' | 'passage: '"
+    )
+
+
+def test_on_ek_none_metin():
+    kod = (
+        "import sys; sys.path.insert(0, 'src'); "
+        "import pdfchat_yerel_anlam as ya; "
+        "print(repr(ya._model_rol_metni(None, 'sorgu')), '|', "
+        "repr(ya._model_rol_metni(None, 'parca')))"
+    )
+    assert _calistir({"PDFCHAT_EMBEDDING_MODEL": "intfloat/multilingual-e5-large"}, kod) == (
+        "'query: ' | 'passage: '"
+    )
+
+
+def test_on_ek_gecersiz_rol():
+    """Bilinmeyen rol önceki davranışı korur (metin aynen döner)."""
+    kod = (
+        "import sys; sys.path.insert(0, 'src'); "
+        "import pdfchat_yerel_anlam as ya; "
+        "print(repr(ya._model_rol_metni('merhaba', 'gecersiz_rol')))"
+    )
+    assert _calistir({}, kod) == "'merhaba'"
+
+
+# ── 4. Disk önbellek anahtarı ────────────────────────────────────────
 
 def test_vektor_onbellek_anahtari_modele_gore_ayrisir():
     import benchmark_anlam_semantik as bas
