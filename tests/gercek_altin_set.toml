@@ -44,6 +44,10 @@ dosya = "Örgütlerin Psikanalizi.pdf"
 # Nefret Ediyorum, 61 s.; kitap2: Kur'an'da Geçen Gruplar, 8 s.).
 # Yazar: altin-yazar alt-ajanı (aday-176 günü), denetim: çapa-kontrolü.
 
+[kaynak.fiten]
+dir = "usb"
+dosya = "Kitab'ul Fiten-türkçe.pdf"
+
 [[cift]]
 kitap = "kitap1"
 sayfa = 3
@@ -1111,3 +1115,75 @@ kitap = "biat"
 sayfa = 116
 soru = "Sevginin sürmesi ile ortak eylemin zayıflaması birbirini dışlar mı?"
 capa = "Sevginin sürmesiyle ortak eylemin zayıflaması birbirini dışlamaz."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 40
+soru = "Üçüncü fitne olan Duheyma fitnesinde kişiler nasıl çarpışır?"
+capa = "Üçüncü fitne Duheyma fitnesidir, o fitnede kişi hak mı batıl mı üzerinde olduğunu fark etmeden çarpışır."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 80
+soru = "Resulullah bir Araptan borç karşılığında ne satın almıştı?"
+capa = "Resulullah (sav) bir Araptan borç karşılığında bir deve satın almıştı."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 120
+soru = "Ali, Osman'ın öldürülmesiyle ilgili olarak Kabir bin Zeyd'e ne söylemiştir?"
+capa = "Ben Osman’ın öldürülmesini emretmedim ve bunu istemem de."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 160
+soru = "Zühri'nin aktardığına göre siyah sancaklılar Horasan'dan indiğinde ne yaparlar?"
+capa = "Onlar Horasan’ın tepelerinden indiğinde, İslam’ın da değerini düşürürler."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 200
+soru = "Abdullah Bin Amr'a göre kıyametin alametleri arasında hangi toplumsal değişim sayılır?"
+capa = "Hayırlıların aşağılanması, şerlilerin yükselmesi kıyametin alametlerindendir."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 240
+soru = "Said Bin Esved'in rivayetinde insanlar hangi ayda ihtilafa düşüp kaç kişiye ayrışırlar?"
+capa = "İnsanlar Safer ayında ihtilafa düşer ve dört kişiye ayrışırlar."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 300
+soru = "Katade'nin aktardığına göre Mehdi döneminde neler olur?"
+capa = "Mehdi döneminde hazineler çıkar. Mal bölünür. İslam etrafa yayılır."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 340
+soru = "Ka'b'ın rivayetindeki Kureyşli yönetici, Yemen halkıyla ilgili olarak neyi emreder?"
+capa = "Daha sonra da Yemen halkının Şam’dan çıkarılmasını emreder."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 400
+soru = "Abdullah bin Amr'ın rivayetinde Rumlar Kudüs'te ne yaparlar?"
+capa = "Rumlar Kudüs’ün sokaklarında yürürler. Oralara hakim olurlar."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 460
+soru = "Meryemoğlu İsa adil bir hakem olarak indiğinde hangi üç şeyi yapar?"
+capa = "Meryemoğlu İsa adil bir hakem olarak iner. Salibi (haçı) kırar, domuzu öldürür, cizyeyi kaldırır."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 500
+soru = "Ebu Hureyre'nin aktardığına göre en son toplanılacak kişiler kimlerdir?"
+capa = "En son toplanılacak kişi Müzeyne kabilesinden iki çobandır."
+
+[[cift]]
+kitap = "fiten"
+sayfa = 540
+soru = "Mekhul'den rivayet edilen hadise göre Türklerin çıkışları kaç kez olacak ve ilkinde neresi tahrip edilecek?"
+capa = "Türkler iki defa çıkış yapacaklar. Birincisinde Azerbeycan'ı, ikincisinde oradan Fırat'a kadarki sahayı tahrip edeceklerdir."
