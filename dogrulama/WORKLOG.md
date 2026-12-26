@@ -168,13 +168,16 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 
 ## Sıradaki işler (değer sırası, 2026-12-16 itibarıyla)
 
-> **Kapanış durumu (2026-12-25):** ilk-madde-çapa hedefi %60 → **%69,9 kapalı / %69,3 açık**
-> (176 çift, aday-208; CI duman s15 YEŞİL, AppImage/EXE `f0dbce5` taze ve `--strict` OK).
-> Aşağıdaki maddelerin tamamı tamamlandı veya çürütüldü; `pdf_chat_app_v44.py`
-> bölmesi de aday-210 ile tamamlandı (beşinci yaprak modül: 70 ad / 691 satır
-> taşındı, CI duman YEŞİL). Geriye yalnızca kullanıcı kararı/onayı gerektiren
-> iki konu kalıyor: (1) Türkçe-güçlü embedding model değişimi, (2) 5 sızdırmış
-> anahtarın rotate'i (`docs/GIZLI-ANAHTAR-YANIT.md`).
+> **Kapanış durumu (2026-12-26):** ilk-madde-çapa hedefi %60 → **%69,9 kapalı / %69,3 açık**
+> (176 çift, aday-208; CI duman s19 YEŞİL, AppImage/EXE `2bee68f` taze ve `--strict` OK).
+> `pdf_chat_app_v44.py` bölmesi aday-210 ile tamamlandı (beşinci yaprak modül:
+> 70 ad / 691 satır taşındı). e5-large ön eki düzeltmesi aday-210b ve
+> SemanticIntentResolver model çakışması düzeltmesi aday-210c ile tamamlandı;
+> e5/intent-resolver test paketi 13 test (5+3) ile eklendi. Geriye yalnızca
+> kullanıcı kararı/onayı gerektiren iki konu kalıyor: (1) Türkçe-güçlü embedding
+> model değişimi (kod `PDFCHAT_EMBEDDING_MODEL` ile zaten seçilebilir; varsayılan
+> MiniLM kalıyor), (2) 5 sızdırmış anahtarın rotate'i
+> (`docs/GIZLI-ANAHTAR-YANIT.md`, `scripts/anahtar_rotasyonu.py`).
 > Tarihsel liste iz kaydı olarak korunuyor.
 
 1. ~~Getirme kalitesine CI kapısı~~ — **yapıldı** (dört benchmark `--gate`, ci_yerel [4/5]).
@@ -186,7 +189,9 @@ Biçim: `- 2026-MM-DD HH:MM — oturum-adı: yapıldı/yapıyor — kısa içeri
 4d. ~~Cümle-seviyesi semantic aday~~ — **aday-178 yapıldı** (aşağıda 4d kaydına bakın).
 5. ~~Windows-EXE: zip-Python yolu~~ — **yapıldı** (PBS hattı, f1e6fc3); docker-build kanıtı bekliyor.
 6. ~~Tokenleştirme tutarlılık denetimi~~ — **yapıldı (aday-182)**: 7 nokta envanteri; 3 sapma onarıldı (puanlayıcı çıl-lower, history OCR-katlama, normalizer BM25-paritesi) + 7 birleşim pini; kalıntı: finans_dogrulama 2 nokta (kayıtta).
-7. pdf_chat_app_v44.py bölmesi — ertelendi (kullanıcı kararı).
+7. ~~pdf_chat_app_v44.py bölmesi~~ — **yapıldı (aday-210)**: 70 ad / 691 satır
+   `src/pdfchat_komut_ayristirma.py` yaprak modülüne taşındı; v44 adları
+   birebir ihrak eder. CI duman YEŞİL, AppImage+EXE yeniden derlendi.
 8. ~~i18n bütünlük tarayıcısı~~ — **yapıldı**: `scripts/i18n_tara.py` sözlük bütünlüğünü ve `_ui_metin` anahtar kapsamını denetler; eksik/bozuk durumda sıfırdan farklı çıkar.
 9. ~~Performans-regresyon ölçümü~~ — **yapıldı (aday-185)**: `tests/benchmark_performans.py` 1000-sayfalık deterministik sentetik derlemde indeks-süresi + sorgu-gecikmesi (sıcak ort/p95) + tracemalloc-bellek + yedek-yol (bilgi); gevşek eşikler (baseline ~3-4×: 8,0 s / 5,0 ms / 20,0 ms / 25 MB) ile ci_yerel [4/5]'te. Baseline: 2,51 s / 1,5 ms / 4,7 ms / 8 MB; backend-swap sorgu-ort'ta yakalanır. Kayıt: dogrulama/aday185-performans-olcumu-20261217.md
 10. ~~Repo-kökü gizli-anahtar sızıntısı~~ — **yapıldı** (2026-12-16): keyring-dökümü settings.toml kökte bulundu; git geçmişi temiz, app kodu temize çıktı (yollar tablo halinde kayıtta). .gitignore + ci_yerel başıboş-gizli-dosya kapısı + dosya silindi. AÇIK: 5 anahtarın rotate'i (kullanıcı) — kayıt: dogrulama/gizli-anahtar-dokumu-20261216.md
