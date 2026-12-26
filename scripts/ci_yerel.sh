@@ -239,6 +239,7 @@ _ci_kos duman \
     ../tests/test_e5_prefix.py \
     ../tests/test_semantic_intent_resolver_model.py \
     ../tests/test_semantic_index_on_ek.py \
+    ../tests/test_gomme_sozlesmesi.py \
     --basetemp="$BASTEMP/duman"
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
