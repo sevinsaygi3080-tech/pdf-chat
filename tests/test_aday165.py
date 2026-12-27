@@ -20,6 +20,9 @@ def test_165_uygulama_sistem_dizinini_ortama_yazar(tmp_path):
              if k not in ("PDFCHAT_SYSTEM_DIR", "NLTK_DATA")}
     ortam["PDFCHAT_DATA_DIR"] = str(tmp_path / "data" / "user")
     ortam["PDFCHAT_AUTO_DOWNLOAD"] = "0"
+    # conftest HOME'u geçici klasöre çevirdiği için alt süreç kullanıcı
+    # site-packages'ını (~/.local) bulamaz; çalışma anındaki yolu devret.
+    ortam["PYTHONPATH"] = os.pathsep.join(p for p in sys.path if p)
 
     kod = textwrap.dedent(
         """
