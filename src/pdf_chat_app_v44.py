@@ -1959,7 +1959,7 @@ def ensure_data_structure() -> None:
         str(Path(DATA_DIR) / 'sessions'),
         str(Path(DATA_DIR) / 'logs'),
         str(Path(DATA_DIR) / 'cache'),
-        str(Path(DATA_DIR) / 'backups'),
+        str(Path(DATA_DIR).parent / 'backups'),
         str(Path(DATA_DIR) / 'pdf'),  # PDF Hybrid System için
         _SYSTEM_CONFIG_DIR,  # Merkezi config.toml dizini
     ]
