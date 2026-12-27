@@ -21,12 +21,15 @@ V44SRC = open(app.__file__, encoding="utf-8").read()
 KUTUPHANE_SRC = open(os.path.join(os.path.dirname(app.__file__),
                                   "pdfchat_kutuphane_ui.py"),
                      encoding="utf-8").read()
+PDF_WIDGET_SRC = open(os.path.join(os.path.dirname(app.__file__),
+                                   "pdfchat_pdf_widget_ui.py"),
+                      encoding="utf-8").read()
 
 
 def test_87a_add_widget_aktif_guard_pini():
-    assert "if path != self.active_pdf_path:\n            return" in V44SRC
+    assert "if path != self.active_pdf_path:\n        return" in PDF_WIDGET_SRC
     # açıklama-payını koru (bilinçli-tasarım-kaydı)
-    assert "aday-87a" in V44SRC
+    assert "aday-87a" in PDF_WIDGET_SRC
 
 
 def test_87a_set_active_ensure_blok_pini():
