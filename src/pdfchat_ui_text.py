@@ -1717,4 +1717,77 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "No chunks to show.",
         "de": "Keine Stücke anzuzeigen.",
     },
+    "kitap_dusuk_kalite_devam": {
+        "tr": "Düşük OCR kalitesine rağmen devam et",
+        "en": "Continue despite low OCR quality",
+        "de": "Trotz niedriger OCR-Qualität fortfahren",
+    },
+    "kitap_durum_iyi": {"tr": "iyi", "en": "good", "de": "gut"},
+    "kitap_durum_orta": {"tr": "orta", "en": "medium", "de": "mittel"},
+    "kitap_durum_dusuk": {"tr": "düşük", "en": "low", "de": "niedrig"},
+    "kitap_tarama_baslik": {
+        "tr": "Tarama Kalitesi",
+        "en": "Scan Quality",
+        "de": "Scanqualität",
+    },
+    "kitap_tarama_ozet": {
+        "tr": "Taranmış sayfa: {taranmis}/{toplam}. Tarama kalitesi: {durum} (skor {skor}).",
+        "en": "Scanned pages: {taranmis}/{toplam}. Scan quality: {durum} (score {skor}).",
+        "de": "Gescannte Seiten: {taranmis}/{toplam}. Scanqualität: {durum} (Punktzahl {skor}).",
+    },
+    "kitap_tarama_sorunlar": {
+        "tr": "Sorunlar: {sorunlar}",
+        "en": "Issues: {sorunlar}",
+        "de": "Probleme: {sorunlar}",
+    },
+    "kitap_tarama_sorun_yok": {
+        "tr": "Belirgin sorun yok",
+        "en": "No notable issues",
+        "de": "Keine auffälligen Probleme",
+    },
+    "kitap_tarama_tavsiye": {
+        "tr": "Öneri: {tavsiye}",
+        "en": "Advice: {tavsiye}",
+        "de": "Empfehlung: {tavsiye}",
+    },
+    "kitap_tarama_devam_sorusu": {
+        "tr": "Tarama kalitesi düşük veya orta. OCR ve çeviri yine de başlatılsın mı?",
+        "en": "Scan quality is low or medium. Start OCR and translation anyway?",
+        "de": "Die Scanqualität ist niedrig oder mittel. OCR und Übersetzung trotzdem starten?",
+    },
+    "kitap_tarama_gecerli": {
+        "tr": "Tarama kalitesi: {durum} (skor {skor}).",
+        "en": "Scan quality: {durum} (score {skor}).",
+        "de": "Scanqualität: {durum} (Punktzahl {skor}).",
+    },
+    "kitap_ocr_ilerleme": {
+        "tr": "OCR: sayfa {tamam}/{toplam}",
+        "en": "OCR: page {tamam}/{toplam}",
+        "de": "OCR: Seite {tamam}/{toplam}",
+    },
+    "kitap_ocr_ozet": {
+        "tr": "OCR tamamlandı: {ok}/{hedef} sayfa, ortalama güven {guven:.0f}, kapsama {kapsama:.0f}%.",
+        "en": "OCR complete: {ok}/{hedef} pages, average confidence {guven:.0f}, coverage {kapsama:.0f}%.",
+        "de": "OCR abgeschlossen: {ok}/{hedef} Seiten, durchschnittliche Konfidenz {guven:.0f}, Abdeckung {kapsama:.0f}%.",
+    },
+    "kitap_ocr_dusuk": {
+        "tr": "OCR kalitesi düşük: {ok}/{hedef} sayfa, ortalama güven {guven:.0f}. Çeviri başlatılmadı; yeniden tarayın veya 'Düşük OCR kalitesine rağmen devam et' seçeneğini işaretleyin.",
+        "en": "OCR quality is low: {ok}/{hedef} pages, average confidence {guven:.0f}. Translation was not started; rescan or tick 'Continue despite low OCR quality'.",
+        "de": "OCR-Qualität ist niedrig: {ok}/{hedef} Seiten, durchschnittliche Konfidenz {guven:.0f}. Übersetzung nicht gestartet; neu scannen oder 'Trotz niedriger OCR-Qualität fortfahren' wählen.",
+    },
+    "kitap_ocr_hata": {
+        "tr": "OCR sırasında hata: {hata}",
+        "en": "Error during OCR: {hata}",
+        "de": "Fehler während OCR: {hata}",
+    },
+    "kitap_ocr_durduruldu": {
+        "tr": "OCR durduruldu; çeviri başlatılmadı.",
+        "en": "OCR stopped; translation was not started.",
+        "de": "OCR gestoppt; Übersetzung nicht gestartet.",
+    },
+    "kitap_ocr_uyari": {
+        "tr": "OCR uyarısı: {uyari}",
+        "en": "OCR warning: {uyari}",
+        "de": "OCR-Warnung: {uyari}",
+    },
 }

@@ -180,6 +180,7 @@ import pdfchat_fitz_compat as _fitz_compat
 log.info("fitz uyum katmanı: %s", _fitz_compat.uygula())
 
 import pdfchat_kitap_cevirisi as _kitap_cevirisi
+import pdfchat_tarama_kalitesi as _tarama_kalitesi
 from pdfchat_local_actions import (parse_local_action, execute_local_action, LocalAction,
                                    parse_page_reference, build_page_context, _PAGE_SCOPE_MARKER, _wider_document_requested)
 from pdfchat_extract_summary import physical_pages as _summary_physical_pages, select_summary  # aday 25: scope_text ölü import
@@ -16399,6 +16400,10 @@ class App(ctk.CTk):
                                                sticky="w", pady=(8, 2))
         sozluk_box = ctk.CTkTextbox(form, height=72, wrap="word")
         sozluk_box.grid(row=4, column=0, columnspan=3, sticky="ew")
+        zorla_var = ctk.BooleanVar(value=False)
+        ctk.CTkCheckBox(form, text=_ui_metin(dil, "kitap_dusuk_kalite_devam"),
+                        variable=zorla_var
+                        ).grid(row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         eylem = ctk.CTkFrame(win, fg_color="transparent")
         eylem.pack(fill="x", padx=14, pady=(10, 4))
@@ -16503,34 +16508,8 @@ class App(ctk.CTk):
                 disa_btn.configure(state="normal")
                 ikidilli_btn.configure(state="normal")
 
-        def _baslat() -> None:
-            if win._kitap_calisiyor:
-                return
-            yol = dosya_var.get().strip()
-            if not yol or not Path(yol).is_file():
-                messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
-                                     _ui_metin(dil, "kitap_dosya_yok"), parent=win)
-                return
-            pkey = etiket_to_key.get(saglayici_var.get(), self.provider)
-            model = model_var.get().strip()
-            anahtar = _load_api_key_secure(pkey, self._settings)
-            if not anahtar:
-                messagebox.showerror(
-                    _ui_metin(dil, "kitap_cevir_baslik"),
-                    _ui_metin(dil, "kitap_anahtar_yok").format(
-                        etiket=PROVIDERS[pkey]["label"]), parent=win)
-                return
-            try:
-                metin = _dosya_metni(yol)
-            except Exception as exc:
-                messagebox.showerror(
-                    _ui_metin(dil, "kitap_cevir_baslik"),
-                    _ui_metin(dil, "kitap_okunamadi").format(hata=exc), parent=win)
-                return
-            if not metin:
-                messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
-                                     _ui_metin(dil, "kitap_metin_yok"), parent=win)
-                return
+        def _ceviri_baslat(metin: str, yol: str, pkey: str, model: str,
+                           anahtar: str, ocr_raporu=None) -> None:
             kaynak_dil_gosterim = kaynak_var.get()
             kaynak_dil = ("auto" if kaynak_dil_gosterim == dil_auto
                           else dil_haritasi.get(kaynak_dil_gosterim, "auto"))
@@ -16556,6 +16535,11 @@ class App(ctk.CTk):
                         style_note=uslup_entry.get().strip(),
                         chunk_tokens=int(parca_var.get()), max_workers=3)
             except Exception as exc:
+                win._kitap_calisiyor = False
+                win._kitap_stop = None
+                baslat_btn.configure(state="normal")
+                duraklat_btn.configure(state="disabled")
+                iptal_btn.configure(state="disabled")
                 messagebox.showerror(
                     _ui_metin(dil, "kitap_cevir_baslik"),
                     _ui_metin(dil, "kitap_baslat_hata").format(hata=exc), parent=win)
@@ -16568,8 +16552,15 @@ class App(ctk.CTk):
             ilerleme.set(tamam / toplam if toplam else 0)
             durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
                 tamam=tamam, toplam=toplam))
-            log_box.delete("1.0", "end")
-            log_box.insert("end", _ui_metin(dil, "kitap_dosya").format(ad=Path(yol).name) + "\n")
+            if ocr_raporu is not None:
+                log_box.insert("end", _ui_metin(dil, "kitap_ocr_ozet").format(
+                    ok=ocr_raporu.ok_sayfa, hedef=ocr_raporu.hedef_sayfa,
+                    guven=ocr_raporu.ortalama_guven,
+                    kapsama=ocr_raporu.kapsama * 100) + "\n")
+                for uyari in ocr_raporu.uyarilar:
+                    log_box.insert("end", _ui_metin(dil, "kitap_ocr_uyari").format(
+                        uyari=uyari) + "\n")
+                log_box.see("end")
             win._kitap_calisiyor = True
             win._kitap_son_cikti = None
             durdur = threading.Event()
@@ -16595,40 +16586,6 @@ class App(ctk.CTk):
                         raise _kitap_cevirisi.KitapCeviriFatalHata(str(exc)) from exc
                     raise
 
-            def _pompa(_win=win, _job_dir=job_dir) -> None:
-                try:
-                    if not _win.winfo_exists():
-                        return
-                except Exception:
-                    return
-                while True:
-                    try:
-                        olay = _win._kitap_kuyruk.get_nowait()
-                    except queue.Empty:
-                        break
-                    tip = olay.get("tip")
-                    if tip == _kitap_cevirisi.OZET_TIP_CEVIRI:
-                        t, top = int(olay.get("tamam", 0)), int(olay.get("toplam", 1)) or 1
-                        ilerleme.set(t / top)
-                        durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
-                            tamam=t, toplam=top))
-                        log_box.insert("end", f"✓ {int(olay.get('id', 0)) + 1}\n")
-                        log_box.see("end")
-                    elif tip == _kitap_cevirisi.OZET_TIP_HATA:
-                        log_box.insert("end", _ui_metin(dil, "kitap_parca_hata").format(
-                            no=int(olay.get("id", 0)) + 1,
-                            hata=str(olay.get("hata", ""))) + "\n")
-                        log_box.see("end")
-                    elif tip == "bitti":
-                        ozet = dict(olay.get("ozet") or {})
-                        win._kitap_job_bitis = ozet
-                        _bitir(ozet)
-                if getattr(_win, "_kitap_calisiyor", False):
-                    try:
-                        _win.after(120, _pompa)
-                    except Exception:
-                        pass
-
             def _isci() -> None:
                 try:
                     ozet = _kitap_cevirisi.parcalari_cevir(
@@ -16643,6 +16600,213 @@ class App(ctk.CTk):
 
             threading.Thread(target=_isci, name="kitap_cevirisi", daemon=True).start()
             win.after(120, _pompa)
+
+        def _pompa(_win=win) -> None:
+            try:
+                if not _win.winfo_exists():
+                    return
+            except Exception:
+                return
+            while True:
+                try:
+                    olay = _win._kitap_kuyruk.get_nowait()
+                except queue.Empty:
+                    break
+                tip = olay.get("tip")
+                if tip == "ocr_ilerleme":
+                    t, top = int(olay.get("tamam", 0)), int(olay.get("toplam", 1)) or 1
+                    ilerleme.set(t / top)
+                    durum_lbl.configure(text=_ui_metin(dil, "kitap_ocr_ilerleme").format(
+                        tamam=t, toplam=top))
+                elif tip == "ocr_bitti":
+                    if olay.get("durduruldu"):
+                        win._kitap_calisiyor = False
+                        win._kitap_stop = None
+                        baslat_btn.configure(state="normal")
+                        duraklat_btn.configure(state="disabled")
+                        iptal_btn.configure(state="disabled")
+                        durum_lbl.configure(text=_ui_metin(dil, "kitap_ocr_durduruldu"))
+                    elif olay.get("hata"):
+                        win._kitap_calisiyor = False
+                        win._kitap_stop = None
+                        baslat_btn.configure(state="normal")
+                        duraklat_btn.configure(state="disabled")
+                        iptal_btn.configure(state="disabled")
+                        hata_m = _ui_metin(dil, "kitap_ocr_hata").format(
+                            hata=olay.get("hata"))
+                        durum_lbl.configure(text=hata_m)
+                        messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                             hata_m, parent=win)
+                    else:
+                        rapor = olay.get("rapor")
+                        if rapor is not None:
+                            log_box.insert("end", _ui_metin(dil, "kitap_ocr_ozet").format(
+                                ok=rapor.ok_sayfa, hedef=rapor.hedef_sayfa,
+                                guven=rapor.ortalama_guven,
+                                kapsama=rapor.kapsama * 100) + "\n")
+                            for uyari in rapor.uyarilar:
+                                log_box.insert("end", _ui_metin(dil, "kitap_ocr_uyari").format(
+                                    uyari=uyari) + "\n")
+                            log_box.see("end")
+                        if (rapor is not None and rapor.durum == "dusuk"
+                                and not bool(zorla_var.get())):
+                            win._kitap_calisiyor = False
+                            win._kitap_stop = None
+                            baslat_btn.configure(state="normal")
+                            duraklat_btn.configure(state="disabled")
+                            iptal_btn.configure(state="disabled")
+                            mesaj = _ui_metin(dil, "kitap_ocr_dusuk").format(
+                                ok=rapor.ok_sayfa, hedef=rapor.hedef_sayfa,
+                                guven=rapor.ortalama_guven)
+                            durum_lbl.configure(text=mesaj)
+                            messagebox.showwarning(_ui_metin(dil, "kitap_cevir_baslik"),
+                                                   mesaj, parent=win)
+                        else:
+                            aktif = getattr(win, "_kitap_aktif", None) or {}
+                            _ceviri_baslat(olay.get("metin", ""),
+                                           aktif.get("yol", ""),
+                                           aktif.get("pkey", ""),
+                                           aktif.get("model", ""),
+                                           aktif.get("anahtar", ""), rapor)
+                elif tip == _kitap_cevirisi.OZET_TIP_CEVIRI:
+                    t, top = int(olay.get("tamam", 0)), int(olay.get("toplam", 1)) or 1
+                    ilerleme.set(t / top)
+                    durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
+                        tamam=t, toplam=top))
+                    log_box.insert("end", f"✓ {int(olay.get('id', 0)) + 1}\n")
+                    log_box.see("end")
+                elif tip == _kitap_cevirisi.OZET_TIP_HATA:
+                    log_box.insert("end", _ui_metin(dil, "kitap_parca_hata").format(
+                        no=int(olay.get("id", 0)) + 1,
+                        hata=str(olay.get("hata", ""))) + "\n")
+                    log_box.see("end")
+                elif tip == "bitti":
+                    ozet = dict(olay.get("ozet") or {})
+                    win._kitap_job_bitis = ozet
+                    _bitir(ozet)
+            if getattr(_win, "_kitap_calisiyor", False):
+                try:
+                    _win.after(120, _pompa)
+                except Exception:
+                    pass
+
+        def _baslat() -> None:
+            if win._kitap_calisiyor:
+                return
+            yol = dosya_var.get().strip()
+            if not yol or not Path(yol).is_file():
+                messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                     _ui_metin(dil, "kitap_dosya_yok"), parent=win)
+                return
+            pkey = etiket_to_key.get(saglayici_var.get(), self.provider)
+            model = model_var.get().strip()
+            anahtar = _load_api_key_secure(pkey, self._settings)
+            if not anahtar:
+                messagebox.showerror(
+                    _ui_metin(dil, "kitap_cevir_baslik"),
+                    _ui_metin(dil, "kitap_anahtar_yok").format(
+                        etiket=PROVIDERS[pkey]["label"]), parent=win)
+                return
+            log_box.delete("1.0", "end")
+            log_box.insert("end", _ui_metin(dil, "kitap_dosya").format(
+                ad=Path(yol).name) + "\n")
+            if Path(yol).suffix.lower() == ".pdf":
+                try:
+                    sayfa_sayisi, sayfa_metinleri, taranmis = (
+                        _tarama_kalitesi.pdf_sayfa_dokumu(yol))
+                except Exception as exc:
+                    messagebox.showerror(
+                        _ui_metin(dil, "kitap_cevir_baslik"),
+                        _ui_metin(dil, "kitap_okunamadi").format(hata=exc), parent=win)
+                    return
+                if taranmis:
+                    try:
+                        rapor = _tarama_kalitesi.tarama_raporu(
+                            yol, pages=taranmis, max_pages=6)
+                    except Exception as exc:
+                        messagebox.showerror(
+                            _ui_metin(dil, "kitap_cevir_baslik"),
+                            _ui_metin(dil, "kitap_okunamadi").format(hata=exc), parent=win)
+                        return
+                    durum_adlari = {
+                        "iyi": _ui_metin(dil, "kitap_durum_iyi"),
+                        "orta": _ui_metin(dil, "kitap_durum_orta"),
+                        "dusuk": _ui_metin(dil, "kitap_durum_dusuk"),
+                    }
+                    durum_metni = durum_adlari.get(rapor.status, rapor.status)
+                    log_box.insert("end", _ui_metin(dil, "kitap_tarama_gecerli").format(
+                        durum=durum_metni, skor=rapor.score) + "\n")
+                    if rapor.status != "iyi":
+                        sorunlar = sorted({s for p in rapor.pages for s in p.issues})
+                        mesaj = "\n\n".join([
+                            _ui_metin(dil, "kitap_tarama_ozet").format(
+                                taranmis=len(taranmis), toplam=sayfa_sayisi,
+                                durum=durum_metni, skor=rapor.score),
+                            _ui_metin(dil, "kitap_tarama_sorunlar").format(
+                                sorunlar="; ".join(sorunlar) if sorunlar
+                                else _ui_metin(dil, "kitap_tarama_sorun_yok")),
+                            _ui_metin(dil, "kitap_tarama_tavsiye").format(
+                                tavsiye=rapor.advice),
+                            _ui_metin(dil, "kitap_tarama_devam_sorusu"),
+                        ])
+                        if not messagebox.askyesno(
+                                _ui_metin(dil, "kitap_tarama_baslik"), mesaj,
+                                parent=win):
+                            return
+                    win._kitap_aktif = {"yol": yol, "pkey": pkey,
+                                        "model": model, "anahtar": anahtar}
+                    win._kitap_calisiyor = True
+                    win._kitap_son_cikti = None
+                    durdur = threading.Event()
+                    win._kitap_stop = durdur
+                    win._kitap_pause = None
+                    baslat_btn.configure(state="disabled")
+                    duraklat_btn.configure(state="disabled")
+                    iptal_btn.configure(state="normal")
+                    disa_btn.configure(state="disabled")
+                    ikidilli_btn.configure(state="disabled")
+                    onizle_btn.configure(state="disabled")
+                    ilerleme.set(0)
+                    durum_lbl.configure(text=_ui_metin(dil, "kitap_ocr_ilerleme").format(
+                        tamam=0, toplam=len(taranmis)))
+                    kuyruk = win._kitap_kuyruk
+
+                    def _ocr_isci() -> None:
+                        try:
+                            metin, ocr_rap = _tarama_kalitesi.ocr_ve_metin_birlestir(
+                                yol, sayfa_metinleri, taranmis,
+                                progress=lambda t, top: kuyruk.put(
+                                    {"tip": "ocr_ilerleme", "tamam": t, "toplam": top}),
+                                iptal=durdur.is_set)
+                            kuyruk.put({"tip": "ocr_bitti", "metin": metin,
+                                        "rapor": ocr_rap,
+                                        "durduruldu": durdur.is_set()})
+                        except Exception as exc:
+                            kuyruk.put({"tip": "ocr_bitti",
+                                        "hata": f"{type(exc).__name__}: {exc}"})
+
+                    threading.Thread(target=_ocr_isci, name="kitap_ocr",
+                                     daemon=True).start()
+                    win.after(120, _pompa)
+                    return
+                metin = "\n\n".join(p.strip() for p in sayfa_metinleri if p.strip())
+                if not metin:
+                    messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                         _ui_metin(dil, "kitap_metin_yok"), parent=win)
+                    return
+            else:
+                try:
+                    metin = _dosya_metni(yol)
+                except Exception as exc:
+                    messagebox.showerror(
+                        _ui_metin(dil, "kitap_cevir_baslik"),
+                        _ui_metin(dil, "kitap_okunamadi").format(hata=exc), parent=win)
+                    return
+                if not metin:
+                    messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                         _ui_metin(dil, "kitap_metin_yok"), parent=win)
+                    return
+            _ceviri_baslat(metin, yol, pkey, model, anahtar, None)
 
         def _duraklat() -> None:
             if not win._kitap_calisiyor or win._kitap_pause is None:
