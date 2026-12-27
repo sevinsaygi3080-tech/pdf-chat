@@ -31,6 +31,7 @@ class AppConfig:
     COHERE_TIMEOUT_SEC: int = 90
     OPENROUTER_TIMEOUT_SEC: int = 90   # aday-109: OpenRouter (OpenAI-uyumlu)
     NVIDIA_TIMEOUT_SEC: int = 90       # aday-132: NVIDIA NIM (OpenAI-uyumlu)
+    PARTICLE_TIMEOUT_SEC: int = 90     # Particle AI (OpenAI-uyumlu)
     MAX_API_RETRIES: int = 3
     MIN_AVAILABLE_TOKENS: int = 400
 

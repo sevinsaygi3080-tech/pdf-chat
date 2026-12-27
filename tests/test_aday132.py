@@ -46,9 +46,9 @@ def test_132_kaynak_pinleri():
               "https://integrate.api.nvidia.com/v1/chat/completions",  # aday-152: kimlikli deneme (public /models degil)
               "return call_nvidia(api_key, model, messages, system, max_completion)",
               'elif provider == "nvidia":                        # aday-132',
-              'provider in ("groq", "openrouter", "nvidia")'):
+              'provider in ("groq", "openrouter", "nvidia", "particle")'):
         assert a in s, a
-    assert len(re.findall(r'provider not in \("ollama", "openrouter", "nvidia"\)', s)) == 2
+    assert len(re.findall(r'provider not in \("ollama", "openrouter", "nvidia", "particle"\)', s)) == 2
     man = (KOK / "man" / "pdf-chat-nuitka.1").read_text(encoding="utf-8")
     assert "NVIDIA_API_KEY" in man
 
@@ -135,9 +135,9 @@ def test_132_kvkk_kapisi(monkeypatch):
 def test_132_zincir_sirasi_nvidia_son(monkeypatch):
     monkeypatch.delenv("PDFCHAT_PROVIDER_CHAIN", raising=False)
     monkeypatch.setattr(app, "load_settings", lambda: {"provider_chain": ""}, raising=True)
-    assert app._provider_chain_sirasi("groq") == ["groq", "ollama", "openrouter", "nvidia"]
+    assert app._provider_chain_sirasi("groq") == ["groq", "ollama", "openrouter", "nvidia", "particle"]
     monkeypatch.setenv("PDFCHAT_PROVIDER_CHAIN", "nvidia")
-    assert app._provider_chain_sirasi("groq") == ["groq", "nvidia", "ollama", "openrouter"]
+    assert app._provider_chain_sirasi("groq") == ["groq", "nvidia", "ollama", "openrouter", "particle"]
 
 
 def test_132_akis_siz_ozet_yolu(monkeypatch):

@@ -2734,7 +2734,22 @@ PROVIDERS: dict[str, dict[str, Any]] = {
             "nvidia/nemotron-3.5-bolt-e4b",
         ],
     },
-    # NOT: "local" provider kaldırıldı — sohbet için sadece online AI (Groq, Ollama, Cohere, OpenRouter, NVIDIA).
+    "particle": {
+        "label": "Particle",
+        "color": "#8b5cf6",
+        "color_h": "#7c3aed",
+        "placeholder": "pai-...",
+        "default_key": os.environ.get("PARTICLE_API_KEY", ""),
+        # OpenAI-uyumlu Particle AI ucu (https://api.particle.ai/v1).
+        # Katalog canlı /v1/models ile doğrulanır; liste zamanla değişebilir.
+        "models": [
+            "particle-1",
+            "z-ai/glm-5.3-flash",
+            "deepseek-ai/deepseek-v4.1-flash",
+            "moonshotai/kimi-k3.1-pro",
+        ],
+    },
+    # NOT: "local" provider kaldırıldı — sohbet için sadece online AI (Groq, Ollama, Cohere, OpenRouter, NVIDIA, Particle).
     # Yerel GGUF modeli yalnızca önişlem (LocalPreprocessor) için kullanılır.
 }
 
@@ -4469,6 +4484,7 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
     endpoints = {
         "groq": ("Groq", "https://api.groq.com/openai/v1/models"),
         "cohere": ("Cohere", "https://api.cohere.com/v1/models"),
+        "particle": ("Particle", "https://api.particle.ai/v1/models"),
     }
     if provider not in endpoints:
         return "warn", _ui_metin(_ui_dili(), "bilinmeyen_saglayici")
@@ -4486,7 +4502,7 @@ def _check_models_cloud_key_ag(provider: str, api_key: str) -> tuple[str, str]:
                     return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
                 if not isinstance(data, dict) or "error" in data:
                     return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
-                gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider == "groq" else isinstance(data.get("models"), list)
+                gecerli = (isinstance(data.get("data"), list) and data.get("object") == "list") if provider in ("groq", "particle") else isinstance(data.get("models"), list)
                 if not gecerli:
                     return "warn", _ui_metin(_ui_dili(), "dogrulama_yaniti").format(etiket=label)
                 return "ok", _ui_metin(_ui_dili(), "anahtar_gecerli").format(etiket=label)
@@ -4506,6 +4522,10 @@ def _check_groq_cloud_key(api_key: str) -> tuple[str, str]:
 
 def _check_cohere_cloud_key(api_key: str) -> tuple[str, str]:
     return _check_models_cloud_key("cohere", api_key)
+
+
+def _check_particle_cloud_key(api_key: str) -> tuple[str, str]:
+    return _check_models_cloud_key("particle", api_key)
 
 
 def _openrouter_kalan_metni(ic: dict) -> str:
@@ -4728,6 +4748,7 @@ _rate_limit_locks: dict[str, threading.Lock] = {
     "cohere": threading.Lock(),
     "openrouter": threading.Lock(),          # aday-109
     "nvidia": threading.Lock(),              # aday-132
+    "particle": threading.Lock(),
 }
 _last_api_call_times: dict[str, float] = {
     "groq": 0.0,
@@ -4735,6 +4756,7 @@ _last_api_call_times: dict[str, float] = {
     "cohere": 0.0,
     "openrouter": 0.0,                       # aday-109
     "nvidia": 0.0,                           # aday-132
+    "particle": 0.0,
 }
 
 
@@ -6046,6 +6068,21 @@ def call_nvidia(
         max_completion=max_completion)
 
 
+def call_particle(
+    api_key: str,
+    model: str,
+    messages: list[dict[str, str]],
+    system: str,
+    max_completion: int | None = None,
+) -> str:
+    """Particle AI (OpenAI-uyumlu) — tek-POST, akış-yok."""
+    return _call_openai_uyumlu(
+        "particle", api_key, model, messages, system,
+        "https://api.particle.ai/v1/chat/completions",
+        CONFIG.PARTICLE_TIMEOUT_SEC,
+        max_completion=max_completion)
+
+
 def call_ollama(
     api_key: str,
     model: str,
@@ -6613,6 +6650,8 @@ def call_api(
         return call_openrouter(api_key, model, messages, system, max_completion)
     if provider == "nvidia":                          # aday-132
         return call_nvidia(api_key, model, messages, system, max_completion)
+    if provider == "particle":
+        return call_particle(api_key, model, messages, system, max_completion)
     # NOT: "local" provider sohbet için kaldırıldı — sadece online AI provider'lar desteklenir.
     # Yerel GGUF modeli yalnızca önişlem (LocalPreprocessor) için kullanılır.
     raise RuntimeError(f"Bilinmeyen provider: {provider}")
@@ -7028,6 +7067,11 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
         payload={"model":model,"messages":[{"role":"system","content":system}]+messages,
                  "max_tokens":max_tokens,"temperature":0.5,"stream":False}
         timeout=CONFIG.NVIDIA_TIMEOUT_SEC
+    elif provider == "particle":
+        url="https://api.particle.ai/v1/chat/completions"
+        payload={"model":model,"messages":[{"role":"system","content":system}]+messages,
+                 "max_tokens":max_tokens,"temperature":0.5,"stream":False}
+        timeout=CONFIG.PARTICLE_TIMEOUT_SEC
     else: raise ValueError("Bilinmeyen sağlayıcı")
     if strict_exact and payload != strict_payload:
         raise VerifiedPlanPreflightError("Hazırlanan istek doğrulanmış planla uyuşmuyor; çevrimiçi istek yapılmadı.")
@@ -7074,7 +7118,7 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
             try:
                 if provider == "ollama":
                     inp, out = data.get("prompt_eval_count"), data.get("eval_count")
-                elif provider in ("groq", "openrouter", "nvidia"):
+                elif provider in ("groq", "openrouter", "nvidia", "particle"):
                     u=data.get("usage") or {}; inp, out=u.get("prompt_tokens"), u.get("completion_tokens")
                 else:
                     u=(data.get("usage") or {}).get("tokens") or {}
@@ -7084,7 +7128,7 @@ def _call_economic_summary_once(provider: str, key: str, model: str, message: st
         # aday-80 (m4): bozuk-200-şekilleri KeyError/TypeError olarak ham
         # sızamaz — get-zincirleri + mevcut isinstance-guard temiz
         # RuntimeError üretir (çağıran graceful-yolları bunu bilir).
-        if provider in ("groq", "openrouter", "nvidia"):
+        if provider in ("groq", "openrouter", "nvidia", "particle"):
             _choices = data.get("choices")
             _choice = _choices[0] if isinstance(_choices, list) and _choices and isinstance(_choices[0], dict) else {}
             _msg = _choice.get("message")
@@ -7253,7 +7297,7 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
 
     Sıra kaynağı: PDFCHAT_PROVIDER_CHAIN (virgüllü) yoksa ayarlar
     'provider_chain' (liste ya da virgüllü metin) yoksa varsayılan
-    groq > ollama > openrouter > nvidia. Bilinmeyen ad düşer; anahtarı olmayan
+    groq > ollama > openrouter > nvidia > particle. Bilinmeyen ad düşer; anahtarı olmayan
     çağıran katmanda atlanır — burada yalnız ad-sırası kurulur.
     """
     ham = os.environ.get("PDFCHAT_PROVIDER_CHAIN", "").strip()
@@ -7264,7 +7308,7 @@ def _provider_chain_sirasi(ilk_saglayici: str) -> list[str]:
             ayar = ""
         ham = ayar if isinstance(ayar, str) else ",".join(map(str, ayar or []))
     sira: list[str] = []
-    for parca in [ilk_saglayici] + ham.split(",") + ["groq", "ollama", "openrouter", "nvidia"]:
+    for parca in [ilk_saglayici] + ham.split(",") + ["groq", "ollama", "openrouter", "nvidia", "particle"]:
         ad = parca.strip().lower()
         if ad in PROVIDERS and ad not in sira:
             sira.append(ad)
@@ -8517,7 +8561,7 @@ def _answer_ocr_question(api_key: str, question: str, page: int, pdf_text: str,
         cap = min(cap, int(min(GROQ_MODEL_LIMITS.get(model, 8192), _groq_tpm_limit(model)) * .80))
     elif provider == "cohere":
         cap = min(cap, COHERE_MODEL_LIMITS.get(model, 8192))
-    elif provider not in ("ollama", "openrouter", "nvidia"):
+    elif provider not in ("ollama", "openrouter", "nvidia", "particle"):
         return "Sağlayıcı desteklenmiyor; çevrimiçi istek yapılmadı.", [], "", False
     if cap < 4096:
         return "Modelin güvenli istek bütçesi yetersiz; çevrimiçi istek yapılmadı.", [], "", False
@@ -8658,7 +8702,7 @@ def _answer_ocr_index_question(api_key: str, question: str, pdf_text: str, pdf_n
         cap=min(cap,int(min(GROQ_MODEL_LIMITS.get(model,8192),_groq_tpm_limit(model))*.80))
     elif provider == "cohere":
         cap=min(cap,COHERE_MODEL_LIMITS.get(model,8192))
-    elif provider not in ("ollama", "openrouter", "nvidia"):
+    elif provider not in ("ollama", "openrouter", "nvidia", "particle"):
         return "Sağlayıcı desteklenmiyor; çevrimiçi istek yapılmadı.", [], "", False
     if cap<4096:
         return "Modelin güvenli istek bütçesi yetersiz; çevrimiçi istek yapılmadı.", [], "", False
@@ -14664,7 +14708,7 @@ class App(ctk.CTk):
         self.saglayici_basligi_lbl.grid(row=1, column=0, sticky="w", padx=14, pady=(8, 3))
         pf = ctk.CTkFrame(tab_sag, fg_color="transparent")
         pf.grid(row=2, column=0, sticky="ew", padx=14)
-        pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)   # aday-112: +Open; aday-132: +NV
+        pf.grid_columnconfigure((0, 1, 2, 3, 4, 5), weight=1)   # aday-112: +Open; aday-132: +NV; +Particle
 
         self.btn_groq = ctk.CTkButton(
             pf,
@@ -14737,6 +14781,21 @@ class App(ctk.CTk):
             border_color=C["border"],
         )
         self.btn_nvidia.grid(row=0, column=4, sticky="ew", padx=(3, 0))
+
+        self.btn_particle = ctk.CTkButton(                    # Particle AI
+            pf,
+            text="Particle",
+            command=lambda: self._switch("particle"),
+            fg_color=C["surface2"],
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=12, weight="bold"),
+            height=34,
+            corner_radius=8,
+            border_width=1,
+            border_color=C["border"],
+        )
+        self.btn_particle.grid(row=0, column=5, sticky="ew", padx=(3, 0))
 
         # aday-130: yalnız-yerel kalıcı kilit düğmesi
         self.yalniz_yerel_var = ctk.BooleanVar(value=_yalniz_yerel_aktif())
@@ -16547,7 +16606,7 @@ class App(ctk.CTk):
         # cohere=#6366f1, openrouter=#f59e0b).
         for _ad, _btn in (("groq", self.btn_groq), ("ollama", self.btn_ollama),
                           ("cohere", self.btn_cohere), ("openrouter", self.btn_open),
-                          ("nvidia", self.btn_nvidia)):
+                          ("nvidia", self.btn_nvidia), ("particle", self.btn_particle)):
             if _ad == p:
                 _btn.configure(fg_color=pv["color"], hover_color=pv["color_h"],
                                text_color="white")
@@ -16692,7 +16751,8 @@ class App(ctk.CTk):
                     "groq": _check_groq_cloud_key,
                     "cohere": _check_cohere_cloud_key,
                     "openrouter": _check_openrouter_cloud_key,   # aday-109
-                    "nvidia": _check_nvidia_cloud_key}   # aday-132
+                    "nvidia": _check_nvidia_cloud_key,   # aday-132
+                    "particle": _check_particle_cloud_key}
         if provider not in checkers: return
         identity = (provider,key)
         if self._key_check_inflight == identity: return
@@ -16798,7 +16858,8 @@ class App(ctk.CTk):
         iscten_after(self, ms, fn, *args)
 
     _KVKK_SAGLAYICI_ETIKET = {"groq": "Groq", "cohere": "Cohere",
-                              "ollama": "Ollama servisi", "nvidia": "NVIDIA"}
+                              "ollama": "Ollama servisi", "nvidia": "NVIDIA",
+                              "particle": "Particle"}
 
     def _kvkk_dis_aktarim_onayi(
         self,
