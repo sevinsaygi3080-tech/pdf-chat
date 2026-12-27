@@ -601,7 +601,7 @@ _VEKTOR_CUMLE_KESITI = 8
 # sonrası ilk-K uygun aday e5-kosinüsüyle yeniden sıralanır; kalan sıra
 # korunur. Varsayılan KAPALI — model 2,24 GB, ~2,7 vektör/sn (pre-AVX2
 # CPU); yerel model yoksa kanal sessizce devre dışı (ağ ASLA başlamaz).
-_HAVUZ_RERANK_VARSAYILAN = False
+_HAVUZ_RERANK_VARSAYILAN = True  # aday-214 (188 çift): 2 bağımsız ölçümde +9 ilk-madde kazancı
 _RERANK_KESIT_ADEDI = 5   # aday-190 süpürmesi: K=5, K=10'un sayfa-kazanımını
                           # aynen korur, ilk-madde bedelini yarıya indirir
                           # (44,1→46,2; taban 47,3) ve çapa-MRR'ı tabanın

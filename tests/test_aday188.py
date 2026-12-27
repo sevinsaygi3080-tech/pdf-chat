@@ -1,10 +1,12 @@
 """aday-188: havuz-rerank (e5-large) — kapı, sabit ve yerel-varlık pinleri.
 
 Kural: PDFCHAT_HAVUZ_RERANK=1 ile hizala_cevap ilk-10 uygun adayı e5
-kosinüsüyle yeniden sıralar; varsayılan KAPALI. Motor yalnız YEREL model
-varsa kurulur (ağ ASLA başlamaz); yoksa sıra aynen korunur. Uçtan-uca
-etki tests/benchmark_havuz_vektor ile ölçülür (aday186 faz-2 kanıtı:
-aynı havuzda e5 çapa-top1 %31→%59).
+kosinüsüyle yeniden sıralar. **Varsayılan AÇIK** (aday-214 onay).
+Motor yalnız YEREL model varsa kurulur (ağ ASLA başlamaz); yoksa sıra
+aynen korunur. Uçtan-uça etki tests/benchmark_havuz_vektor ile ölçülür
+(aday186 faz-2 kanıtı: aynı havuzda e5 çapa-top1 %31→%59).
+Kısa özet: aday-214 iki bağımsız 188-çift ölçümde rerank'ın +9 ilk-madde
+kazancını doğruladı; varsayılan AÇIK yapıldı.
 """
 import sys
 from pathlib import Path
@@ -12,17 +14,18 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 
-def test_kapi_varsayilan_kapali(monkeypatch):
+def test_kapi_varsayilan_acik(monkeypatch):
     monkeypatch.delenv("PDFCHAT_HAVUZ_RERANK", raising=False)
     import pdfchat_yerel_anlam as ya
-    assert ya._havuz_rerank_istek() is False
-    assert ya._HAVUZ_RERANK_VARSAYILAN is False
+    assert ya._havuz_rerank_istek() is True
+    assert ya._HAVUZ_RERANK_VARSAYILAN is True
 
 
 def test_kapi_degerleri(monkeypatch):
     import pdfchat_yerel_anlam as ya
     for ham, beklenen in (("1", True), ("true", True), ("0", False),
-                          ("off", False), ("hayır", False), ("", False)):
+                          ("off", False), ("hayır", False), ("", True)):
+        # boş string → varsayılan (AÇIK, aday-214 onay)
         monkeypatch.setenv("PDFCHAT_HAVUZ_RERANK", ham)
         assert ya._havuz_rerank_istek() is beklenen, ham
 
