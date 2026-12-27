@@ -44,6 +44,8 @@ def test_gecmis_html_arama_arayuzu_icerir(tmp_path):
 def test_oturum_tarayicisi_goster_ve_global_ara_kaynak_baglari():
     """Tarayıcı penceresinde 'Göster' + uygulama içi pencere + global arama."""
     kaynak = (Path(app.__file__).read_text(encoding='utf-8'))
+    kaynak += (Path(app.__file__).with_name('pdfchat_oturum_tarayici_ui.py')
+               .read_text(encoding='utf-8'))
     # Metinler pdfchat_ui_text sözlüğünden verilir (aday-173): sabit-literal
     # yerine sözlük anahtarı sabitlenir; tr çıktıları aynıdır.
     assert '_ui_metin(_ui_dili(), "goster")' in kaynak

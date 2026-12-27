@@ -37,6 +37,7 @@ def test_legacy_liste_olmayan_klasor_bos(tmp_path):
 
 def test_kaynak_pinleri():
     kaynak = Path(app.__file__).read_text(encoding='utf-8')
+    kaynak += Path(app.__file__).with_name('pdfchat_oturum_tarayici_ui.py').read_text(encoding='utf-8')
     for ad in ('_load_session_file', '_delete_session', '_delete_all_sessions'):
         assert kaynak.count(f'def {ad}(') == 1, ad
     assert 'def _legacy_session_dosyalari(' in kaynak
