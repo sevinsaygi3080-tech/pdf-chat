@@ -354,7 +354,8 @@ def test_v44_gonderim_yolu_yerel_motora_bagli():
     assert "_parse_translation_request_yerel(" in src
     # onaylı indirme akışı (sözlükten)
     from pdfchat_ui_text import METINLER
-    assert "ceviri_paket_onay_baslik" in src
+    viewer_src = (ROOT / "src" / "pdfchat_viewer_cevir_ui.py").read_text(encoding="utf-8")
+    assert "ceviri_paket_onay_baslik" in viewer_src
     assert METINLER["ceviri_paket_onay_baslik"]["tr"] == "Çevrimdışı çeviri paketi"
     assert "data/system/translate/" in src
     # yerel işçi + aktif sayfa yardımcısı
