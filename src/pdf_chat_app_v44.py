@@ -16395,9 +16395,14 @@ class App(ctk.CTk):
             placeholder_text=_ui_metin(dil, "kitap_uslup"))
         uslup_entry.pack(side="left", fill="x", expand=True, padx=(8, 0))
 
-        ctk.CTkLabel(form, text=_ui_metin(dil, "kitap_terim_sozlugu"),
-                     text_color=C["dim"]).grid(row=3, column=0, columnspan=3,
-                                               sticky="w", pady=(8, 2))
+        terim_baslik = ctk.CTkFrame(form, fg_color="transparent")
+        terim_baslik.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(8, 2))
+        ctk.CTkLabel(terim_baslik, text=_ui_metin(dil, "kitap_terim_sozlugu"),
+                     text_color=C["dim"]).pack(side="left")
+        terim_btn = ctk.CTkButton(
+            terim_baslik, text=_ui_metin(dil, "kitap_terim_cikar"), width=110,
+            height=26, fg_color=C["surface2"], hover_color=C["surface3"])
+        terim_btn.pack(side="right")
         sozluk_box = ctk.CTkTextbox(form, height=72, wrap="word")
         sozluk_box.grid(row=4, column=0, columnspan=3, sticky="ew")
         zorla_var = ctk.BooleanVar(value=False)
@@ -17000,6 +17005,114 @@ class App(ctk.CTk):
             durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
                 yol=hedef_yol))
 
+        def _terim_cikar() -> None:
+            yol = dosya_var.get().strip()
+            if not yol or not Path(yol).is_file():
+                messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                     _ui_metin(dil, "kitap_terim_dosya_yok"),
+                                     parent=win)
+                return
+            try:
+                if Path(yol).suffix.lower() == ".pdf":
+                    _, sayfa_metinleri, taranmis = _tarama_kalitesi.pdf_sayfa_dokumu(
+                        yol)
+                    metin = "\n\n".join(p.strip() for p in sayfa_metinleri
+                                          if p.strip())
+                    if not metin and taranmis:
+                        messagebox.showinfo(
+                            _ui_metin(dil, "kitap_terim_aday_baslik"),
+                            _ui_metin(dil, "kitap_terim_taranmis_uyari"), parent=win)
+                        return
+                else:
+                    metin = _dosya_metni(yol)
+            except Exception as exc:
+                messagebox.showerror(
+                    _ui_metin(dil, "kitap_terim_aday_baslik"),
+                    _ui_metin(dil, "kitap_terim_okunamadi").format(hata=exc),
+                    parent=win)
+                return
+            adaylar = _kitap_cevirisi.terim_adaylari(metin, max_aday=40)
+            if not adaylar:
+                messagebox.showinfo(_ui_metin(dil, "kitap_terim_aday_baslik"),
+                                    _ui_metin(dil, "kitap_terim_bulunamadi"),
+                                    parent=win)
+                return
+            t_win = ctk.CTkToplevel(win)
+            t_win.title(_ui_metin(dil, "kitap_terim_aday_baslik"))
+            t_win.geometry("760x580")
+            t_win.configure(fg_color=C["surface"])
+            try:
+                t_win.after(150, lambda: self._safe_grab(t_win))
+            except Exception:
+                pass
+            ctk.CTkLabel(t_win, text=_ui_metin(dil, "kitap_terim_aday_baslik"),
+                         font=ctk.CTkFont(size=15, weight="bold")
+                         ).pack(anchor="w", padx=14, pady=(12, 2))
+            ctk.CTkLabel(t_win, text=_ui_metin(dil, "kitap_terim_aday_aciklama"),
+                         text_color=C["dim"], justify="left", wraplength=720
+                         ).pack(fill="x", padx=14, pady=(0, 8))
+            liste = ctk.CTkScrollableFrame(t_win, fg_color="transparent")
+            liste.pack(fill="both", expand=True, padx=14, pady=(0, 8))
+            tur_adlari = {
+                "özel ad": _ui_metin(dil, "kitap_terim_tur_ozel"),
+                "kısaltma": _ui_metin(dil, "kitap_terim_tur_kisaltma"),
+                "terim": _ui_metin(dil, "kitap_terim_tur_terim"),
+            }
+            satirlar = []
+            for aday in adaylar:
+                satir = ctk.CTkFrame(liste, fg_color="transparent")
+                satir.pack(fill="x", pady=2)
+                sec = ctk.BooleanVar(value=False)
+                ctk.CTkCheckBox(satir, text="", variable=sec, width=24
+                                ).pack(side="left")
+                ctk.CTkLabel(
+                    satir,
+                    text=(f"{aday['terim']} ({tur_adlari.get(aday['tur'], aday['tur'])}, "
+                          + _ui_metin(dil, "kitap_terim_sayi").format(
+                              sayi=aday["sayi"]) + ")"),
+                    anchor="w", width=380).pack(side="left", padx=(4, 6))
+                hedef_kutu = ctk.CTkEntry(
+                    satir, height=28,
+                    placeholder_text=_ui_metin(dil, "kitap_terim_hedef"))
+                hedef_kutu.pack(side="left", fill="x", expand=True)
+                satirlar.append((sec, aday["terim"], hedef_kutu))
+
+            def _terimleri_ekle() -> None:
+                mevcut = _kitap_cevirisi.parse_glossary(
+                    sozluk_box.get("1.0", "end"))
+                var_olan = {_kitap_cevirisi._tr_kucuk(k) for k in mevcut}
+                eklenecek = []
+                for sec, terim, hedef_kutu in satirlar:
+                    if not sec.get():
+                        continue
+                    hedef = hedef_kutu.get().strip()
+                    if not hedef:
+                        continue
+                    anahtar = _kitap_cevirisi._tr_kucuk(terim)
+                    if anahtar in var_olan:
+                        continue
+                    eklenecek.append(f"{terim} = {hedef}")
+                    var_olan.add(anahtar)
+                if not eklenecek:
+                    messagebox.showinfo(
+                        _ui_metin(dil, "kitap_terim_aday_baslik"),
+                        _ui_metin(dil, "kitap_terim_secim_yok"), parent=t_win)
+                    return
+                onceki = sozluk_box.get("1.0", "end").rstrip()
+                sozluk_box.insert(
+                    "end", ("\n" if onceki else "") + "\n".join(eklenecek) + "\n")
+                durum_lbl.configure(text=_ui_metin(
+                    dil, "kitap_terim_eklendi").format(sayi=len(eklenecek)))
+                t_win.destroy()
+
+            alt = ctk.CTkFrame(t_win, fg_color="transparent")
+            alt.pack(fill="x", padx=14, pady=(0, 12))
+            ctk.CTkButton(alt, text=_ui_metin(dil, "kitap_terim_ekle"),
+                          command=_terimleri_ekle).pack(side="right")
+            ctk.CTkButton(alt, text=_ui_metin(dil, "kapat"), width=80,
+                          fg_color=C["surface2"], hover_color=C["surface3"],
+                          command=t_win.destroy).pack(side="right", padx=(0, 6))
+
         def _onizle() -> None:
             if win._kitap_job_dir is not None:
                 self._kitap_onizleme_penceresi(win._kitap_job_dir)
@@ -17080,6 +17193,7 @@ class App(ctk.CTk):
         ikidilli_btn.configure(command=_ikidilli_aktar)
         onizle_btn.configure(command=_onizle)
         canli_btn.configure(command=_canli_test)
+        terim_btn.configure(command=_terim_cikar)
         _kapat_btn_grid.configure(command=_kapat)
         win.protocol("WM_DELETE_WINDOW", _kapat)
         return win

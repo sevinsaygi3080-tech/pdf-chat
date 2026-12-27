@@ -84,6 +84,133 @@ def parse_glossary(metin: str) -> dict[str, str]:
     return sozluk
 
 
+_TERIM_STOP = frozenset({
+    "the", "a", "an", "and", "or", "but", "of", "to", "in", "on", "at", "for",
+    "with", "from", "by", "as", "is", "are", "was", "were", "be", "this",
+    "that", "these", "those", "he", "she", "it", "they", "his", "her", "their",
+    "we", "you", "i", "not", "no", "if", "when", "while", "after", "before",
+    "ve", "bir", "bu", "şu", "için", "ile", "de", "da", "ki", "mi", "mı",
+    "mu", "mü", "olan", "olarak", "gibi", "kadar", "ama", "veya", "fakat",
+    "çok", "daha", "sonra", "önce", "her", "ne", "nasıl", "neden", "ki",
+    "bir", "en", "çok", "ise", "ancak", "yalnız", "hem", "ya", "veya",
+})
+_TERIM_BAGLAC = frozenset({
+    "of", "the", "de", "van", "von", "der", "den", "la", "le", "el",
+    "bin", "ibn", "&",
+})
+_TERIM_BASLIK_AT = frozenset({"the", "a", "an", "ve", "bir"})
+
+
+def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
+    """Metinden özel ad, kısaltma ve tekrar eden terim adayları çıkarır.
+
+    Sezgisel bir ön seçimdir; adaylar kullanıcı onayı olmadan sözlüğe
+    eklenmez. Amaç, elle sözlük yazma yükünü azaltıp tutarlılığı artırmaktır.
+    """
+    if not isinstance(metin, str) or not metin.strip():
+        return []
+    ornek = metin[:200_000]
+    token_re = re.compile(r"[^\W\d_][\w'’\-]*", re.UNICODE)
+    eslesmeler = list(token_re.finditer(ornek))
+    if not eslesmeler:
+        return []
+    tokens = [(m.group(0), m.start(), m.end()) for m in eslesmeler]
+
+    def _cumle_basi(pos: int) -> bool:
+        i = pos - 1
+        while i >= 0 and ornek[i].isspace():
+            i -= 1
+        if i < 0:
+            return True
+        return ornek[i] in ".!?…;:—\"'“”‘’(\n-"
+
+    sayac: dict[str, dict[str, Any]] = {}
+
+    def _ekle(terim: str, tur: str, puan: float) -> None:
+        anahtar = _tr_kucuk(terim).strip()
+        if not anahtar or anahtar in _TERIM_STOP:
+            return
+        if len(anahtar.replace(" ", "").replace("-", "")) < 2:
+            return
+        kayit = sayac.get(anahtar)
+        if kayit is None:
+            sayac[anahtar] = {"terim": terim.strip(), "sayi": 1,
+                              "puan": float(puan), "tur": tur}
+        else:
+            kayit["sayi"] += 1
+            kayit["puan"] += float(puan)
+            if len(terim) > len(kayit["terim"]):
+                kayit["terim"] = terim.strip()
+
+    i = 0
+    while i < len(tokens):
+        tok, bas, son = tokens[i]
+        if tok[:1].isupper():
+            parca = [tok]
+            j = i + 1
+            son_son = son
+            while j < len(tokens):
+                t2, b2, s2 = tokens[j]
+                ara = ornek[son_son:b2]
+                if ara.strip() not in ("", "-", "–"):
+                    break
+                if t2[:1].isupper() or _tr_kucuk(t2) in _TERIM_BAGLAC:
+                    parca.append(t2)
+                    son_son = s2
+                    j += 1
+                    if len(parca) >= 5:
+                        break
+                else:
+                    break
+            while parca and _tr_kucuk(parca[-1]) in _TERIM_BAGLAC:
+                parca.pop()
+            while parca and _tr_kucuk(parca[0]) in _TERIM_BASLIK_AT:
+                parca.pop(0)
+            if parca:
+                terim = " ".join(parca)
+                puan = 1.0 if _cumle_basi(bas) else 2.0
+                if not _cumle_basi(bas):
+                    _ekle(terim, "özel ad", puan)
+                elif len(parca) >= 2:
+                    _ekle(terim, "özel ad", puan)
+            i = j
+            continue
+        i += 1
+
+    orijinal = [(m.group(0), m.start()) for m in eslesmeler]
+    for tok, _bas, _son in tokens:
+        if re.fullmatch(r"[A-ZÇĞİÖŞÜ]{2,6}", tok) and len(tok) >= 2:
+            anahtar = _tr_kucuk(tok)
+            if anahtar not in sayac:
+                _ekle(tok, "kısaltma", 1.5)
+
+    kucuk = [_tr_kucuk(t[0]) for t in tokens]
+    for n in (2, 3):
+        for i in range(len(kucuk) - n + 1):
+            parca = kucuk[i:i + n]
+            if parca[0] in _TERIM_STOP or parca[-1] in _TERIM_STOP:
+                continue
+            if any(len(w) < 3 for w in parca):
+                continue
+            if all(w in _TERIM_STOP for w in parca):
+                continue
+            if any(not re.search(r"[^\W\d_]", w) for w in parca):
+                continue
+            terim = " ".join(orijinal[i:i + n][x][0] for x in range(n))
+            if _tr_kucuk(terim) in sayac:
+                continue
+            _ekle(terim, "terim", 0.6)
+
+    for kayit in sayac.values():
+        if kayit["tur"] == "terim" and kayit["sayi"] < 3:
+            kayit["puan"] = 0
+    sirali = sorted(
+        (k for k in sayac.values() if k["puan"] > 0),
+        key=lambda k: (-k["puan"], -k["sayi"], k["terim"].casefold()))
+    return [{"terim": k["terim"], "sayi": k["sayi"], "tur": k["tur"]}
+            for k in sirali[:max_aday]]
+
+
 def _cumlelere_bol(metin: str) -> list[str]:
     parcalar = re.split(r"(?<=[.!?…])[\"'”’)\]]*\s+", metin)
     return [p for p in parcalar if p.strip()]

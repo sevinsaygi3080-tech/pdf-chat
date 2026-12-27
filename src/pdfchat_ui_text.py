@@ -1895,4 +1895,59 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Chunk {no} needs review: {uyari}",
         "de": "Stück {no} muss geprüft werden: {uyari}",
     },
+    "kitap_terim_cikar": {"tr": "Terim çıkar", "en": "Extract terms", "de": "Begriffe extrahieren"},
+    "kitap_terim_aday_baslik": {
+        "tr": "Terim ve Özel Ad Adayları",
+        "en": "Term and Proper Noun Candidates",
+        "de": "Begriffs- und Eigennamenkandidaten",
+    },
+    "kitap_terim_aday_aciklama": {
+        "tr": "Kitapta sık geçen özel ad, kısaltma ve terim adayları. Onaylamak istediklerinizi işaretleyip hedef karşılıklarını girin; sözlüğe 'kaynak = hedef' olarak eklenir.",
+        "en": "Frequent proper nouns, acronyms and term candidates in the book. Tick the ones you approve and enter their target translations; they are added to the glossary as 'source = target'.",
+        "de": "Häufige Eigennamen, Abkürzungen und Begriffs-Kandidaten im Buch. Markieren Sie die gewünschten und geben Sie Zielübersetzungen ein; sie werden als 'Quelle = Ziel' ins Glossar aufgenommen.",
+    },
+    "kitap_terim_hedef": {
+        "tr": "Hedef karşılık",
+        "en": "Target translation",
+        "de": "Zielübersetzung",
+    },
+    "kitap_terim_ekle": {
+        "tr": "Seçilenleri ekle",
+        "en": "Add selected",
+        "de": "Ausgewählte hinzufügen",
+    },
+    "kitap_terim_secim_yok": {
+        "tr": "En az bir terim seçip hedef karşılık girin.",
+        "en": "Select at least one term and enter a target translation.",
+        "de": "Wählen Sie mindestens einen Begriff und geben Sie eine Zielübersetzung ein.",
+    },
+    "kitap_terim_dosya_yok": {
+        "tr": "Önce bir kaynak dosya seçin.",
+        "en": "Choose a source file first.",
+        "de": "Zuerst eine Quelldatei wählen.",
+    },
+    "kitap_terim_bulunamadi": {
+        "tr": "Belgede terim veya özel ad adayı bulunamadı.",
+        "en": "No term or proper noun candidates were found in the document.",
+        "de": "Im Dokument wurden keine Begriffs- oder Eigennamenkandidaten gefunden.",
+    },
+    "kitap_terim_taranmis_uyari": {
+        "tr": "Taranmış PDF'ten terim çıkarmak için önce OCR gerekir.",
+        "en": "OCR is required before extracting terms from a scanned PDF.",
+        "de": "Vor der Begriffsextraktion aus einem gescannten PDF ist OCR erforderlich.",
+    },
+    "kitap_terim_eklendi": {
+        "tr": "{sayi} terim sözlüğe eklendi.",
+        "en": "{sayi} terms added to the glossary.",
+        "de": "{sayi} Begriffe zum Glossar hinzugefügt.",
+    },
+    "kitap_terim_okunamadi": {
+        "tr": "Belge okunamadı: {hata}",
+        "en": "Could not read the document: {hata}",
+        "de": "Dokument konnte nicht gelesen werden: {hata}",
+    },
+    "kitap_terim_sayi": {"tr": "{sayi} kez", "en": "{sayi} times", "de": "{sayi} Mal"},
+    "kitap_terim_tur_ozel": {"tr": "özel ad", "en": "proper noun", "de": "Eigenname"},
+    "kitap_terim_tur_kisaltma": {"tr": "kısaltma", "en": "acronym", "de": "Abkürzung"},
+    "kitap_terim_tur_terim": {"tr": "terim", "en": "term", "de": "Begriff"},
 }

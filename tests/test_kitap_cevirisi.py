@@ -253,3 +253,21 @@ def test_kalite_sorunu_kalirsa_isaretlenir_ve_tekrar_denenir(tmp_path):
     assert ozet2["status"] == "complete" and ozet2["flagged"] == 0
     assert len(iyi_cagri) == 1
 
+
+def test_terim_adaylari_ozel_ad_ve_kisaltma():
+    metin = """
+    Sherlock Holmes went to London with Doctor Watson. Sherlock Holmes met Doctor Watson in London.
+    The British Museum is in London. NASA and ESA cooperated on the project.
+    NASA launched a rocket. ESA tracked the rocket.
+    """
+    adaylar = k.terim_adaylari(metin, max_aday=20)
+    terimler = {a["terim"]: a for a in adaylar}
+    assert "Sherlock Holmes" in terimler
+    assert terimler["Sherlock Holmes"]["tur"] == "özel ad"
+    assert "London" in terimler
+    assert "NASA" in terimler
+    assert all(a["tur"] in ("özel ad", "kısaltma", "terim") for a in adaylar)
+    assert all(a["sayi"] >= 1 for a in adaylar)
+    assert k.terim_adaylari("") == []
+    assert len(k.terim_adaylari(metin, max_aday=2)) == 2
+

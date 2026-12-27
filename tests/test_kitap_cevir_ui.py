@@ -26,6 +26,7 @@ def test_kitap_cevir_dugmesi_ve_penceresi(monkeypatch, tmp_path):
         assert "Kitap Çevir" in win.title()
         metinler = _tum_metinler(win)
         assert "Örnekle dene" in metinler
+        assert "Terim çıkar" in metinler
         assert "Düşük OCR kalitesine rağmen devam et" in metinler
         win.destroy()
     finally:
