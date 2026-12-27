@@ -65,9 +65,9 @@ def test_surum_etiketi_dogrula_durumlari(tmp_path):
 
 def test_surum_etiketi_dogrula_cikti_ve_hata():
     r = subprocess.run(
-        ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v3.12.0"],
+        ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v3.13.0"],
         capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.strip() == "3.12.0", r.stderr
+    assert r.returncode == 0 and r.stdout.strip() == "3.13.0", r.stderr
     r = subprocess.run(
         ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v9.9.9"],
         capture_output=True, text=True)
