@@ -172,9 +172,11 @@ def test_a9_yonlendirme_caprami_asar(monkeypatch):
 
 
 def test_a9_kaynak_pini():
-    kaynak = (ROOT / 'src' / 'pdf_chat_app_v44.py').read_text(encoding='utf-8')
-    assert '_guvenli_url_akisi(url, timeout=(10, 30))' in kaynak
-    assert kaynak.count('with requests.get(url, timeout=(10, 30), stream=True)') == 0
+    app_kaynak = (ROOT / 'src' / 'pdf_chat_app_v44.py').read_text(encoding='utf-8')
+    ui_kaynak = (ROOT / 'src' / 'pdfchat_url_indirme_ui.py').read_text(encoding='utf-8')
+    assert '_guvenli_url_akisi(url, timeout=(10, 30))' in ui_kaynak
+    assert app_kaynak.count('with requests.get(url, timeout=(10, 30), stream=True)') == 0
+    assert ui_kaynak.count('with requests.get(url, timeout=(10, 30), stream=True)') == 0
 
 
 # ─────────────── A12: pre-try istisnası kilit-sızdırmasın ───────────────

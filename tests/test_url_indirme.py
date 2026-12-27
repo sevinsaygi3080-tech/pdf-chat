@@ -54,8 +54,10 @@ def test_hedef_uretimi_adsiz_yol_yedek_ad_uretir():
 
 def test_kaynak_pinleri_isici_thread_sinir_ve_uzerine_yazma_yok():
     src = (REPO_KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
-    assert 'name="url_indirici"' in src                                # indirme işçi-thread'de
+    ui_src = (REPO_KOK / "src" / "pdfchat_url_indirme_ui.py").read_text(encoding="utf-8")
+    assert 'name="url_indirici"' in ui_src                            # indirme işçi-thread'de
     assert "requests.get(url, timeout=30, stream=True)" not in src     # eski ana-thread çağrısı yok
-    assert "_copy_file_to_user_dir(tmp_adi)" in src                    # üzerine-yazmayan hedef
-    assert "toplam > ust_sinir" in src                                 # bayt-sayaç sınırı
-    assert "iscten_after(self, 0, _yukle)" in src                      # UI köprüsü (aday-21)
+    assert "requests.get(url, timeout=30, stream=True)" not in ui_src
+    assert "_copy_file_to_user_dir(tmp_adi)" in ui_src                 # üzerine-yazmayan hedef
+    assert "toplam > ust_sinir" in ui_src                              # bayt-sayaç sınırı
+    assert "iscten_after(self, 0, _yukle)" in ui_src                   # UI köprüsü (aday-21)
