@@ -18,6 +18,9 @@ import pytest
 import pdf_chat_app_v44 as app
 
 V44SRC = open(app.__file__, encoding="utf-8").read()
+KUTUPHANE_SRC = open(os.path.join(os.path.dirname(app.__file__),
+                                  "pdfchat_kutuphane_ui.py"),
+                     encoding="utf-8").read()
 
 
 def test_87a_add_widget_aktif_guard_pini():
@@ -45,9 +48,9 @@ def test_87a_set_active_ensure_blok_pini():
 
 
 def test_87b_kutuphane_goruntule_diyalog_pini():
-    assert "command=lambda p=path: self._open_viewer_dialog(p)" in V44SRC
+    assert "command=lambda p=path: self._open_viewer_dialog(p)" in KUTUPHANE_SRC
     # eski-doğrudan-HTML-çağrısı kütüphane satırından kalktı
-    assert "command=lambda p=path: self._open_html_viewer(p)" not in V44SRC
+    assert "command=lambda p=path: self._open_html_viewer(p)" not in KUTUPHANE_SRC
     assert "def _open_viewer_dialog(self, pdf_path: str) -> None:" in V44SRC
 
 
