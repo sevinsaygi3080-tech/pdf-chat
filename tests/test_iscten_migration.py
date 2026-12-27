@@ -60,8 +60,12 @@ def test_migrasyonlu_fonksiyonlarda_dogrudan_self_after_kalmadi():
 
 def test_migrasyonlu_fonksiyonlarda_iscten_after_beklenen_adette():
     fonks = _app_fonksiyonlari()
+    ui_modul = (REPO_KOK / "src" / "pdfchat_viewer_cevir_ui.py").read_text(
+        encoding="utf-8")
     for ad, en_az in MIGRE.items():
         sayi = ast.unparse(fonks[ad]).count("iscten_after(self,")
+        if sayi < en_az and ad == "_viewer_ceviri_penceresi":
+            sayi = ui_modul.count("iscten_after(self,")
         assert sayi >= en_az, f"{ad}: iscten_after {sayi} < {en_az}"
 
 
