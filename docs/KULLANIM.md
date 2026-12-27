@@ -12,7 +12,7 @@ cd pdf-chat
 ./pdf-chat.sh --run
 ```
 
-AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştırın. Varsayılan çıktı `dist/pdf-chat-3.14.0-x86_64.AppImage` dosyasıdır. AppImage oluşturulması da Docker kullanır. Depoda yayımlanmış AppImage indirme bağlantısı olduğu varsayılmamalıdır.
+AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştırın. Varsayılan çıktı `dist/pdf-chat-3.15.0-x86_64.AppImage` dosyasıdır. AppImage oluşturulması da Docker kullanır. Depoda yayımlanmış AppImage indirme bağlantısı olduğu varsayılmamalıdır.
 
 İsteğe bağlı paketler, `INSTALL_OPTIONAL=1 ./pdf-chat.sh --run` veya `INSTALL_OPTIONAL=1 ./pdf-chat.sh --all` ile istenebilir. Bu bağımlılıkların bazıları farklı lisanslara, AGPL bileşenleri de isteğe bağlı listeye dahildir. Kurmadan önce [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) ve [`LICENSE`](../LICENSE) dosyalarını inceleyin.
 

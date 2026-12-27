@@ -6,7 +6,7 @@ GitHub Actions kotası/kesintisi durumunda sürümü yayınlamanın yedek yoludu
 Gereken: token (GITHUB_TOKEN veya GH_TOKEN, Contents: write) ve Docker.
 
 Kullanım:
-    GITHUB_TOKEN=... python3 scripts/yerel_release.py [v3.14.0] [--dry-run]
+    GITHUB_TOKEN=... python3 scripts/yerel_release.py [v3.15.0] [--dry-run]
 """
 from __future__ import annotations
 

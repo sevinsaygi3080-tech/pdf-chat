@@ -56,7 +56,7 @@ def test_surum_etiketi_dogrula_durumlari(tmp_path):
         with pytest.raises(ValueError):
             mod.dogrula(tmp_path, etiket)
     with pytest.raises(ValueError):
-        mod.dogrula(tmp_path, "v3.14.0")
+        mod.dogrula(tmp_path, "v3.15.0")
     (tmp_path / "pdf-chat.sh").write_text(
         "VERSION=${APP_VERSION:-9.9.9}\n", encoding="utf-8")
     with pytest.raises(ValueError):
@@ -65,9 +65,9 @@ def test_surum_etiketi_dogrula_durumlari(tmp_path):
 
 def test_surum_etiketi_dogrula_cikti_ve_hata():
     r = subprocess.run(
-        ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v3.14.0"],
+        ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v3.15.0"],
         capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.strip() == "3.14.0", r.stderr
+    assert r.returncode == 0 and r.stdout.strip() == "3.15.0", r.stderr
     r = subprocess.run(
         ["python3", str(KOK / "scripts" / "surum_etiketi_dogrula.py"), "v9.9.9"],
         capture_output=True, text=True)
