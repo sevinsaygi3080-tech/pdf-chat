@@ -17088,7 +17088,7 @@ class App(ctk.CTk):
             def _terimleri_ekle() -> None:
                 mevcut = _kitap_cevirisi.parse_glossary(
                     sozluk_box.get("1.0", "end"))
-                var_olan = {_kitap_cevirisi._tr_kucuk(k) for k in mevcut}
+                var_olan = {_kitap_cevirisi.tr_kucuk(k) for k in mevcut}
                 eklenecek = []
                 for sec, terim, hedef_kutu in satirlar:
                     if not sec.get():
@@ -17096,7 +17096,7 @@ class App(ctk.CTk):
                     hedef = hedef_kutu.get().strip()
                     if not hedef:
                         continue
-                    anahtar = _kitap_cevirisi._tr_kucuk(terim)
+                    anahtar = _kitap_cevirisi.tr_kucuk(terim)
                     if anahtar in var_olan:
                         continue
                     eklenecek.append(f"{terim} = {hedef}")

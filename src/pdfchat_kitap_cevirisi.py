@@ -35,7 +35,6 @@ CONTEXT_CHARS = 600
 MAX_DENEME = 2
 OZET_TIP_CEVIRI = "ceviri"
 OZET_TIP_HATA = "hata"
-OZET_TIP_DUR = "dur"
 
 
 class KitapCeviriHatasi(RuntimeError):
@@ -128,11 +127,13 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
     sayac: dict[str, dict[str, Any]] = {}
 
     def _ekle(terim: str, tur: str, puan: float) -> None:
-        anahtar = _tr_kucuk(terim).strip()
+        anahtar = tr_kucuk(terim).strip()
         if not anahtar or anahtar in _TERIM_STOP:
             return
         if len(anahtar.replace(" ", "").replace("-", "")) < 2:
             return
+        if tur == "özel ad" and re.fullmatch(r"[A-ZÇĞİÖŞÜ]{2,6}", terim.strip()):
+            tur = "kısaltma"
         kayit = sayac.get(anahtar)
         if kayit is None:
             sayac[anahtar] = {"terim": terim.strip(), "sayi": 1,
@@ -155,7 +156,7 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
                 ara = ornek[son_son:b2]
                 if ara.strip() not in ("", "-", "–"):
                     break
-                if t2[:1].isupper() or _tr_kucuk(t2) in _TERIM_BAGLAC:
+                if t2[:1].isupper() or tr_kucuk(t2) in _TERIM_BAGLAC:
                     parca.append(t2)
                     son_son = s2
                     j += 1
@@ -163,9 +164,9 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
                         break
                 else:
                     break
-            while parca and _tr_kucuk(parca[-1]) in _TERIM_BAGLAC:
+            while parca and tr_kucuk(parca[-1]) in _TERIM_BAGLAC:
                 parca.pop()
-            while parca and _tr_kucuk(parca[0]) in _TERIM_BASLIK_AT:
+            while parca and tr_kucuk(parca[0]) in _TERIM_BASLIK_AT:
                 parca.pop(0)
             if parca:
                 terim = " ".join(parca)
@@ -181,11 +182,11 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
     orijinal = [(m.group(0), m.start()) for m in eslesmeler]
     for tok, _bas, _son in tokens:
         if re.fullmatch(r"[A-ZÇĞİÖŞÜ]{2,6}", tok) and len(tok) >= 2:
-            anahtar = _tr_kucuk(tok)
+            anahtar = tr_kucuk(tok)
             if anahtar not in sayac:
                 _ekle(tok, "kısaltma", 1.5)
 
-    kucuk = [_tr_kucuk(t[0]) for t in tokens]
+    kucuk = [tr_kucuk(t[0]) for t in tokens]
     for n in (2, 3):
         for i in range(len(kucuk) - n + 1):
             parca = kucuk[i:i + n]
@@ -195,10 +196,8 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
                 continue
             if all(w in _TERIM_STOP for w in parca):
                 continue
-            if any(not re.search(r"[^\W\d_]", w) for w in parca):
-                continue
             terim = " ".join(orijinal[i:i + n][x][0] for x in range(n))
-            if _tr_kucuk(terim) in sayac:
+            if tr_kucuk(terim) in sayac:
                 continue
             _ekle(terim, "terim", 0.6)
 
@@ -394,24 +393,24 @@ def ceviriyi_dogrula(source: str, translated: str) -> tuple[bool, str]:
     return True, ""
 
 
-def _tr_kucuk(metin: str) -> str:
+def tr_kucuk(metin: str) -> str:
     return metin.replace("İ", "i").replace("I", "ı").lower()
 
 
 def _kelime_dizisi(metin: str) -> list[str]:
-    return re.findall(r"[\w]+", _tr_kucuk(metin), flags=re.UNICODE)
+    return re.findall(r"[\w]+", tr_kucuk(metin), flags=re.UNICODE)
 
 
 def glossary_kontrol(source: str, translated: str,
                      glossary: dict[str, str] | None) -> list[str]:
     if not glossary:
         return []
-    src_k = _tr_kucuk(source)
-    dst_k = _tr_kucuk(translated)
+    src_k = tr_kucuk(source)
+    dst_k = tr_kucuk(translated)
     eksik: list[str] = []
     for kaynak, hedef in glossary.items():
-        k = _tr_kucuk(str(kaynak)).strip()
-        h = _tr_kucuk(str(hedef)).strip()
+        k = tr_kucuk(str(kaynak)).strip()
+        h = tr_kucuk(str(hedef)).strip()
         if len(k) < 2 or not h:
             continue
         if not re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", src_k):
@@ -428,7 +427,7 @@ def tekrar_kontrol(translated: str) -> list[str]:
     if cumleler:
         sayac: dict[str, int] = {}
         for cumle in cumleler:
-            anahtar = " ".join(_tr_kucuk(cumle).split())
+            anahtar = " ".join(tr_kucuk(cumle).split())
             sayac[anahtar] = sayac.get(anahtar, 0) + 1
         tekrarlanan = sum(1 for n in sayac.values() if n >= 3)
         if tekrarlanan:
@@ -800,6 +799,16 @@ def parcalari_cevir(
             parca["status"] = "failed"
         return parca, False, hata_metni
 
+    def _parca_olayi(parca: dict[str, Any], basarili: bool, neden: str,
+                     toplam: int) -> dict[str, Any]:
+        if basarili:
+            tamam = sum(1 for p in parcalar if p.get("status") == "done")
+            return {"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
+                    "tamam": tamam, "toplam": toplam,
+                    "needs_review": bool(parca.get("needs_review")),
+                    "uyari": list(parca.get("quality_issues") or [])}
+        return {"tip": OZET_TIP_HATA, "id": parca.get("id"), "hata": neden}
+
     tm_kullanilan = 0
     tm_idler: list[int] = []
     if tm is not None and not durdur.is_set():
@@ -844,18 +853,8 @@ def parcalari_cevir(
                 parca, basarili, neden = gelecek.result()
                 if basarili:
                     _kaydet()
-                    tamam = sum(1 for p in parcalar if p.get("status") == "done")
-                    _bildir({"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
-                             "tamam": tamam, "toplam": toplam,
-                             "needs_review": bool(parca.get("needs_review")),
-                             "uyari": list(parca.get("quality_issues") or [])})
-                elif neden not in ("durduruldu", "fatal"):
-                    _kaydet()
-                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
-                             "hata": neden})
-                elif neden == "fatal":
-                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
-                             "hata": neden})
+                if basarili or neden != "durduruldu":
+                    _bildir(_parca_olayi(parca, basarili, neden, toplam))
 
     medyan = _medyan_oran()
     if (medyan is not None and not durdur.is_set() and not fatal_hata):
@@ -887,18 +886,8 @@ def parcalari_cevir(
                 for gelecek in as_completed(gelecekler):
                     parca, basarili, neden = gelecek.result()
                     _kaydet()
-                    tamam = sum(1 for p in parcalar if p.get("status") == "done")
-                    if basarili:
-                        _bildir({"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
-                                 "tamam": tamam, "toplam": toplam,
-                                 "needs_review": bool(parca.get("needs_review")),
-                                 "uyari": list(parca.get("quality_issues") or [])})
-                    elif neden not in ("durduruldu", "fatal"):
-                        _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
-                                 "hata": neden})
-                    elif neden == "fatal":
-                        _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
-                                 "hata": neden})
+                    if basarili or neden != "durduruldu":
+                        _bildir(_parca_olayi(parca, basarili, neden, toplam))
 
     tamam_sayi = sum(1 for p in parcalar if p.get("status") == "done")
     bayrak = sum(1 for p in parcalar if p.get("needs_review"))
