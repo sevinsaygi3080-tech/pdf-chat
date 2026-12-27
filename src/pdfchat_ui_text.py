@@ -1835,4 +1835,54 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "A live test cannot run while translation or OCR is in progress.",
         "de": "Während Übersetzung oder OCR läuft, kann kein Live-Test gestartet werden.",
     },
+    "kitap_kvkk_baslik": {
+        "tr": "KVKK Dış Aktarım Onayı",
+        "en": "Data Transfer Consent",
+        "de": "Datenübertragungseinwilligung",
+    },
+    "kitap_kvkk_sorusu": {
+        "tr": "Bu kitabın metni {etiket} servisine gönderilecek. Dış aktarım onayı veriyor musunuz? Onay uygulama ayarlarında hatırlanır.",
+        "en": "This book's text will be sent to the {etiket} service. Do you consent to the external transfer? The consent will be remembered in the application settings.",
+        "de": "Der Text dieses Buches wird an den Dienst {etiket} gesendet. Willigen Sie in die externe Übertragung ein? Die Einwilligung wird in den App-Einstellungen gespeichert.",
+    },
+    "kitap_kvkk_red": {
+        "tr": "KVKK dış-aktarım onayı verilmedi; belge metni gönderilmedi ve çeviri başlatılmadı.",
+        "en": "Data transfer consent was not given; the document text was not sent and the translation was not started.",
+        "de": "Die Einwilligung zur externen Übertragung wurde nicht erteilt; der Dokumenttext wurde nicht gesendet und die Übersetzung nicht gestartet.",
+    },
+    "kitap_kvkk_kaydedilemedi": {
+        "tr": "Dış aktarım onayı kaydedilemedi; çeviri başlatılmadı.",
+        "en": "The data transfer consent could not be saved; the translation was not started.",
+        "de": "Die Einwilligung konnte nicht gespeichert werden; die Übersetzung wurde nicht gestartet.",
+    },
+    "kitap_yalniz_yerel_engel": {
+        "tr": "Yalnız-yerel modu veya izin kapısı nedeniyle belge metni gönderilmedi; çeviri başlatılmadı.",
+        "en": "The document text was not sent because of local-only mode or the consent gate; the translation was not started.",
+        "de": "Der Dokumenttext wurde wegen des Nur-lokal-Modus oder der Einwilligungssperre nicht gesendet; die Übersetzung wurde nicht gestartet.",
+    },
+    "kitap_saglayici_anahtar_gecersiz": {
+        "tr": "{etiket} anahtarı doğrulanamadı. Ayarlar → Sağlayıcılar bölümünden anahtarı kontrol edin.",
+        "en": "The {etiket} key could not be verified. Check the key in Settings → Providers.",
+        "de": "Der {etiket}-Schlüssel konnte nicht überprüft werden. Prüfen Sie den Schlüssel unter Einstellungen → Anbieter.",
+    },
+    "kitap_saglayici_kredi_yok": {
+        "tr": "{etiket} için kredi veya abonelik gerekli. Sağlayıcı panelinden kredi ekleyin.",
+        "en": "Credits or a subscription are required for {etiket}. Add credits in the provider panel.",
+        "de": "Für {etiket} sind Guthaben oder ein Abonnement erforderlich. Fügen Sie Guthaben im Anbieterpanel hinzu.",
+    },
+    "kitap_saglayici_erisilemedi": {
+        "tr": "Sağlayıcıya ulaşılamadı veya hata oluştu: {hata}",
+        "en": "Could not reach the provider or an error occurred: {hata}",
+        "de": "Der Anbieter war nicht erreichbar oder es ist ein Fehler aufgetreten: {hata}",
+    },
+    "kitap_saglayici_on_kontrol": {
+        "tr": "Sağlayıcı ön kontrolü yapılıyor…",
+        "en": "Checking provider availability…",
+        "de": "Anbieter-Verfügbarkeit wird geprüft…",
+    },
+    "kitap_kvkk_engeli": {
+        "tr": "KVKK dış-aktarım onayı verilmedi; belge metni gönderilmedi.",
+        "en": "Data transfer consent was not given; the document text was not sent.",
+        "de": "Die Einwilligung zur externen Übertragung wurde nicht erteilt; der Dokumenttext wurde nicht gesendet.",
+    },
 }

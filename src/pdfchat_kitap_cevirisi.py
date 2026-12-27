@@ -378,8 +378,9 @@ def durum_guncelle(job_dir: str | Path, durum: str) -> None:
 def _fatal_mi(hata: BaseException) -> bool:
     metin = f"{type(hata).__name__}: {hata}".lower()
     return any(parca in metin for parca in (
-        "insufficient_credits", "credit balance", "authentication", "auth_failed",
-        "unauthorized", "anahtar", "401", "403",
+        "insufficient_credits", "credit_required", "credit balance", "payment",
+        "http 402", "402", "authentication", "auth_failed", "unauthorized",
+        "anahtar", "kvkk", "401", "403",
     ))
 
 

@@ -16476,6 +16476,73 @@ class App(ctk.CTk):
             metin = re.sub(r"(?m)^\s*--- Sayfa \d+ ---\s*$", "", metin)
             return re.sub(r"\n{3,}", "\n\n", metin).strip()
 
+        def _saglayici_hata_metni(hata_metni: str) -> str:
+            aktif = getattr(win, "_kitap_aktif", None) or {}
+            etiket = PROVIDERS.get(aktif.get("pkey", ""), {}).get(
+                "label", aktif.get("pkey", "Sağlayıcı"))
+            metin = str(hata_metni or "").lower()
+            if "kvkk" in metin:
+                return _ui_metin(dil, "kitap_kvkk_engeli")
+            if any(k in metin for k in ("credit_required", "insufficient_credits",
+                                        "credit balance", "http 402", "402", "kredi")):
+                return _ui_metin(dil, "kitap_saglayici_kredi_yok").format(etiket=etiket)
+            if any(k in metin for k in ("auth_failed", "http 401", "http 403",
+                                        "unauthorized", "anahtar", "authentication")):
+                return _ui_metin(dil, "kitap_saglayici_anahtar_gecersiz").format(etiket=etiket)
+            return _ui_metin(dil, "kitap_saglayici_erisilemedi").format(hata=str(hata_metni))
+
+        def _kvkk_kapisi(pkey: str, yol: str) -> bool:
+            if pkey == "ollama" and _ollama_yerel_mi():
+                return True
+            etiket = PROVIDERS[pkey]["label"]
+            try:
+                ayar = load_settings()
+            except Exception:
+                ayar = dict(self._settings)
+            if not bool(ayar.get(DIS_AKTARIM_ONAYI_AYAR)):
+                if not messagebox.askyesno(
+                        _ui_metin(dil, "kitap_kvkk_baslik"),
+                        _ui_metin(dil, "kitap_kvkk_sorusu").format(etiket=etiket),
+                        parent=win):
+                    messagebox.showinfo(_ui_metin(dil, "kitap_cevir_baslik"),
+                                        _ui_metin(dil, "kitap_kvkk_red"), parent=win)
+                    return False
+                ayar[DIS_AKTARIM_ONAYI_AYAR] = True
+                if not save_settings(ayar):
+                    messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                         _ui_metin(dil, "kitap_kvkk_kaydedilemedi"),
+                                         parent=win)
+                    return False
+                self._settings[DIS_AKTARIM_ONAYI_AYAR] = True
+            if not _yalniz_yerel_kilidi(pkey, yol or "", 1):
+                messagebox.showwarning(_ui_metin(dil, "kitap_cevir_baslik"),
+                                       _ui_metin(dil, "kitap_yalniz_yerel_engel"),
+                                       parent=win)
+                return False
+            return True
+
+        def _saglayici_kapisi(pkey: str, anahtar: str, model: str) -> bool:
+            durum_lbl.configure(text=_ui_metin(dil, "kitap_saglayici_on_kontrol"))
+            try:
+                win.update_idletasks()
+            except Exception:
+                pass
+            try:
+                call_api(pkey, anahtar, model,
+                         [{"role": "user", "content": "OK"}],
+                         "You are a connection test. Reply with the single word OK.",
+                         16)
+                return True
+            except Exception as exc:
+                ham = f"{getattr(exc, 'code', '') or type(exc).__name__}: {exc}"
+                mesaj = _saglayici_hata_metni(ham)
+                durum_lbl.configure(text=mesaj)
+                log_box.insert("end", mesaj + "\n")
+                log_box.see("end")
+                messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
+                                     mesaj, parent=win)
+                return False
+
         def _bitir(ozet: dict) -> None:
             win._kitap_calisiyor = False
             win._kitap_stop = None
@@ -16496,7 +16563,7 @@ class App(ctk.CTk):
                     pass
             fatal = ozet.get("fatal")
             if fatal:
-                metin_hata = _ui_metin(dil, "kitap_fatal").format(hata=str(fatal))
+                metin_hata = _saglayici_hata_metni(str(fatal))
                 durum_lbl.configure(text=metin_hata)
                 log_box.insert("end", metin_hata + "\n")
             elif toplam and tamam == toplam:
@@ -16514,6 +16581,8 @@ class App(ctk.CTk):
 
         def _ceviri_baslat(metin: str, yol: str, pkey: str, model: str,
                            anahtar: str, ocr_raporu=None) -> None:
+            win._kitap_aktif = {"yol": yol, "pkey": pkey,
+                                "model": model, "anahtar": anahtar}
             kaynak_dil_gosterim = kaynak_var.get()
             kaynak_dil = ("auto" if kaynak_dil_gosterim == dil_auto
                           else dil_haritasi.get(kaynak_dil_gosterim, "auto"))
@@ -16612,12 +16681,14 @@ class App(ctk.CTk):
                     return call_api(pkey, anahtar, model, mesajlar, sistem,
                                     max_completion)
                 except Exception as exc:
-                    hata_metni = f"{type(exc).__name__}: {exc}".lower()
-                    if ("insufficient_credits" in hata_metni
-                            or "credit balance" in hata_metni
-                            or isinstance(exc, APIError)
-                            and getattr(exc, "code", "") == "AUTH_FAILED"):
-                        raise _kitap_cevirisi.KitapCeviriFatalHata(str(exc)) from exc
+                    kod = getattr(exc, "code", "") or ""
+                    hata_metni = f"{kod}: {type(exc).__name__}: {exc}".lower()
+                    if any(k in hata_metni for k in (
+                            "credit_required", "insufficient_credits",
+                            "credit balance", "http 402", "auth_failed",
+                            "http 401", "http 403", "unauthorized", "kvkk")):
+                        raise _kitap_cevirisi.KitapCeviriFatalHata(
+                            f"{kod}: {exc}".strip(": ")) from exc
                     raise
 
             def _isci() -> None:
@@ -16740,6 +16811,10 @@ class App(ctk.CTk):
                     _ui_metin(dil, "kitap_cevir_baslik"),
                     _ui_metin(dil, "kitap_anahtar_yok").format(
                         etiket=PROVIDERS[pkey]["label"]), parent=win)
+                return
+            if not _kvkk_kapisi(pkey, yol):
+                return
+            if not _saglayici_kapisi(pkey, anahtar, model):
                 return
             log_box.delete("1.0", "end")
             log_box.insert("end", _ui_metin(dil, "kitap_dosya").format(
@@ -16933,6 +17008,9 @@ class App(ctk.CTk):
                     _ui_metin(dil, "kitap_anahtar_yok").format(
                         etiket=PROVIDERS[pkey]["label"]), parent=win)
                 return
+            if not _kvkk_kapisi(pkey, ""):
+                return
+            win._kitap_aktif = {"pkey": pkey, "model": model}
             kaynak_gosterim = kaynak_var.get()
             kaynak_dil = ("auto" if kaynak_gosterim == dil_auto
                           else dil_haritasi.get(kaynak_gosterim, "auto"))
@@ -16949,7 +17027,8 @@ class App(ctk.CTk):
                     return
                 canli_btn.configure(state="normal")
                 if hata:
-                    metin_hata = _ui_metin(dil, "kitap_canli_test_hata").format(hata=hata)
+                    metin_hata = _ui_metin(dil, "kitap_canli_test_hata").format(
+                        hata=_saglayici_hata_metni(hata))
                     durum_lbl.configure(text=metin_hata)
                     log_box.insert("end", metin_hata + "\n")
                 else:
