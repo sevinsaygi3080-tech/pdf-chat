@@ -3517,6 +3517,8 @@ PDF_NAME_DISPLAY_MAX_LEN = 20  # mesaj footer'da gösterilen max PDF ad uzunluğ
 SESSION_BROWSER_VISIBLE_LIMIT = 5  # session browser'da PDF başına gösterilen oturum
 SYSTEM_PROMPT_MAX_LEN = 500  # PDF özel sistem prompt karakter limiti
 SYSTEM_PROMPT_WARN_REMAINING = 50  # bu kadar karakter kaldığında uyarı
+OTOMATIK_YEDEK_ESIK_GUN = 7  # bu yaştan eski yedek varsa açılışta otomatik yedek alınır
+OTOMATIK_YEDEK_SAKLA = 5  # backups/ altında tutulan son otomatik yedek sayısı
 
 # ══════════════════════════════════════════════════════════════════
 #  TOKEN TAHMİNİ
@@ -16144,6 +16146,52 @@ class App(ctk.CTk):
         except Exception:
             log.debug("Okuma konumu yazılamadı", exc_info=True)
 
+    def _otomatik_yedek_kontrol(self) -> None:
+        """Açılışta: son yedek yoksa ya da OTOMATIK_YEDEK_ESIK_GUN'dan eskiyse yedek al."""
+        son = _son_yedek_oku(DATA_DIR)
+        yas_gun = None
+        if son:
+            try:
+                zaman = datetime.strptime(str(son.get("zaman", "")), "%Y-%m-%d %H:%M:%S")
+                yas_gun = (datetime.now() - zaman).total_seconds() / 86400
+            except ValueError:
+                yas_gun = None
+        if yas_gun is not None and yas_gun < OTOMATIK_YEDEK_ESIK_GUN:
+            return
+        # Yedekler user/ klasörünün dışında tutulur; sonraki yedekler önceki
+        # yedekleri arşive katmasın diye data/backups kullanılır.
+        backup_dir = Path(DATA_DIR).parent / "backups"
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        hedef = backup_dir / f"pdf-chat-yedek-{ts}.zip"
+        sira = 1
+        while hedef.exists():
+            sira += 1
+            hedef = backup_dir / f"pdf-chat-yedek-{ts}-{sira}.zip"
+        ok, yol, sayi = _yedek_olustur(DATA_DIR, hedef)
+        if not ok:
+            log.warning("Otomatik yedek alınamadı: %s", yol)
+            self._set_status("warn", _ui_metin(
+                _ui_dili(), "otomatik_yedek_basarisiz" if son else "yedek_yok_uyari"))
+            return
+        _son_yedek_yaz(DATA_DIR, yol, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), sayi)
+        self._otomatik_yedekleri_budama(backup_dir)
+        log.info("Otomatik yedek alındı: %s (%d dosya)", yol, sayi)
+        self._set_status("ok", _ui_metin(_ui_dili(), "otomatik_yedek_alindi").format(
+            dosya=Path(yol).name))
+
+    def _otomatik_yedekleri_budama(self, backup_dir: Path) -> None:
+        """backups/ altında en yeni OTOMATIK_YEDEK_SAKLA adet otomatik yedeği tutar."""
+        try:
+            yedekler = sorted(backup_dir.glob("pdf-chat-yedek-*.zip"),
+                              key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            return
+        for eski in yedekler[OTOMATIK_YEDEK_SAKLA:]:
+            try:
+                eski.unlink()
+            except OSError as exc:
+                log.debug("Eski otomatik yedek silinemedi: %s", exc)
+
     def _yedekleme_paneli(self):
         """data/user'ı ZIP'e al / ZIP'ten geri yükle (taşınabilir veri kuralı).
 
@@ -22571,6 +22619,7 @@ class App(ctk.CTk):
         # Testte zamanlanmaz: gerçek ev köklerinde eksik veri soruyu açarsa
         # GUI kilitlenir (2026-12-14); aday153 testleri yöntemi doğrudan çağırır.
         _test_disinda_zamanla(self, 900, self._eski_veri_tasima_sor)
+        _test_disinda_zamanla(self, 1200, self._otomatik_yedek_kontrol)
         self._apply_startup_provider_model()
         if not existing:
             # aday-90j: settings-zinciri-boş — oturum-sorusuna-düşülüyor

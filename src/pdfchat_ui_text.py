@@ -699,6 +699,21 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "No backup has been taken for this data folder yet.",
         "de": "Für diesen Datenordner wurde noch keine Sicherung erstellt.",
     },
+    "otomatik_yedek_alindi": {
+        "tr": "Otomatik yedek alındı: {dosya}",
+        "en": "Automatic backup taken: {dosya}",
+        "de": "Automatische Sicherung erstellt: {dosya}",
+    },
+    "otomatik_yedek_basarisiz": {
+        "tr": "Otomatik yedek alınamadı; son yedeğiniz eski.",
+        "en": "Automatic backup failed; your last backup is old.",
+        "de": "Automatische Sicherung fehlgeschlagen; Ihre letzte Sicherung ist alt.",
+    },
+    "yedek_yok_uyari": {
+        "tr": "Henüz hiç yedek yok. Ayarlar › Araçlar › Yedekleme'den yedek alabilirsiniz.",
+        "en": "No backup exists yet. You can take one from Settings › Tools › Backup.",
+        "de": "Es gibt noch keine Sicherung. Erstellen Sie eine unter Einstellungen › Werkzeuge › Sicherung.",
+    },
     "yedek_bilgi_ozet": {
         "tr": "{sayi} dosya · {mb} MB hazır.\nKapsam: notlar, sohbet oturumları, belge kopyaları, belge çevirileri.\n{son}",
         "en": "{sayi} files · {mb} MB ready.\nScope: notes, chat sessions, document copies, document translations.\n{son}",
