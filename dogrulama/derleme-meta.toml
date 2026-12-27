@@ -5,7 +5,7 @@
 # (scripts/artefakt_tazelik.py).
 
 [appimage]
-commit = "cfc4e13"
+commit = "e7427ca"
 kaynak = [
     "src",
     "scripts/appdir_builder.sh",
