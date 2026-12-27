@@ -74,7 +74,7 @@ def test_154_kontrol_dallari(monkeypatch):
 @GUI
 def test_154_doktor_dugmesi_var(unwrap):
     assert hasattr(unwrap, "key_doctor_btn")
-    assert str(unwrap.key_doctor_btn.cget("text")) == "Tümü"
+    assert str(unwrap.key_doctor_btn.cget("text")) == "Anahtar durumu"
     src = pathlib.Path(v44.__file__).read_text(encoding="utf-8")
     assert "_anahtar_doktoru_penceresi" in src
     assert "_anahtar_ozeti" in src

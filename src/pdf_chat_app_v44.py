@@ -13264,7 +13264,6 @@ class App(ctk.CTk):
                 ("tb_sistem_prompt", self._open_system_prompt_popup),
                 ("tb_pdf_ara", self._search_pdf_by_keyword),
                 ("tb_quiz", self._quiz_dugmesi),
-                ("tb_yedek", self._yedekleme_paneli),
                 ("tb_temizle", self._clear),
                 ("tb_kaydet", self._export),
             ]
@@ -14448,7 +14447,7 @@ class App(ctk.CTk):
         for attr, key in (
             ("btn_yalniz_yerel", "yalnız_yerel"),
             ("key_check_btn", "kontrol"),
-            ("key_doctor_btn", "tümü"),
+            ("key_doctor_btn", "anahtar_doktoru_baslik"),
             ("btn_ayarlar", "ayarlar"),
             ("btn_ceviri_gecmisi", "ceviri_gecmisi"),
             ("cross_pdf_check", "capraz_pdf_modu"),
@@ -14607,6 +14606,16 @@ class App(ctk.CTk):
                      justify="left", wraplength=600)
         dil_notu_lbl.pack(fill="x", padx=14)
         metinler.append((dil_notu_lbl, "dil_notu"))
+        self._ayarlar_tema_var = ctk.BooleanVar(
+            value=self._settings.get("theme", "dark") == "light")
+        tema_check = ctk.CTkCheckBox(
+            tab_genel, text=_ui_metin(dil, "acik_tema"), variable=self._ayarlar_tema_var,
+            command=lambda: self._set_theme("light" if self._ayarlar_tema_var.get() else "dark"),
+            fg_color=C["green"], hover_color=C["green_h"],
+            font=ctk.CTkFont(size=11), text_color=C["dim"], checkmark_color="white",
+        )
+        tema_check.pack(anchor="w", padx=14, pady=(14, 6))
+        metinler.append((tema_check, "acik_tema"))
         # Sağlayıcılar: sağlayıcı seçimi, anahtar, model ve sıra seçenekleri
         tab_sag.grid_columnconfigure(0, weight=1)
         sag_not_lbl = ctk.CTkLabel(tab_sag, text=_ui_metin(dil, "saglayicilar_notu"), anchor="w",
@@ -14754,11 +14763,6 @@ class App(ctk.CTk):
             fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
         )
         self.key_check_btn.grid(row=0, column=2, padx=(5, 0))
-        self.key_doctor_btn = ctk.CTkButton(
-            aw, text=_ui_metin(dil, "tümü"), width=54, height=34, command=self._anahtar_doktoru_penceresi,
-            fg_color=C["surface3"], hover_color=C["border"], font=ctk.CTkFont(size=10), state="normal"
-        )
-        self.key_doctor_btn.grid(row=0, column=3, padx=(5, 0))
         self.key_status_lbl = ctk.CTkLabel(
             tab_sag, text=_ui_metin(dil, "anahtar_girin").format(etiket='Groq'),
             font=ctk.CTkFont(size=10), text_color=C["muted"], wraplength=620, justify="left"
@@ -14819,6 +14823,11 @@ class App(ctk.CTk):
                                  width=240, height=32, command=self._saglik_penceresi)
         arac_btn.pack(anchor="w", padx=14, pady=(0, 6))
         metinler.append((arac_btn, "baslik_sistem_sagligi"))
+        self.key_doctor_btn = ctk.CTkButton(
+            tab_arac, text=_ui_metin(dil, "anahtar_doktoru_baslik"),
+            width=240, height=32, command=self._anahtar_doktoru_penceresi)
+        self.key_doctor_btn.pack(anchor="w", padx=14, pady=(0, 6))
+        metinler.append((self.key_doctor_btn, "anahtar_doktoru_baslik"))
         yedek_btn = ctk.CTkButton(tab_arac, text=_ui_metin(dil, "baslik_yedekleme"),
                                   width=240, height=32, command=self._yedekleme_paneli)
         yedek_btn.pack(anchor="w", padx=14)
@@ -25190,10 +25199,11 @@ class App(ctk.CTk):
         for child in widget.winfo_children():
             self._update_widget_colors_recursive(child, color_map)
 
-    def _toggle_theme(self) -> None:
-        """Tema butonu — dark/light arasında geçiş yap. Runtime'da anında uygulanır."""
+    def _set_theme(self, new_theme: str) -> None:
+        """Temayı uygular (dark/light); Ayarlar > Genel ve toolbar düğmesi bunu çağırır."""
         current = self._settings.get("theme", "dark")
-        new_theme = "light" if current == "dark" else "dark"
+        if new_theme not in ("dark", "light") or new_theme == current:
+            return
 
         self._settings["theme"] = new_theme
         save_settings(self._settings)
@@ -25203,8 +25213,16 @@ class App(ctk.CTk):
 
         # Buton ikonunu güncelle
         self._theme_btn.configure(text="☀" if new_theme == "light" else "☾")
+        tema_var = getattr(self, "_ayarlar_tema_var", None)
+        if tema_var is not None:
+            tema_var.set(new_theme == "light")
 
         log.info("Tema değiştirildi: %s -> %s", current, new_theme)
+
+    def _toggle_theme(self) -> None:
+        """Tema butonu — dark/light arasında geçiş yap. Runtime'da anında uygulanır."""
+        current = self._settings.get("theme", "dark")
+        self._set_theme("light" if current == "dark" else "dark")
 
     def _cancel_preprocessing(self) -> None:
         """Önişlemi iptal et (regex modunda anında biter, genelde çağrılmaz)."""
