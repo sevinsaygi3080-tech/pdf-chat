@@ -16548,7 +16548,7 @@ class App(ctk.CTk):
                                      mesaj, parent=win)
                 return False
 
-        def _bitir(ozet: dict) -> None:
+        def _calismayi_durdur() -> None:
             win._kitap_calisiyor = False
             win._kitap_stop = None
             win._kitap_pause = None
@@ -16556,6 +16556,9 @@ class App(ctk.CTk):
             duraklat_btn.configure(state="disabled",
                                    text=_ui_metin(dil, "kitap_duraklat"))
             iptal_btn.configure(state="disabled")
+
+        def _bitir(ozet: dict) -> None:
+            _calismayi_durdur()
             toplam = int(ozet.get("total", 0))
             tamam = int(ozet.get("done", 0))
             if toplam:
@@ -16596,7 +16599,7 @@ class App(ctk.CTk):
                 ikidilli_btn.configure(state="normal")
 
         def _ceviri_baslat(metin: str, yol: str, pkey: str, model: str,
-                           anahtar: str, ocr_raporu=None) -> None:
+                           anahtar: str) -> None:
             win._kitap_aktif = {"yol": yol, "pkey": pkey,
                                 "model": model, "anahtar": anahtar}
             kaynak_dil_gosterim = kaynak_var.get()
@@ -16630,12 +16633,7 @@ class App(ctk.CTk):
                     if not messagebox.askyesno(
                             _ui_metin(dil, "kitap_tahmin_baslik"), tahmin_metni,
                             parent=win):
-                        win._kitap_calisiyor = False
-                        win._kitap_stop = None
-                        win._kitap_pause = None
-                        baslat_btn.configure(state="normal")
-                        duraklat_btn.configure(state="disabled")
-                        iptal_btn.configure(state="disabled")
+                        _calismayi_durdur()
                         durum_lbl.configure(text=_ui_metin(dil, "kitap_hazir"))
                         return
                 except Exception as exc:
@@ -16654,11 +16652,7 @@ class App(ctk.CTk):
                         style_note=uslup_entry.get().strip(),
                         chunk_tokens=int(parca_var.get()), max_workers=3)
             except Exception as exc:
-                win._kitap_calisiyor = False
-                win._kitap_stop = None
-                baslat_btn.configure(state="normal")
-                duraklat_btn.configure(state="disabled")
-                iptal_btn.configure(state="disabled")
+                _calismayi_durdur()
                 messagebox.showerror(
                     _ui_metin(dil, "kitap_cevir_baslik"),
                     _ui_metin(dil, "kitap_baslat_hata").format(hata=exc), parent=win)
@@ -16671,15 +16665,6 @@ class App(ctk.CTk):
             ilerleme.set(tamam / toplam if toplam else 0)
             durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
                 tamam=tamam, toplam=toplam))
-            if ocr_raporu is not None:
-                log_box.insert("end", _ui_metin(dil, "kitap_ocr_ozet").format(
-                    ok=ocr_raporu.ok_sayfa, hedef=ocr_raporu.hedef_sayfa,
-                    guven=ocr_raporu.ortalama_guven,
-                    kapsama=ocr_raporu.kapsama * 100) + "\n")
-                for uyari in ocr_raporu.uyarilar:
-                    log_box.insert("end", _ui_metin(dil, "kitap_ocr_uyari").format(
-                        uyari=uyari) + "\n")
-                log_box.see("end")
             win._kitap_calisiyor = True
             win._kitap_son_cikti = None
             durdur = threading.Event()
@@ -16741,18 +16726,10 @@ class App(ctk.CTk):
                         tamam=t, toplam=top))
                 elif tip == "ocr_bitti":
                     if olay.get("durduruldu"):
-                        win._kitap_calisiyor = False
-                        win._kitap_stop = None
-                        baslat_btn.configure(state="normal")
-                        duraklat_btn.configure(state="disabled")
-                        iptal_btn.configure(state="disabled")
+                        _calismayi_durdur()
                         durum_lbl.configure(text=_ui_metin(dil, "kitap_ocr_durduruldu"))
                     elif olay.get("hata"):
-                        win._kitap_calisiyor = False
-                        win._kitap_stop = None
-                        baslat_btn.configure(state="normal")
-                        duraklat_btn.configure(state="disabled")
-                        iptal_btn.configure(state="disabled")
+                        _calismayi_durdur()
                         hata_m = _ui_metin(dil, "kitap_ocr_hata").format(
                             hata=olay.get("hata"))
                         durum_lbl.configure(text=hata_m)
@@ -16771,11 +16748,7 @@ class App(ctk.CTk):
                             log_box.see("end")
                         if (rapor is not None and rapor.durum == "dusuk"
                                 and not bool(zorla_var.get())):
-                            win._kitap_calisiyor = False
-                            win._kitap_stop = None
-                            baslat_btn.configure(state="normal")
-                            duraklat_btn.configure(state="disabled")
-                            iptal_btn.configure(state="disabled")
+                            _calismayi_durdur()
                             mesaj = _ui_metin(dil, "kitap_ocr_dusuk").format(
                                 ok=rapor.ok_sayfa, hedef=rapor.hedef_sayfa,
                                 guven=rapor.ortalama_guven)
@@ -16788,7 +16761,7 @@ class App(ctk.CTk):
                                            aktif.get("yol", ""),
                                            aktif.get("pkey", ""),
                                            aktif.get("model", ""),
-                                           aktif.get("anahtar", ""), rapor)
+                                           aktif.get("anahtar", ""))
                 elif tip == _kitap_cevirisi.OZET_TIP_CEVIRI:
                     t, top = int(olay.get("tamam", 0)), int(olay.get("toplam", 1)) or 1
                     ilerleme.set(t / top)
@@ -16939,7 +16912,7 @@ class App(ctk.CTk):
                     messagebox.showerror(_ui_metin(dil, "kitap_cevir_baslik"),
                                          _ui_metin(dil, "kitap_metin_yok"), parent=win)
                     return
-            _ceviri_baslat(metin, yol, pkey, model, anahtar, None)
+            _ceviri_baslat(metin, yol, pkey, model, anahtar)
 
         def _duraklat() -> None:
             if not win._kitap_calisiyor or win._kitap_pause is None:
@@ -16955,6 +16928,17 @@ class App(ctk.CTk):
             if win._kitap_stop is not None:
                 win._kitap_stop.set()
                 iptal_btn.configure(state="disabled")
+
+        def _kaydet_hedef(hedef_yol: str, yazici) -> None:
+            try:
+                yazici(hedef_yol)
+            except Exception as exc:
+                messagebox.showerror(
+                    _ui_metin(dil, "kitap_kaydet_baslik"),
+                    _ui_metin(dil, "kitap_kaydet_hata").format(hata=exc), parent=win)
+                return
+            durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
+                yol=hedef_yol))
 
         def _disa_aktar() -> None:
             cikti = win._kitap_son_cikti
@@ -16972,23 +16956,19 @@ class App(ctk.CTk):
                 ])
             if not hedef_yol:
                 return
-            try:
-                alt = hedef_yol.lower()
+
+            def _yaz(hedef: str) -> None:
+                alt = hedef.lower()
                 if alt.endswith(".docx"):
-                    _kitap_cevirisi.docx_yaz(win._kitap_job_dir, hedef_yol)
+                    _kitap_cevirisi.docx_yaz(win._kitap_job_dir, hedef)
                 elif alt.endswith(".epub"):
-                    _kitap_cevirisi.epub_yaz(win._kitap_job_dir, hedef_yol)
+                    _kitap_cevirisi.epub_yaz(win._kitap_job_dir, hedef)
                 else:
                     kaynak_yol = cikti["txt"] if alt.endswith(".txt") else cikti["md"]
-                    Path(hedef_yol).write_text(
+                    Path(hedef).write_text(
                         Path(kaynak_yol).read_text(encoding="utf-8"), encoding="utf-8")
-            except Exception as exc:
-                messagebox.showerror(
-                    _ui_metin(dil, "kitap_kaydet_baslik"),
-                    _ui_metin(dil, "kitap_kaydet_hata").format(hata=exc), parent=win)
-                return
-            durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
-                yol=hedef_yol))
+
+            _kaydet_hedef(hedef_yol, _yaz)
 
         def _ikidilli_aktar() -> None:
             cikti = win._kitap_son_cikti
@@ -17001,17 +16981,9 @@ class App(ctk.CTk):
                 filetypes=[(_ui_metin(dil, "kitap_kaydet_ikidilli"), "*.md")])
             if not hedef_yol:
                 return
-            try:
-                Path(hedef_yol).write_text(
-                    Path(cikti["bilingual"]).read_text(encoding="utf-8"),
-                    encoding="utf-8")
-            except Exception as exc:
-                messagebox.showerror(
-                    _ui_metin(dil, "kitap_kaydet_baslik"),
-                    _ui_metin(dil, "kitap_kaydet_hata").format(hata=exc), parent=win)
-                return
-            durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
-                yol=hedef_yol))
+            _kaydet_hedef(hedef_yol, lambda hedef: Path(hedef).write_text(
+                Path(cikti["bilingual"]).read_text(encoding="utf-8"),
+                encoding="utf-8"))
 
         def _terim_cikar() -> None:
             yol = dosya_var.get().strip()
@@ -17171,15 +17143,14 @@ class App(ctk.CTk):
                 log_box.see("end")
 
             def _isci() -> None:
-                import time as _zaman
-                bas = _zaman.monotonic()
+                bas = time.monotonic()
                 try:
                     ceviri = call_api(pkey, anahtar, model, mesajlar, sistem, 256)
-                    self._iscten_after(0, _sonuc, ceviri, "", _zaman.monotonic() - bas)
+                    self._iscten_after(0, _sonuc, ceviri, "", time.monotonic() - bas)
                 except Exception as exc:
                     self._iscten_after(0, _sonuc, "",
                                        f"{type(exc).__name__}: {exc}",
-                                       _zaman.monotonic() - bas)
+                                       time.monotonic() - bas)
 
             canli_btn.configure(state="disabled")
             durum_lbl.configure(text=_ui_metin(dil, "kitap_canli_test_basliyor"))

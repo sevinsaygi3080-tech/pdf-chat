@@ -92,7 +92,7 @@ _TERIM_STOP = frozenset({
     "ve", "bir", "bu", "şu", "için", "ile", "de", "da", "ki", "mi", "mı",
     "mu", "mü", "olan", "olarak", "gibi", "kadar", "ama", "veya", "fakat",
     "çok", "daha", "sonra", "önce", "her", "ne", "nasıl", "neden", "ki",
-    "bir", "en", "çok", "ise", "ancak", "yalnız", "hem", "ya", "veya",
+    "en", "ise", "ancak", "yalnız", "hem", "ya",
 })
 _TERIM_BAGLAC = frozenset({
     "of", "the", "de", "van", "von", "der", "den", "la", "le", "el",
@@ -181,7 +181,7 @@ def terim_adaylari(metin: str, max_aday: int = 40) -> list[dict[str, Any]]:
 
     orijinal = [(m.group(0), m.start()) for m in eslesmeler]
     for tok, _bas, _son in tokens:
-        if re.fullmatch(r"[A-ZÇĞİÖŞÜ]{2,6}", tok) and len(tok) >= 2:
+        if re.fullmatch(r"[A-ZÇĞİÖŞÜ]{2,6}", tok):
             anahtar = tr_kucuk(tok)
             if anahtar not in sayac:
                 _ekle(tok, "kısaltma", 1.5)
@@ -568,14 +568,6 @@ def devam_edilebilir_is(root: str | Path, *, kaynak_sha256: str, target_lang: st
                         for p in parcalar)):
             return job_dir
     return None
-
-
-def durum_guncelle(job_dir: str | Path, durum: str) -> None:
-    job_dir = Path(job_dir)
-    proje, _ = isi_yukle(job_dir)
-    proje["status"] = durum
-    proje["updated"] = _simdi()
-    _proje_yaz(job_dir, proje)
 
 
 class CeviriHafizasi:
