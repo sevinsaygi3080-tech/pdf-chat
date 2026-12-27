@@ -64,7 +64,7 @@ def test_migrasyonlu_fonksiyonlarda_iscten_after_beklenen_adette():
         encoding="utf-8")
     for ad, en_az in MIGRE.items():
         sayi = ast.unparse(fonks[ad]).count("iscten_after(self,")
-        if sayi < en_az and ad == "_viewer_ceviri_penceresi":
+        if sayi < en_az and ad in ("_viewer_ceviri_penceresi", "_viewer_ceviri_isi"):
             sayi = ui_modul.count("iscten_after(self,")
         assert sayi >= en_az, f"{ad}: iscten_after {sayi} < {en_az}"
 

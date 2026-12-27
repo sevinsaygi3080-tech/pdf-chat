@@ -135,3 +135,74 @@ def viewer_ceviri_penceresi(self, pdf_path, toplam_sayfa, page_entry):
         win, text=_ui_metin(_ui_dili(), "cevir"), command=_calistir, width=110, height=32,
         fg_color=C["accent"], hover_color=C["accent_deep"],
     ).pack(anchor="w", padx=16, pady=(2, 12))
+
+
+def viewer_ceviri_isi(self, pdf_path, sayfa_no, metin, kaynak_kod, hedef_kod, indirilecek, durum_yaz):
+    """Görüntüleyici çevirisini işçi evresinde çalıştırır.
+
+    Ağ erişimi yalnız onaylı paket indirmesidir (paket_indir, tek istek);
+    çevirinin kendisi tamamen yereldir. Sonuç seçilebilir pencerede
+    açılır; hata durum etiketine yazılır.
+    """
+    import pdf_chat_app_v44 as _uygulama
+    _CEVIRI_DIL_ADLARI = _uygulama._CEVIRI_DIL_ADLARI
+    _CeviriMotoruHata = _uygulama._CeviriMotoruHata
+    _CeviriPaketiHata = _uygulama._CeviriPaketiHata
+    _get_spacy_nlp = _uygulama._get_spacy_nlp
+    _ui_dili = _uygulama._ui_dili
+    _ui_metin = _uygulama._ui_metin
+    _YerelCeviri = _uygulama._YerelCeviri
+    _ceviri_paket_indir = _uygulama._ceviri_paket_indir
+    iscten_after = _uygulama.iscten_after
+    log = _uygulama.log
+    thread_tracker = _uygulama.thread_tracker
+    tk = _uygulama.tk
+    results: queue.SimpleQueue = queue.SimpleQueue()
+
+    def _indirme_ilermesi(yslenen: int, toplam: int) -> None:
+        durum_yaz(_ui_metin(_ui_dili(), "paket_indiriliyor_mb").format(
+            yuklenen=f"{yslenen / (1024 * 1024):.0f}",
+            toplam=f"{toplam / (1024 * 1024):.0f}"))
+
+    def run() -> None:
+        motor = _YerelCeviri()
+        try:
+            for cift in indirilecek:
+                _sonuc = _ceviri_paket_indir(cift, progress=_indirme_ilermesi)
+                log.info("Görüntüleyici çevirisi: paket %s → %s", cift, _sonuc)
+            ceviri, yol = motor.cevir(
+                metin, hedef_kod, kaynak=kaynak_kod,
+                spacy_nlp=_get_spacy_nlp())
+            baslik = _ui_metin(_ui_dili(), "ceviri_baslik_sayfa").format(
+                sayfa=sayfa_no, dil=_CEVIRI_DIL_ADLARI.get(hedef_kod, hedef_kod), yol=yol)
+            results.put(("done", (baslik, ceviri)))
+        except (_CeviriPaketiHata, _CeviriMotoruHata) as exc:
+            results.put(("error", str(exc)))
+        except Exception as exc:
+            log.warning("Görüntüleyici çevirisi hatası: %s", exc, exc_info=True)
+            results.put(("error", f"{type(exc).__name__}: {exc}"))
+        finally:
+            motor.kapat()
+
+    def finish() -> None:
+        try:
+            kind, payload = results.get_nowait()
+        except queue.Empty:
+            kind, payload = "error", _ui_metin(_ui_dili(), "ceviri_sonucu_okunamadi")
+        if kind == "error":
+            durum_yaz(_ui_metin(_ui_dili(), "ceviri_basarisiz_detay").format(hata=payload), True)
+            self._set_status("err", _ui_metin(_ui_dili(), "gor_ceviri_basarisiz"))
+        else:
+            baslik, icerik = payload
+            self._open_message_text_dialog(baslik, icerik, icerik)
+            durum_yaz(_ui_metin(_ui_dili(), "ceviri_tamamlandi"))
+            self._set_status("ok", _ui_metin(_ui_dili(), "sayfa_cevrildi_kisa").format(sayfa=sayfa_no))
+
+    def run_wrap() -> None:
+        run()
+        try:
+            iscten_after(self, 0, finish)
+        except (RuntimeError, tk.TclError):
+            pass  # işçi→UI köprüsü; pencere kapanınca after reddi normalliği
+
+    thread_tracker.start(target=run_wrap, name="viewer_translation")
