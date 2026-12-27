@@ -51,6 +51,12 @@ METINLER: dict[str, dict[str, str]] = {
     "derleme": {"tr": "Derleme", "en": "Build", "de": "Build"},
     "python": {"tr": "Python", "en": "Python", "de": "Python"},
     "veri_klasörü": {"tr": "Veri klasörü", "en": "Data folder", "de": "Datenordner"},
+    "veri_klasoru_ac": {"tr": "Veri klasörünü aç", "en": "Open data folder", "de": "Datenordner öffnen"},
+    "veri_klasoru_acilamadi": {
+        "tr": "Veri klasörü açılamadı: {hata}",
+        "en": "Could not open the data folder: {hata}",
+        "de": "Datenordner konnte nicht geöffnet werden: {hata}",
+    },
     "dil_notu": {
         "tr": "Dil değişimi görünür metinlere hemen yansır ve kalıcı kaydedilir.",
         "en": "Language changes apply to visible text at once and are saved.",

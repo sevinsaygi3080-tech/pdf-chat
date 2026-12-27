@@ -12664,6 +12664,7 @@ class App(ctk.CTk):
         self.bind("<Control-l>", lambda e: self._clear())
         self.bind("<Control-h>", lambda e: self._open_session_browser())
         self.bind("<Control-f>", lambda e: self._toggle_search())
+        self.bind("<Control-comma>", lambda e: self._ayarlar_penceresi())
 
         self.after(CONFIG.STARTUP_DELAY_MS, self._startup_load)
         # Testte zamanlanmaz: temizlik ev oturum dosyalarını silebilir.
@@ -14873,6 +14874,10 @@ class App(ctk.CTk):
                                   width=240, height=32, command=self._yedekleme_paneli)
         yedek_btn.pack(anchor="w", padx=14)
         metinler.append((yedek_btn, "baslik_yedekleme"))
+        veri_btn = ctk.CTkButton(tab_arac, text=_ui_metin(dil, "veri_klasoru_ac"),
+                                 width=240, height=32, command=self._veri_klasoru_ac)
+        veri_btn.pack(anchor="w", padx=14, pady=(6, 0))
+        metinler.append((veri_btn, "veri_klasoru_ac"))
         # Hakkında: sürüm bilgileri + panoya kopyala
         def _bilgi_satirlari() -> tuple[tuple[str, str], ...]:
             d = _ui_dili()
@@ -16191,6 +16196,22 @@ class App(ctk.CTk):
                 eski.unlink()
             except OSError as exc:
                 log.debug("Eski otomatik yedek silinemedi: %s", exc)
+
+    def _veri_klasoru_ac(self) -> None:
+        """Veri klasörünü sistem dosya yöneticisinde açar."""
+        import subprocess
+        try:
+            if os.name == "nt":
+                os.startfile(DATA_DIR)  # type: ignore[attr-defined]
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", DATA_DIR])
+            else:
+                subprocess.Popen(["xdg-open", DATA_DIR])
+        except Exception as exc:
+            log.warning("Veri klasörü açılamadı: %s", exc)
+            messagebox.showerror(
+                _ui_metin(_ui_dili(), "hata_baslik"),
+                _ui_metin(_ui_dili(), "veri_klasoru_acilamadi").format(hata=exc))
 
     def _yedekleme_paneli(self):
         """data/user'ı ZIP'e al / ZIP'ten geri yükle (taşınabilir veri kuralı).

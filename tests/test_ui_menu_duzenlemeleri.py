@@ -52,3 +52,25 @@ def test_sistem_promptu_ayarlar_genel_ve_fallback(monkeypatch, tmp_path):
         assert "custom_system_prompt" not in app._settings
     finally:
         app.destroy()
+
+
+def _tum_metinler(widget):
+    try:
+        out = [str(widget.cget("text"))]
+    except Exception:
+        out = []
+    for child in widget.winfo_children():
+        out.extend(_tum_metinler(child))
+    return out
+
+
+@GUI
+def test_ayarlar_kisayolu_ve_veri_klasoru_dugmesi(monkeypatch, tmp_path):
+    app = _kur(monkeypatch, tmp_path)
+    try:
+        assert app.bind("<Control-comma>")
+        assert hasattr(app, "_veri_klasoru_ac")
+        ayar_win = app._ayarlar_refs["win"]
+        assert "Veri klasörünü aç" in _tum_metinler(ayar_win)
+    finally:
+        app.destroy()
