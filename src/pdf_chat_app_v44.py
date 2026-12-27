@@ -583,6 +583,8 @@ _ESKI_DATA_KOK_ADLARI = (
     Path('.local') / 'share' / 'pdf-chat' / 'data' / 'user',
     Path('pdf-chat-data') / 'user',
     Path('.config') / 'pdf-chat' / 'data' / 'user',
+    Path('Master') / 'pdf-chat' / 'data' / 'user',
+    Path('Master') / 'pdf-chat' / 'pdf-chat' / 'data' / 'user',
 )
 
 
@@ -721,6 +723,19 @@ def _eski_veriyi_bir_kokten_kopyala(eski: Path, aktif: Path) -> dict[str, Any]:
     for alan in [k for k in list(birlesik) if k.endswith('_key')]:
         # Keyring'e gidemeyen düz metin hedef ayara ASLA yazılmaz.
         birlesik.pop(alan, None)
+    for tablo_adi in [k for k, v in birlesik.items() if isinstance(v, dict)]:
+        # Eski ayarlardaki [saglayici] tablolarında da düz-metin anahtar olabilir
+        # (ör. [cohere] api_key): keyring'e taşınır, hedef ayara asla yazılmaz.
+        tablo = birlesik[tablo_adi]
+        for alt in [k for k in tablo if k == 'api_key' or k.endswith('_key')]:
+            if (isinstance(tablo[alt], str) and tablo[alt]
+                    and not _load_api_key_secure(tablo_adi, hedef_ayar)
+                    and _save_api_key_secure(tablo_adi, tablo[alt])
+                    and tablo_adi not in rapor['anahtar']):
+                rapor['anahtar'].append(tablo_adi)
+            tablo.pop(alt, None)
+        if not tablo:
+            birlesik.pop(tablo_adi)
     if not hedef_bozuk and tomli_w is not None and birlesik != hedef_ayar:
         aktif.mkdir(parents=True, exist_ok=True)
         fd, gecici = tempfile.mkstemp(prefix='.pdfchat-settings-', dir=str(aktif))

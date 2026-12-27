@@ -175,6 +175,30 @@ def test_153_kopya_hedef_anahtarini_ezmez(tmp_path, monkeypatch):
     assert "ESKI" not in hedef.replace("AKTIF-ANAHTAR", "")
 
 
+def test_153_kopya_ic_anahtar_sizdirmaz_ve_promptlari_getirir(tmp_path, monkeypatch):
+    aktif = tmp_path / "aktif"
+    eski = tmp_path / "eski"
+    aktif.mkdir()
+    eski.mkdir()
+    (aktif / "settings.toml").write_text('provider = "groq"\n', encoding="utf-8")
+    _ayar_yaz(eski / "settings.toml",
+              'custom_system_prompt = "eski prompt"\n'
+              '[pdf_system_prompts]\n"/eski/a.pdf" = "pdf prompt"\n'
+              '[cohere]\napi_key = "IC-SIZINTI"\nmodel = "command-a"\n')
+    kaydedilen: dict[str, str] = {}
+
+    monkeypatch.setattr(v44, "_save_api_key_secure",
+                        lambda p, k: kaydedilen.update({p: k}) or True)
+    monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
+    rapor = v44._eski_veriyi_kopyala(eski, aktif)
+    hedef = (aktif / "settings.toml").read_text(encoding="utf-8")
+    assert "IC-SIZINTI" not in hedef
+    assert "eski prompt" in hedef
+    assert "pdf prompt" in hedef
+    assert kaydedilen.get("cohere") == "IC-SIZINTI"
+    assert "cohere" in rapor["anahtar"]
+
+
 # ── Açılış sorusu tek kez ─────────────────────────────────────────
 
 @GUI
