@@ -17196,6 +17196,12 @@ class App(ctk.CTk):
         terim_btn.configure(command=_terim_cikar)
         _kapat_btn_grid.configure(command=_kapat)
         win.protocol("WM_DELETE_WINDOW", _kapat)
+        win._kitap_dosya_var = dosya_var
+        win._kitap_baslat_btn = baslat_btn
+        win._kitap_duraklat_btn = duraklat_btn
+        win._kitap_iptal_btn = iptal_btn
+        win._kitap_durum_lbl = durum_lbl
+        win._kitap_ilerleme = ilerleme
         return win
 
     def _kitap_onizleme_penceresi(self, job_dir):
