@@ -22,21 +22,21 @@ AppImage'i bu makinede üretmek için:
 ./pdf-chat.sh --appimage
 ```
 
-Varsayılan çıktı `dist/pdf-chat-3.13.0-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
+Varsayılan çıktı `dist/pdf-chat-3.14.0-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
 
 ```bash
-chmod +x dist/pdf-chat-3.13.0-x86_64.AppImage
-./dist/pdf-chat-3.13.0-x86_64.AppImage
+chmod +x dist/pdf-chat-3.14.0-x86_64.AppImage
+./dist/pdf-chat-3.14.0-x86_64.AppImage
 ```
 
 Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme içindir.
 
 ## Sürüm paketleri (GitHub Release)
 
-`v3.13.0` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+`v3.14.0` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
 
-- `pdf-chat-3.13.0-x86_64.AppImage` ve `.sha256` dosyası
-- `pdf-chat-3.13.0-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
+- `pdf-chat-3.14.0-x86_64.AppImage` ve `.sha256` dosyası
+- `pdf-chat-3.14.0-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 

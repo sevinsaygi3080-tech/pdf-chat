@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [ "$(uname -m)" = x86_64 ] || { echo 'Yalnızca x86_64 AppImage destekleniyor.' >&2; exit 1; }
-APP_VERSION=${APP_VERSION:-3.13.0}
+APP_VERSION=${APP_VERSION:-3.14.0}
 [[ "$APP_VERSION" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Geçersiz APP_VERSION' >&2; exit 1; }
 APPIMAGETOOL_URL=${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage}
 APPIMAGETOOL_SHA256=${APPIMAGETOOL_SHA256:-ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0}
