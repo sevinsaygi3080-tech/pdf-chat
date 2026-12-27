@@ -75,7 +75,8 @@ def _fake_ceviri(kayitlar: list[dict], hata_id: set[int] | None = None):
         kayitlar.append({"kaynak": kaynak, "max": max_completion, "sistem": sistem})
         if hata_id and len(kayitlar) in hata_id:
             raise RuntimeError("geçici hata")
-        return "Çeviri " * max(1, len(kaynak) // 14)
+        adet = max(1, len(kaynak.split()))
+        return " ".join(f"k{i}" for i in range(1, adet + 1))
     return _fn
 
 
@@ -186,3 +187,69 @@ def test_kaynak_dosya_metin_temizleme_yok(tmp_path):
     with pytest.raises(k.KitapCeviriHatasi):
         k.yeni_is(tmp_path, "x", "   \n\n  ", source_lang="auto",
                   target_lang="Turkish", provider="groq", model="m")
+
+
+def test_kalite_kontrolleri():
+    assert k.glossary_kontrol("The cat sat.", "Kedi oturdu.", {"cat": "kedi"}) == []
+    assert k.glossary_kontrol("The cat sat.", "Hayvan oturdu.", {"cat": "kedi"})
+    tekrar = ("Bu cümle tekrar ediyor ve yeterince uzun. " * 3)
+    assert k.tekrar_kontrol(tekrar)
+    assert k.tekrar_kontrol("Birinci cümle. İkinci farklı cümle. Üçüncü başka cümle.") == []
+    assert k.uzunluk_kontrol("Bu bir kaynak cümledir.", "kısa")
+    assert k.uzunluk_kontrol("Bu bir kaynak cümledir.", "Bu bir çeviri cümlesidir.",
+                             beklenen_oran=2.5)
+
+
+def test_kalite_sorunu_otomatik_yeniden_dener(tmp_path):
+    metin = "The cat is here."
+    jd, _, _ = k.yeni_is(
+        tmp_path, "kitap.pdf", metin, source_lang="English", target_lang="Turkish",
+        provider="particle", model="particle-1", chunk_tokens=2000,
+        glossary={"cat": "kedi"})
+    cagrilar = []
+
+    def fake(sistem, mesajlar, mc):
+        cagrilar.append(sistem)
+        if len(cagrilar) == 1:
+            return "Bir hayvan burada."
+        return "Kedi burada."
+
+    ozet = k.parcalari_cevir(jd, fake, max_workers=1)
+    assert ozet["status"] == "complete" and ozet["flagged"] == 0
+    assert len(cagrilar) == 2
+    assert "quality issues" in cagrilar[1]
+    _, parcalar = k.isi_yukle(jd)
+    assert parcalar[0]["status"] == "done"
+    assert not parcalar[0].get("needs_review")
+
+
+def test_kalite_sorunu_kalirsa_isaretlenir_ve_tekrar_denenir(tmp_path):
+    metin = "The cat is here."
+    jd, _, _ = k.yeni_is(
+        tmp_path, "kitap.pdf", metin, source_lang="English", target_lang="Turkish",
+        provider="particle", model="particle-1", chunk_tokens=2000,
+        glossary={"cat": "kedi"})
+    kotu_cagri = []
+
+    def kotu(sistem, mesajlar, mc):
+        kotu_cagri.append(sistem)
+        return "Bir hayvan burada."
+
+    ozet = k.parcalari_cevir(jd, kotu, max_workers=1)
+    assert ozet["status"] == "needs_review" and ozet["flagged"] == 1
+    assert len(kotu_cagri) == 2
+    _, parcalar = k.isi_yukle(jd)
+    assert parcalar[0]["status"] == "done"
+    assert parcalar[0]["needs_review"]
+    assert parcalar[0]["quality_issues"]
+
+    iyi_cagri = []
+
+    def iyi(sistem, mesajlar, mc):
+        iyi_cagri.append(sistem)
+        return "Kedi burada."
+
+    ozet2 = k.parcalari_cevir(jd, iyi, max_workers=1)
+    assert ozet2["status"] == "complete" and ozet2["flagged"] == 0
+    assert len(iyi_cagri) == 1
+

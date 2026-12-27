@@ -176,7 +176,7 @@ def metni_parcala(metin: str, chunk_tokens: int = DEFAULT_CHUNK_TOKENS,
 
 def build_system_prompt(source_lang: str, target_lang: str,
                         glossary: dict[str, str] | None = None,
-                        style_note: str = "") -> str:
+                        style_note: str = "", ek_talimat: str = "") -> str:
     kaynak = "the source language" if not source_lang or source_lang == "auto" else source_lang
     hedef = target_lang or "Turkish"
     satirlar = [
@@ -192,13 +192,17 @@ def build_system_prompt(source_lang: str, target_lang: str,
         satirlar.append(f"- Use these glossary terms exactly: {terimler}")
     if style_note.strip():
         satirlar.append(f"- Style: {style_note.strip()}")
+    if ek_talimat.strip():
+        satirlar.append(f"- Correction note: {ek_talimat.strip()}")
     return "\n".join(satirlar)
 
 
 def build_messages(parca: dict[str, Any], source_lang: str, target_lang: str,
                    glossary: dict[str, str] | None = None,
-                   style_note: str = "") -> tuple[str, list[dict[str, str]]]:
-    sistem = build_system_prompt(source_lang, target_lang, glossary, style_note)
+                   style_note: str = "", ek_talimat: str = ""
+                   ) -> tuple[str, list[dict[str, str]]]:
+    sistem = build_system_prompt(source_lang, target_lang, glossary, style_note,
+                                 ek_talimat)
     baglam = (parca.get("context") or "").strip()
     govde = (parca.get("source") or "")
     if baglam:
@@ -260,6 +264,80 @@ def ceviriyi_dogrula(source: str, translated: str) -> tuple[bool, str]:
     if oran > 4.0:
         return False, "çok uzun yanıt"
     return True, ""
+
+
+def _tr_kucuk(metin: str) -> str:
+    return metin.replace("İ", "i").replace("I", "ı").lower()
+
+
+def _kelime_dizisi(metin: str) -> list[str]:
+    return re.findall(r"[\w]+", _tr_kucuk(metin), flags=re.UNICODE)
+
+
+def glossary_kontrol(source: str, translated: str,
+                     glossary: dict[str, str] | None) -> list[str]:
+    if not glossary:
+        return []
+    src_k = _tr_kucuk(source)
+    dst_k = _tr_kucuk(translated)
+    eksik: list[str] = []
+    for kaynak, hedef in glossary.items():
+        k = _tr_kucuk(str(kaynak)).strip()
+        h = _tr_kucuk(str(hedef)).strip()
+        if len(k) < 2 or not h:
+            continue
+        if not re.search(r"(?<!\w)" + re.escape(k) + r"(?!\w)", src_k):
+            continue
+        if h not in dst_k:
+            eksik.append(f"sözlük: '{kaynak}' → '{hedef}'")
+    return eksik
+
+
+def tekrar_kontrol(translated: str) -> list[str]:
+    sorunlar: list[str] = []
+    cumleler = [c.strip() for c in _cumlelere_bol(translated)
+                if len(c.strip()) >= 20]
+    if cumleler:
+        sayac: dict[str, int] = {}
+        for cumle in cumleler:
+            anahtar = " ".join(_tr_kucuk(cumle).split())
+            sayac[anahtar] = sayac.get(anahtar, 0) + 1
+        tekrarlanan = sum(1 for n in sayac.values() if n >= 3)
+        if tekrarlanan:
+            sorunlar.append(f"tekrar eden cümle: {tekrarlanan} adet")
+    kelimeler = _kelime_dizisi(translated)
+    if len(kelimeler) >= 12:
+        shingles = [" ".join(kelimeler[i:i + 6]) for i in range(len(kelimeler) - 5)]
+        sayac2: dict[str, int] = {}
+        for parca in shingles:
+            sayac2[parca] = sayac2.get(parca, 0) + 1
+        tekrar_orani = sum(n for n in sayac2.values() if n >= 3) / max(1, len(shingles))
+        if tekrar_orani > 0.35:
+            sorunlar.append(f"tekrar eden kalıp oranı %{tekrar_orani * 100:.0f}")
+    return sorunlar
+
+
+def uzunluk_kontrol(source: str, translated: str,
+                    beklenen_oran: float | None = None) -> list[str]:
+    sorunlar: list[str] = []
+    oran = len(translated) / max(1, len(source))
+    if oran < 0.35:
+        sorunlar.append(f"uzunluk oranı çok kısa ({oran:.2f})")
+    elif oran > 3.0:
+        sorunlar.append(f"uzunluk oranı çok uzun ({oran:.2f})")
+    if beklenen_oran is not None and 0.25 <= beklenen_oran <= 4.0:
+        if oran < beklenen_oran * 0.55 or oran > beklenen_oran * 1.8:
+            sorunlar.append(
+                f"uzunluk oranı diğer parçalardan sapıyor ({oran:.2f}; beklenen ~{beklenen_oran:.2f})")
+    return sorunlar
+
+
+def kalite_kontrol(source: str, translated: str,
+                   glossary: dict[str, str] | None = None,
+                   beklenen_oran: float | None = None) -> list[str]:
+    return (glossary_kontrol(source, translated, glossary)
+            + tekrar_kontrol(translated)
+            + uzunluk_kontrol(source, translated, beklenen_oran))
 
 
 # ── İş kaydı (disk) ────────────────────────────────────────────────
@@ -359,7 +437,8 @@ def devam_edilebilir_is(root: str | Path, *, kaynak_sha256: str, target_lang: st
                 and proje.get("target_lang") == target_lang
                 and proje.get("provider") == provider
                 and proje.get("model") == model
-                and any(p.get("status") != "done" for p in parcalar)):
+                and any(p.get("status") != "done" or p.get("needs_review")
+                        for p in parcalar)):
             return job_dir
     return None
 
@@ -394,11 +473,12 @@ def parcalari_cevir(
     max_workers: int | None = None,
     retry_delay: float = 0.0,
 ) -> dict[str, Any]:
-    """Bekleyen/başarısız parçaları çevirir; tüm parçaların son durumunu döndürür.
+    """Bekleyen/başarısız/inceleme bekleyen parçaları çevirir.
 
-    `translate_fn(system, messages, max_completion)` yalnız çeviri metnini
-    döndürmeli; hata durumunda istisna fırlatmalı. Fatal hata (kredi/anahtar)
-    işi durdurur, diğer hatalar parça bazında `failed` olarak kaydedilir.
+    Kalite kontrolleri (sözlük, tekrar, uzunluk) başarısızsa parça bir kez
+    daha denenir; yine sorunluysa `needs_review` ile işaretlenir. Fatal
+    hata (kredi/anahtar/KVKK) işi durdurur; diğer hatalar parça bazında
+    `failed` olarak kaydedilir.
     """
     job_dir = Path(job_dir)
     proje, parcalar = isi_yukle(job_dir)
@@ -426,19 +506,41 @@ def parcalari_cevir(
             time.sleep(0.1)
         return durdur.is_set()
 
-    def _tek_parca(parca: dict[str, Any]) -> tuple[dict[str, Any], bool, str]:
+    def _medyan_oran() -> float | None:
+        oranlar = [len(p.get("translated", "")) / max(1, len(p.get("source", "")))
+                   for p in parcalar
+                   if p.get("status") == "done" and p.get("translated")]
+        if len(oranlar) < 2:
+            return None
+        oranlar.sort()
+        orta = len(oranlar) // 2
+        if len(oranlar) % 2:
+            return oranlar[orta]
+        return (oranlar[orta - 1] + oranlar[orta]) / 2
+
+    def _tek_parca(parca: dict[str, Any], ek_talimat: str = "",
+                   beklenen_oran: float | None = None
+                   ) -> tuple[dict[str, Any], bool, str]:
+        onceki_metin = str(parca.get("translated", "") or "")
+        onceki_done = parca.get("status") == "done" and bool(onceki_metin.strip())
+        onceki_sorunlar = list(parca.get("quality_issues") or [])
         if _bekle_ve_iptal():
             return parca, False, "durduruldu"
         hata_metni = ""
-        for deneme in range(MAX_DENEME):
+        ek = ek_talimat
+        deneme = 0
+        while deneme < MAX_DENEME:
             if _bekle_ve_iptal():
                 return parca, False, "durduruldu"
             sistem, mesajlar = build_messages(
-                parca, proje.get("source_lang", "auto"), proje.get("target_lang", "Turkish"),
+                parca, proje.get("source_lang", "auto"),
+                proje.get("target_lang", "Turkish"),
                 proje.get("glossary") or {}, proje.get("style_note", ""),
+                ek_talimat=ek,
             )
             try:
-                ceviri = translate_fn(sistem, mesajlar, max_completion_for(parca["source"]))
+                ceviri = translate_fn(sistem, mesajlar,
+                                      max_completion_for(parca["source"]))
             except BaseException as exc:
                 hata_metni = f"{type(exc).__name__}: {exc}"
                 parca["attempts"] = int(parca.get("attempts", 0)) + 1
@@ -447,26 +549,60 @@ def parcalari_cevir(
                         fatal_hata.append(hata_metni)
                     durdur.set()
                     parca["error"] = hata_metni
-                    parca["status"] = "pending"
+                    if not onceki_done:
+                        parca["status"] = "pending"
                     _kaydet()
                     return parca, False, "fatal"
-                if deneme + 1 < MAX_DENEME and retry_delay > 0:
+                deneme += 1
+                if deneme < MAX_DENEME and retry_delay > 0:
                     time.sleep(retry_delay)
                 continue
-            gecerli, neden = ceviriyi_dogrula(parca["source"], ceviri)
-            if gecerli:
-                parca["translated"] = ceviri.strip()
-                parca["status"] = "done"
-                parca["error"] = ""
-                parca["attempts"] = int(parca.get("attempts", 0)) + 1
-                return parca, True, ""
-            hata_metni = neden
             parca["attempts"] = int(parca.get("attempts", 0)) + 1
-        parca["status"] = "failed"
+            gecerli, neden = ceviriyi_dogrula(parca["source"], ceviri)
+            if not gecerli:
+                hata_metni = neden
+                ek = ("The previous translation was rejected because it was "
+                      f"{neden}; translate the whole passage completely and "
+                      "return only the translation.")
+                deneme += 1
+                if deneme < MAX_DENEME and retry_delay > 0:
+                    time.sleep(retry_delay)
+                continue
+            temiz = ceviri.strip()
+            sorunlar = kalite_kontrol(
+                parca["source"], temiz, proje.get("glossary") or {},
+                beklenen_oran=beklenen_oran)
+            if sorunlar and deneme + 1 < MAX_DENEME:
+                hata_metni = "; ".join(sorunlar)
+                ek = ("The previous translation had these quality issues; "
+                      "fix them and translate the full passage: "
+                      + "; ".join(sorunlar) + ".")
+                deneme += 1
+                if retry_delay > 0:
+                    time.sleep(retry_delay)
+                continue
+            parca["translated"] = temiz
+            parca["status"] = "done"
+            parca["error"] = ""
+            parca["quality_issues"] = sorunlar
+            parca["needs_review"] = bool(sorunlar)
+            return parca, True, ""
+        hata_metni = hata_metni or "çeviri kalite kontrolünden geçemedi"
         parca["error"] = hata_metni
+        if onceki_done:
+            parca["status"] = "done"
+            parca["translated"] = onceki_metin
+            mevcut = list(onceki_sorunlar)
+            if "yeniden deneme başarısız" not in " ".join(mevcut):
+                mevcut.append("yeniden deneme başarısız: " + hata_metni)
+            parca["quality_issues"] = mevcut
+            parca["needs_review"] = True
+        else:
+            parca["status"] = "failed"
         return parca, False, hata_metni
 
-    bekleyen = [p for p in parcalar if p.get("status") != "done"]
+    bekleyen = [p for p in parcalar
+                if p.get("status") != "done" or p.get("needs_review")]
     toplam = len(parcalar)
     if bekleyen:
         proje["status"] = "running"
@@ -479,15 +615,64 @@ def parcalari_cevir(
                     _kaydet()
                     tamam = sum(1 for p in parcalar if p.get("status") == "done")
                     _bildir({"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
-                             "tamam": tamam, "toplam": toplam})
+                             "tamam": tamam, "toplam": toplam,
+                             "needs_review": bool(parca.get("needs_review")),
+                             "uyari": list(parca.get("quality_issues") or [])})
                 elif neden not in ("durduruldu", "fatal"):
                     _kaydet()
-                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"), "hata": neden})
+                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
+                             "hata": neden})
                 elif neden == "fatal":
-                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"), "hata": neden})
+                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
+                             "hata": neden})
+
+    medyan = _medyan_oran()
+    if (medyan is not None and not durdur.is_set() and not fatal_hata):
+        sapmalar: list[dict[str, Any]] = []
+        for parca in parcalar:
+            if parca.get("status") != "done":
+                continue
+            sorunlar = uzunluk_kontrol(parca.get("source", ""),
+                                       parca.get("translated", ""),
+                                       beklenen_oran=medyan)
+            if not sorunlar:
+                continue
+            mevcut = list(parca.get("quality_issues") or [])
+            yeni = [x for x in sorunlar if x not in mevcut]
+            if yeni:
+                parca["quality_issues"] = mevcut + yeni
+                parca["needs_review"] = True
+                sapmalar.append(parca)
+        if sapmalar:
+            _kaydet()
+            ipucu = ("The previous translation length was anomalous compared "
+                     "with the other chunks; translate the whole passage at a "
+                     "natural length.")
+            with ThreadPoolExecutor(max_workers=worker_sayisi) as havuz:
+                gelecekler = {
+                    havuz.submit(_tek_parca, p, ipucu, medyan): p
+                    for p in sapmalar
+                }
+                for gelecek in as_completed(gelecekler):
+                    parca, basarili, neden = gelecek.result()
+                    _kaydet()
+                    tamam = sum(1 for p in parcalar if p.get("status") == "done")
+                    if basarili:
+                        _bildir({"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
+                                 "tamam": tamam, "toplam": toplam,
+                                 "needs_review": bool(parca.get("needs_review")),
+                                 "uyari": list(parca.get("quality_issues") or [])})
+                    elif neden not in ("durduruldu", "fatal"):
+                        _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
+                                 "hata": neden})
+                    elif neden == "fatal":
+                        _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"),
+                                 "hata": neden})
+
     tamam_sayi = sum(1 for p in parcalar if p.get("status") == "done")
+    bayrak = sum(1 for p in parcalar if p.get("needs_review"))
     if tamam_sayi == toplam:
-        proje["status"] = "complete"
+        proje["status"] = "needs_review" if bayrak else "complete"
     elif durdur.is_set():
         proje["status"] = "paused"
     else:
@@ -497,6 +682,7 @@ def parcalari_cevir(
         "total": toplam,
         "done": tamam_sayi,
         "failed": sum(1 for p in parcalar if p.get("status") == "failed"),
+        "flagged": bayrak,
         "stopped": durdur.is_set() and not fatal_hata,
         "fatal": fatal_hata[0] if fatal_hata else None,
         "status": proje.get("status"),
@@ -547,9 +733,11 @@ def parcalari_yeniden_dene(job_dir: str | Path) -> int:
     _, parcalar = isi_yukle(job_dir)
     sayi = 0
     for parca in parcalar:
-        if parca.get("status") == "failed":
+        if parca.get("status") == "failed" or parca.get("needs_review"):
             parca["status"] = "pending"
             parca["error"] = ""
+            parca["quality_issues"] = []
+            parca["needs_review"] = False
             parca["attempts"] = 0
             sayi += 1
     if sayi:

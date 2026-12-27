@@ -16568,8 +16568,14 @@ class App(ctk.CTk):
                 log_box.insert("end", metin_hata + "\n")
             elif toplam and tamam == toplam:
                 cikti_yolu = (win._kitap_son_cikti or {}).get("md", "")
-                durum_lbl.configure(text=_ui_metin(dil, "kitap_tamam").format(
-                    yol=cikti_yolu))
+                tamam_metni = _ui_metin(dil, "kitap_tamam").format(yol=cikti_yolu)
+                bayrak = int(ozet.get("flagged", 0))
+                if bayrak:
+                    uyari = _ui_metin(dil, "kitap_kalite_uyari").format(sayi=bayrak)
+                    durum_lbl.configure(text=tamam_metni + " " + uyari)
+                    log_box.insert("end", uyari + "\n")
+                else:
+                    durum_lbl.configure(text=tamam_metni)
             elif ozet.get("stopped"):
                 durum_lbl.configure(text=_ui_metin(dil, "kitap_iptal_edildi"))
             else:
@@ -16778,7 +16784,12 @@ class App(ctk.CTk):
                     ilerleme.set(t / top)
                     durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
                         tamam=t, toplam=top))
-                    log_box.insert("end", f"✓ {int(olay.get('id', 0)) + 1}\n")
+                    if olay.get("needs_review"):
+                        log_box.insert("end", _ui_metin(dil, "kitap_parca_uyari").format(
+                            no=int(olay.get("id", 0)) + 1,
+                            uyari="; ".join(map(str, olay.get("uyari") or []))) + "\n")
+                    else:
+                        log_box.insert("end", f"✓ {int(olay.get('id', 0)) + 1}\n")
                     log_box.see("end")
                 elif tip == _kitap_cevirisi.OZET_TIP_HATA:
                     log_box.insert("end", _ui_metin(dil, "kitap_parca_hata").format(
@@ -17138,9 +17149,12 @@ class App(ctk.CTk):
             parca = parcalar[idx]
             parca_lbl.configure(text=_ui_metin(dil, "kitap_parca_no").format(
                 no=idx + 1, toplam=len(parcalar)))
-            durum_lbl.configure(text=_ui_metin(dil, "kitap_parca_durum").format(
+            durum_metni = _ui_metin(dil, "kitap_parca_durum").format(
                 durum=durum_adlari.get(parca.get("status"),
-                                       _ui_metin(dil, "kitap_durum_bekliyor"))))
+                                       _ui_metin(dil, "kitap_durum_bekliyor")))
+            if parca.get("quality_issues"):
+                durum_metni += " | " + "; ".join(map(str, parca["quality_issues"]))
+            durum_lbl.configure(text=durum_metni)
             for kutu, metin in ((kaynak_box, parca.get("source", "")),
                                 (ceviri_box, parca.get("translated", ""))):
                 kutu.configure(state="normal")

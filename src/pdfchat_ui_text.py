@@ -1885,4 +1885,14 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Data transfer consent was not given; the document text was not sent.",
         "de": "Die Einwilligung zur externen Übertragung wurde nicht erteilt; der Dokumenttext wurde nicht gesendet.",
     },
+    "kitap_kalite_uyari": {
+        "tr": "{sayi} parça kalite incelemesi bekliyor (sözlük/tekrar/uzunluk). Önizlemeden kontrol edin; yeniden denemek için Başlat'ı kullanın.",
+        "en": "{sayi} chunks need quality review (glossary/repetition/length). Check them in Preview; use Start to retry.",
+        "de": "{sayi} Stücke warten auf Qualitätsprüfung (Glossar/Wiederholung/Länge). Prüfen Sie sie in der Vorschau; zum erneuten Versuch Starten verwenden.",
+    },
+    "kitap_parca_uyari": {
+        "tr": "Parça {no} inceleme bekliyor: {uyari}",
+        "en": "Chunk {no} needs review: {uyari}",
+        "de": "Stück {no} muss geprüft werden: {uyari}",
+    },
 }
