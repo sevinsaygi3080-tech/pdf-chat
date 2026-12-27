@@ -3,6 +3,17 @@ import pdf_chat_app_v44 as app_mod
 from test_kutuphane import GUI, _kur
 
 
+def _tum_metinler(pencere):
+    out = []
+    try:
+        out.append(str(pencere.cget("text")))
+    except Exception:
+        pass
+    for child in pencere.winfo_children():
+        out.extend(_tum_metinler(child))
+    return out
+
+
 @GUI
 def test_kitap_cevir_dugmesi_ve_penceresi(monkeypatch, tmp_path):
     app = _kur(monkeypatch, tmp_path)
@@ -13,6 +24,9 @@ def test_kitap_cevir_dugmesi_ve_penceresi(monkeypatch, tmp_path):
         win.update()
         assert win.winfo_exists()
         assert "Kitap Çevir" in win.title()
+        metinler = _tum_metinler(win)
+        assert "Örnekle dene" in metinler
+        assert "Düşük OCR kalitesine rağmen devam et" in metinler
         win.destroy()
     finally:
         app.destroy()

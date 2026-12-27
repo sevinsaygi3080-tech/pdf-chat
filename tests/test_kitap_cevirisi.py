@@ -147,6 +147,18 @@ def test_duraklat_ve_iptal(tmp_path):
     assert ozet["stopped"] is True and ozet["done"] == 0
 
 
+def test_maliyet_on_tahmini():
+    metin = _uzun_metin(4)
+    tahmin = k.tahmini_maliyet(metin, chunk_tokens=200, glossary={"cat": "kedi"},
+                               style_note="edebi")
+    assert tahmin["parca"] >= 1
+    assert tahmin["kaynak_token"] > 0
+    assert tahmin["giris_token"] >= tahmin["kaynak_token"]
+    assert tahmin["cikis_token"] >= tahmin["kaynak_token"]
+    assert tahmin["toplam_token"] == tahmin["giris_token"] + tahmin["cikis_token"]
+    assert tahmin["tahmini_dakika"] > 0
+
+
 def test_docx_ve_epub_disa_aktarim(tmp_path):
     pytest.importorskip("docx")
     pytest.importorskip("ebooklib")

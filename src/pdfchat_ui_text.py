@@ -1790,4 +1790,49 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "OCR warning: {uyari}",
         "de": "OCR-Warnung: {uyari}",
     },
+    "kitap_tahmin_baslik": {
+        "tr": "Maliyet Ön Tahmini",
+        "en": "Cost Estimate",
+        "de": "Kostenschätzung",
+    },
+    "kitap_tahmin_ozet": {
+        "tr": "Yaklaşık {parca} parça; giriş ~{giris} token, çıkış ~{cikis} token, toplam ~{toplam} token. Tahmini süre ~{dakika} dk.",
+        "en": "About {parca} chunks; input ~{giris} tokens, output ~{cikis} tokens, total ~{toplam} tokens. Estimated duration ~{dakika} min.",
+        "de": "Etwa {parca} Stücke; Eingabe ~{giris} Token, Ausgabe ~{cikis} Token, gesamt ~{toplam} Token. Geschätzte Dauer ~{dakika} Min.",
+    },
+    "kitap_tahmin_not": {
+        "tr": "Tahmin yaklaşıktır; sağlayıcı fiyatlandırması ve yanıt hızına göre değişebilir.",
+        "en": "The estimate is approximate; it may vary with provider pricing and response speed.",
+        "de": "Die Schätzung ist ungefähr; sie kann je nach Anbieterpreisen und Antwortgeschwindigkeit variieren.",
+    },
+    "kitap_tahmin_soru": {
+        "tr": "Çeviri başlatılsın mı?",
+        "en": "Start the translation?",
+        "de": "Übersetzung starten?",
+    },
+    "kitap_canli_test": {
+        "tr": "Örnekle dene",
+        "en": "Live test",
+        "de": "Live testen",
+    },
+    "kitap_canli_test_basliyor": {
+        "tr": "Canlı test: tek cümle çevriliyor…",
+        "en": "Live test: translating one sentence…",
+        "de": "Live-Test: Ein Satz wird übersetzt…",
+    },
+    "kitap_canli_test_sonuc": {
+        "tr": "Canlı test tamamlandı ({sure:.1f} sn): {ceviri}",
+        "en": "Live test completed ({sure:.1f} s): {ceviri}",
+        "de": "Live-Test abgeschlossen ({sure:.1f} s): {ceviri}",
+    },
+    "kitap_canli_test_hata": {
+        "tr": "Canlı test başarısız: {hata}",
+        "en": "Live test failed: {hata}",
+        "de": "Live-Test fehlgeschlagen: {hata}",
+    },
+    "kitap_canli_test_kapali": {
+        "tr": "Çeviri veya OCR sürerken canlı test yapılamaz.",
+        "en": "A live test cannot run while translation or OCR is in progress.",
+        "de": "Während Übersetzung oder OCR läuft, kann kein Live-Test gestartet werden.",
+    },
 }

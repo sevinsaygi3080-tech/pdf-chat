@@ -217,6 +217,40 @@ def max_completion_for(source: str) -> int:
     return max(512, int(tahmini_token(source) * 2.6) + 256)
 
 
+def tahmini_maliyet(kaynak_metin: str, *, chunk_tokens: int = DEFAULT_CHUNK_TOKENS,
+                    context_chars: int = CONTEXT_CHARS,
+                    glossary: dict[str, str] | None = None,
+                    style_note: str = "", workers: int = 3,
+                    saniye_parca: float = 25.0) -> dict[str, Any]:
+    """Başlamadan önce yaklaşık parça/token/süre tahmini üretir."""
+    parcalar = metni_parcala(kaynak_metin, chunk_tokens=chunk_tokens,
+                             context_chars=context_chars)
+    if not parcalar:
+        raise KitapCeviriHatasi("Belgeden çevrilecek metin çıkarılamadı.")
+    sistem_token = tahmini_token(build_system_prompt(
+        "auto", "Turkish", glossary or {}, style_note))
+    kaynak_token = 0
+    giris_token = 0
+    cikis_token = 0
+    for parca in parcalar:
+        kaynak_t = tahmini_token(parca["source"])
+        baglam_t = tahmini_token(parca.get("context", ""))
+        kaynak_token += kaynak_t
+        giris_token += kaynak_t + baglam_t + sistem_token + 20
+        cikis_token += max(64, int(kaynak_t * 1.35))
+    isci = max(1, int(workers))
+    tahmini_dk = round(len(parcalar) * saniye_parca / isci / 60.0, 1)
+    return {
+        "parca": len(parcalar),
+        "kaynak_token": kaynak_token,
+        "giris_token": giris_token,
+        "cikis_token": cikis_token,
+        "toplam_token": giris_token + cikis_token,
+        "tahmini_dakika": max(0.2, tahmini_dk),
+        "isci": isci,
+    }
+
+
 def ceviriyi_dogrula(source: str, translated: str) -> tuple[bool, str]:
     if not isinstance(translated, str) or not translated.strip():
         return False, "boş yanıt"

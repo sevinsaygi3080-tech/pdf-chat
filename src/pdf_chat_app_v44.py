@@ -16423,6 +16423,10 @@ class App(ctk.CTk):
                                    width=110, height=32, state="disabled",
                                    fg_color=C["surface2"], hover_color=C["surface3"])
         onizle_btn.pack(side="left", padx=(6, 0))
+        canli_btn = ctk.CTkButton(eylem, text=_ui_metin(dil, "kitap_canli_test"),
+                                  width=110, height=32,
+                                  fg_color=C["surface2"], hover_color=C["surface3"])
+        canli_btn.pack(side="left", padx=(6, 0))
         disa_btn = ctk.CTkButton(eylem, text=_ui_metin(dil, "kitap_disa_aktar"),
                                  width=130, height=32, state="disabled",
                                  fg_color=C["surface2"], hover_color=C["surface3"])
@@ -16522,6 +16526,36 @@ class App(ctk.CTk):
             yeniden_kullan = bool(job_dir is not None and messagebox.askyesno(
                 _ui_metin(dil, "kitap_devam_baslik"),
                 _ui_metin(dil, "kitap_devam_sorusu"), parent=win))
+            if not yeniden_kullan:
+                try:
+                    tahmin = _kitap_cevirisi.tahmini_maliyet(
+                        metin, chunk_tokens=int(parca_var.get()),
+                        glossary=_kitap_cevirisi.parse_glossary(
+                            sozluk_box.get("1.0", "end")),
+                        style_note=uslup_entry.get().strip())
+                    tahmin_metni = "\n".join([
+                        _ui_metin(dil, "kitap_tahmin_ozet").format(
+                            parca=tahmin["parca"], giris=tahmin["giris_token"],
+                            cikis=tahmin["cikis_token"], toplam=tahmin["toplam_token"],
+                            dakika=tahmin["tahmini_dakika"]),
+                        _ui_metin(dil, "kitap_tahmin_not"),
+                        "",
+                        _ui_metin(dil, "kitap_tahmin_soru"),
+                    ])
+                    if not messagebox.askyesno(
+                            _ui_metin(dil, "kitap_tahmin_baslik"), tahmin_metni,
+                            parent=win):
+                        win._kitap_calisiyor = False
+                        win._kitap_stop = None
+                        win._kitap_pause = None
+                        baslat_btn.configure(state="normal")
+                        duraklat_btn.configure(state="disabled")
+                        iptal_btn.configure(state="disabled")
+                        durum_lbl.configure(text=_ui_metin(dil, "kitap_hazir"))
+                        return
+                except Exception as exc:
+                    log_box.insert("end", _ui_metin(dil, "kitap_baslat_hata").format(
+                        hata=exc) + "\n")
             try:
                 if yeniden_kullan:
                     proje, mevcut_parcalar = _kitap_cevirisi.isi_yukle(job_dir)
@@ -16884,6 +16918,62 @@ class App(ctk.CTk):
             if win._kitap_job_dir is not None:
                 self._kitap_onizleme_penceresi(win._kitap_job_dir)
 
+        def _canli_test() -> None:
+            if win._kitap_calisiyor:
+                messagebox.showinfo(_ui_metin(dil, "kitap_cevir_baslik"),
+                                    _ui_metin(dil, "kitap_canli_test_kapali"),
+                                    parent=win)
+                return
+            pkey = etiket_to_key.get(saglayici_var.get(), self.provider)
+            model = model_var.get().strip()
+            anahtar = _load_api_key_secure(pkey, self._settings)
+            if not anahtar:
+                messagebox.showerror(
+                    _ui_metin(dil, "kitap_cevir_baslik"),
+                    _ui_metin(dil, "kitap_anahtar_yok").format(
+                        etiket=PROVIDERS[pkey]["label"]), parent=win)
+                return
+            kaynak_gosterim = kaynak_var.get()
+            kaynak_dil = ("auto" if kaynak_gosterim == dil_auto
+                          else dil_haritasi.get(kaynak_gosterim, "auto"))
+            hedef_dil = dil_haritasi.get(hedef_var.get(), "Turkish")
+            sistem = _kitap_cevirisi.build_system_prompt(
+                kaynak_dil, hedef_dil, {}, "")
+            mesajlar = [{"role": "user", "content": "Hello world. This is a short test."}]
+
+            def _sonuc(ceviri: str, hata: str, sure: float) -> None:
+                try:
+                    if not win.winfo_exists():
+                        return
+                except Exception:
+                    return
+                canli_btn.configure(state="normal")
+                if hata:
+                    metin_hata = _ui_metin(dil, "kitap_canli_test_hata").format(hata=hata)
+                    durum_lbl.configure(text=metin_hata)
+                    log_box.insert("end", metin_hata + "\n")
+                else:
+                    metin_ok = _ui_metin(dil, "kitap_canli_test_sonuc").format(
+                        sure=sure, ceviri=ceviri.strip())
+                    durum_lbl.configure(text=metin_ok)
+                    log_box.insert("end", metin_ok + "\n")
+                log_box.see("end")
+
+            def _isci() -> None:
+                import time as _zaman
+                bas = _zaman.monotonic()
+                try:
+                    ceviri = call_api(pkey, anahtar, model, mesajlar, sistem, 256)
+                    self._iscten_after(0, _sonuc, ceviri, "", _zaman.monotonic() - bas)
+                except Exception as exc:
+                    self._iscten_after(0, _sonuc, "",
+                                       f"{type(exc).__name__}: {exc}",
+                                       _zaman.monotonic() - bas)
+
+            canli_btn.configure(state="disabled")
+            durum_lbl.configure(text=_ui_metin(dil, "kitap_canli_test_basliyor"))
+            threading.Thread(target=_isci, name="kitap_canli_test", daemon=True).start()
+
         def _kapat() -> None:
             if win._kitap_calisiyor and not messagebox.askyesno(
                     _ui_metin(dil, "kitap_cevir_baslik"),
@@ -16899,6 +16989,7 @@ class App(ctk.CTk):
         disa_btn.configure(command=_disa_aktar)
         ikidilli_btn.configure(command=_ikidilli_aktar)
         onizle_btn.configure(command=_onizle)
+        canli_btn.configure(command=_canli_test)
         _kapat_btn_grid.configure(command=_kapat)
         win.protocol("WM_DELETE_WINDOW", _kapat)
         return win
