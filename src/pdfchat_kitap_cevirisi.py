@@ -1,0 +1,521 @@
+"""Kitap Çevir — harita-indirgeme (map-reduce) ile uzun belge çevirisi.
+
+Uzun kitaplar tek isteğin bağlamına sığmadığı için metin parçalara ayrılır.
+Her parça, önceki parçanın son bağlam cümleleri ve terim sözlüğüyle birlikte
+çevrilir (map). İkinci aşama özetleme değildir: parçalar sırayla birleştirilir
+(reduce); bağlam ayrı alanda taşındığı için çakışma/tekrar oluşmaz, eksik
+parçalar raporda görünür.
+
+İş durumu diskte `project.json` + `chunks.jsonl` olarak tutulur; uygulama
+kapansa bile yarım kalan çeviri kaldığı yerden sürdürülebilir.
+
+Bu modül ağa çıkmaz ve UI bilmez; model çağrısı `translate_fn` ile dışarıdan
+verilir. Testler için sahte `translate_fn` yeterlidir.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable
+
+CHARS_PER_TOKEN = 4
+DEFAULT_CHUNK_TOKENS = 2000
+SECENEK_PARCA_TOKEN = (1000, 2000, 4000)
+CONTEXT_CHARS = 600
+MAX_DENEME = 2
+OZET_TIP_CEVIRI = "ceviri"
+OZET_TIP_HATA = "hata"
+OZET_TIP_DUR = "dur"
+
+
+class KitapCeviriHatasi(RuntimeError):
+    """İş oluşturma/yükleme veya doğrulama hatası."""
+
+
+class KitapCeviriFatalHata(RuntimeError):
+    """Anahtar/kredi gibi tekrar denemeye değmeyen hata."""
+
+
+def _simdi() -> str:
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _metin_ozeti(metin: str) -> str:
+    return hashlib.sha256(metin.encode("utf-8", "replace")).hexdigest()
+
+
+def _guvenli_slug(ad: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", ad or "belge").strip("-")
+    return (slug or "belge")[:40].lower()
+
+
+def tahmini_token(metin: str) -> int:
+    return max(1, len(metin) // CHARS_PER_TOKEN)
+
+
+def parse_glossary(metin: str) -> dict[str, str]:
+    """Satır satır `kaynak = hedef` / `kaynak: hedef` / `kaynak -> hedef`."""
+    sozluk: dict[str, str] = {}
+    for satir in (metin or "").splitlines():
+        satir = satir.strip()
+        if not satir or satir.startswith("#"):
+            continue
+        ayirici = "->" if "->" in satir else ("\t" if "\t" in satir else None)
+        if ayirici:
+            sol, sag = satir.split(ayirici, 1)
+        elif "=" in satir:
+            sol, sag = satir.split("=", 1)
+        elif ":" in satir:
+            sol, sag = satir.split(":", 1)
+        else:
+            continue
+        sol, sag = sol.strip(), sag.strip()
+        if sol and sag:
+            sozluk[sol] = sag
+    return sozluk
+
+
+def _cumlelere_bol(metin: str) -> list[str]:
+    parcalar = re.split(r"(?<=[.!?…])[\"'”’)\]]*\s+", metin)
+    return [p for p in parcalar if p.strip()]
+
+
+def _baglam_kes(metin: str, sinir: int) -> str:
+    if sinir <= 0 or not metin:
+        return ""
+    if len(metin) <= sinir:
+        return metin
+    kesit = metin[-sinir:]
+    bosluk = kesit.find(" ")
+    if bosluk > 0:
+        kesit = kesit[bosluk + 1:]
+    return kesit.strip()
+
+
+def _bloklara_ayir(metin: str, max_chars: int) -> list[str]:
+    """Paragraf blokları; sınırı aşan blok cümle/sert kesimle bölünür."""
+    bloklar: list[str] = []
+    for paragraf in re.split(r"\n\s*\n", metin):
+        paragraf = paragraf.strip("\n")
+        if not paragraf.strip():
+            continue
+        if len(paragraf) <= max_chars:
+            bloklar.append(paragraf)
+            continue
+        for cumle in _cumlelere_bol(paragraf) or [paragraf]:
+            cumle = cumle.strip()
+            if not cumle:
+                continue
+            while len(cumle) > max_chars:
+                kes = cumle.rfind(" ", 0, max_chars)
+                if kes <= max_chars // 2:
+                    kes = max_chars
+                bloklar.append(cumle[:kes].strip())
+                cumle = cumle[kes:].strip()
+            if cumle:
+                bloklar.append(cumle)
+    return bloklar
+
+
+def metni_parcala(metin: str, chunk_tokens: int = DEFAULT_CHUNK_TOKENS,
+                  context_chars: int = CONTEXT_CHARS) -> list[dict[str, Any]]:
+    """Metni bağlam taşıyan çeviri parçalarına böler.
+
+    Parçalar `source` metnini tek kez içerir; önceki parçanın son bağlamı
+    ayrı `context` alanında taşınır. Böylece birleştirmede çakışma/tekrar
+    olmaz, model yine de bağlamı görür.
+    """
+    if not isinstance(metin, str):
+        raise KitapCeviriHatasi("Çevrilecek metin metin türünde değil.")
+    metin = metin.replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not metin:
+        return []
+    max_chars = max(400, int(chunk_tokens) * CHARS_PER_TOKEN)
+    bloklar = _bloklara_ayir(metin, max_chars)
+    parcalar: list[dict[str, Any]] = []
+    mevcut: list[str] = []
+    mevcut_uzunluk = 0
+
+    def _bitir() -> None:
+        nonlocal mevcut, mevcut_uzunluk
+        if not mevcut:
+            return
+        kaynak = "\n\n".join(mevcut)
+        onceki = parcalar[-1]["source"] if parcalar else ""
+        parcalar.append({
+            "id": len(parcalar),
+            "source": kaynak,
+            "context": _baglam_kes(onceki, context_chars),
+            "translated": "",
+            "status": "pending",
+            "error": "",
+            "attempts": 0,
+            "tokens": tahmini_token(kaynak),
+        })
+        mevcut = []
+        mevcut_uzunluk = 0
+
+    for blok in bloklar:
+        eklenecek = len(blok) + (2 if mevcut else 0)
+        if mevcut and mevcut_uzunluk + eklenecek > max_chars:
+            _bitir()
+        mevcut.append(blok)
+        mevcut_uzunluk += eklenecek
+    _bitir()
+    return parcalar
+
+
+def build_system_prompt(source_lang: str, target_lang: str,
+                        glossary: dict[str, str] | None = None,
+                        style_note: str = "") -> str:
+    kaynak = "the source language" if not source_lang or source_lang == "auto" else source_lang
+    hedef = target_lang or "Turkish"
+    satirlar = [
+        f"You are a professional literary translator. Translate the user's text from {kaynak} into {hedef}.",
+        "Rules:",
+        "- Translate every sentence completely. Do not summarize, skip, or add explanations.",
+        "- Preserve paragraph breaks, headings, numbers, and punctuation style.",
+        "- Keep proper names and terms consistent across the book.",
+        "- Return only the translation, with no notes or preamble.",
+    ]
+    if glossary:
+        terimler = "; ".join(f"{k} = {v}" for k, v in glossary.items())
+        satirlar.append(f"- Use these glossary terms exactly: {terimler}")
+    if style_note.strip():
+        satirlar.append(f"- Style: {style_note.strip()}")
+    return "\n".join(satirlar)
+
+
+def build_messages(parca: dict[str, Any], source_lang: str, target_lang: str,
+                   glossary: dict[str, str] | None = None,
+                   style_note: str = "") -> tuple[str, list[dict[str, str]]]:
+    sistem = build_system_prompt(source_lang, target_lang, glossary, style_note)
+    baglam = (parca.get("context") or "").strip()
+    govde = (parca.get("source") or "")
+    if baglam:
+        kullanici = (
+            "Previous source context (for reference only; do NOT translate or repeat it):\n"
+            f"{baglam}\n\n"
+            "Translate only the following text:\n\n"
+            f"{govde}"
+        )
+    else:
+        kullanici = govde
+    return sistem, [{"role": "user", "content": kullanici}]
+
+
+def max_completion_for(source: str) -> int:
+    return max(512, int(tahmini_token(source) * 2.6) + 256)
+
+
+def ceviriyi_dogrula(source: str, translated: str) -> tuple[bool, str]:
+    if not isinstance(translated, str) or not translated.strip():
+        return False, "boş yanıt"
+    oran = len(translated) / max(1, len(source))
+    if oran < 0.25:
+        return False, "çok kısa yanıt"
+    if oran > 4.0:
+        return False, "çok uzun yanıt"
+    return True, ""
+
+
+# ── İş kaydı (disk) ────────────────────────────────────────────────
+
+
+def _chunks_yolu(job_dir: Path) -> Path:
+    return job_dir / "chunks.jsonl"
+
+
+def _job_yolu(job_dir: Path) -> Path:
+    return job_dir / "project.json"
+
+
+def _chunks_yaz(job_dir: Path, chunks: list[dict[str, Any]]) -> None:
+    gecici = _chunks_yolu(job_dir).with_suffix(".jsonl.tmp")
+    with open(gecici, "w", encoding="utf-8") as dosya:
+        for parca in chunks:
+            dosya.write(json.dumps(parca, ensure_ascii=False) + "\n")
+    os.replace(gecici, _chunks_yolu(job_dir))
+
+
+def _chunks_oku(job_dir: Path) -> list[dict[str, Any]]:
+    parcalar: list[dict[str, Any]] = []
+    with open(_chunks_yolu(job_dir), encoding="utf-8") as dosya:
+        for satir in dosya:
+            satir = satir.strip()
+            if satir:
+                parcalar.append(json.loads(satir))
+    return parcalar
+
+
+def _proje_yaz(job_dir: Path, proje: dict[str, Any]) -> None:
+    gecici = _job_yolu(job_dir).with_suffix(".json.tmp")
+    with open(gecici, "w", encoding="utf-8") as dosya:
+        json.dump(proje, dosya, ensure_ascii=False, indent=2)
+    os.replace(gecici, _job_yolu(job_dir))
+
+
+def yeni_is(root: str | Path, kaynak_ad: str, kaynak_metin: str, *, source_lang: str,
+            target_lang: str, provider: str, model: str, glossary: dict[str, str] | None = None,
+            style_note: str = "", chunk_tokens: int = DEFAULT_CHUNK_TOKENS,
+            max_workers: int = 3) -> tuple[Path, dict[str, Any], list[dict[str, Any]]]:
+    root = Path(root)
+    parcalar = metni_parcala(kaynak_metin, chunk_tokens=chunk_tokens)
+    if not parcalar:
+        raise KitapCeviriHatasi("Belgeden çevrilecek metin çıkarılamadı.")
+    root.mkdir(parents=True, exist_ok=True)
+    kimlik = f"{time.strftime('%Y%m%d-%H%M%S')}-{_guvenli_slug(kaynak_ad)}-{uuid.uuid4().hex[:6]}"
+    job_dir = root / kimlik
+    job_dir.mkdir(parents=True, exist_ok=False)
+    proje: dict[str, Any] = {
+        "id": kimlik,
+        "created": _simdi(),
+        "updated": _simdi(),
+        "source_name": kaynak_ad,
+        "source_sha256": _metin_ozeti(kaynak_metin),
+        "source_chars": len(kaynak_metin),
+        "source_tokens": tahmini_token(kaynak_metin),
+        "source_lang": source_lang,
+        "target_lang": target_lang,
+        "provider": provider,
+        "model": model,
+        "glossary": dict(glossary or {}),
+        "style_note": style_note or "",
+        "chunk_tokens": int(chunk_tokens),
+        "max_workers": max(1, min(5, int(max_workers))),
+        "status": "pending",
+    }
+    _proje_yaz(job_dir, proje)
+    _chunks_yaz(job_dir, parcalar)
+    return job_dir, proje, parcalar
+
+
+def isi_yukle(job_dir: str | Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    job_dir = Path(job_dir)
+    if not _job_yolu(job_dir).exists() or not _chunks_yolu(job_dir).exists():
+        raise KitapCeviriHatasi("Çeviri işi bulunamadı.")
+    with open(_job_yolu(job_dir), encoding="utf-8") as dosya:
+        proje = json.load(dosya)
+    return proje, _chunks_oku(job_dir)
+
+
+def devam_edilebilir_is(root: str | Path, *, kaynak_sha256: str, target_lang: str,
+                        provider: str, model: str) -> Path | None:
+    """Aynı belge/dil/model için yarım kalmış işi bulur (en yeni önce)."""
+    root = Path(root)
+    if not root.exists():
+        return None
+    for job_dir in sorted(root.iterdir(), key=lambda p: p.name, reverse=True):
+        if not job_dir.is_dir():
+            continue
+        try:
+            proje, parcalar = isi_yukle(job_dir)
+        except (KitapCeviriHatasi, OSError, ValueError, json.JSONDecodeError):
+            continue
+        if (proje.get("source_sha256") == kaynak_sha256
+                and proje.get("target_lang") == target_lang
+                and proje.get("provider") == provider
+                and proje.get("model") == model
+                and any(p.get("status") != "done" for p in parcalar)):
+            return job_dir
+    return None
+
+
+def durum_guncelle(job_dir: str | Path, durum: str) -> None:
+    job_dir = Path(job_dir)
+    proje, _ = isi_yukle(job_dir)
+    proje["status"] = durum
+    proje["updated"] = _simdi()
+    _proje_yaz(job_dir, proje)
+
+
+# ── Map aşaması ────────────────────────────────────────────────────
+
+
+def _fatal_mi(hata: BaseException) -> bool:
+    metin = f"{type(hata).__name__}: {hata}".lower()
+    return any(parca in metin for parca in (
+        "insufficient_credits", "credit balance", "authentication", "auth_failed",
+        "unauthorized", "anahtar", "401", "403",
+    ))
+
+
+def parcalari_cevir(
+    job_dir: str | Path,
+    translate_fn: Callable[[str, list[dict[str, str]], int], str],
+    *,
+    stop_event: threading.Event | None = None,
+    pause_event: threading.Event | None = None,
+    on_event: Callable[[dict[str, Any]], None] | None = None,
+    max_workers: int | None = None,
+    retry_delay: float = 0.0,
+) -> dict[str, Any]:
+    """Bekleyen/başarısız parçaları çevirir; tüm parçaların son durumunu döndürür.
+
+    `translate_fn(system, messages, max_completion)` yalnız çeviri metnini
+    döndürmeli; hata durumunda istisna fırlatmalı. Fatal hata (kredi/anahtar)
+    işi durdurur, diğer hatalar parça bazında `failed` olarak kaydedilir.
+    """
+    job_dir = Path(job_dir)
+    proje, parcalar = isi_yukle(job_dir)
+    worker_sayisi = max_workers or int(proje.get("max_workers", 3))
+    kilit = threading.Lock()
+    durdur = stop_event or threading.Event()
+    duraklat = pause_event or threading.Event()
+    fatal_hata: list[str] = []
+
+    def _bildir(olay: dict[str, Any]) -> None:
+        if on_event is not None:
+            try:
+                on_event(olay)
+            except Exception:
+                pass
+
+    def _kaydet() -> None:
+        proje["updated"] = _simdi()
+        with kilit:
+            _chunks_yaz(job_dir, parcalar)
+            _proje_yaz(job_dir, proje)
+
+    def _bekle_ve_iptal() -> bool:
+        while duraklat.is_set() and not durdur.is_set():
+            time.sleep(0.1)
+        return durdur.is_set()
+
+    def _tek_parca(parca: dict[str, Any]) -> tuple[dict[str, Any], bool, str]:
+        if _bekle_ve_iptal():
+            return parca, False, "durduruldu"
+        hata_metni = ""
+        for deneme in range(MAX_DENEME):
+            if _bekle_ve_iptal():
+                return parca, False, "durduruldu"
+            sistem, mesajlar = build_messages(
+                parca, proje.get("source_lang", "auto"), proje.get("target_lang", "Turkish"),
+                proje.get("glossary") or {}, proje.get("style_note", ""),
+            )
+            try:
+                ceviri = translate_fn(sistem, mesajlar, max_completion_for(parca["source"]))
+            except BaseException as exc:
+                hata_metni = f"{type(exc).__name__}: {exc}"
+                parca["attempts"] = int(parca.get("attempts", 0)) + 1
+                if _fatal_mi(exc):
+                    with kilit:
+                        fatal_hata.append(hata_metni)
+                    durdur.set()
+                    parca["error"] = hata_metni
+                    parca["status"] = "pending"
+                    _kaydet()
+                    return parca, False, "fatal"
+                if deneme + 1 < MAX_DENEME and retry_delay > 0:
+                    time.sleep(retry_delay)
+                continue
+            gecerli, neden = ceviriyi_dogrula(parca["source"], ceviri)
+            if gecerli:
+                parca["translated"] = ceviri.strip()
+                parca["status"] = "done"
+                parca["error"] = ""
+                parca["attempts"] = int(parca.get("attempts", 0)) + 1
+                return parca, True, ""
+            hata_metni = neden
+            parca["attempts"] = int(parca.get("attempts", 0)) + 1
+        parca["status"] = "failed"
+        parca["error"] = hata_metni
+        return parca, False, hata_metni
+
+    bekleyen = [p for p in parcalar if p.get("status") != "done"]
+    toplam = len(parcalar)
+    if bekleyen:
+        proje["status"] = "running"
+        _kaydet()
+        with ThreadPoolExecutor(max_workers=worker_sayisi) as havuz:
+            gelecekler = {havuz.submit(_tek_parca, p): p for p in bekleyen}
+            for gelecek in as_completed(gelecekler):
+                parca, basarili, neden = gelecek.result()
+                if basarili:
+                    _kaydet()
+                    tamam = sum(1 for p in parcalar if p.get("status") == "done")
+                    _bildir({"tip": OZET_TIP_CEVIRI, "id": parca.get("id"),
+                             "tamam": tamam, "toplam": toplam})
+                elif neden not in ("durduruldu", "fatal"):
+                    _kaydet()
+                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"), "hata": neden})
+                elif neden == "fatal":
+                    _bildir({"tip": OZET_TIP_HATA, "id": parca.get("id"), "hata": neden})
+    tamam_sayi = sum(1 for p in parcalar if p.get("status") == "done")
+    if tamam_sayi == toplam:
+        proje["status"] = "complete"
+    elif durdur.is_set():
+        proje["status"] = "paused"
+    else:
+        proje["status"] = "partial"
+    _kaydet()
+    return {
+        "total": toplam,
+        "done": tamam_sayi,
+        "failed": sum(1 for p in parcalar if p.get("status") == "failed"),
+        "stopped": durdur.is_set() and not fatal_hata,
+        "fatal": fatal_hata[0] if fatal_hata else None,
+        "status": proje.get("status"),
+    }
+
+
+# ── Reduce / çıktı ─────────────────────────────────────────────────
+
+
+def birlestir(parcalar: list[dict[str, Any]]) -> str:
+    parcalar = sorted(parcalar, key=lambda p: int(p.get("id", 0)))
+    ceviriler = [p.get("translated", "").strip() for p in parcalar
+                 if p.get("status") == "done" and str(p.get("translated", "")).strip()]
+    return "\n\n".join(ceviriler)
+
+
+def cikti_yaz(job_dir: str | Path) -> dict[str, str]:
+    """Tamamlanmış parçalardan Markdown/TXT/iki dilli çıktı üretir."""
+    job_dir = Path(job_dir)
+    proje, parcalar = isi_yukle(job_dir)
+    ceviri = birlestir(parcalar)
+    if not ceviri:
+        raise KitapCeviriHatasi("Henüz tamamlanmış çeviri parçası yok.")
+    ad = proje.get("source_name", "belge")
+    hedef = proje.get("target_lang", "Turkish")
+    basli = (f"# {ad} — {hedef} çevirisi\n\n"
+             f"_Kaynak: {proje.get('source_lang', 'auto')} → {hedef}; "
+             f"model: {proje.get('model', '')}; parça: {sum(1 for p in parcalar if p.get('status') == 'done')}/{len(parcalar)}_\n\n")
+    md_yol = job_dir / "translation.md"
+    txt_yol = job_dir / "translation.txt"
+    iki_yol = job_dir / "bilingual.md"
+    md_yol.write_text(basli + ceviri + "\n", encoding="utf-8")
+    txt_yol.write_text(ceviri + "\n", encoding="utf-8")
+    ikili_satirlar = [f"# {ad} — iki dilli çeviri\n"]
+    for parca in sorted(parcalar, key=lambda p: int(p.get("id", 0))):
+        if parca.get("status") != "done":
+            continue
+        ikili_satirlar.append(f"## Parça {int(parca.get('id', 0)) + 1}\n")
+        ikili_satirlar.append("**Kaynak**\n\n" + parca.get("source", "") + "\n")
+        ikili_satirlar.append("**Çeviri**\n\n" + parca.get("translated", "").strip() + "\n")
+    iki_yol.write_text("\n".join(ikili_satirlar), encoding="utf-8")
+    return {"md": str(md_yol), "txt": str(txt_yol), "bilingual": str(iki_yol)}
+
+
+def parcalari_yeniden_dene(job_dir: str | Path) -> int:
+    """Başarısız parçaları yeniden denenebilir hale getirir."""
+    job_dir = Path(job_dir)
+    _, parcalar = isi_yukle(job_dir)
+    sayi = 0
+    for parca in parcalar:
+        if parca.get("status") == "failed":
+            parca["status"] = "pending"
+            parca["error"] = ""
+            parca["attempts"] = 0
+            sayi += 1
+    if sayi:
+        _chunks_yaz(job_dir, parcalar)
+    return sayi

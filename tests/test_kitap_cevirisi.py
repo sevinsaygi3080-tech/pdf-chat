@@ -1,0 +1,153 @@
+"""Kitap Çevir — harita-indirgeme çeviri motoru testleri (ağsız)."""
+from __future__ import annotations
+
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import pdfchat_kitap_cevirisi as k  # noqa: E402
+
+
+def _uzun_metin(paragraf=12) -> str:
+    govde = ("Bu kitap İngilizce yazılmış bir hikâyedir. Cümleler çevrilmek içindir! "
+             "Üçüncü cümle burada biter. ") * 6
+    return "\n\n".join(f"Paragraf {i + 1}.\n{govde}" for i in range(paragraf))
+
+
+def test_parcalama_metni_kaybetmez_ve_baglam_tasir():
+    metin = _uzun_metin()
+    parcalar = k.metni_parcala(metin, chunk_tokens=200, context_chars=80)
+    assert len(parcalar) > 1
+    assert "".join("".join(p["source"].split()) for p in parcalar) == "".join(metin.split())
+    assert all(p["context"] == "" for p in parcalar[:1])
+    assert parcalar[1]["context"]
+    assert parcalar[1]["context"] in parcalar[0]["source"]
+    assert [p["id"] for p in parcalar] == list(range(len(parcalar)))
+
+
+def test_parcalar_tek_sinir_altinda_kalir():
+    metin = ("Kelime " * 500) + ". Son cümle."
+    parcalar = k.metni_parcala(metin, chunk_tokens=100)
+    assert all(len(p["source"]) <= 100 * k.CHARS_PER_TOKEN for p in parcalar)
+
+
+def test_glossary_ayristirma_ve_istem():
+    sozluk = k.parse_glossary("cat = kedi\n# yorum\ndog: köpek\nfox -> tilki\nboş")
+    assert sozluk == {"cat": "kedi", "dog": "köpek", "fox": "tilki"}
+    parca = {"source": "The cat.", "context": "A dog ran."}
+    sistem, mesajlar = k.build_messages(parca, "English", "Turkish", sozluk, "edebi")
+    assert "Turkish" in sistem and "English" in sistem
+    assert "cat = kedi" in sistem and "edebi" in sistem
+    assert "A dog ran." in mesajlar[0]["content"]
+    assert "Translate only the following text" in mesajlar[0]["content"]
+
+
+def test_ceviri_dogrulama():
+    assert k.ceviriyi_dogrula("Hello world", "Merhaba dünya") == (True, "")
+    assert k.ceviriyi_dogrula("Hello world", "   ")[0] is False
+    assert k.ceviriyi_dogrula("Hello world", "a")[0] is False
+    assert k.ceviriyi_dogrula("a", "çok " * 50)[0] is False
+
+
+def test_is_kaydi_ve_devam_edebilirlik(tmp_path):
+    metin = _uzun_metin(4)
+    jd, proje, parcalar = k.yeni_is(
+        tmp_path, "kitap.pdf", metin, source_lang="English", target_lang="Turkish",
+        provider="particle", model="particle-1", chunk_tokens=200)
+    assert jd.is_dir() and (jd / "chunks.jsonl").exists()
+    p2, ch2 = k.isi_yukle(jd)
+    assert p2["source_name"] == "kitap.pdf" and len(ch2) == len(parcalar)
+    sha = k._metin_ozeti(metin)
+    assert k.devam_edilebilir_is(tmp_path, kaynak_sha256=sha, target_lang="Turkish",
+                                 provider="particle", model="particle-1") == jd
+    assert k.devam_edilebilir_is(tmp_path, kaynak_sha256=sha, target_lang="Turkish",
+                                 provider="groq", model="x") is None
+
+
+def _fake_ceviri(kayitlar: list[dict], hata_id: set[int] | None = None):
+    def _fn(sistem: str, mesajlar: list[dict[str, str]], max_completion: int) -> str:
+        icerik = mesajlar[0]["content"]
+        kaynak = icerik.split("Translate only the following text:\n\n")[-1]
+        kayitlar.append({"kaynak": kaynak, "max": max_completion, "sistem": sistem})
+        if hata_id and len(kayitlar) in hata_id:
+            raise RuntimeError("geçici hata")
+        return "Çeviri " * max(1, len(kaynak) // 14)
+    return _fn
+
+
+def test_harita_asamasi_tamamlanir_ve_cikti_yazilir(tmp_path):
+    metin = _uzun_metin(3)
+    jd, _, parcalar = k.yeni_is(
+        tmp_path, "kitap.pdf", metin, source_lang="English", target_lang="Turkish",
+        provider="particle", model="particle-1", chunk_tokens=200)
+    olaylar = []
+    kayitlar = []
+    ozet = k.parcalari_cevir(jd, _fake_ceviri(kayitlar), on_event=olaylar.append,
+                             max_workers=2)
+    assert ozet["status"] == "complete"
+    assert ozet["done"] == ozet["total"] == len(parcalar)
+    assert len(kayitlar) == len(parcalar)
+    assert any(o["tip"] == k.OZET_TIP_CEVIRI for o in olaylar)
+    proje, parcalar2 = k.isi_yukle(jd)
+    assert proje["status"] == "complete"
+    assert all(p["status"] == "done" and p["translated"] for p in parcalar2)
+    cikti = k.cikti_yaz(jd)
+    assert Path(cikti["md"]).exists() and Path(cikti["bilingual"]).exists()
+    assert "Parça" in Path(cikti["bilingual"]).read_text(encoding="utf-8")
+    assert len(k.birlestir(parcalar2)) > 0
+
+
+def test_basarisiz_parca_yeniden_dene_ve_devam(tmp_path):
+    metin = _uzun_metin(3)
+    jd, _, parcalar = k.yeni_is(
+        tmp_path, "kitap.pdf", metin, source_lang="English", target_lang="Turkish",
+        provider="particle", model="particle-1", chunk_tokens=200)
+    assert len(parcalar) >= 2
+    hatali = {1, 2}  # ilk parçanın iki denemesi de başarısız
+    ozet = k.parcalari_cevir(jd, _fake_ceviri([], hata_id=hatali), max_workers=1)
+    assert ozet["failed"] == 1
+    proje, _ = k.isi_yukle(jd)
+    assert proje["status"] == "partial"
+    assert k.parcalari_yeniden_dene(jd) == 1
+    kayitlar = []
+    ozet2 = k.parcalari_cevir(jd, _fake_ceviri(kayitlar), max_workers=1)
+    assert ozet2["status"] == "complete"
+    assert len(kayitlar) == 1  # tamamlanmış parçalar yeniden istenmedi
+    assert k.devam_edilebilir_is(
+        tmp_path, kaynak_sha256=k._metin_ozeti(metin), target_lang="Turkish",
+        provider="particle", model="particle-1") is None
+
+
+def test_fatal_hata_is_durdurur(tmp_path):
+    jd, _, parcalar = k.yeni_is(
+        tmp_path, "kitap.pdf", _uzun_metin(2), source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=200)
+
+    def fatal(sistem, mesajlar, mc):
+        raise k.KitapCeviriFatalHata("insufficient_credits: credit balance empty")
+
+    ozet = k.parcalari_cevir(jd, fatal, max_workers=1)
+    assert ozet["fatal"] and "insufficient_credits" in ozet["fatal"]
+    assert ozet["done"] == 0
+
+
+def test_duraklat_ve_iptal(tmp_path):
+    jd, _, _ = k.yeni_is(
+        tmp_path, "kitap.pdf", _uzun_metin(2), source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=200)
+    dur = threading.Event()
+    dur.set()
+    ozet = k.parcalari_cevir(jd, _fake_ceviri([]), stop_event=dur, max_workers=1)
+    assert ozet["stopped"] is True and ozet["done"] == 0
+
+
+def test_kaynak_dosya_metin_temizleme_yok(tmp_path):
+    # Boş metin parçalanamaz; iş oluşturma net hata verir.
+    with pytest.raises(k.KitapCeviriHatasi):
+        k.yeni_is(tmp_path, "x", "   \n\n  ", source_lang="auto",
+                  target_lang="Turkish", provider="groq", model="m")
