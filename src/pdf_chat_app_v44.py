@@ -13276,7 +13276,6 @@ class App(ctk.CTk):
         for i, (anahtar, cmd) in enumerate(
             [
                 ("tb_gecmis", self._open_session_browser),
-                ("tb_sistem_prompt", self._open_system_prompt_popup),
                 ("tb_pdf_ara", self._search_pdf_by_keyword),
                 ("tb_quiz", self._quiz_dugmesi),
                 ("tb_temizle", self._clear),
@@ -14631,6 +14630,27 @@ class App(ctk.CTk):
         )
         tema_check.pack(anchor="w", padx=14, pady=(14, 6))
         metinler.append((tema_check, "acik_tema"))
+        prompt_lbl = ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "sistem_promptu"), anchor="w",
+                     font=ctk.CTkFont(size=12, weight="bold"))
+        prompt_lbl.pack(fill="x", padx=14, pady=(14, 2))
+        metinler.append((prompt_lbl, "sistem_promptu"))
+        prompt_not_lbl = ctk.CTkLabel(tab_genel, text=_ui_metin(dil, "sistem_promptu_notu"), anchor="w",
+                     justify="left", wraplength=600, text_color=C["dim"])
+        prompt_not_lbl.pack(fill="x", padx=14, pady=(0, 4))
+        metinler.append((prompt_not_lbl, "sistem_promptu_notu"))
+        self._ayarlar_prompt_box = ctk.CTkTextbox(
+            tab_genel, height=96, fg_color=C["surface2"], border_color=C["border"],
+            text_color=C["text"], font=ctk.CTkFont(size=11),
+            scrollbar_button_color=C["border"],
+        )
+        self._ayarlar_prompt_box.pack(fill="x", padx=14, pady=(0, 4))
+        prompt_save_btn = ctk.CTkButton(
+            tab_genel, text=_ui_metin(dil, "kaydet"), width=110, height=30,
+            fg_color=C["accent"], hover_color=C["accent_h"],
+            command=self._genel_prompt_kaydet,
+        )
+        prompt_save_btn.pack(anchor="w", padx=14, pady=(0, 10))
+        metinler.append((prompt_save_btn, "kaydet"))
         # Sağlayıcılar: sağlayıcı seçimi, anahtar, model ve sıra seçenekleri
         tab_sag.grid_columnconfigure(0, weight=1)
         sag_not_lbl = ctk.CTkLabel(tab_sag, text=_ui_metin(dil, "saglayicilar_notu"), anchor="w",
@@ -14829,10 +14849,14 @@ class App(ctk.CTk):
         self.model_info_lbl.grid(row=11, column=0, sticky="w", padx=14, pady=(0, 4))
         self.model_var.trace_add("write", lambda *_: self._update_model_info())
         self._update_model_info()
-        # Araçlar: sağlık ve yedekleme panellerine kısayol
+        # Araçlar (Tanılama): sağlık, anahtar durumu ve yedekleme panellerine kısayol
+        arac_baslik = ctk.CTkLabel(tab_arac, text=_ui_metin(dil, "tanilama"), anchor="w",
+                     font=ctk.CTkFont(size=12, weight="bold"))
+        arac_baslik.pack(fill="x", padx=14, pady=(14, 2))
+        metinler.append((arac_baslik, "tanilama"))
         arac_not_lbl = ctk.CTkLabel(tab_arac, text=_ui_metin(dil, "araclar_notu"), anchor="w",
                                     justify="left", wraplength=600, text_color=C["dim"])
-        arac_not_lbl.pack(fill="x", padx=14, pady=(14, 10))
+        arac_not_lbl.pack(fill="x", padx=14, pady=(0, 10))
         metinler.append((arac_not_lbl, "araclar_notu"))
         arac_btn = ctk.CTkButton(tab_arac, text=_ui_metin(dil, "baslik_sistem_sagligi"),
                                  width=240, height=32, command=self._saglik_penceresi)
@@ -14928,10 +14952,32 @@ class App(ctk.CTk):
                 refs["tabs"].set(refs["sekme_adlari"][3])
             except Exception:
                 pass  # kapanmış widget dil yenilemeyi bozmaz (aday-66)
+        try:
+            self._ayarlar_prompt_box.delete("1.0", "end")
+            self._ayarlar_prompt_box.insert(
+                "1.0", self._settings.get("custom_system_prompt", ""))
+        except Exception:
+            pass  # kapanmış widget dil yenilemeyi bozmaz (aday-66)
         win.deiconify()
         win.lift()
         win.focus_set()
         win.after(150, lambda: self._safe_grab(win))
+
+    def _genel_prompt_kaydet(self) -> None:
+        """Ayarlar > Genel'deki global sistem promptunu kaydeder."""
+        metin = self._ayarlar_prompt_box.get("1.0", "end").strip()
+        if len(metin) > SYSTEM_PROMPT_MAX_LEN:
+            messagebox.showwarning(
+                _ui_metin(_ui_dili(), "uyari_baslik"),
+                _ui_metin(_ui_dili(), "prompt_limit_uyari").format(maks=SYSTEM_PROMPT_MAX_LEN),
+            )
+            return
+        if metin:
+            self._settings["custom_system_prompt"] = metin
+        else:
+            self._settings.pop("custom_system_prompt", None)
+        save_settings(self._settings)
+        self._set_status("ok", _ui_metin(_ui_dili(), "sistem_promptu_kaydedildi"))
 
     def _hakkinda_penceresi(self) -> None:
         """Hakkında sekmesi: Ayarlar penceresini Hakkında sekmesiyle açar."""
@@ -17998,6 +18044,20 @@ class App(ctk.CTk):
         )
         detail_lbl.pack(fill="x")
 
+        # PDF'e özel sistem promptu — belge bağlamındaki düzenleme girişi
+        prompt_btn = ctk.CTkButton(
+            row_frame,
+            text="⚙",
+            width=24,
+            height=24,
+            fg_color="transparent",
+            hover_color=C["surface3"],
+            text_color=C["dim"],
+            font=ctk.CTkFont(size=13),
+            command=lambda p=path: self._open_system_prompt_popup(p),
+        )
+        prompt_btn.grid(row=0, column=2, padx=(2, 0))
+
         # Görüntüle butonu — görsel PDF viewer'ı açar
         view_btn = ctk.CTkButton(
             row_frame,
@@ -18010,7 +18070,7 @@ class App(ctk.CTk):
             font=ctk.CTkFont(size=13),
             command=lambda p=path: self._open_pdf_external(p),
         )
-        view_btn.grid(row=0, column=2, padx=(2, 0))
+        view_btn.grid(row=0, column=3, padx=(2, 0))
 
         rm = ctk.CTkButton(
             row_frame,
@@ -18023,7 +18083,7 @@ class App(ctk.CTk):
             font=ctk.CTkFont(size=11),
             command=lambda p=path: self._remove_pdf(p),
         )
-        rm.grid(row=0, column=3, padx=(0, 6))
+        rm.grid(row=0, column=4, padx=(0, 6))
 
         self.pdf_widgets[path] = {
             "frame": row_frame,
@@ -19592,7 +19652,7 @@ class App(ctk.CTk):
             self._set_status("info",_ui_metin(_ui_dili(), "yerel_onizleme_dur") if preview else _ui_metin(_ui_dili(), "ocr_durdurma_acil"))
         self.send_btn.configure(command=stop)
         self._set_status("info",_ui_metin(_ui_dili(), "ocr_baglam_onizleme") if preview else _ui_metin(_ui_dili(), "ocr_baglam_hazirlik"))
-        custom=self._settings.get("pdf_system_prompts",{}).get(target_path,"")
+        custom=self._pdf_sistem_promptu(target_path)
         def run():
             try:
                 with lock_mgr.acquire("pdf"):
@@ -19669,7 +19729,7 @@ class App(ctk.CTk):
         self.send_btn.configure(state="disabled", text="◔")
         self._set_status("info", _ui_metin(_ui_dili(), "ocr_kontrol"))
         results = queue.SimpleQueue()
-        custom = self._settings.get("pdf_system_prompts", {}).get(target_path, "")
+        custom = self._pdf_sistem_promptu(target_path)
         def run():
             try:
                 with lock_mgr.acquire("pdf"):
@@ -20701,9 +20761,8 @@ class App(ctk.CTk):
         try:
             engine = ChatEngine(ctx.provider, ctx.api_key, ctx.model)
 
-            # PDF bazlı custom prompt
-            pdf_prompts = self._settings.get("pdf_system_prompts", {})
-            custom_prompt = pdf_prompts.get(target_path, "")
+            # PDF'ye özel prompt; yoksa Ayarlar > Genel varsayılanı
+            custom_prompt = self._pdf_sistem_promptu(target_path)
 
             # Kütüphane görevlisi modu: System prompt override
             if ctx.librarian_plan and ctx.librarian_plan.system_prompt_override:
@@ -21327,9 +21386,8 @@ class App(ctk.CTk):
             engine_init_time = (time.time() - engine_start) * 1000
             log.info("PERF: ChatEngine başlatma: %.1fms", engine_init_time)
 
-            # PDF bazlı custom prompt al (tüm modlar için)
-            pdf_prompts = self._settings.get("pdf_system_prompts", {})
-            custom_prompt = pdf_prompts.get(target_path, "")
+            # PDF'ye özel prompt; yoksa Ayarlar > Genel varsayılanı (tüm modlar için)
+            custom_prompt = self._pdf_sistem_promptu(target_path)
 
             # Kütüphane görevlisi modu: System prompt override
             if librarian_plan and librarian_plan.system_prompt_override:
@@ -23922,10 +23980,14 @@ class App(ctk.CTk):
     # ══════════════════════════════════════════════════════════════
     #  SİSTEM PROMPT VE PDF ARAMA
     # ══════════════════════════════════════════════════════════════
-    def _open_system_prompt_popup(self) -> None:
-        """Sistem prompt düzenleme açılır penceresi — PDF bazlı."""
-        # Aktif PDF kontrolü
-        active_pdf = self.active_pdf_path
+    def _pdf_sistem_promptu(self, target_path: str) -> str:
+        """Belgeye özel sistem promptu; yoksa Ayarlar > Genel'deki varsayılan."""
+        return (self._settings.get("pdf_system_prompts", {}).get(target_path, "")
+                or self._settings.get("custom_system_prompt", ""))
+
+    def _open_system_prompt_popup(self, pdf_path: str | None = None) -> None:
+        """PDF'e özel sistem promptu düzenleme penceresi (belge bağlamı)."""
+        active_pdf = pdf_path or self.active_pdf_path
         if not active_pdf:
             messagebox.showwarning(_ui_metin(_ui_dili(), "uyari_baslik"),
                                    _ui_metin(_ui_dili(), "once_pdf_secin"))
@@ -23971,12 +24033,6 @@ class App(ctk.CTk):
         # PDF bazlı prompt yükle
         pdf_prompts = self._settings.get("pdf_system_prompts", {})
         saved_prompt = pdf_prompts.get(active_pdf, "")
-
-        # Migration: Eski global prompt varsa ve bu PDF için yeni yoksa, kullan
-        if not saved_prompt and active_pdf:
-            old_global = self._settings.get("custom_system_prompt", "")
-            if old_global:
-                saved_prompt = old_global
 
         if saved_prompt:
             prompt_box.insert("1.0", saved_prompt)

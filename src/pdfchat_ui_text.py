@@ -623,7 +623,6 @@ METINLER: dict[str, dict[str, str]] = {
     },
     # Araç çubuğu ve arama (aday-177)
     "tb_gecmis": {"tr": "▾ Geçmiş", "en": "▾ History", "de": "▾ Verlauf"},
-    "tb_sistem_prompt": {"tr": "⚙ Sistem Prompt", "en": "⚙ System Prompt", "de": "⚙ System-Prompt"},
     "tb_pdf_ara": {"tr": "⊙ PDF Ara", "en": "⊙ Search PDF", "de": "⊙ PDF suchen"},
     "tb_quiz": {"tr": "? Quiz", "en": "? Quiz", "de": "? Quiz"},
     "tb_temizle": {"tr": "✕ Temizle", "en": "✕ Clear", "de": "✕ Leeren"},
@@ -682,9 +681,9 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Den Schlüssel des gewählten Anbieters prüfen oder den Status aller Anbieter in einem Fenster ansehen.",
     },
     "araclar_notu": {
-        "tr": "Bakım araçları: bileşen durumları, onarım ve yedekleme.",
-        "en": "Maintenance tools: component status, repair and backup.",
-        "de": "Wartungswerkzeuge: Komponentenstatus, Reparatur und Sicherung.",
+        "tr": "Tanılama araçları: sistem sağlığı, anahtar durumu ve yedekleme.",
+        "en": "Diagnostics tools: system health, key status and backup.",
+        "de": "Diagnosewerkzeuge: Systemzustand, Schlüsselstatus und Sicherung.",
     },
     "bilgiyi_kopyala": {"tr": "Bilgileri kopyala", "en": "Copy info", "de": "Infos kopieren"},
     # Yedekleme paneli (aday-178)
@@ -793,6 +792,18 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Während eine Anfrage läuft, kann keine Sitzung geladen werden.",
     },
     "sistem_prompt_baslik": {"tr": "Sistem Prompt — {ad}", "en": "System Prompt — {ad}", "de": "System-Prompt — {ad}"},
+    "sistem_promptu": {"tr": "Sistem promptu", "en": "System prompt", "de": "System-Prompt"},
+    "sistem_promptu_notu": {
+        "tr": "Tüm PDF'ler için geçerli varsayılan talimat. PDF'e özel prompt, belge listesindeki ⚙ düğmesinden düzenlenir.",
+        "en": "Default instruction for all PDFs. A PDF-specific prompt is edited from the ⚙ button in the document list.",
+        "de": "Standardanweisung für alle PDFs. Ein PDF-spezifischer Prompt wird über die ⚙-Schaltfläche in der Dokumentliste bearbeitet.",
+    },
+    "sistem_promptu_kaydedildi": {
+        "tr": "Sistem promptu kaydedildi.",
+        "en": "System prompt saved.",
+        "de": "System-Prompt gespeichert.",
+    },
+    "tanilama": {"tr": "Tanılama", "en": "Diagnostics", "de": "Diagnose"},
     "once_pdf_secin": {"tr": "Lütfen önce bir PDF seçin!", "en": "Please select a PDF first!", "de": "Bitte zuerst ein PDF auswählen!"},
     "prompt_sayi_asildi": {
         "tr": "{n}/{maks} ⚠ Aşıldı",
