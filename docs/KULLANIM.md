@@ -12,7 +12,7 @@ cd pdf-chat
 ./pdf-chat.sh --run
 ```
 
-AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştırın. Varsayılan çıktı `dist/pdf-chat-3.12.0-x86_64.AppImage` dosyasıdır. AppImage oluşturulması da Docker kullanır. Depoda yayımlanmış AppImage indirme bağlantısı olduğu varsayılmamalıdır.
+AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştırın. Varsayılan çıktı `dist/pdf-chat-3.14.0-x86_64.AppImage` dosyasıdır. AppImage oluşturulması da Docker kullanır. Depoda yayımlanmış AppImage indirme bağlantısı olduğu varsayılmamalıdır.
 
 İsteğe bağlı paketler, `INSTALL_OPTIONAL=1 ./pdf-chat.sh --run` veya `INSTALL_OPTIONAL=1 ./pdf-chat.sh --all` ile istenebilir. Bu bağımlılıkların bazıları farklı lisanslara, AGPL bileşenleri de isteğe bağlı listeye dahildir. Kurmadan önce [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) ve [`LICENSE`](../LICENSE) dosyalarını inceleyin.
 
@@ -60,6 +60,8 @@ PDFCHAT_DATA_ROOT="/mutlak/veri/yolu" ./pdf-chat.sh --run
 
 Bu klasör ayarları, oturumları, önbellekleri ve günlükleri içerir; yedekleme veya silme öncesinde içeriğini inceleyin.
 
+Uygulama açılışta hiç yedek yoksa ya da son yedek 7 günden eskiyse `data/backups/` altına otomatik yedek alır; en yeni 5 otomatik yedek saklanır. Elle yedek almak veya bir yedeği geri yüklemek için **Ayarlar → Araçlar → Yedekleme ve Geri Yükleme** kullanılır. Yedekler `user/` klasörünün dışında tutulur; sonraki yedekler önceki yedekleri arşive katmaz.
+
 ## Çeviri geçmişi
 
 Kenar çubuğundaki `Çeviri Geçmişi` düğmesi kayıtlı belge ve not çevirisi HTML çıktılarını listeler. `Aç` çıktıyı uygulama içi pencerede açar; `Sil` onaydan sonra dosyayı kaldırır.
@@ -79,6 +81,13 @@ Bulut sağlayıcısına PDF içeriği gönderilmeden önce uygulama açık onay 
 - Seçim anında görünür metinlere yansır ve kalıcı olarak kaydedilir; uygulama yeniden başlatıldığında seçili dil korunur.
 - Kaydetme başarısız olursa önceki değer korunur ve durum çubuğunda bir uyarı gösterilir.
 - Arayüz metinleri tek bir sözlükten (`pdfchat_ui_text`) verilir; sohbet yanıtları, PDF içeriği ve belge çevirisi bu ayardan etkilenmez — bu yalnızca arayüz dilidir.
+
+## Tema, sistem promptu ve tanılama (Ayarlar)
+
+- **Tema**: **Ayarlar → Genel** sekmesindeki `Açık tema` onay kutusu ya da sohbet araç çubuğundaki ☾/☀ düğmesi; seçim kalıcıdır.
+- **Sistem promptu**: **Ayarlar → Genel**'deki `Sistem promptu` kutusuna tüm belgeler için geçerli talimat yazılır ve `Kaydet` ile saklanır (en fazla 500 karakter). Belgeye özel prompt için belge listesindeki satırdaki `⚙` düğmesi kullanılır; belgeye özel prompt varsa global promptun yerine geçer.
+- **Tanılama araçları**: **Ayarlar → Araçlar** sekmesinde `Sistem sağlığı`, `Anahtar durumu`, `Yedekleme ve Geri Yükleme` ve `Veri klasörünü aç` bulunur.
+- **Kısayol**: `Ctrl+,` Ayarlar penceresini açar.
 
 ## Sohbeti dışa aktarma
 

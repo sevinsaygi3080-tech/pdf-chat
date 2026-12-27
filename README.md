@@ -44,6 +44,14 @@ EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde x
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
+Actions kotası veya kesintisi nedeniyle iş akışı çalışmazsa aynı sürümü yerelden yayımlayın:
+
+```bash
+GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.14.0
+```
+
+Betik etiketi doğrular, AppImage'i gerekirse Docker ile derler, `.sha256` üretir ve GitHub Release'ini REST API üzerinden oluşturup paketleri yükler. `--dry-run` yalnız doğrulayıp planı yazar.
+
 ## Belgeler
 
 - [Kullanım kılavuzu (Türkçe)](docs/KULLANIM.md) — ilk açılış, PDF ve oturumlar, gizlilik, dışa aktarma, sorun giderme.
