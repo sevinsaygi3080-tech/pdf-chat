@@ -16414,10 +16414,18 @@ class App(ctk.CTk):
                                   width=90, height=32, state="disabled",
                                   fg_color=C["surface2"], hover_color=C["surface3"])
         iptal_btn.pack(side="left", padx=(6, 0))
+        onizle_btn = ctk.CTkButton(eylem, text=_ui_metin(dil, "kitap_onizle"),
+                                   width=110, height=32, state="disabled",
+                                   fg_color=C["surface2"], hover_color=C["surface3"])
+        onizle_btn.pack(side="left", padx=(6, 0))
         disa_btn = ctk.CTkButton(eylem, text=_ui_metin(dil, "kitap_disa_aktar"),
                                  width=130, height=32, state="disabled",
                                  fg_color=C["surface2"], hover_color=C["surface3"])
         disa_btn.pack(side="right")
+        ikidilli_btn = ctk.CTkButton(eylem, text=_ui_metin(dil, "kitap_ikidilli_aktar"),
+                                     width=110, height=32, state="disabled",
+                                     fg_color=C["surface2"], hover_color=C["surface3"])
+        ikidilli_btn.pack(side="right", padx=(0, 6))
 
         ilerleme = ctk.CTkProgressBar(win, height=10)
         ilerleme.pack(fill="x", padx=14, pady=(4, 2))
@@ -16493,6 +16501,7 @@ class App(ctk.CTk):
                     tamam=tamam, toplam=toplam))
             if win._kitap_son_cikti:
                 disa_btn.configure(state="normal")
+                ikidilli_btn.configure(state="normal")
 
         def _baslat() -> None:
             if win._kitap_calisiyor:
@@ -16553,6 +16562,7 @@ class App(ctk.CTk):
                 return
             job_dir = Path(job_dir)
             win._kitap_job_dir = job_dir
+            onizle_btn.configure(state="normal")
             toplam = len(mevcut_parcalar)
             tamam = sum(1 for p in mevcut_parcalar if p.get("status") == "done")
             ilerleme.set(tamam / toplam if toplam else 0)
@@ -16570,6 +16580,7 @@ class App(ctk.CTk):
             duraklat_btn.configure(state="normal")
             iptal_btn.configure(state="normal")
             disa_btn.configure(state="disabled")
+            ikidilli_btn.configure(state="disabled")
 
             def _ceviri_fn(sistem: str, mesajlar: list, max_completion: int) -> str:
                 try:
@@ -16659,13 +16670,21 @@ class App(ctk.CTk):
                 filetypes=[
                     (_ui_metin(dil, "kitap_kaydet_md"), "*.md"),
                     (_ui_metin(dil, "kitap_kaydet_txt"), "*.txt"),
+                    (_ui_metin(dil, "kitap_kaydet_docx"), "*.docx"),
+                    (_ui_metin(dil, "kitap_kaydet_epub"), "*.epub"),
                 ])
             if not hedef_yol:
                 return
             try:
-                kaynak_yol = cikti["txt"] if hedef_yol.lower().endswith(".txt") else cikti["md"]
-                Path(hedef_yol).write_text(
-                    Path(kaynak_yol).read_text(encoding="utf-8"), encoding="utf-8")
+                alt = hedef_yol.lower()
+                if alt.endswith(".docx"):
+                    _kitap_cevirisi.docx_yaz(win._kitap_job_dir, hedef_yol)
+                elif alt.endswith(".epub"):
+                    _kitap_cevirisi.epub_yaz(win._kitap_job_dir, hedef_yol)
+                else:
+                    kaynak_yol = cikti["txt"] if alt.endswith(".txt") else cikti["md"]
+                    Path(hedef_yol).write_text(
+                        Path(kaynak_yol).read_text(encoding="utf-8"), encoding="utf-8")
             except Exception as exc:
                 messagebox.showerror(
                     _ui_metin(dil, "kitap_kaydet_baslik"),
@@ -16673,6 +16692,33 @@ class App(ctk.CTk):
                 return
             durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
                 yol=hedef_yol))
+
+        def _ikidilli_aktar() -> None:
+            cikti = win._kitap_son_cikti
+            if not cikti:
+                return
+            hedef_yol = filedialog.asksaveasfilename(
+                parent=win, title=_ui_metin(dil, "kitap_kaydet_baslik"),
+                initialfile=f"{Path(dosya_var.get()).stem or 'kitap'}-iki-dilli.md",
+                defaultextension=".md",
+                filetypes=[(_ui_metin(dil, "kitap_kaydet_ikidilli"), "*.md")])
+            if not hedef_yol:
+                return
+            try:
+                Path(hedef_yol).write_text(
+                    Path(cikti["bilingual"]).read_text(encoding="utf-8"),
+                    encoding="utf-8")
+            except Exception as exc:
+                messagebox.showerror(
+                    _ui_metin(dil, "kitap_kaydet_baslik"),
+                    _ui_metin(dil, "kitap_kaydet_hata").format(hata=exc), parent=win)
+                return
+            durum_lbl.configure(text=_ui_metin(dil, "kitap_kaydedildi").format(
+                yol=hedef_yol))
+
+        def _onizle() -> None:
+            if win._kitap_job_dir is not None:
+                self._kitap_onizleme_penceresi(win._kitap_job_dir)
 
         def _kapat() -> None:
             if win._kitap_calisiyor and not messagebox.askyesno(
@@ -16687,8 +16733,90 @@ class App(ctk.CTk):
         duraklat_btn.configure(command=_duraklat)
         iptal_btn.configure(command=_iptal)
         disa_btn.configure(command=_disa_aktar)
+        ikidilli_btn.configure(command=_ikidilli_aktar)
+        onizle_btn.configure(command=_onizle)
         _kapat_btn_grid.configure(command=_kapat)
         win.protocol("WM_DELETE_WINDOW", _kapat)
+        return win
+
+    def _kitap_onizleme_penceresi(self, job_dir):
+        """Tamamlanan/kısmi çeviri parçalarını kaynakla yan yana gösterir."""
+        dil = _ui_dili()
+        win = ctk.CTkToplevel(self)
+        win.title(_ui_metin(dil, "kitap_onizle_baslik"))
+        win.geometry("980x640")
+        win.configure(fg_color=C["surface"])
+        try:
+            win.after(150, lambda: self._safe_grab(win))
+        except Exception:
+            pass
+        try:
+            proje, parcalar = _kitap_cevirisi.isi_yukle(job_dir)
+        except Exception as exc:
+            messagebox.showerror(
+                _ui_metin(dil, "kitap_onizle_baslik"),
+                _ui_metin(dil, "kitap_onizle_hata").format(hata=exc), parent=win)
+            win.destroy()
+            return win
+        if not parcalar:
+            ctk.CTkLabel(win, text=_ui_metin(dil, "kitap_parca_yok")).pack(pady=40)
+            return win
+        bar = ctk.CTkFrame(win, fg_color="transparent")
+        bar.pack(fill="x", padx=12, pady=(10, 4))
+        ctk.CTkButton(bar, text=_ui_metin(dil, "kapat"), width=70, height=28,
+                      fg_color="transparent", hover_color=C["surface3"],
+                      text_color=C["muted"], command=win.destroy).pack(side="right")
+        onceki_btn = ctk.CTkButton(bar, text=_ui_metin(dil, "kitap_onceki"),
+                                   width=88, height=28, fg_color=C["surface2"],
+                                   hover_color=C["surface3"])
+        onceki_btn.pack(side="left")
+        sonraki_btn = ctk.CTkButton(bar, text=_ui_metin(dil, "kitap_sonraki"),
+                                    width=88, height=28, fg_color=C["surface2"],
+                                    hover_color=C["surface3"])
+        sonraki_btn.pack(side="left", padx=(6, 0))
+        parca_lbl = ctk.CTkLabel(bar, text="", text_color=C["dim"])
+        parca_lbl.pack(side="left", padx=(12, 0))
+        durum_lbl = ctk.CTkLabel(bar, text="", text_color=C["dim"])
+        durum_lbl.pack(side="left", padx=(12, 0))
+
+        govde = ctk.CTkFrame(win, fg_color="transparent")
+        govde.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+        govde.grid_columnconfigure(0, weight=1)
+        govde.grid_columnconfigure(1, weight=1)
+        govde.grid_rowconfigure(1, weight=1)
+        ctk.CTkLabel(govde, text=_ui_metin(dil, "kitap_kaynak_kolon"),
+                     text_color=C["dim"], anchor="w").grid(
+            row=0, column=0, sticky="w", padx=(0, 6))
+        ctk.CTkLabel(govde, text=_ui_metin(dil, "kitap_ceviri_kolon"),
+                     text_color=C["dim"], anchor="w").grid(
+            row=0, column=1, sticky="w", padx=(6, 0))
+        kaynak_box = ctk.CTkTextbox(govde, wrap="word")
+        kaynak_box.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=(2, 0))
+        ceviri_box = ctk.CTkTextbox(govde, wrap="word")
+        ceviri_box.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=(2, 0))
+        sira = [0]
+        durum_adlari = {"done": _ui_metin(dil, "kitap_durum_tamam"),
+                        "failed": _ui_metin(dil, "kitap_durum_hata")}
+
+        def _goster(idx: int) -> None:
+            idx = max(0, min(len(parcalar) - 1, idx))
+            sira[0] = idx
+            parca = parcalar[idx]
+            parca_lbl.configure(text=_ui_metin(dil, "kitap_parca_no").format(
+                no=idx + 1, toplam=len(parcalar)))
+            durum_lbl.configure(text=_ui_metin(dil, "kitap_parca_durum").format(
+                durum=durum_adlari.get(parca.get("status"),
+                                       _ui_metin(dil, "kitap_durum_bekliyor"))))
+            for kutu, metin in ((kaynak_box, parca.get("source", "")),
+                                (ceviri_box, parca.get("translated", ""))):
+                kutu.configure(state="normal")
+                kutu.delete("1.0", "end")
+                kutu.insert("1.0", metin or "")
+                kutu.configure(state="disabled")
+
+        onceki_btn.configure(command=lambda: _goster(sira[0] - 1))
+        sonraki_btn.configure(command=lambda: _goster(sira[0] + 1))
+        _goster(0)
         return win
 
     def _yedekleme_paneli(self):

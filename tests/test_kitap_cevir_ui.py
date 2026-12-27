@@ -1,4 +1,5 @@
-"""Kitap Çevir arayüz testleri: Araçlar düğmesi ve pencerenin açılışı."""
+"""Kitap Çevir arayüz testleri: Araçlar düğmesi, pencere ve önizleme açılışı."""
+import pdf_chat_app_v44 as app_mod
 from test_kutuphane import GUI, _kur
 
 
@@ -12,6 +13,23 @@ def test_kitap_cevir_dugmesi_ve_penceresi(monkeypatch, tmp_path):
         win.update()
         assert win.winfo_exists()
         assert "Kitap Çevir" in win.title()
+        win.destroy()
+    finally:
+        app.destroy()
+
+
+@GUI
+def test_kitap_onizleme_penceresi(monkeypatch, tmp_path):
+    app = _kur(monkeypatch, tmp_path)
+    try:
+        jd, _, _ = app_mod._kitap_cevirisi.yeni_is(
+            tmp_path / "translations", "kitap.pdf", "Bir cümle.\n\nİkinci paragraf.",
+            source_lang="English", target_lang="Turkish", provider="particle",
+            model="particle-1")
+        win = app._kitap_onizleme_penceresi(jd)
+        win.update()
+        assert win.winfo_exists()
+        assert "Önizleme" in win.title()
         win.destroy()
     finally:
         app.destroy()

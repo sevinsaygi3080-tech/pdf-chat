@@ -15,6 +15,7 @@ verilir. Testler için sahte `translate_fn` yeterlidir.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
 import re
@@ -519,3 +520,112 @@ def parcalari_yeniden_dene(job_dir: str | Path) -> int:
     if sayi:
         _chunks_yaz(job_dir, parcalar)
     return sayi
+
+
+# ── Biçimli çıktılar ──────────────────────────────────────────────
+
+_DIL_KODLARI = {
+    "Turkish": "tr", "English": "en", "German": "de",
+    "French": "fr", "Spanish": "es", "Italian": "it",
+    "Russian": "ru", "Arabic": "ar",
+}
+
+
+def _yapisal_bloklar(metin: str) -> list[tuple[str, int, str]]:
+    """Çeviri metnini başlık/paragraf bloklarına ayırır (Markdown başlıkları)."""
+    bloklar: list[tuple[str, int, str]] = []
+    for ham in re.split(r"\n\s*\n", metin or ""):
+        satir = ham.strip("\n")
+        if not satir.strip():
+            continue
+        ciplak = satir.lstrip()
+        if ciplak.startswith("#"):
+            seviye = len(ciplak) - len(ciplak.lstrip("#"))
+            baslik = ciplak.lstrip("#").strip()
+            if baslik:
+                bloklar.append(("baslik", seviye, baslik))
+                continue
+        bloklar.append(("paragraf", 0, satir.strip()))
+    return bloklar
+
+
+def _ceviri_hazirla(job_dir: str | Path) -> tuple[dict[str, Any], str]:
+    proje, parcalar = isi_yukle(job_dir)
+    ceviri = birlestir(parcalar)
+    if not ceviri:
+        raise KitapCeviriHatasi("Henüz tamamlanmış çeviri parçası yok.")
+    return proje, ceviri
+
+
+def docx_yaz(job_dir: str | Path, hedef: str | Path | None = None) -> str:
+    """Tamamlanan çeviriyi başlık/paragraf yapısıyla DOCX olarak yazar."""
+    try:
+        from docx import Document
+    except ImportError as exc:
+        raise KitapCeviriHatasi("DOCX dışa aktarımı için python-docx gerekli.") from exc
+    proje, ceviri = _ceviri_hazirla(job_dir)
+    belge = Document()
+    belge.add_heading(proje.get("source_name", "Çeviri"), level=0)
+    for tur, seviye, icerik in _yapisal_bloklar(ceviri):
+        if tur == "baslik":
+            belge.add_heading(icerik, level=min(4, max(1, seviye)))
+        else:
+            belge.add_paragraph(icerik)
+    yol = Path(hedef) if hedef else Path(job_dir) / "translation.docx"
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    belge.save(str(yol))
+    return str(yol)
+
+
+def _epub_bolumleri(ceviri: str) -> list[tuple[str, str]]:
+    bloklar = _yapisal_bloklar(ceviri)
+    if not bloklar:
+        return []
+    bolumler: list[tuple[str, str]] = []
+    baslik = "Çeviri"
+    govde: list[str] = []
+    for tur, seviye, icerik in bloklar:
+        if tur == "baslik" and seviye <= 2 and govde:
+            bolumler.append((baslik, "".join(govde)))
+            baslik, govde = icerik, []
+            continue
+        if tur == "baslik":
+            if not govde:
+                baslik = icerik
+            else:
+                govde.append(f"<h{min(4, max(1, seviye))}>{html.escape(icerik)}</h{min(4, max(1, seviye))}>")
+        else:
+            satirlar = [html.escape(s) for s in icerik.split("\n")]
+            govde.append("<p>" + "<br/>".join(satirlar) + "</p>")
+    if govde:
+        bolumler.append((baslik, "".join(govde)))
+    return bolumler
+
+
+def epub_yaz(job_dir: str | Path, hedef: str | Path | None = None) -> str:
+    """Tamamlanan çeviriyi bölümlenmiş EPUB olarak yazar."""
+    try:
+        from ebooklib import epub
+    except ImportError as exc:
+        raise KitapCeviriHatasi("EPUB dışa aktarımı için ebooklib gerekli.") from exc
+    proje, ceviri = _ceviri_hazirla(job_dir)
+    kitap = epub.EpubBook()
+    kitap.set_identifier(str(proje.get("id", "pdfchat-ceviri")))
+    kitap.set_title(str(proje.get("source_name", "Çeviri")))
+    dil = _DIL_KODLARI.get(str(proje.get("target_lang", "")), "tr")
+    kitap.set_language(dil)
+    bolumler = _epub_bolumleri(ceviri) or [("Çeviri", "<p></p>")]
+    icerik_listesi = []
+    for sira, (baslik, govde) in enumerate(bolumler, 1):
+        bolum = epub.EpubHtml(title=baslik, file_name=f"bolum_{sira}.xhtml", lang=dil)
+        bolum.content = (f"<h1>{html.escape(baslik)}</h1>{govde}")
+        kitap.add_item(bolum)
+        icerik_listesi.append(bolum)
+    kitap.toc = tuple(icerik_listesi)
+    kitap.add_item(epub.EpubNcx())
+    kitap.add_item(epub.EpubNav())
+    kitap.spine = ["nav", *icerik_listesi]
+    yol = Path(hedef) if hedef else Path(job_dir) / "translation.epub"
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    epub.write_epub(str(yol), kitap)
+    return str(yol)

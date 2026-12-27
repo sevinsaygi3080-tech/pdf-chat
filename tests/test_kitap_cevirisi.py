@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -144,6 +145,28 @@ def test_duraklat_ve_iptal(tmp_path):
     dur.set()
     ozet = k.parcalari_cevir(jd, _fake_ceviri([]), stop_event=dur, max_workers=1)
     assert ozet["stopped"] is True and ozet["done"] == 0
+
+
+def test_docx_ve_epub_disa_aktarim(tmp_path):
+    pytest.importorskip("docx")
+    pytest.importorskip("ebooklib")
+    jd, _, _ = k.yeni_is(
+        tmp_path, "kitap.pdf", _uzun_metin(2), source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=200)
+    ozet = k.parcalari_cevir(jd, _fake_ceviri([]), max_workers=1)
+    assert ozet["status"] == "complete"
+    docx_yol = k.docx_yaz(jd)
+    epub_yol = k.epub_yaz(jd)
+    assert Path(docx_yol).exists() and zipfile.is_zipfile(docx_yol)
+    assert Path(epub_yol).exists() and zipfile.is_zipfile(epub_yol)
+    with zipfile.ZipFile(docx_yol) as z:
+        assert "word/document.xml" in z.namelist()
+    with zipfile.ZipFile(epub_yol) as z:
+        assert any(n.endswith(".xhtml") for n in z.namelist())
+    hedef = tmp_path / "ozel.docx"
+    k.docx_yaz(jd, hedef)
+    assert hedef.exists()
 
 
 def test_kaynak_dosya_metin_temizleme_yok(tmp_path):
