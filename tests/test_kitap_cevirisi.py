@@ -271,3 +271,46 @@ def test_terim_adaylari_ozel_ad_ve_kisaltma():
     assert k.terim_adaylari("") == []
     assert len(k.terim_adaylari(metin, max_aday=2)) == 2
 
+
+def test_ceviri_hafizasi_ikinci_iste_api_cagirmaz(tmp_path):
+    metin = _uzun_metin(2)
+    jd1, _, _ = k.yeni_is(
+        tmp_path, "kitap-v1.pdf", metin, source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=200)
+    cagri1 = []
+    ozet1 = k.parcalari_cevir(jd1, _fake_ceviri(cagri1), max_workers=1)
+    assert ozet1["status"] == "complete" and ozet1["tm_reused"] == 0
+    assert len(cagri1) == ozet1["total"]
+
+    # Aynı metin yeni dosya adıyla: tüm parçalar hafızadan gelir, API çağrısı yok.
+    jd2, _, _ = k.yeni_is(
+        tmp_path, "kitap-v2.pdf", metin, source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=200)
+    cagri2 = []
+    ozet2 = k.parcalari_cevir(jd2, _fake_ceviri(cagri2), max_workers=1)
+    assert cagri2 == []
+    assert ozet2["status"] == "complete"
+    assert ozet2["tm_reused"] == ozet2["total"]
+    _, parcalar2 = k.isi_yukle(jd2)
+    assert all(p.get("tm_reused") for p in parcalar2)
+    assert k.birlestir(parcalar2)
+
+
+def test_ceviri_hafizasi_sozluk_degisince_yeniden_cevirir(tmp_path):
+    metin = _uzun_metin(1)
+    jd1, _, _ = k.yeni_is(
+        tmp_path, "kitap-v1.pdf", metin, source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=1000)
+    k.parcalari_cevir(jd1, _fake_ceviri([]), max_workers=1)
+    jd2, _, _ = k.yeni_is(
+        tmp_path, "kitap-v2.pdf", metin, source_lang="English",
+        target_lang="Turkish", provider="particle", model="particle-1",
+        chunk_tokens=1000, glossary={"Paragraf": "Bölüm"})
+    cagri2 = []
+    ozet2 = k.parcalari_cevir(jd2, _fake_ceviri(cagri2), max_workers=1)
+    assert len(cagri2) >= 1          # hafıza kaydı sözlükle uyumsuz, kullanılmadı
+    assert ozet2["tm_reused"] == 0
+

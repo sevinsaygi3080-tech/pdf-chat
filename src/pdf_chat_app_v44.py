@@ -16586,6 +16586,11 @@ class App(ctk.CTk):
             else:
                 durum_lbl.configure(text=_ui_metin(dil, "kitap_kismi").format(
                     tamam=tamam, toplam=toplam))
+            tm_sayi = int(ozet.get("tm_reused", 0))
+            if tm_sayi:
+                log_box.insert("end", _ui_metin(dil, "kitap_tm_uyari").format(
+                    sayi=tm_sayi) + "\n")
+                log_box.see("end")
             if win._kitap_son_cikti:
                 disa_btn.configure(state="normal")
                 ikidilli_btn.configure(state="normal")
@@ -16789,7 +16794,10 @@ class App(ctk.CTk):
                     ilerleme.set(t / top)
                     durum_lbl.configure(text=_ui_metin(dil, "kitap_ilerleme").format(
                         tamam=t, toplam=top))
-                    if olay.get("needs_review"):
+                    if olay.get("tm"):
+                        log_box.insert("end", _ui_metin(dil, "kitap_tm_log").format(
+                            no=int(olay.get("id", 0)) + 1) + "\n")
+                    elif olay.get("needs_review"):
                         log_box.insert("end", _ui_metin(dil, "kitap_parca_uyari").format(
                             no=int(olay.get("id", 0)) + 1,
                             uyari="; ".join(map(str, olay.get("uyari") or []))) + "\n")

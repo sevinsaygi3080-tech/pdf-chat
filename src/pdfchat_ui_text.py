@@ -1950,4 +1950,14 @@ METINLER: dict[str, dict[str, str]] = {
     "kitap_terim_tur_ozel": {"tr": "özel ad", "en": "proper noun", "de": "Eigenname"},
     "kitap_terim_tur_kisaltma": {"tr": "kısaltma", "en": "acronym", "de": "Abkürzung"},
     "kitap_terim_tur_terim": {"tr": "terim", "en": "term", "de": "Begriff"},
+    "kitap_tm_log": {
+        "tr": "↺ Parça {no} çeviri hafızasından alındı",
+        "en": "↺ Chunk {no} reused from translation memory",
+        "de": "↺ Stück {no} aus dem Übersetzungsspeicher übernommen",
+    },
+    "kitap_tm_uyari": {
+        "tr": "{sayi} parça çeviri hafızasından yeniden kullanıldı.",
+        "en": "{sayi} chunks were reused from translation memory.",
+        "de": "{sayi} Stücke wurden aus dem Übersetzungsspeicher übernommen.",
+    },
 }

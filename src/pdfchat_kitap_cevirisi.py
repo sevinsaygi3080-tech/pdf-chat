@@ -19,6 +19,7 @@ import html
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 import uuid
@@ -578,6 +579,64 @@ def durum_guncelle(job_dir: str | Path, durum: str) -> None:
     _proje_yaz(job_dir, proje)
 
 
+class CeviriHafizasi:
+    """Parça düzeyinde yerel çeviri hafızası (SQLite).
+
+    Anahtar: hedef dil + normalize edilmiş kaynak parça metninin SHA-256'sı.
+    Yalnız kalite kontrolünden temiz geçen çeviriler kaydedilir; hafıza
+    kaynak metni saklamaz (yalnız özet ve çeviri).
+    """
+
+    def __init__(self, root: str | Path):
+        kok = Path(root)
+        kok.mkdir(parents=True, exist_ok=True)
+        self.yol = kok / "translation_memory.sqlite3"
+        self._kilit = threading.Lock()
+        self._db = sqlite3.connect(str(self.yol), check_same_thread=False, timeout=10)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS tm ("
+            "anahtar TEXT PRIMARY KEY, hedef_dil TEXT NOT NULL, ceviri TEXT NOT NULL, "
+            "provider TEXT, model TEXT, created TEXT, hits INTEGER DEFAULT 0)"
+        )
+        self._db.commit()
+
+    @staticmethod
+    def _anahtar(source: str, target_lang: str) -> str:
+        norm = " ".join((source or "").split())
+        return hashlib.sha256(f"{target_lang}\n{norm}".encode("utf-8")).hexdigest()
+
+    def get(self, source: str, target_lang: str) -> str | None:
+        anahtar = self._anahtar(source, target_lang)
+        with self._kilit:
+            satir = self._db.execute(
+                "SELECT ceviri FROM tm WHERE anahtar=?", (anahtar,)).fetchone()
+            if not satir:
+                return None
+            self._db.execute("UPDATE tm SET hits=hits+1 WHERE anahtar=?", (anahtar,))
+            self._db.commit()
+            return str(satir[0])
+
+    def put(self, source: str, translated: str, target_lang: str,
+            provider: str, model: str) -> None:
+        anahtar = self._anahtar(source, target_lang)
+        with self._kilit:
+            self._db.execute(
+                "INSERT INTO tm(anahtar, hedef_dil, ceviri, provider, model, created) "
+                "VALUES(?,?,?,?,?,?) "
+                "ON CONFLICT(anahtar) DO UPDATE SET ceviri=excluded.ceviri, "
+                "provider=excluded.provider, model=excluded.model, created=excluded.created",
+                (anahtar, target_lang, translated, provider, model, _simdi()),
+            )
+            self._db.commit()
+
+    def close(self) -> None:
+        with self._kilit:
+            try:
+                self._db.close()
+            except Exception:
+                pass
+
+
 # ── Map aşaması ────────────────────────────────────────────────────
 
 
@@ -614,6 +673,11 @@ def parcalari_cevir(
     durdur = stop_event or threading.Event()
     duraklat = pause_event or threading.Event()
     fatal_hata: list[str] = []
+    tm: CeviriHafizasi | None = None
+    try:
+        tm = CeviriHafizasi(job_dir.parent)
+    except Exception:
+        tm = None
 
     def _bildir(olay: dict[str, Any]) -> None:
         if on_event is not None:
@@ -713,6 +777,14 @@ def parcalari_cevir(
             parca["error"] = ""
             parca["quality_issues"] = sorunlar
             parca["needs_review"] = bool(sorunlar)
+            parca["tm_reused"] = False
+            if not sorunlar and tm is not None:
+                try:
+                    tm.put(parca["source"], temiz,
+                           proje.get("target_lang", "Turkish"),
+                           proje.get("provider", ""), proje.get("model", ""))
+                except Exception:
+                    pass
             return parca, True, ""
         hata_metni = hata_metni or "çeviri kalite kontrolünden geçemedi"
         parca["error"] = hata_metni
@@ -727,6 +799,38 @@ def parcalari_cevir(
         else:
             parca["status"] = "failed"
         return parca, False, hata_metni
+
+    tm_kullanilan = 0
+    tm_idler: list[int] = []
+    if tm is not None and not durdur.is_set():
+        for parca in parcalar:
+            if parca.get("status") == "done":
+                continue
+            eski_ceviri = tm.get(parca.get("source", ""),
+                                 proje.get("target_lang", "Turkish"))
+            if not eski_ceviri:
+                continue
+            gecerli, _ = ceviriyi_dogrula(parca.get("source", ""), eski_ceviri)
+            if not gecerli:
+                continue
+            sorunlar = kalite_kontrol(parca.get("source", ""), eski_ceviri.strip(),
+                                      proje.get("glossary") or {})
+            if sorunlar:
+                continue
+            parca["translated"] = eski_ceviri.strip()
+            parca["status"] = "done"
+            parca["error"] = ""
+            parca["quality_issues"] = []
+            parca["needs_review"] = False
+            parca["tm_reused"] = True
+            tm_kullanilan += 1
+            tm_idler.append(int(parca.get("id", 0)))
+        if tm_kullanilan:
+            _kaydet()
+            tamam_tm = sum(1 for p in parcalar if p.get("status") == "done")
+            for pid in tm_idler:
+                _bildir({"tip": OZET_TIP_CEVIRI, "id": pid,
+                         "tamam": tamam_tm, "toplam": len(parcalar), "tm": True})
 
     bekleyen = [p for p in parcalar
                 if p.get("status") != "done" or p.get("needs_review")]
@@ -805,11 +909,14 @@ def parcalari_cevir(
     else:
         proje["status"] = "partial"
     _kaydet()
+    if tm is not None:
+        tm.close()
     return {
         "total": toplam,
         "done": tamam_sayi,
         "failed": sum(1 for p in parcalar if p.get("status") == "failed"),
         "flagged": bayrak,
+        "tm_reused": tm_kullanilan,
         "stopped": durdur.is_set() and not fatal_hata,
         "fatal": fatal_hata[0] if fatal_hata else None,
         "status": proje.get("status"),
