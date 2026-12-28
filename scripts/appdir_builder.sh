@@ -252,8 +252,14 @@ indir_dayanikli() {
   echo "Bu koşumda testler zaten yeşildi; --test'i yeniden koşmanız gerekmez." >&2
   return 1
 }
-indir_dayanikli "$APPIMAGETOOL_URL" "$work/appimagetool" "$APPIMAGETOOL_SHA256" "appimagetool" "$APPIMAGETOOL_MIRROR_URL" || exit 1
-indir_dayanikli "$RUNTIME_URL" "$work/runtime" "$RUNTIME_SHA256" "AppImage runtime" "$RUNTIME_MIRROR_URL" || exit 1
+indir_dayanikli "$APPIMAGETOOL_URL" "$work/appimagetool" "$APPIMAGETOOL_SHA256" "appimagetool" "$APPIMAGETOOL_MIRROR_URL" &
+pid_appimagetool=$!
+indir_dayanikli "$RUNTIME_URL" "$work/runtime" "$RUNTIME_SHA256" "AppImage runtime" "$RUNTIME_MIRROR_URL" &
+pid_runtime=$!
+indirme_rc=0
+wait "$pid_appimagetool" || indirme_rc=1
+wait "$pid_runtime" || indirme_rc=1
+(( indirme_rc == 0 )) || exit 1
 chmod +x "$work/appimagetool"
 (cd "$work" && ./appimagetool --appimage-extract > /dev/null)
 # Geçici dosya doğrulanana kadar önceki çıktıyı koru.

@@ -21,6 +21,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # Self-hosted runner'da işler arasında paylaşılan, checkout temizliğinden
+  # etkilenmeyen kalıcı önbellek kökü.
+  PDFCHAT_CACHE_DIR: ${{ github.workspace }}/../.pdfchat-cache
+  PDFCHAT_MODEL_CACHE: ${{ github.workspace }}/../.pdfchat-cache/models/fastembed-pinned
+
 concurrency:
   group: surum-${{ github.ref }}
   cancel-in-progress: false
@@ -126,9 +132,15 @@ jobs:
 
       - name: uv kur
         run: |
-          python3 -m venv .venv-build
-          .venv-build/bin/python -m pip install uv
-          echo "$PWD/.venv-build/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          mkdir -p "$PDFCHAT_CACHE_DIR"
+          uv_bin="$PDFCHAT_CACHE_DIR/venv/bin/uv"
+          if [[ ! -x "$uv_bin" ]]; then
+            python3 -m venv "$PDFCHAT_CACHE_DIR/venv"
+            PIP_CACHE_DIR="$PDFCHAT_CACHE_DIR/pip" \
+              "$PDFCHAT_CACHE_DIR/venv/bin/python" -m pip install uv
+          fi
+          echo "$(dirname "$uv_bin")" >> "$GITHUB_PATH"
 
       - name: Sürüm etiketini doğrula
         run: |

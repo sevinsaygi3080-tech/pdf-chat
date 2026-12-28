@@ -69,7 +69,7 @@ Actions kotası veya kesintisi nedeniyle iş akışı çalışmazsa aynı sürü
 GITHUB_TOKEN=... python3 scripts/yerel_release.py v<APP_VERSION>
 ```
 
-Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse Docker ile derler, `.sha256` dosyalarını üretir ve GitHub Release'ini REST API üzerinden oluşturup tüm paketleri yükler. Windows EXE derlemesi için konakta Python/pip/uv ve Wine derleme imajı gerekir. `--dry-run` yalnız doğrulayıp planı yazar.
+Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse paralel olarak Docker ile derler, `.sha256` dosyalarını üretir ve GitHub Release'ini REST API üzerinden oluşturup tüm paketleri yükler. Derleme önbellekleri varsayılan olarak `~/.cache/pdfchat` altında kalıcı tutulur; `PDFCHAT_CACHE_DIR` ve `PDFCHAT_MODEL_CACHE` ile paylaşılan bir konuma yönlendirilebilir. Windows EXE derlemesi için konakta Python/pip/uv ve Wine derleme imajı gerekir. `--dry-run` yalnız doğrulayıp planı yazar.
 
 ## Belgeler
 

@@ -206,3 +206,37 @@ def test_pdf_chat_sh_meta_guncelle_kapatilabilir():
     r = subprocess.run(["bash", "-n", str(KOK / "pdf-chat.sh")],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_release_akisi_ortak_onbellek_ve_paralel_derleme():
+    y = AKIS.read_text(encoding="utf-8")
+    assert "PDFCHAT_CACHE_DIR:" in y
+    assert "PDFCHAT_MODEL_CACHE:" in y
+    assert "PDFCHAT_CACHE_DIR/venv/bin/uv" in y
+    # AppImage ve EXE işleri yalnız hazırlığa bağlıdır; birbirini beklemez.
+    appimage = y.split("\n  appimage:\n", 1)[1].split("\n  exe:\n", 1)[0]
+    exe = y.split("\n  exe:\n", 1)[1].split("\n  release:\n", 1)[0]
+    assert "needs: hazirla" in appimage
+    assert "needs: hazirla" in exe
+    assert "needs:" in y.split("\n  release:\n", 1)[1]
+
+
+def test_derleme_betikleri_paylasilan_onbellek_kullanir():
+    s = (KOK / "pdf-chat.sh").read_text(encoding="utf-8")
+    assert "PDFCHAT_CACHE_DIR" in s
+    assert "PDFCHAT_MODEL_CACHE" in s
+    assert 'DOCKER_BUILDKIT="${DOCKER_BUILDKIT:-1}"' in s
+    assert "BUILDKIT_INLINE_CACHE=1" in s
+    assert "$CACHE_ROOT/appimage:/output/.pdf-chat-cache" in s
+    exe = (KOK / "scripts" / "exe_site_hazirla.sh").read_text(encoding="utf-8")
+    assert "UV_CACHE_DIR" in exe and "PIP_CACHE_DIR" in exe
+    appdir = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
+    assert "pid_appimagetool" in appdir and "pid_runtime" in appdir
+    assert "wait \"$pid_appimagetool\"" in appdir and "wait \"$pid_runtime\"" in appdir
+
+
+def test_yerel_release_paralel_derler():
+    s = (KOK / "scripts" / "yerel_release.py").read_text(encoding="utf-8")
+    assert "ThreadPoolExecutor" in s
+    assert "havuz.submit(_appimage_derle" in s
+    assert "havuz.submit(_exe_paketi_hazirla" in s

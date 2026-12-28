@@ -12,7 +12,10 @@ DATA_ROOT=${PDFCHAT_DATA_ROOT:-}
 if [[ -z "$DATA_ROOT" ]]; then
   DATA_ROOT="${HOME:-$PWD}/pdf-chat-data"
 fi
+CACHE_ROOT=${PDFCHAT_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME:-$PWD}/.cache}/pdfchat}
+MODEL_CACHE=${PDFCHAT_MODEL_CACHE:-}
 DOCKER=()
+export DOCKER_BUILDKIT="${DOCKER_BUILDKIT:-1}"
 trap 'rc=$?; echo "HATA: işlem tamamlanamadı (satır $LINENO, kod $rc). Yukarıdaki hata çıktısına bakın." >&2' ERR
 
 help() {
@@ -39,6 +42,7 @@ Başka klasör: PDFCHAT_DOCUMENTS_DIR=/mutlak/yol ./pdf-chat.sh --run
 Yazma izni: PDFCHAT_DOCUMENTS_MODE=rw ./pdf-chat.sh --run
 HELP
   echo "Data yeri: $DATA_ROOT (PDFCHAT_DATA_ROOT ile değiştirilebilir; proje klasörü silinse de veriler kalır)."
+  echo "Derleme önbelleği: $CACHE_ROOT (PDFCHAT_CACHE_DIR ile değiştirilebilir)."
 }
 check_project() {
   [[ "$(uname -s)" = Linux && "$(uname -m)" = x86_64 ]] || { echo 'Bu iş akışı Linux x86_64 gerektirir.' >&2; exit 1; }
@@ -132,7 +136,7 @@ aday77_data_tasi() {
   done < <(find "$eski" -mindepth 1 -maxdepth 1 -print0)
   rmdir -- "$eski" 2>/dev/null || echo "Not: $eski tam boşaltılamadı; elle denetleyin." >&2
 }
-prepare() { check_project; aday77_data_tasi; mkdir -p "$DATA_ROOT/user" "$DATA_ROOT/system"; check_docker; migrate_legacy_home; }
+prepare() { check_project; aday77_data_tasi; mkdir -p "$DATA_ROOT/user" "$DATA_ROOT/system" "$CACHE_ROOT"; check_docker; migrate_legacy_home; }
 image_exists() { "${DOCKER[@]}" image inspect "$IMAGE" >/dev/null 2>&1; }
 image_content_hash() {
   # Dockerfile + requirements içeriğinin özeti: apt/pip katmanı değişiklikleri
@@ -186,13 +190,19 @@ ensure_image() {
   fi
 }
 build() {
-  local model_dir="$DATA_ROOT/system/models/fastembed-pinned" stage="$ROOT/.fastembed-build" file
+  local model_dir="${MODEL_CACHE:-$DATA_ROOT/system/models/fastembed-pinned}" stage="$ROOT/.fastembed-build" file
+  local -a model_mounts=(-v "$DATA_ROOT:/data")
+  local model_arg="--dir /data/system/models/fastembed-pinned"
   echo '══ Pinlenmiş FastEmbed modeli indiriliyor/doğrulanıyor ══'
   echo "Kalıcı klasör: $model_dir (kesilen indirme sonraki çalışmada devam eder)."
   mkdir -p "$model_dir"
+  if [[ -n "$MODEL_CACHE" ]]; then
+    model_mounts+=(-v "$model_dir:/model-cache")
+    model_arg="--dir /model-cache"
+  fi
   "${DOCKER[@]}" run --rm --user "$(id -u):$(id -g)" --entrypoint python \
-    -v "$ROOT/scripts/install_fastembed_model.py:/pdfchat-install-model.py:ro" -v "$DATA_ROOT:/data" \
-    python:3.12-slim-bookworm /pdfchat-install-model.py --dir /data/system/models/fastembed-pinned --legacy-cache /data/system/fastembed
+    -v "$ROOT/scripts/install_fastembed_model.py:/pdfchat-install-model.py:ro" "${model_mounts[@]}" \
+    python:3.12-slim-bookworm /pdfchat-install-model.py "$model_arg" --legacy-cache /data/system/fastembed
   [[ ! -e "$stage" && ! -L "$stage" ]] || { echo "Geçici derleme alanı zaten var: $stage" >&2; return 1; }
   mkdir "$stage"
   trap 'rm -rf -- "$ROOT/.fastembed-build"' EXIT
@@ -200,7 +210,10 @@ build() {
     cp -l -- "$model_dir/$file" "$stage/$file" 2>/dev/null || cp -- "$model_dir/$file" "$stage/$file"
   done
   echo '══ Docker imajı derleniyor (FastEmbed yerleşik) ══'
-  "${DOCKER[@]}" build --build-arg "INSTALL_OPTIONAL=${INSTALL_OPTIONAL:-0}" \
+  local -a cache_args=()
+  image_exists && cache_args=(--cache-from "$IMAGE")
+  "${DOCKER[@]}" build --build-arg "BUILDKIT_INLINE_CACHE=1" \
+    --build-arg "INSTALL_OPTIONAL=${INSTALL_OPTIONAL:-0}" "${cache_args[@]}" \
     --label "org.pdfchat.content-hash=$(image_content_hash)" -t "$IMAGE" .
   rm -rf -- "$stage"
   trap - EXIT
@@ -379,12 +392,14 @@ appimage() {
     echo 'Temizlik önerileri: rm -rf ~/pdf-chat/dist/.pdf-chat-build.* ; eski ~/pdf-chat/dist/*.AppImage kopyaları; docker builder prune' >&2
     return 1
   fi
+  mkdir -p "$CACHE_ROOT/appimage"
   echo '══ AppImage Docker içinde üretiliyor ve test ediliyor ══'
   "${DOCKER[@]}" run --rm --init --user "$(id -u):$(id -g)" \
     -e "APP_VERSION=$VERSION" \
     -e "PDFCHAT_BUILD_COMMIT=${PDFCHAT_BUILD_COMMIT:-$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)}" \
     -v "$ROOT/src:/app/src:ro" -v "$ROOT/scripts:/app/scripts:ro" \
-    -v "$DATA_ROOT:/data" -v "$ROOT/dist:/output" "$IMAGE" bash /app/scripts/appdir_builder.sh
+    -v "$DATA_ROOT:/data" -v "$ROOT/dist:/output" \
+    -v "$CACHE_ROOT/appimage:/output/.pdf-chat-cache" "$IMAGE" bash /app/scripts/appdir_builder.sh
   echo "Çıktı: $ROOT/dist/pdf-chat-$VERSION-x86_64.AppImage"
   meta_guncelle
 }

@@ -22,6 +22,7 @@ import subprocess
 import sys
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -63,6 +64,16 @@ def _zip_klasoru(klasor: Path, hedef: Path) -> None:
         for dosya in sorted(klasor.rglob("*")):
             if dosya.is_file():
                 zf.write(dosya, dosya.relative_to(klasor).as_posix())
+
+
+def _appimage_derle(surum: str, ortam: dict[str, str], appimage: Path) -> None:
+    print(f"AppImage derleniyor: {appimage.name}")
+    subprocess.run(
+        [shutil.which("bash") or "bash",
+         str(KOK / "pdf-chat.sh"), "--appimage"],
+        cwd=KOK, env=ortam, check=True)
+    if not appimage.exists():
+        raise SystemExit("HATA: AppImage üretilemedi.")
 
 
 def _exe_paketi_hazirla(surum: str, ortam: dict[str, str]) -> Path:
@@ -233,14 +244,15 @@ def main(argv: list[str] | None = None) -> int:
     repo = _repo_slug()
 
     ortam = dict(os.environ, APP_VERSION=surum)
-    if not appimage.exists():
-        print(f"AppImage derleniyor: {appimage.name}")
-        subprocess.run([shutil.which("bash") or "bash", str(KOK / "pdf-chat.sh"), "--appimage"], cwd=KOK, env=ortam)
+    gorevler = []
+    with ThreadPoolExecutor(max_workers=2) as havuz:
         if not appimage.exists():
-            print("HATA: AppImage üretilemedi.", file=sys.stderr)
-            return 1
+            gorevler.append(havuz.submit(_appimage_derle, surum, ortam, appimage))
+        if not exe_zip.exists():
+            gorevler.append(havuz.submit(_exe_paketi_hazirla, surum, ortam))
+        for gorev in gorevler:
+            gorev.result()
     sha.write_text(f"{_sha256(appimage)}  {appimage.name}\n", encoding="utf-8")
-    exe_zip = _exe_paketi_hazirla(surum, ortam)
     exe_sha.write_text(f"{_sha256(exe_zip)}  {exe_zip.name}\n", encoding="utf-8")
 
     release = _release_al(repo, token, etiket)
