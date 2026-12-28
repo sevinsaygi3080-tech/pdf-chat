@@ -35,7 +35,7 @@ jobs:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -67,7 +67,7 @@ jobs:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -120,7 +120,7 @@ jobs:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -181,7 +181,7 @@ jobs:
       TASLAK: ${{ github.event.inputs.taslak || vars.TASLAK_RELEASE || 'false' }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -191,6 +191,29 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Paketleri indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf release-dosyalari
+          gh release download "$ETIKET" --dir release-dosyalari
+
+      - name: Release belgelerini üret
+        run: |
+          set -euo pipefail
+          python3 scripts/release_belgeleri_uret.py "$SURUM" "$ETIKET" release-dosyalari
+
+      - name: Release belgelerini yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$ETIKET" \
+            "release-dosyalari/SHA256SUMS" \
+            "release-dosyalari/pdf-chat-$SURUM-sbom.cdx.json" \
+            "release-dosyalari/pdf-chat-$SURUM-provenance.json" --clobber
+
       - name: Release'i yayımla
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,14 +222,6 @@ jobs:
           if [[ "$TASLAK" != "true" ]]; then
             gh release edit "$ETIKET" --draft=false
           fi
-
-      - name: Paketleri indir
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          rm -rf release-dosyalari
-          gh release download "$ETIKET" --dir release-dosyalari
 
       - name: Release sonrası doğrula
         env:
