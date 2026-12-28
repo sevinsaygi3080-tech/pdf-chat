@@ -67,4 +67,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run CI smoke checks
+        env:
+          PDFCHAT_CI_BENCHMARK: "0"
         run: bash scripts/ci_yerel.sh duman

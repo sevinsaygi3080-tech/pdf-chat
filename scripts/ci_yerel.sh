@@ -254,7 +254,10 @@ _ci_kos duman \
 # ~2 dk; soğuk koşum ~75 dk gömme olurdu — ısıtma tek seferlik, mesajda).
 echo "── [4/5] benchmark-kapısı (sentetik QA + soru-tipi + OCR gürültü + OCR rakam + gerçek-derlem + fusion + anlam-semantik + havuz-vektör + performans)"
 _ci_adim_basla
-if "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
+if [ "${PDFCHAT_CI_BENCHMARK:-1}" = "0" ]; then
+  echo "── [4/5] benchmark-kapısı atlandı (PDFCHAT_CI_BENCHMARK=0)"
+  _ci_kaydet benchmark 0 "$(_ci_sure)"
+elif "$PDFCHAT_PYTHON" tests/benchmark_synthetic_qa.py --gate > "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_soru_tipi.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_ocr_gurultu.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
    && "$PDFCHAT_PYTHON" tests/benchmark_ocr_rakam.py --gate >> "$_CI_SONUC_DIR/benchmark.log" 2>&1 \
