@@ -66,4 +66,6 @@ COPY tests/ /app/tests/
 COPY scripts/ /app/scripts/
 COPY pdf-chat.sh Dockerfile /app/
 ENV PYTHONPATH=/app/src
+RUN useradd --no-create-home --uid 1000 appuser
+USER appuser
 CMD ["python", "/app/src/pdf_chat_app_v44.py"]

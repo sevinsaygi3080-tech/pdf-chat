@@ -66,6 +66,8 @@ RUN wine 'C:\Python312\python.exe' -c "import numpy as np; a=np.arange(6).reshap
 # chdir edemiyor ('chdir to /tmp/wine-...: Permission denied') → kalıntı silinir.
 RUN chown -R 1000:1000 /opt/wineprefix && rm -rf /tmp/wine-* /tmp/.wine-*
 
+RUN useradd --no-create-home --uid 1000 appuser
+USER appuser
 WORKDIR /proje
 # Derleme: docker run -v "$(pwd)":/proje → wine python -m PyInstaller ...
 CMD ["bash", "-lc", "wine 'C:\\Python312\\python.exe' -m PyInstaller --clean -y --noconfirm scripts/pdfchat_exe.spec && ls -la dist/"]

@@ -11,5 +11,7 @@ RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
       gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 bash && \
     rm -rf /var/lib/apt/lists/*
 
+RUN useradd --no-create-home --uid 1000 appuser
+USER appuser
 WORKDIR /proje
 CMD ["bash", "scripts/mingw_derle_ic.sh"]
