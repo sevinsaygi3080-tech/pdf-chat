@@ -159,7 +159,10 @@ fi
 # değişiklik varsa CI KIRMIZI — paketler güncel kodla yeniden derlenmeli.
 echo "── [0/5] artefakt-tazeligi"
 _ci_adim_basla
-if "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py "${_CI_STRICT[@]}" > "$_CI_SONUC_DIR/artefakt-tazeligi.log" 2>&1; then
+if ! compgen -G "dist/pdf-chat-*-x86_64.AppImage" >/dev/null && [ ! -d dist/pdfchat_exe ]; then
+  echo "dist/ içinde paket yok; artefakt tazeliği atlandı."
+  _ci_kaydet artefakt-tazeligi 0 "$(_ci_sure)"
+elif "$PDFCHAT_PYTHON" scripts/artefakt_tazelik.py "${_CI_STRICT[@]}" > "$_CI_SONUC_DIR/artefakt-tazeligi.log" 2>&1; then
   _CI_UYARI=$(grep -c '^UYARI:' "$_CI_SONUC_DIR/artefakt-tazeligi.log" || true)
   _ci_kaydet artefakt-tazeligi 0 "$(_ci_sure)" "$_CI_UYARI"; cat "$_CI_SONUC_DIR/artefakt-tazeligi.log"
 else
