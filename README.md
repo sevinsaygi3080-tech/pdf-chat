@@ -22,7 +22,7 @@ AppImage'i bu makinede üretmek için:
 ./pdf-chat.sh --appimage
 ```
 
-Varsayılan çıktı `dist/pdf-chat-<sürüm>-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
+Varsayılan çıktı `dist/pdf-chat-<sürüm>-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. AppImage boyutunu küçük tutmak için FastEmbed ONNX modeli pakete gömülmez; ilk kullanımda mevcut model indirme akışıyla (veya `--models` ile) kullanıcı verisine indirilir. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
 
 ```bash
 chmod +x dist/pdf-chat-<sürüm>-x86_64.AppImage

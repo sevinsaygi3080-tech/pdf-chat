@@ -87,3 +87,9 @@ def test_appimage_icerik_ayiklama_pinleri():
     assert 'find "$app/usr/lib/python3.12" -type d -name __pycache__ -prune -exec rm -rf {} +' in src
     assert 'rm -rf "$app/usr/lib/python3.12/site-packages/pip"' in src
     assert 'HATA: AppDir içinde __pycache__ kaldı' in src
+
+
+def test_appimage_fastembed_modelini_gommez():
+    src = _oku()
+    assert 'cp -a /opt/pdfchat/fastembed-model/. "$app/usr/share/pdfchat/fastembed-model/"' not in src
+    assert 'export PDFCHAT_BUNDLED_FASTEMBED="$HERE/usr/share/pdfchat/fastembed-model"' not in src
