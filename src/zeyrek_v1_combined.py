@@ -2,6 +2,10 @@
 
 Upstream kaynak kodu MIT/Apache-2.0 lisanslıdır. Saf Python yolu kullanılır;
 kaynak verileri `resources_zeyrek_v1/` altındadır.
+
+Ürün çalışma zamanı bu modülü kullanmaz; uygulama `zeyrek_combined` ile yüklenir.
+Bu dosya 1.1.0 davranışını izole doğrulamak ve ileride sürüm yükseltmesini
+değerlendirmek için kaynak ağacında tutulur.
 """
 from __future__ import annotations
 
