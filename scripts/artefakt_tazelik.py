@@ -193,7 +193,8 @@ def _paket_durumu(kok: Path, ad: str, commit: str,
 
 
 def denetle(kok: Path, meta_yolu: Path | None = None,
-            surum: bool = False) -> tuple[list[str], list[str]]:
+            surum: bool = False,
+            kaynak_only: bool = False) -> tuple[list[str], list[str]]:
     """(hatalar, uyarilar) döndürür."""
     kok = Path(kok)
     meta_yolu = meta_yolu or (kok / VARSAYILAN_META)
@@ -220,23 +221,28 @@ def denetle(kok: Path, meta_yolu: Path | None = None,
                 continue
             degisen = _kaynak_diff(kok, commit, kaynak)
             if degisen:
-                uyarilar.append(
+                mesaj = (
                     f"{ad}: meta commit {commit} HEAD'in gerisinde; "
                     f"{commit} sonrası kaynak commit'i var: "
                     + ", ".join(degisen[:8])
                     + (" …" if len(degisen) > 8 else ""))
+                if kaynak_only:
+                    hatalar.append(mesaj)
+                else:
+                    uyarilar.append(mesaj)
             yollar = _kaynak_durumu(kok, kaynak)
             if yollar:
                 hatalar.append(
                     f"{ad}: çalışma ağacında kaydedilmemiş kaynak değişikliği var: "
                     + ", ".join(yollar[:8])
                     + (" …" if len(yollar) > 8 else ""))
-    for ad in ARTEFAKTLAR:
-        commit = meta[ad][0]
-        paket_hatalari, paket_uyarilari = _paket_durumu(
-            kok, ad, commit, paket_yolu(kok, ad))
-        hatalar.extend(paket_hatalari)
-        uyarilar.extend(paket_uyarilari)
+    if not kaynak_only:
+        for ad in ARTEFAKTLAR:
+            commit = meta[ad][0]
+            paket_hatalari, paket_uyarilari = _paket_durumu(
+                kok, ad, commit, paket_yolu(kok, ad))
+            hatalar.extend(paket_hatalari)
+            uyarilar.extend(paket_uyarilari)
     if surum:
         hatalar.extend(_surum_hatalari(kok, meta))
         hatalar.extend(_beklenen_dosya_hatalari(kok))
@@ -322,13 +328,17 @@ def main(argv: list[str] | None = None) -> int:
     ayar.add_argument("--surum-denetimi", action="store_true",
                       help="dist paket adlarını ve dosya yaşlarını güncel "
                       "sürümle denetle")
+    ayar.add_argument("--kaynak-only", action="store_true",
+                      help="paketlere bakmadan meta commit'lerinin HEAD'e "
+                      "kaynak farkını denetle (etiket/release ön kontrolü)")
     secenek = ayar.parse_args(argv)
     meta_yolu = secenek.meta or (secenek.repo / VARSAYILAN_META)
     if secenek.report:
         print(rapor(secenek.repo, meta_yolu), end="")
         return 0
     hatalar, uyarilar = denetle(secenek.repo, meta_yolu,
-                               surum=secenek.surum_denetimi)
+                               surum=secenek.surum_denetimi,
+                               kaynak_only=secenek.kaynak_only)
     if secenek.json:
         durum = "error" if hatalar else "warning" if uyarilar else "ok"
         print(json.dumps({"status": durum, "strict": secenek.strict,

@@ -33,7 +33,7 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 ## Sürüm paketleri (GitHub Release)
 
-`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
 
 - `pdf-chat-<sürüm>-x86_64.AppImage` ve `.sha256` dosyası
 - `pdf-chat-<sürüm>-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
@@ -43,6 +43,20 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde xvfb + wine ile EXE'yi açar. Günlükte "Zeyrek hazır" ve "Sistem veri preloader tamamlandı" satırları yoksa iş akışı durur ve release oluşmaz.
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
+
+Sürüm etiketini oluşturmadan önce iki paketi de aynı kaynak commit'inden derleyin
+(`./pdf-chat.sh --appimage` ve `bash scripts/exe_site_hazirla.sh` sonrasında
+`./pdf-chat.sh --exe`). Ardından meta kaydını commit'leyip etiketi bu commit'e
+koyan adımı çalıştırın:
+
+```bash
+python3 scripts/surum_etiketle.py v<APP_VERSION> --push
+```
+
+Bu adım `dogrulama/derleme-meta.toml` içindeki BUILD-COMMIT kayıtlarını
+güncelleyip commit eder ve etiketi o commit'e taşır; iş akışı da derleme
+sırasında paketlere bu kayıtlı commit'i damgalar. Hiçbir şeyi değiştirmeden
+planı görmek için `--dry-run` ekleyin.
 
 Actions kotası veya kesintisi nedeniyle iş akışı çalışmazsa aynı sürümü yerelden yayımlayın:
 

@@ -43,6 +43,13 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Artefakt kaydını doğrula
+        run: |
+          set -euo pipefail
+          python3 scripts/artefakt_tazelik.py --kaynak-only
+          commit=$(python3 -c 'import tomllib; print(tomllib.load(open("dogrulama/derleme-meta.toml", "rb"))["appimage"]["commit"])')
+          echo "PDFCHAT_BUILD_COMMIT=$commit" >> "$GITHUB_ENV"
+
       - name: AppImage derle
         env:
           PDFCHAT_META_GUNCELLE: '0'
@@ -85,6 +92,13 @@ jobs:
           set -euo pipefail
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Artefakt kaydını doğrula
+        run: |
+          set -euo pipefail
+          python3 scripts/artefakt_tazelik.py --kaynak-only
+          commit=$(python3 -c 'import tomllib; print(tomllib.load(open("dogrulama/derleme-meta.toml", "rb"))["exe"]["commit"])')
+          echo "PDFCHAT_BUILD_COMMIT=$commit" >> "$GITHUB_ENV"
 
       - name: Konak site-packages hazırla
         run: bash scripts/exe_site_hazirla.sh
