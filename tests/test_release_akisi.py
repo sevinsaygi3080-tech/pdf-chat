@@ -48,18 +48,16 @@ def test_surum_etiketi_dogrula_durumlari(tmp_path):
     sys.path.insert(0, str(KOK / "scripts"))
     import surum_etiketi_dogrula as mod
     (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "pdf_chat_app_v44.py").write_text(
+    (tmp_path / "src" / "pdfchat_version.py").write_text(
         'APP_VERSION = "3.12.0"\n', encoding="utf-8")
-    (tmp_path / "pdf-chat.sh").write_text(
-        "VERSION=${APP_VERSION:-3.12.0}\n", encoding="utf-8")
     assert mod.dogrula(tmp_path, "v3.12.0") == "3.12.0"
     for etiket in ("3.12.0", "v", "surum-3", ""):
         with pytest.raises(ValueError):
             mod.dogrula(tmp_path, etiket)
     with pytest.raises(ValueError):
         mod.dogrula(tmp_path, "v3.15.0")
-    (tmp_path / "pdf-chat.sh").write_text(
-        "VERSION=${APP_VERSION:-9.9.9}\n", encoding="utf-8")
+    (tmp_path / "src" / "pdfchat_version.py").write_text(
+        'APP_VERSION = "9.9.9"\n', encoding="utf-8")
     with pytest.raises(ValueError):
         mod.dogrula(tmp_path, "v3.12.0")
 

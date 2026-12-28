@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ETIKET="${1:-v$(grep -m1 'APP_VERSION' src/pdf_chat_app_v44.py | sed -E 's/.*"([^"]+)".*/\1/')}"
+ETIKET="${1:-v$(grep -m1 'APP_VERSION' src/pdfchat_version.py | sed -E 's/.*"([^"]+)".*/\1/')}"
 echo "dry-run release: etiket=$ETIKET"
 
 python3 scripts/surum_etiketi_dogrula.py "$ETIKET"

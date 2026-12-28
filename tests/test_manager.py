@@ -53,7 +53,7 @@ def _sahte_artefaktlar_yaz(project):
         (project / 'dogrulama' / 'derleme-meta.toml').read_text(encoding='utf-8'))
     surum = re.search(
         r'^APP_VERSION\s*=\s*"([^"]+)"',
-        (project / 'src' / 'pdf_chat_app_v44.py').read_text(encoding='utf-8'),
+        (project / 'src' / 'pdfchat_version.py').read_text(encoding='utf-8'),
         re.M).group(1)
     dist = project / 'dist'
     dist.mkdir(exist_ok=True)

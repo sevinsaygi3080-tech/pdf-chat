@@ -46,7 +46,7 @@ jobs:
       - name: Validate release tag
         run: |
           set -euo pipefail
-          surum=$(grep -m1 'APP_VERSION' src/pdf_chat_app_v44.py | sed -E 's/.*"([^"]+)".*/\1/')
+          surum=$(grep -m1 'APP_VERSION' src/pdfchat_version.py | sed -E 's/.*"([^"]+)".*/\1/')
           python3 scripts/surum_etiketi_dogrula.py "v$surum"
 
       - name: Verify manifest

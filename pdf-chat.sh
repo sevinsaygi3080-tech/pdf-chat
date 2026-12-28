@@ -4,7 +4,7 @@ set -Eeuo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 ROOT="$PWD"
 IMAGE=${PDFCHAT_IMAGE:-pdf-chat:dev}
-VERSION=${APP_VERSION:-3.15.0}
+VERSION=${APP_VERSION:-$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' "$ROOT/src/pdfchat_version.py" | head -n 1)}
 # aday-77: kalıcı veri kökü proje-DIŞINDA. Kullanıcı proje klasörünü
 # silip taze paket açsa bile önbellek/oturum/anahtarlar/çeviri-paketleri
 # korunur (16.-koşum: data 6. kez sıfırdan başladı; ritüel = taze açılım).

@@ -6,7 +6,7 @@ GitHub Actions kotası/kesintisi durumunda sürümü yayınlamanın yedek yoludu
 Gereken: token (GITHUB_TOKEN veya GH_TOKEN, Contents: write) ve Docker.
 
 Kullanım:
-    GITHUB_TOKEN=... python3 scripts/yerel_release.py [v3.15.0] [--dry-run]
+    GITHUB_TOKEN=... python3 scripts/yerel_release.py [vX.Y.Z] [--dry-run]
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ _APP_SURUM = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
 
 
 def _app_surumu() -> str:
-    m = _APP_SURUM.search((KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8"))
+    m = _APP_SURUM.search((KOK / "src" / "pdfchat_version.py").read_text(encoding="utf-8"))
     if not m:
         raise SystemExit("HATA: APP_VERSION okunamadı.")
     return m.group(1)

@@ -43,7 +43,7 @@ def depo(tmp_path):
     _git(kok, "config", "user.name", "Test")
     (kok / "src").mkdir()
     (kok / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
-    (kok / "src" / "pdf_chat_app_v44.py").write_text(
+    (kok / "src" / "pdfchat_version.py").write_text(
         'APP_VERSION = "3.12.0"\n', encoding="utf-8")
     (kok / "README.md").write_text("doc\n", encoding="utf-8")
     _git(kok, "add", ".")

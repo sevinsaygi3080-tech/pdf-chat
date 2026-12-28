@@ -47,7 +47,7 @@ from dist_dosyalari import (  # noqa: E402
     taninan_dist_dosyalari,
 )
 
-SURUM_DOSYASI = Path("src") / "pdf_chat_app_v44.py"
+SURUM_DOSYASI = Path("src") / "pdfchat_version.py"
 _SURUM_DESEN = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
 
 

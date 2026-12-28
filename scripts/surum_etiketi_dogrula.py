@@ -5,8 +5,7 @@ Kullanım: python3 scripts/surum_etiketi_dogrula.py v3.12.0 [--repo KOK]
 
 Kurallar:
 - Etiket `v` ile başlar ve bir sayı ile devam eder (ör. v3.12.0).
-- Sürüm `src/pdf_chat_app_v44.py` içindeki `APP_VERSION` ile aynıdır.
-- `pdf-chat.sh` içindeki varsayılan `VERSION` değeri de aynıdır.
+- Sürüm `src/pdfchat_version.py` içindeki `APP_VERSION` ile aynıdır.
 
 Başarıda sürüm tek satır olarak yazılır (v olmadan) ve çıkış kodu 0 olur.
 """
@@ -17,11 +16,9 @@ import re
 import sys
 from pathlib import Path
 
-VERSIYON_DOSYASI = Path("src") / "pdf_chat_app_v44.py"
-BETIK = Path("pdf-chat.sh")
+VERSIYON_DOSYASI = Path("src") / "pdfchat_version.py"
 _ETIKET_DESENI = re.compile(r"^v[0-9][0-9A-Za-z._-]*$")
 _APP_SURUM = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
-_BETIK_SURUM = re.compile(r"VERSION=\$\{APP_VERSION:-([^}]+)\}")
 
 
 def dogrula(kok: Path, etiket: str) -> str:
@@ -41,15 +38,6 @@ def dogrula(kok: Path, etiket: str) -> str:
     if surum != app_surum:
         raise ValueError(
             f"etiket sürümü ({surum}) APP_VERSION ({app_surum}) ile uyuşmuyor")
-    try:
-        betik_metin = (kok / BETIK).read_text(encoding="utf-8")
-    except OSError as hata:
-        raise ValueError(f"{BETIK} okunamadı: {hata}") from hata
-    betik_eslesme = _BETIK_SURUM.search(betik_metin)
-    if betik_eslesme and betik_eslesme.group(1) != app_surum:
-        raise ValueError(
-            f"{BETIK} varsayılan VERSION ({betik_eslesme.group(1)}) "
-            f"APP_VERSION ({app_surum}) ile uyuşmuyor")
     return surum
 
 

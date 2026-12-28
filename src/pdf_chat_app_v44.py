@@ -45,7 +45,7 @@ if venv_deps_path.exists() and str(venv_deps_path / "bin") not in sys.path:
 if __name__ == '__main__' and 'pdf_chat_app_v44' not in sys.modules:
     sys.modules['pdf_chat_app_v44'] = sys.modules['__main__']
 
-APP_VERSION = "3.15.0"
+from pdfchat_version import APP_VERSION
 
 import gc  # aday-120: bellek-baskısı izleyicisi native-iade
 import gzip
