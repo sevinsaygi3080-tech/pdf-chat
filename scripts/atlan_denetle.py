@@ -10,7 +10,7 @@ Büyük grup (SAYER üstü) da uyarı olarak basılır ama kapıyı kırmaz.
 """
 import re
 import sys
-import xml.etree.ElementTree as ET
+from defusedxml import ElementTree as ET
 from collections import Counter, defaultdict
 
 ANAHTAR_VARSAYILAN = ("fastembed", "bm25s", "rank_bm25", "pypdfium2", "pymupdf")

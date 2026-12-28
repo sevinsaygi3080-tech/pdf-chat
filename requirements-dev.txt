@@ -7,6 +7,7 @@
 -r requirements.txt
 PyMuPDF==1.28.2  # koşum-106-dersi: >=,<2 açıklığı pymupdf4llm-transitif-2.x-kaçağına izin verdi; parite-fikstürü-sürüm-sabiti
 pytest>=8,<9
+defusedxml>=0.7,<1
 pytest-xdist>=3,<4  # tam-suite paralel koşum (ci_yerel.sh -n auto --dist loadfile); yoksa seri koşar
 # nuitka buradan çıktı: derleme aracıdır, test aracı değil.
 # -> requirements-build.txt (derleme öncesi ayrıca kurulur).
