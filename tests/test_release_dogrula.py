@@ -86,3 +86,35 @@ def test_yerel_sha_dosyasi_tutarsizsa_reddedilir(tmp_path):
                                              encoding="utf-8")
     with pytest.raises(mod.DogrulamaHatasi, match="yerel sha256 uyuşmuyor"):
         _dogrula(dizin, release)
+
+
+def test_indirme_kontrolu_tum_assetleri_dener(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+    kontrol = []
+    _dogrula(dizin, release, indirme_kontrol=kontrol.append)
+    assert len(kontrol) == 2
+    assert {a["name"] for a in kontrol} == {"paket.bin", "paket.bin.sha256"}
+
+
+def test_indirme_kontrolu_hatasi_dogrulamayi_duser(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+
+    def hata(_asset):
+        raise mod.DogrulamaHatasi("asset indirilemedi")
+
+    with pytest.raises(mod.DogrulamaHatasi, match="indirilemedi"):
+        _dogrula(dizin, release, indirme_kontrol=hata)
+
+
+def test_appimage_smoke_cagrilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    appimage = dizin / "pdf-chat-1.2.3-x86_64.AppImage"
+    appimage.write_bytes(b"smoke")
+    ozet = mod._sha256(appimage)
+    varliklar.append({
+        "name": appimage.name, "size": appimage.stat().st_size,
+        "state": "uploaded", "digest": f"sha256:{ozet}",
+    })
+    cagrilan = []
+    _dogrula(dizin, release, appimage_smoke=cagrilan.append)
+    assert cagrilan == [appimage]

@@ -311,7 +311,11 @@ Beklenen asset'ler:
 
 Tüm asset'lerin `state: uploaded` ve `isDraft: false` olduğundan emin olun.
 
-### 2. API üzerinden boyut ve SHA-256 doğrulaması
+### 2. API üzerinden boyut, SHA-256, indirme ve AppImage smoke doğrulaması
+
+`release_dogrula.py` asset'lerin boyut ve SHA-256 özetlerini doğrulamanın yanında
+indirme bağlantılarını 1 baytlık aralık isteğiyle dener ve indirilen AppImage
+üzerinde geçici veriyle `--self-test` çalıştırır.
 
 ```bash
 export GH_TOKEN=...

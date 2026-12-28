@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -82,6 +83,68 @@ def _api_getter(repo: str, token: str):
     return get
 
 
+def _indirme_erisilebilir(asset: dict, token: str) -> None:
+    """Yayımlanan asset'in gerçek indirme bağlantısını 1 baytlık aralıkla dener."""
+    url = asset.get("url") or asset.get("browser_download_url")
+    if not url:
+        raise DogrulamaHatasi(f"asset indirme adresi yok: {asset.get('name')}")
+    istek = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/octet-stream",
+            "Range": "bytes=0-0",
+            "User-Agent": "pdf-chat-release-dogrula",
+        },
+    )
+    try:
+        with urllib.request.urlopen(istek, timeout=60) as yanit:
+            durum = getattr(yanit, "status", 200)
+            yanit.read(1)
+        if durum not in (200, 206):
+            raise DogrulamaHatasi(
+                f"asset indirilemedi: {asset.get('name')} (HTTP {durum})")
+    except urllib.error.HTTPError as e:
+        raise DogrulamaHatasi(
+            f"asset indirilemedi: {asset.get('name')} (HTTP {e.code})") from None
+    except urllib.error.URLError as e:
+        raise DogrulamaHatasi(
+            f"asset indirme bağlantısına erişilemedi: "
+            f"{asset.get('name')}: {e}") from None
+
+
+def _appimage_smoke(appimage: Path) -> None:
+    """İndirilen AppImage'i geçici veriyle açıp temel --self-test'ini koşar."""
+    if not os.access(appimage, os.X_OK):
+        appimage.chmod(appimage.stat().st_mode | 0o111)
+    with tempfile.TemporaryDirectory(prefix="pdfchat-release-smoke-") as tmp:
+        kok = Path(tmp)
+        env = dict(os.environ)
+        env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
+        env["TMPDIR"] = tmp
+        env["HOME"] = str(kok / "home")
+        env["XDG_CONFIG_HOME"] = str(kok / "home" / ".config")
+        env["XDG_DATA_HOME"] = str(kok / "home" / ".local" / "share")
+        env["PDFCHAT_DATA_DIR"] = str(kok / "user")
+        env["PDFCHAT_SYSTEM_DIR"] = str(kok / "system")
+        for yol in (env["HOME"], env["XDG_CONFIG_HOME"],
+                    env["XDG_DATA_HOME"], env["PDFCHAT_DATA_DIR"],
+                    env["PDFCHAT_SYSTEM_DIR"]):
+            Path(yol).mkdir(parents=True, exist_ok=True)
+        try:
+            sonuc = subprocess.run(
+                [str(appimage), "--self-test"], env=env,
+                capture_output=True, text=True, timeout=900)
+        except (OSError, subprocess.TimeoutExpired) as hata:
+            raise DogrulamaHatasi(
+                f"AppImage smoke testi çalıştırılamadı: {hata}") from None
+        if sonuc.returncode != 0:
+            kuyruk = (sonuc.stdout + sonuc.stderr).strip().splitlines()[-5:]
+            raise DogrulamaHatasi(
+                "AppImage smoke testi başarısız "
+                f"(çıkış {sonuc.returncode}): " + " | ".join(kuyruk))
+
+
 def _yerel_ozetleri_dogrula(dosyalar: list[Path]) -> None:
     adlar = {p.name for p in dosyalar}
     for dosya in dosyalar:
@@ -103,7 +166,8 @@ def _yerel_ozetleri_dogrula(dosyalar: list[Path]) -> None:
 
 def dogrula(etiket: str, dosya_dizini: Path, *, repo: str | None = None,
             token: str | None = None, taslak: bool = False,
-            api_get=None) -> list[str]:
+            api_get=None, indirme_kontrol=None,
+            appimage_smoke=None) -> list[str]:
     """Doğrular; hata varsa DogrulamaHatasi, yoksa asset adlarını döndürür."""
     dosya_dizini = Path(dosya_dizini)
     if not dosya_dizini.is_dir():
@@ -157,6 +221,18 @@ def dogrula(etiket: str, dosya_dizini: Path, *, repo: str | None = None,
                 f"asset SHA-256 uyuşmuyor: {dosya.name} "
                 f"({uzak_ozet} != sha256:{yerel_ozet})")
         dogrulanan.append(dosya.name)
+
+    if indirme_kontrol is None and token:
+        indirme_kontrol = lambda asset: _indirme_erisilebilir(asset, token)
+    if indirme_kontrol is not None:
+        for dosya in dosyalar:
+            indirme_kontrol(uzak[dosya.name])
+    appimage = next(
+        (p for p in dosyalar
+         if re.fullmatch(r"pdf-chat-.+-x86_64\.AppImage", p.name)), None)
+    if appimage is not None:
+        (appimage_smoke or _appimage_smoke)(appimage)
+        print(f"AppImage smoke testi geçti: {appimage.name}")
 
     print("Release doğrulandı: " + ", ".join(dogrulanan))
     return dogrulanan
