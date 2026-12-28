@@ -1,0 +1,50 @@
+name: Runner kopmasinda yeniden dene
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Sürüm Paketleri
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  yeniden_dene:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Runner bağlantısı hatasıysa başarısız işleri yeniden dene
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          deneme=$(gh api "/repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt')
+          if [[ "$deneme" -ge 2 ]]; then
+            echo "Yeniden deneme sınırına ulaşıldı; otomatik tekrar yok."
+            exit 0
+          fi
+          runner_hatasi=0
+          while IFS= read -r job_id; do
+            [[ -n "$job_id" ]] || continue
+            check_id=$(gh api "/repos/$REPO/actions/jobs/$job_id" --jq '.check_run_url' | awk -F/ '{print $NF}')
+            if gh api "/repos/$REPO/check-runs/$check_id/annotations" \
+                --jq '.[].message' | grep -qi 'lost communication'; then
+              runner_hatasi=1
+              break
+            fi
+          done < <(gh api "/repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure") | .id')
+          if [[ "$runner_hatasi" -eq 1 ]]; then
+            echo "Self-hosted runner bağlantısı kopmuş; başarısız işler yeniden deneniyor."
+            gh run rerun "$RUN_ID" --repo "$REPO" --failed
+          else
+            echo "Runner bağlantısı hatası bulunmadı; yeniden deneme yapılmadı."
+          fi
