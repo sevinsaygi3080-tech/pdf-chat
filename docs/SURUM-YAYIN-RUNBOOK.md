@@ -70,7 +70,16 @@ GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.16.0
 
 ## Adım adım yayın kontrol listesi
 
-### 1. Depoyu ve sürümü hazırla
+### 1. Depoyu, runner ortamını ve sürümü hazırla
+
+- [ ] Etiket atmadan önce release runner'ında ortam ön kontrolünü çalıştır:
+
+```bash
+python3 scripts/release_preflight.py
+```
+
+Docker, disk alanı, Wine/EXE builder, uv, model önbelleği ve GitHub upload
+erişimi bu adımda denetlenir. `HATA` satırı varsa etiket atmadan önce giderin.
 
 - [ ] `main` dalına geç ve temiz çalışma ağacı elde et:
 

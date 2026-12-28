@@ -33,7 +33,7 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 ## Sürüm paketleri (GitHub Release)
 
-`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce runner ortamını (Docker, disk, Wine/EXE builder, uv, model önbelleği ve GitHub upload erişimi) `scripts/release_preflight.py` ile denetler; bu kontrol etiketten önce elle de `python3 scripts/release_preflight.py` olarak çalıştırılabilir. Ardından etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
 
 - `pdf-chat-<sürüm>-x86_64.AppImage` ve `.sha256` dosyası
 - `pdf-chat-<sürüm>-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası

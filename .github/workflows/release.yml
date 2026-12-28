@@ -37,7 +37,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Release ortamı ön kontrolü
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release_preflight.py
+
   hazirla:
+    needs: preflight
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 15
     permissions:
