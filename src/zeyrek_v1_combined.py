@@ -85,6 +85,7 @@ if "zeyrek" not in sys.modules:
     sys.modules["zeyrek"] = _pkg
 if not any(isinstance(f, _ZeyrekFinder) for f in sys.meta_path):
     sys.meta_path.insert(0, _ZeyrekFinder())
+zeyrek = sys.modules["zeyrek"]
 
 from zeyrek.morphology import MorphAnalyzer, Parse, SentenceAnalysis, WordAnalysis
 from zeyrek.attributes import (

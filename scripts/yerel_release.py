@@ -16,6 +16,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.error
@@ -37,7 +38,7 @@ def _app_surumu() -> str:
 
 
 def _repo_slug() -> str:
-    r = subprocess.run(["git", "-C", str(KOK), "remote", "get-url", "origin"],
+    r = subprocess.run([shutil.which("git") or "git", "-C", str(KOK), "remote", "get-url", "origin"],
                        capture_output=True, text=True)
     url = r.stdout.strip()
     m = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$", url)
@@ -73,7 +74,7 @@ def _api(yol: str, token: str, yontem: str = "GET", veri: dict | None = None):
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
-        raise SystemExit(f"HATA: GitHub API {e.code}: {e.read().decode(errors='replace')[:300]}")
+        raise SystemExit(f"HATA: GitHub API {e.code}: {e.read().decode(errors='replace')[:300]}") from None
 
 
 def _release_al(repo: str, token: str, etiket: str) -> dict | None:
@@ -140,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     if not appimage.exists():
         print(f"AppImage derleniyor: {appimage.name}")
         ortam = dict(os.environ, APP_VERSION=surum)
-        subprocess.run(["bash", str(KOK / "pdf-chat.sh"), "--appimage"], cwd=KOK, env=ortam)
+        subprocess.run([shutil.which("bash") or "bash", str(KOK / "pdf-chat.sh"), "--appimage"], cwd=KOK, env=ortam)
         if not appimage.exists():
             print("HATA: AppImage üretilemedi.", file=sys.stderr)
             return 1

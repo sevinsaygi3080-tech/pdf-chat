@@ -179,16 +179,16 @@ import pdfchat_fitz_compat as _fitz_compat
 
 log.info("fitz uyum katmanı: %s", _fitz_compat.uygula())
 
-import pdfchat_kitap_cevirisi as _kitap_cevirisi
-import pdfchat_tarama_kalitesi as _tarama_kalitesi
+import pdfchat_kitap_cevirisi as _kitap_cevirisi  # noqa: F401
+import pdfchat_tarama_kalitesi as _tarama_kalitesi  # noqa: F401
 from pdfchat_local_actions import (parse_local_action, execute_local_action, LocalAction,
                                    parse_page_reference, build_page_context, _PAGE_SCOPE_MARKER, _wider_document_requested)
 from pdfchat_extract_summary import physical_pages as _summary_physical_pages, select_summary  # aday 25: scope_text ölü import
 from pdfchat_document_map import augment_context_with_document_map as _augment_context_with_document_map
 from pdfchat_history_search import (
-    HistorySearchResult,
-    format_history_report,
-    search_all_history,
+    HistorySearchResult,  # noqa: F401
+    format_history_report,  # noqa: F401
+    search_all_history,  # noqa: F401
 )
 from pdfchat_pdf_html import convert_pdf_to_html as _convert_pdf_to_html_file
 from pdfchat_offline_answers import (
@@ -198,7 +198,7 @@ from pdfchat_offline_answers import (
 )
 from pdfchat_embed_islem import SurecEmbedding as _SurecEmbedding
 from pdfchat_translate import (
-    DIL_ADLARI as _CEVIRI_DIL_ADLARI,
+    DIL_ADLARI as _CEVIRI_DIL_ADLARI,  # noqa: F401
     PAKETLER as _CEVIRI_PAKETLER,
     CeviriMotoruHata as _CeviriMotoruHata,
     CeviriPaketiHata as _CeviriPaketiHata,
@@ -211,9 +211,9 @@ from pdfchat_translate import (
 )
 from pdfchat_text_quality import scan_pages as _scan_text_quality, warning as _text_quality_warning
 from pdfchat_saglik import (
-    DURUM_SIMGELERI as _SAGLIK_RAPORU_SIMGELERI,
-    saglik_raporu as _saglik_raporu,
-    saglik_onar as _saglik_onar,
+    DURUM_SIMGELERI as _SAGLIK_RAPORU_SIMGELERI,  # noqa: F401
+    saglik_raporu as _saglik_raporu,  # noqa: F401
+    saglik_onar as _saglik_onar,  # noqa: F401
 )
 from pdfchat_notlar import (
     not_ekle as _not_ekle,
@@ -234,8 +234,8 @@ from pdfchat_quiz import (
 )
 from pdfchat_yedek import (
     yedek_olustur as _yedek_olustur,
-    yedek_bilgi as _yedek_bilgi,
-    yedekten_geri_yukle as _yedekten_geri_yukle,
+    yedek_bilgi as _yedek_bilgi,  # noqa: F401
+    yedekten_geri_yukle as _yedekten_geri_yukle,  # noqa: F401
     son_yedek_yaz as _son_yedek_yaz,
     son_yedek_oku as _son_yedek_oku,
 )
@@ -258,8 +258,8 @@ from pdfchat_terimler import (
     terim_uygula as _terim_uygula,
     terim_listesi_metni as _terim_listesi_metni,
 )
-from pdfchat_full_summary import (full_summary, make_parts, reconcile_extracted_pages,
-                                  annotate_exact_headings, ISTEK_ARALIGI_SN)
+from pdfchat_full_summary import (full_summary, make_parts, reconcile_extracted_pages,  # noqa: F401
+                                  annotate_exact_headings, ISTEK_ARALIGI_SN)  # noqa: F401
 from pdfchat_ui_text import metin as _ui_metin, ui_dil_oku as _ui_dil_oku
 
 # TOML support: tomllib for reading (Python 3.11+), tomli/tomli_w for writing
@@ -15143,9 +15143,9 @@ class App(ctk.CTk):
             if os.name == "nt":
                 os.startfile(DATA_DIR)  # type: ignore[attr-defined]
             elif sys.platform == "darwin":
-                subprocess.Popen(["open", DATA_DIR])
+                subprocess.Popen([shutil.which("open") or "open", DATA_DIR])
             else:
-                subprocess.Popen(["xdg-open", DATA_DIR])
+                subprocess.Popen([shutil.which("xdg-open") or "xdg-open", DATA_DIR])
         except Exception as exc:
             log.warning("Veri klasörü açılamadı: %s", exc)
             messagebox.showerror(

@@ -9,16 +9,8 @@ def open_history_search(self):
     import pdf_chat_app_v44 as _uygulama
     ctk = _uygulama.ctk
     C = _uygulama.C
-    CONFIG = _uygulama.CONFIG
-    HistorySearchResult = _uygulama.HistorySearchResult
     _ui_dili = _uygulama._ui_dili
     _ui_metin = _uygulama._ui_metin
-    format_history_report = _uygulama.format_history_report
-    lock_mgr = _uygulama.lock_mgr
-    log = _uygulama.log
-    search_all_history = _uygulama.search_all_history
-    thread_tracker = _uygulama.thread_tracker
-    tk = _uygulama.tk
     win = ctk.CTkToplevel(self)
     win.title(_ui_metin(_ui_dili(), "baslik_gecmis_arama"))
     win.geometry("760x540")
@@ -54,6 +46,16 @@ def open_history_search(self):
 
 def run_history_search(self, entry, status, report, search_btn):
     """Diyalog aramasını arka planda yürütür; sonuç raporu ana iş parçacığında basılır."""
+    import pdf_chat_app_v44 as _uygulama
+    C = _uygulama.C
+    CONFIG = _uygulama.CONFIG
+    HistorySearchResult = _uygulama.HistorySearchResult
+    _ui_dili = _uygulama._ui_dili
+    _ui_metin = _uygulama._ui_metin
+    lock_mgr = _uygulama.lock_mgr
+    log = _uygulama.log
+    search_all_history = _uygulama.search_all_history
+    thread_tracker = _uygulama.thread_tracker
     keyword = entry.get().strip()
     if not keyword:
         return
@@ -80,6 +82,11 @@ def run_history_search(self, entry, status, report, search_btn):
 
 def show_history_report(self, status, report, search_btn, result):
     """Arama raporunu metin kutusuna yazar (seçilebilir ve kopyalanabilir)."""
+    import pdf_chat_app_v44 as _uygulama
+    C = _uygulama.C
+    _ui_dili = _uygulama._ui_dili
+    _ui_metin = _uygulama._ui_metin
+    format_history_report = _uygulama.format_history_report
     search_btn.configure(state="normal")
     text = format_history_report(result)
     report.delete("1.0", "end")
@@ -94,6 +101,10 @@ def show_history_report(self, status, report, search_btn, result):
     )
 
 def copy_history_report(self, report):
+    import pdf_chat_app_v44 as _uygulama
+    _ui_dili = _uygulama._ui_dili
+    _ui_metin = _uygulama._ui_metin
+    tk = _uygulama.tk
     try:
         text = report.get("1.0", "end-1c")
         self.clipboard_clear()

@@ -91,7 +91,7 @@ _TERIM_STOP = frozenset({
     "we", "you", "i", "not", "no", "if", "when", "while", "after", "before",
     "ve", "bir", "bu", "şu", "için", "ile", "de", "da", "ki", "mi", "mı",
     "mu", "mü", "olan", "olarak", "gibi", "kadar", "ama", "veya", "fakat",
-    "çok", "daha", "sonra", "önce", "her", "ne", "nasıl", "neden", "ki",
+    "çok", "daha", "sonra", "önce", "ne", "nasıl", "neden",
     "en", "ise", "ancak", "yalnız", "hem", "ya",
 })
 _TERIM_BAGLAC = frozenset({

@@ -1,6 +1,8 @@
 """Görüntüleyici sayfa çevirisi penceresi."""
 from __future__ import annotations
 
+import queue
+
 
 def viewer_ceviri_penceresi(self, pdf_path, toplam_sayfa, page_entry):
     """Görüntüleyicide sayfa çevirisi: hedef dil seç, yerel motorla çevir.

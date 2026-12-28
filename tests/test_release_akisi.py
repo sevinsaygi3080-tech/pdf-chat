@@ -27,11 +27,12 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert "sha256sum" in y
 
 
-def test_release_akisi_taslak_ve_disk_temizligi():
+def test_release_akisi_taslak_ve_self_hosted():
     y = AKIS.read_text(encoding="utf-8")
     assert "taslak:" in y and "--draft" in y
     assert "TASLAK_RELEASE" in y
-    assert y.count("Disk alanı boşalt") == 2
+    assert "runs-on: [self-hosted, Linux, X64, pdfchat]" in y
+    assert "Disk alanı boşalt" not in y
     assert "APP_VERSION=\"$SURUM\"" in y
 
 
@@ -123,7 +124,13 @@ exit 0
 
 def _exe_duman_kos(tmp_path, log, rc):
     import os
+    import shutil
     fakebin = _sahte_docker_duman(tmp_path)
+    kok = tmp_path / "repo"
+    (kok / "scripts").mkdir(parents=True)
+    shutil.copy2(KOK / "scripts" / "exe_duman.sh", kok / "scripts" / "exe_duman.sh")
+    (kok / "dist" / "pdfchat_exe").mkdir(parents=True)
+    (kok / "dist" / "pdfchat_exe" / "pdf-chat.exe").write_text("", encoding="utf-8")
     env = os.environ.copy()
     env.update(PATH=f'{fakebin}:{env["PATH"]}',
                DOCKER_LOG=str(tmp_path / "docker.log"))
@@ -131,7 +138,7 @@ def _exe_duman_kos(tmp_path, log, rc):
     env["DUMAN_TEST_RC"] = rc
     cikti = tmp_path / "duman-sonucu"
     r = subprocess.run(
-        ["bash", str(KOK / "scripts" / "exe_duman.sh"), str(cikti)],
+        ["bash", str(kok / "scripts" / "exe_duman.sh"), str(cikti)],
         env=env, capture_output=True, text=True, timeout=30)
     return r, cikti
 
