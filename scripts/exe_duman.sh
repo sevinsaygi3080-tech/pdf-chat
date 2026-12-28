@@ -56,7 +56,7 @@ cat > "$CIKTI/duman-kok.sh" <<'KOK_SCRIPT'
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq >/dev/null 2>&1
-apt-get install -y -qq --no-install-recommends xvfb >/dev/null 2>&1
+apt-get install -y -qq --no-install-recommends xvfb xauth >/dev/null 2>&1
 mkdir -p /duman/user /duman/system /duman/xdg
 chmod 700 /duman/xdg
 rm -f /duman/user/logs/pdfchat.log /duman/duman_rc.txt /duman/exe_stdout.log
@@ -67,7 +67,7 @@ KOK_SCRIPT
 chmod 755 "$CIKTI/duman-kullanici.sh" "$CIKTI/duman-kok.sh"
 
 echo '══ EXE duman testi başlıyor (xvfb + wine) ══'
-"${DOCKER[@]}" run --rm --init \
+"${DOCKER[@]}" run --rm --init --user 0:0 \
   -v "$KOK:/proje:ro" -v "$CIKTI:/duman" \
   -w /proje "$IMAGE" bash /duman/duman-kok.sh
 
