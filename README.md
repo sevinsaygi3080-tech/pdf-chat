@@ -40,6 +40,8 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
+Yüklemeden sonra iş akışı `scripts/release_dogrula.py` ile GitHub API'den release durumunu, asset boyutlarını ve SHA-256 özetlerini doğrular; eksik veya yarım kalan yükleme işi kırmızıya çevirir.
+
 EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde xvfb + wine ile EXE'yi açar. Günlükte "Zeyrek hazır" ve "Sistem veri preloader tamamlandı" satırları yoksa iş akışı durur ve release oluşmaz.
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.

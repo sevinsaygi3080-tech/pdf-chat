@@ -1,0 +1,88 @@
+"""Release sonrası API doğrulaması: boyut, SHA-256 ve release durumu."""
+import hashlib
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import release_dogrula as mod  # noqa: E402
+
+
+def _hazirla(tmp_path: Path):
+    dizin = tmp_path / "release-dosyalari"
+    dizin.mkdir()
+    paket = dizin / "paket.bin"
+    paket.write_bytes(b"icerik")
+    ozet = hashlib.sha256(b"icerik").hexdigest()
+    sha = dizin / "paket.bin.sha256"
+    sha.write_text(f"{ozet}  paket.bin\n", encoding="utf-8")
+    varliklar = [
+        {"name": "paket.bin", "size": paket.stat().st_size,
+         "state": "uploaded", "digest": f"sha256:{ozet}"},
+        {"name": "paket.bin.sha256", "size": sha.stat().st_size,
+         "state": "uploaded", "digest": f"sha256:{mod._sha256(sha)}"},
+    ]
+    release = {"tag_name": "v1.2.3", "draft": False, "assets": varliklar}
+    return dizin, release, varliklar
+
+
+def _dogrula(dizin, release, **kwargs):
+    return mod.dogrula("v1.2.3", dizin, repo="o/r",
+                       api_get=lambda _yol: release, **kwargs)
+
+
+def test_dogrulama_basarili(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+    assert _dogrula(dizin, release) == ["paket.bin", "paket.bin.sha256"]
+
+
+def test_eksik_asset_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    varliklar.pop(0)
+    with pytest.raises(mod.DogrulamaHatasi, match="asset eksik"):
+        _dogrula(dizin, release)
+
+
+def test_yarim_yukleme_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    varliklar[0]["state"] = "starter"
+    with pytest.raises(mod.DogrulamaHatasi, match="yüklenmemiş"):
+        _dogrula(dizin, release)
+
+
+def test_boyut_uyusmazligi_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    varliklar[0]["size"] += 1
+    with pytest.raises(mod.DogrulamaHatasi, match="boyutu uyuşmuyor"):
+        _dogrula(dizin, release)
+
+
+def test_api_ozeti_uyusmazligi_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    varliklar[0]["digest"] = "sha256:" + "0" * 64
+    with pytest.raises(mod.DogrulamaHatasi, match="SHA-256 uyuşmuyor"):
+        _dogrula(dizin, release)
+
+
+def test_api_ozeti_yoksa_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    varliklar[0]["digest"] = None
+    with pytest.raises(mod.DogrulamaHatasi, match="SHA-256 özeti API'de yok"):
+        _dogrula(dizin, release)
+
+
+def test_taslak_durumu_uyusmazligi_reddedilir(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+    release["draft"] = True
+    with pytest.raises(mod.DogrulamaHatasi, match="release durumu"):
+        _dogrula(dizin, release)
+
+
+def test_yerel_sha_dosyasi_tutarsizsa_reddedilir(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+    (dizin / "paket.bin.sha256").write_text("0" * 64 + "  paket.bin\n",
+                                             encoding="utf-8")
+    with pytest.raises(mod.DogrulamaHatasi, match="yerel sha256 uyuşmuyor"):
+        _dogrula(dizin, release)

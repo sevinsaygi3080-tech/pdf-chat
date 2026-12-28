@@ -177,3 +177,15 @@ jobs:
             gh release create "$ETIKET" "${dosyalar[@]}" \
               --verify-tag --title "PDF Chat $SURUM" --generate-notes "${taslak_bayragi[@]}"
           fi
+
+      - name: Release sonrası doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          taslak_bayragi=()
+          if [[ "$TASLAK" == "true" ]]; then
+            taslak_bayragi=(--taslak)
+          fi
+          python3 scripts/release_dogrula.py "$ETIKET" \
+            --dosya-dizini release-dosyalari "${taslak_bayragi[@]}"
