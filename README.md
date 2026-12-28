@@ -40,7 +40,7 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
-Yüklemeden sonra iş akışı `scripts/release_dogrula.py` ile GitHub API'den release durumunu, asset boyutlarını ve SHA-256 özetlerini doğrular; eksik veya yarım kalan yükleme işi kırmızıya çevirir.
+Derlemeden sonra `scripts/appimage_denetle.py` AppImage içinde zorunlu dosyaları, `__pycache__`/`.pyc` bulunmamasını ve 256 MiB üst boyut sınırını denetler. Yüklemeden sonra iş akışı `scripts/release_dogrula.py` ile GitHub API'den release durumunu, asset boyutlarını ve SHA-256 özetlerini doğrular; eksik veya yarım kalan yükleme işi kırmızıya çevirir.
 
 EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde xvfb + wine ile EXE'yi açar. Günlükte "Zeyrek hazır" ve "Sistem veri preloader tamamlandı" satırları yoksa iş akışı durur ve release oluşmaz.
 

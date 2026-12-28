@@ -30,6 +30,8 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert "scripts/artefakt_tazelik.py --kaynak-only" in y
     assert y.count("PDFCHAT_BUILD_COMMIT") >= 2
     assert "scripts/release_dogrula.py" in y
+    assert "scripts/appimage_denetle.py" in y
+    assert y.index("AppImage derle") < y.index("scripts/appimage_denetle.py")
     assert y.index("gh release upload") < y.index("scripts/release_dogrula.py")
 
 
