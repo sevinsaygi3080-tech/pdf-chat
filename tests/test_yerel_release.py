@@ -62,3 +62,10 @@ def test_release_yukle_uyumlu_asset_kontrolu(tmp_path):
     assert not mod._asset_uyumlu({**uyumlu, "digest": "sha256:yanlis"}, dosya, ozet)
     assert not mod._asset_uyumlu({**uyumlu, "state": "starter"}, dosya, ozet)
     assert not mod._asset_uyumlu(None, dosya, ozet)
+
+
+def test_yerel_release_paylasilan_dogrulamayi_kullanir():
+    icerik = BETIK.read_text(encoding="utf-8")
+    assert "import release_dogrula as paylasilan" in icerik
+    assert "_indirme_erisilebilir" in icerik
+    assert "_appimage_smoke" in icerik

@@ -29,6 +29,8 @@ import urllib.request
 from pathlib import Path
 
 KOK = Path(__file__).resolve().parents[1]
+if str(KOK / "scripts") not in sys.path:
+    sys.path.insert(0, str(KOK / "scripts"))
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
 _APP_SURUM = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
@@ -201,13 +203,19 @@ def _assetleri_yukle(repo: str, token: str, release_id: int, dosyalar: list[Path
 
 
 def _release_dogrula(repo: str, token: str, etiket: str, dosyalar: list[Path]) -> None:
+    import release_dogrula as paylasilan  # scripts dizini sys.path'te
     release = _release_al(repo, token, etiket) or {}
     mevcut = _diger_assetler(repo, token, release.get("id", 0))
     for dosya in dosyalar:
         asset = mevcut.get(dosya.name)
         if not _asset_uyumlu(asset, dosya, _sha256(dosya)):
             raise SystemExit(f"HATA: release doğrulaması başarısız: {dosya.name}")
-    print("Release doğrulandı: " + ", ".join(d.name for d in dosyalar))
+        paylasilan._indirme_erisilebilir(asset, token)
+    for dosya in dosyalar:
+        if re.fullmatch(r"pdf-chat-.+-x86_64\.AppImage", dosya.name):
+            paylasilan._appimage_smoke(dosya)
+    print("Release doğrulandı (indirme + AppImage smoke): "
+          + ", ".join(d.name for d in dosyalar))
 
 
 def main(argv: list[str] | None = None) -> int:
