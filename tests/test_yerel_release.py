@@ -41,3 +41,24 @@ def test_zip_klasoru_uretir(tmp_path):
     import zipfile
     with zipfile.ZipFile(hedef) as zf:
         assert zf.read("_internal/data.txt") == b"icerik"
+
+
+def test_release_yukle_uyumlu_asset_kontrolu(tmp_path):
+    import hashlib
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "release_yukle", ROOT / "scripts" / "release_yukle.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    dosya = tmp_path / "paket.bin"
+    dosya.write_bytes(b"icerik")
+    ozet = hashlib.sha256(b"icerik").hexdigest()
+    uyumlu = {
+        "state": "uploaded",
+        "size": dosya.stat().st_size,
+        "digest": f"sha256:{ozet}",
+    }
+    assert mod._asset_uyumlu(uyumlu, dosya, ozet)
+    assert not mod._asset_uyumlu({**uyumlu, "digest": "sha256:yanlis"}, dosya, ozet)
+    assert not mod._asset_uyumlu({**uyumlu, "state": "starter"}, dosya, ozet)
+    assert not mod._asset_uyumlu(None, dosya, ozet)

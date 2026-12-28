@@ -114,7 +114,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$ETIKET" release-dosyalari/* --clobber
+          python3 scripts/release_yukle.py "$ETIKET" release-dosyalari/*
 
   exe:
     needs: hazirla
@@ -178,7 +178,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$ETIKET" release-dosyalari/* --clobber
+          python3 scripts/release_yukle.py "$ETIKET" release-dosyalari/*
 
   release:
     runs-on: [self-hosted, Linux, X64, pdfchat]
@@ -221,10 +221,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$ETIKET" \
+          python3 scripts/release_yukle.py "$ETIKET" \
             "release-dosyalari/SHA256SUMS" \
             "release-dosyalari/pdf-chat-$SURUM-sbom.cdx.json" \
-            "release-dosyalari/pdf-chat-$SURUM-provenance.json" --clobber
+            "release-dosyalari/pdf-chat-$SURUM-provenance.json"
 
       - name: Release'i yayımla ve doğrula
         env:

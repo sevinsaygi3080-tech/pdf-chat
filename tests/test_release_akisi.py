@@ -13,7 +13,7 @@ def test_release_akisi_tetik_ve_izin():
     assert "tags:" in y and "'v*'" in y
     assert "workflow_dispatch" in y
     assert "contents: write" in y
-    assert "gh release create" in y and "gh release upload" in y
+    assert "gh release create" in y and "scripts/release_yukle.py" in y
     assert "scripts/surum_etiketi_dogrula.py" in y
 
 
@@ -23,7 +23,7 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert "--appimage" in y and "--exe" in y
     assert "scripts/exe_site_hazirla.sh" in y
     assert "upload-artifact" not in y and "download-artifact" not in y
-    assert y.count("gh release upload") >= 2
+    assert y.count("scripts/release_yukle.py") >= 3
     assert "gh release download" in y
     assert "git push" not in y
     assert "sha256sum" in y
@@ -32,7 +32,7 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert "scripts/release_dogrula.py" in y
     assert "scripts/appimage_denetle.py" in y
     assert y.index("AppImage derle") < y.index("scripts/appimage_denetle.py")
-    assert y.index("gh release upload") < y.index("scripts/release_dogrula.py")
+    assert y.index("scripts/release_yukle.py") < y.index("scripts/release_dogrula.py")
 
 
 def test_release_akisi_taslak_ve_self_hosted():
@@ -240,3 +240,15 @@ def test_yerel_release_paralel_derler():
     assert "ThreadPoolExecutor" in s
     assert "havuz.submit(_appimage_derle" in s
     assert "havuz.submit(_exe_paketi_hazirla" in s
+
+
+def test_release_yukle_retry_ve_digest_dogrulamasi():
+    s = (KOK / "scripts" / "release_yukle.py").read_text(encoding="utf-8")
+    assert "_asset_uyumlu" in s
+    assert "PDFCHAT_UPLOAD_DENEME" in s
+    assert "deneme" in s and "zaman_asimi" in s
+    assert "yükleme sonrası boyut/özet doğrulanamadı" in s
+    r = subprocess.run(
+        ["python3", "-m", "py_compile", str(KOK / "scripts" / "release_yukle.py")],
+        capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
