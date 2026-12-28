@@ -86,6 +86,4 @@ def test_appimage_icerik_ayiklama_pinleri():
     assert 'rm -f "$app/usr/src/zeyrek_v1_combined.py"' in src
     assert 'find "$app/usr/lib/python3.12" -type d -name __pycache__ -prune -exec rm -rf {} +' in src
     assert 'rm -rf "$app/usr/lib/python3.12/site-packages/pip"' in src
-    assert 'site-libs.txt' in src
-    assert "grep -qxF \"$base\" \"$work/site-libs.txt\"" in src
     assert 'HATA: AppDir içinde __pycache__ kaldı' in src

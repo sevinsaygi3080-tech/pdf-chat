@@ -87,14 +87,6 @@ for pattern in libX11.so.6 libXext.so.6 libXrender.so.1 libXft.so.2 libfontconfi
   lib="/usr/lib/x86_64-linux-gnu/$pattern"
   [ ! -f "$lib" ] || cp -nL "$lib" "$app/usr/lib/"
 done
-# Tekerleklerin kendi .libs klasöründe taşınan kütüphanenin üst düzey kopyası
-# gereksizdir; aynı adlı kütüphane varsa usr/lib kopyasını kaldır.
-find "$app/usr/lib/python3.12/site-packages" -type f -path '*.libs/*' \
-  -printf '%f\n' | sort -u > "$work/site-libs.txt"
-while IFS= read -r -d '' lib; do
-  base=${lib##*/}
-  if grep -qxF "$base" "$work/site-libs.txt"; then rm -f "$lib"; fi
-done < <(find "$app/usr/lib" -maxdepth 1 -type f -name '*.so*' -print0)
 if find "$app/usr" -type d -name __pycache__ -print -quit | grep -q .; then
   echo 'HATA: AppDir içinde __pycache__ kaldı' >&2
   exit 1
