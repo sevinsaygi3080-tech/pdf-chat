@@ -37,9 +37,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Disk alanı boşalt
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
-
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
@@ -77,11 +74,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Disk alanı boşalt
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
-
       - name: uv kur
-        run: python3 -m pip install uv
+        run: |
+          python3 -m venv .venv-build
+          .venv-build/bin/python -m pip install uv
+          echo "$PWD/.venv-build/bin" >> "$GITHUB_PATH"
 
       - name: Sürüm etiketini doğrula
         run: |
