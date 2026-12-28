@@ -74,6 +74,7 @@ Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse paralel o
 ## Belgeler
 
 - [Kullanım kılavuzu (Türkçe)](docs/KULLANIM.md) — ilk açılış, PDF ve oturumlar, gizlilik, dışa aktarma, sorun giderme.
+- [Sürüm yayın runbook'u](docs/SURUM-YAYIN-RUNBOOK.md) — sürüm çıkarma, yedek yayın ve yayın sonrası doğrulama adımları.
 - [Komut satırı man sayfası](man/pdf-chat.1) — `pdf-chat.sh` yönetim komutları.
 - [Tarihsel geliştirme günlüğü](dogrulama/README-gelistirme-arsivi.md) — önceki README'deki dahili geliştirme notları.
 

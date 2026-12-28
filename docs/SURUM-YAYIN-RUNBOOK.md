@@ -1,0 +1,241 @@
+# Sürüm Yayını Runbook'u
+
+Bu belge PDF Chat sürümlerinin hazırlanması, yayımlanması ve yayın sonrası
+doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
+çıkarabilmelidir; komutlar `sevinsaygi3080-tech/pdf-chat` deposu ve
+`main` dalı için verilmiştir.
+
+## Ön koşullar
+
+- Depo `main` dalında ve çalışma ağacı temiz olmalı; detached HEAD ile
+  `surum_yayinla.py` push yapamaz.
+- Docker çalışıyor olmalı. Windows EXE derlemesi için konakta Python, pip,
+  uv ve Wine derleme imajı gerekir.
+- GitHub Actions self-hosted runner'ı `[self-hosted, Linux, X64, pdfchat]`
+  etiketleriyle çevrimiçi olmalı.
+- Yerel yedek yayın için `GITHUB_TOKEN` veya `GH_TOKEN` (Contents: write)
+  gerekir; token asla komut geçmişine, dosyaya veya commit'e yazılmaz.
+- Sürüm numarası `src/pdfchat_version.py` içindeki `APP_VERSION` ile
+  eşleşmelidir. Etiket biçimi `vX.Y.Z` olmalıdır.
+
+## Yayın akışı özeti
+
+`.github/workflows/release.yml` etiket push'unda veya
+`workflow_dispatch` ile çalışır:
+
+1. `hazirla`: etiketi doğrular, `APP_VERSION` ile karşılaştırır ve release
+   sayfasını (gerekirse taslak olarak) oluşturur.
+2. `appimage` ve `exe`: `hazirla` sonrasında **paralel** çalışır. AppImage
+   içerik/boyut kapısından, EXE ise xvfb + Wine duman testinden geçer.
+3. `release`: iki paketi indirir; `SHA256SUMS`, CycloneDX SBOM ve provenance
+   belgelerini üretir, yükler, release'i yayımlar ve API doğrulamasını yapar.
+
+Derleme önbellekleri self-hosted runner'da checkout dışındaki paylaşılan
+klasörde tutulur (`PDFCHAT_CACHE_DIR` / `PDFCHAT_MODEL_CACHE`). Yerel
+derlemelerde varsayılan kök `~/.cache/pdfchat` altındadır.
+
+## v3.16.0 sürüm notları
+
+- Etiket: `v3.16.0` (kaynak commit `2852051`). Sürüm, `cbf9a87` ve
+  `2852051` meta commit'ini içerir.
+- AppImage içeriği budandı: gereksiz katmanlar ve `__pycache__` ayıklanır;
+  paket boyutu ve zorunlu dosyalar `scripts/appimage_denetle.py` ile
+  denetlenir.
+- Etiketten önce meta commit'i oluşturulur ve etiket bu commit'e konur;
+  paketlere yazılan `BUILD-COMMIT` yayın kaynağıyla birebir eşleşir.
+- Yükleme sonrası GitHub API doğrulaması (`release_dogrula.py`) release
+  durumunu, asset boyutlarını ve SHA-256 özetlerini denetler.
+- v3.16.0 etiketinden sonra `main`'e gelen ve bir sonraki sürüme dahil
+  olacak işler: FastEmbed modelinin AppImage dışına alınması, tek komutluk
+  sürüm yayını, AppImage kapısı, runner kopma otomatik yeniden denemesi,
+  tedarik zinciri pinleri/SBOM-provenance, yerel yedek yayında Windows EXE
+  desteği ve paylaşılan derleme önbellekleri/paralel derleme.
+
+### v3.16.0 yayını bilinen durum (2026-12-28 kontrolü)
+
+`gh release view v3.16.0` release'in yayımlanmış olduğunu (`isDraft=false`)
+ancak asset listesinin tamamlanmadığını gösteriyordu: yalnız
+`pdf-chat-3.16.0-windows-x86_64.zip.sha256` yüklenmişti. AppImage, EXE ZIP,
+`SHA256SUMS`, SBOM ve provenance eksikti. Bu durumda "Yerel yedek yayın"
+ve "Release belgelerini tamamla" adımlarını aşağıdaki sırayla uygulayın.
+Eski bir etiketi kurtarırken çalışma ağacını etiket commit'ine sabitleyin:
+
+```bash
+git fetch origin --tags
+git worktree add ../pdf-chat-v3.16.0 v3.16.0
+cd ../pdf-chat-v3.16.0
+GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.16.0 --dry-run
+GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.16.0
+```
+
+## Adım adım yayın kontrol listesi
+
+### 1. Depoyu ve sürümü hazırla
+
+- [ ] `main` dalına geç ve temiz çalışma ağacı elde et:
+
+```bash
+git fetch origin
+git switch main
+git pull --ff-only origin main
+git status --short
+```
+
+- [ ] Mevcut sürümü ve meta kaydını doğrula:
+
+```bash
+grep -m1 'APP_VERSION' src/pdfchat_version.py
+python3 scripts/artefakt_tazelik.py --strict
+python3 scripts/paket_dogrula.py
+```
+
+- [ ] Yeni sürüm planını önce gör:
+
+```bash
+python3 scripts/surum_yayinla.py vX.Y.Z --dry-run
+```
+
+### 2. Sürümü etiketle ve yayını tetikle
+
+- [ ] Tek komutla sürümü yükselt, MANIFEST'i tazele, sürüm/meta
+  commit'lerini oluştur, etiketi koy ve `main` ile etiketi push et:
+
+```bash
+python3 scripts/surum_yayinla.py vX.Y.Z
+```
+
+Bu komut başarılıysa release iş akışı etiket push'uyla kendiliğinden
+başlar. Elle tetiklemek gerekiyorsa:
+
+```bash
+gh workflow run "Sürüm Paketleri" -f etiket=vX.Y.Z
+```
+
+### 3. İş akışını izle
+
+- [ ] Çalışmayı bul ve bitişini bekle:
+
+```bash
+gh run list --workflow "Sürüm Paketleri" --limit 5
+gh run watch <RUN_ID> --exit-status
+```
+
+- [ ] `hazirla`, `appimage`, `exe` ve `release` işlerinin yeşil olduğunu
+  doğrula. Runner bağlantısı koparsa `runner_kurtarma.yml` ikinci denemeyi
+  kendiliğinden başlatır; bir kez daha yeniden denemek için:
+
+```bash
+gh run rerun <RUN_ID> --failed
+```
+
+- [ ] Hata varsa ilgili işin günlüğünü oku:
+
+```bash
+gh run view <RUN_ID> --log-failed
+```
+
+### 4. Yerel yedek yayın (iş akışı çalışmazsa)
+
+- [ ] Yerel derleme planını doğrula:
+
+```bash
+GITHUB_TOKEN=... python3 scripts/yerel_release.py vX.Y.Z --dry-run
+```
+
+- [ ] AppImage ve Windows EXE'yi paralel derleyip GitHub Release'e yükle:
+
+```bash
+GITHUB_TOKEN=... python3 scripts/yerel_release.py vX.Y.Z
+```
+
+Betik önce mevcut AppImage/EXE dosyalarını kullanır; eksik olanları
+paylaşılan önbelleklerden yararlanarak derler, `.sha256` dosyalarını üretir
+ve API doğrulamasını yapar.
+
+- [ ] Release belgelerini tamamla (iş akışındaki `release` işi çalışmadıysa):
+
+```bash
+mkdir -p release-dosyalari
+gh release download vX.Y.Z --dir release-dosyalari --clobber
+python3 scripts/release_belgeleri_uret.py X.Y.Z vX.Y.Z release-dosyalari
+GITHUB_TOKEN=... gh release upload vX.Y.Z \
+  release-dosyalari/SHA256SUMS \
+  "release-dosyalari/pdf-chat-X.Y.Z-sbom.cdx.json" \
+  "release-dosyalari/pdf-chat-X.Y.Z-provenance.json" --clobber
+```
+
+- [ ] Release taslak kaldıysa yayımla:
+
+```bash
+gh release edit vX.Y.Z --draft=false
+```
+
+## Yayın sonrası doğrulama komutları
+
+Aşağıdaki komutları yayın tamamlandıktan sonra çalıştırın; çıktıları
+release kaydına eklemek bilgi kaybını önler.
+
+### 1. Release durumu ve asset listesi
+
+```bash
+gh release view vX.Y.Z \
+  -R sevinsaygi3080-tech/pdf-chat \
+  --json isDraft,tagName,url,assets
+```
+
+Beklenen asset'ler:
+
+- `pdf-chat-X.Y.Z-x86_64.AppImage`
+- `pdf-chat-X.Y.Z-x86_64.AppImage.sha256`
+- `pdf-chat-X.Y.Z-windows-x86_64.zip`
+- `pdf-chat-X.Y.Z-windows-x86_64.zip.sha256`
+- `SHA256SUMS`
+- `pdf-chat-X.Y.Z-sbom.cdx.json`
+- `pdf-chat-X.Y.Z-provenance.json`
+
+Tüm asset'lerin `state: uploaded` ve `isDraft: false` olduğundan emin olun.
+
+### 2. API üzerinden boyut ve SHA-256 doğrulaması
+
+```bash
+export GH_TOKEN=...
+rm -rf release-dosyalari
+gh release download vX.Y.Z \
+  -R sevinsaygi3080-tech/pdf-chat \
+  --dir release-dosyalari --clobber
+python3 scripts/release_dogrula.py vX.Y.Z \
+  --dosya-dizini release-dosyalari \
+  --repo sevinsaygi3080-tech/pdf-chat
+```
+
+### 3. İndirilen dosyaların toplu SHA-256 kontrolü
+
+```bash
+(cd release-dosyalari && sha256sum -c SHA256SUMS)
+```
+
+### 4. Etiket, sürüm ve iş akışı doğrulaması
+
+```bash
+git ls-remote --tags origin "vX.Y.Z*"
+python3 scripts/surum_etiketi_dogrula.py vX.Y.Z
+gh run list --workflow "Sürüm Paketleri" --limit 3
+```
+
+- Tag commit'inin sürüm/meta commit'lerini içerdiğini kontrol edin:
+  `git log --oneline -2 vX.Y.Z`.
+- Workflow'un en son `success` sonucuyla bittiğini doğrulayın.
+- Yerelde AppImage varsa içerik/boyut kapısını yeniden çalıştırın:
+
+```bash
+python3 scripts/appimage_denetle.py "dist/pdf-chat-X.Y.Z-x86_64.AppImage"
+```
+
+### 5. Yayın sonrası son kontrol
+
+- [ ] Release sayfası yayımlanmış ve tüm asset'ler yüklenmiş.
+- [ ] `SHA256SUMS` indirilen tüm dosyalarla doğrulanmış.
+- [ ] Tag, workflow ve `main` üzerindeki sürüm commit'i birbiriyle uyumlu.
+- [ ] SBOM ve provenance dosyaları release'te mevcut.
+- [ ] Varsa eksik/kırık asset'ler `gh release upload ... --clobber` ile
+  yeniden yüklenmiş ve doğrulama tekrar çalıştırılmış.
