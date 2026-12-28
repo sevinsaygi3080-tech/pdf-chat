@@ -226,23 +226,16 @@ jobs:
             "release-dosyalari/pdf-chat-$SURUM-sbom.cdx.json" \
             "release-dosyalari/pdf-chat-$SURUM-provenance.json" --clobber
 
-      - name: Release'i yayımla
+      - name: Release'i yayımla ve doğrula
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ "$TASLAK" != "true" ]]; then
-            gh release edit "$ETIKET" --draft=false
-          fi
-
-      - name: Release sonrası doğrula
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          taslak_bayragi=()
           if [[ "$TASLAK" == "true" ]]; then
-            taslak_bayragi=(--taslak)
+            python3 scripts/release_dogrula.py "$ETIKET" \
+              --dosya-dizini release-dosyalari --taslak
+          else
+            gh release edit "$ETIKET" --draft=false
+            python3 scripts/release_dogrula.py "$ETIKET" \
+              --dosya-dizini release-dosyalari
           fi
-          python3 scripts/release_dogrula.py "$ETIKET" \
-            --dosya-dizini release-dosyalari "${taslak_bayragi[@]}"
