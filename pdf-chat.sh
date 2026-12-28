@@ -192,17 +192,17 @@ ensure_image() {
 build() {
   local model_dir="${MODEL_CACHE:-$DATA_ROOT/system/models/fastembed-pinned}" stage="$ROOT/.fastembed-build" file
   local -a model_mounts=(-v "$DATA_ROOT:/data")
-  local model_arg="--dir /data/system/models/fastembed-pinned"
+  local -a model_args=(--dir /data/system/models/fastembed-pinned)
   echo '══ Pinlenmiş FastEmbed modeli indiriliyor/doğrulanıyor ══'
   echo "Kalıcı klasör: $model_dir (kesilen indirme sonraki çalışmada devam eder)."
   mkdir -p "$model_dir"
   if [[ -n "$MODEL_CACHE" ]]; then
     model_mounts+=(-v "$model_dir:/model-cache")
-    model_arg="--dir /model-cache"
+    model_args=(--dir /model-cache)
   fi
   "${DOCKER[@]}" run --rm --user "$(id -u):$(id -g)" --entrypoint python \
     -v "$ROOT/scripts/install_fastembed_model.py:/pdfchat-install-model.py:ro" "${model_mounts[@]}" \
-    python:3.12-slim-bookworm /pdfchat-install-model.py "$model_arg" --legacy-cache /data/system/fastembed
+    python:3.12-slim-bookworm /pdfchat-install-model.py "${model_args[@]}" --legacy-cache /data/system/fastembed
   [[ ! -e "$stage" && ! -L "$stage" ]] || { echo "Geçici derleme alanı zaten var: $stage" >&2; return 1; }
   mkdir "$stage"
   trap 'rm -rf -- "$ROOT/.fastembed-build"' EXIT
