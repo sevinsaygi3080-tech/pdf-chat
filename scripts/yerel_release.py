@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -81,32 +82,90 @@ def _release_al(repo: str, token: str, etiket: str) -> dict | None:
     return _api(f"/repos/{repo}/releases/tags/{urllib.parse.quote(etiket)}", token)
 
 
-def _assetleri_yukle(repo: str, token: str, release_id: int, dosyalar: list[Path]) -> None:
+def _diger_assetler(repo: str, token: str, release_id: int) -> dict[str, dict]:
     mevcut = _api(f"/repos/{repo}/releases/{release_id}/assets?per_page=100", token) or []
-    mevcut_adlar = {a["name"]: a["id"] for a in mevcut}
-    for dosya in dosyalar:
-        if dosya.name in mevcut_adlar:
-            _api(f"/repos/{repo}/releases/assets/{mevcut_adlar[dosya.name]}", token, "DELETE")
-        url = (f"{UPLOADS}/repos/{repo}/releases/{release_id}/assets"
-               f"?name={urllib.parse.quote(dosya.name)}")
-        parca = urllib.parse.urlparse(url)
-        baglanti = http.client.HTTPSConnection(parca.netloc, timeout=7200)
-        baglanti.putrequest("POST", f"{parca.path}?{parca.query}")
-        baglanti.putheader("Authorization", f"Bearer {token}")
-        baglanti.putheader("Content-Type", "application/octet-stream")
-        baglanti.putheader("Content-Length", str(dosya.stat().st_size))
-        baglanti.putheader("User-Agent", "pdf-chat-yerel-release")
-        baglanti.endheaders()
-        with open(dosya, "rb") as f:
+    return {a["name"]: a for a in mevcut}
+
+
+def _asset_uyumlu(asset: dict | None, dosya: Path, ozet: str) -> bool:
+    if not asset or asset.get("state") != "uploaded":
+        return False
+    if asset.get("size") != dosya.stat().st_size:
+        return False
+    uzak_ozet = asset.get("digest")
+    return not uzak_ozet or uzak_ozet == f"sha256:{ozet}"
+
+
+def _tek_asset_yukle(repo: str, token: str, release_id: int, dosya: Path) -> None:
+    url = (f"{UPLOADS}/repos/{repo}/releases/{release_id}/assets"
+           f"?name={urllib.parse.quote(dosya.name)}")
+    parca = urllib.parse.urlparse(url)
+    baglanti = http.client.HTTPSConnection(parca.netloc, timeout=7200)
+    boyut = dosya.stat().st_size
+    with open(dosya, "rb") as f:
+        try:
+            baglanti.putrequest("POST", f"{parca.path}?{parca.query}")
+            baglanti.putheader("Authorization", f"Bearer {token}")
+            baglanti.putheader("Content-Type", "application/octet-stream")
+            baglanti.putheader("Content-Length", str(boyut))
+            baglanti.putheader("User-Agent", "pdf-chat-yerel-release")
+            baglanti.endheaders()
+            gonderilen = 0
+            sonraki_rapor = 64 * 1024 * 1024
             for blok in iter(lambda: f.read(1024 * 1024), b""):
                 baglanti.send(blok)
-        yanit = baglanti.getresponse()
-        govde = yanit.read()
-        baglanti.close()
-        if yanit.status not in (200, 201):
-            raise SystemExit(f"HATA: {dosya.name} yüklenemedi ({yanit.status}): "
-                             f"{govde.decode(errors='replace')[:300]}")
-        print(f"  yüklendi: {dosya.name} ({dosya.stat().st_size} bayt)")
+                gonderilen += len(blok)
+                if gonderilen >= sonraki_rapor:
+                    print(f"  {dosya.name}: {gonderilen // (1024 * 1024)} MiB / "
+                          f"{boyut // (1024 * 1024)} MiB", flush=True)
+                    sonraki_rapor = gonderilen + 64 * 1024 * 1024
+            yanit = baglanti.getresponse()
+            govde = yanit.read()
+        finally:
+            baglanti.close()
+    if yanit.status not in (200, 201):
+        raise RuntimeError(str(yanit.status) + ": "
+                           + govde.decode(errors="replace")[:300])
+
+
+def _assetleri_yukle(repo: str, token: str, release_id: int, dosyalar: list[Path]) -> None:
+    for dosya in dosyalar:
+        ozet = _sha256(dosya)
+        for deneme in range(1, 4):
+            mevcut = _diger_assetler(repo, token, release_id)
+            eski = mevcut.get(dosya.name)
+            if _asset_uyumlu(eski, dosya, ozet):
+                print(f"  zaten güncel: {dosya.name} ({dosya.stat().st_size} bayt)")
+                break
+            if eski:
+                _api(f"/repos/{repo}/releases/assets/{eski['id']}", token, "DELETE")
+            try:
+                print(f"  yükleniyor: {dosya.name} ({dosya.stat().st_size} bayt, "
+                      f"deneme {deneme}/3)", flush=True)
+                _tek_asset_yukle(repo, token, release_id, dosya)
+                if not _asset_uyumlu(
+                        _diger_assetler(repo, token, release_id).get(dosya.name),
+                        dosya, ozet):
+                    raise RuntimeError("yükleme sonrası boyut/özet doğrulanamadı")
+                print(f"  yüklendi ve doğrulandı: {dosya.name}", flush=True)
+                break
+            except (OSError, http.client.HTTPException, TimeoutError,
+                    urllib.error.URLError, RuntimeError) as exc:
+                print(f"UYARI: {dosya.name} yüklemesi başarısız "
+                      f"({deneme}/3): {exc}", file=sys.stderr, flush=True)
+                if deneme == 3:
+                    raise SystemExit(f"HATA: {dosya.name} yüklenemedi.") from None
+                time.sleep(5 * deneme)
+
+
+def _release_dogrula(repo: str, token: str, etiket: str, dosyalar: list[Path]) -> None:
+    release = _release_al(repo, token, etiket) or {}
+    mevcut = _diger_assetler(repo, token, release.get("id", 0))
+    for dosya in dosyalar:
+        asset = mevcut.get(dosya.name)
+        if not _asset_uyumlu(asset, dosya, _sha256(dosya)):
+            raise SystemExit(f"HATA: release doğrulaması başarısız: {dosya.name}")
+    print("Release doğrulandı: " + ", ".join(d.name for d in dosyalar))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,7 +217,9 @@ def main(argv: list[str] | None = None) -> int:
             "prerelease": False,
         })
     print(f"Release: {release['html_url']}")
-    _assetleri_yukle(repo, token, release["id"], [appimage, sha])
+    dosyalar = [appimage, sha]
+    _assetleri_yukle(repo, token, release["id"], dosyalar)
+    _release_dogrula(repo, token, etiket, dosyalar)
     print("Tamamlandı.")
     return 0
 
