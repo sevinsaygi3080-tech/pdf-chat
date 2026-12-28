@@ -51,7 +51,7 @@ cohere>=5.0.0
 tkinterweb>=3.24
 
 # ── Rapidfuzz (Türkçe fuzzy matching) ──
-rapidfuzz>=3.5.0
+rapidfuzz>=3.14.5
 
 # ── PIL (ikon üretimi için) ──
 Pillow>=10.0.0
