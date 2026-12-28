@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PYTHONDONTWRITEBYTECODE=1
 [ "$(uname -m)" = x86_64 ] || { echo 'Yalnızca x86_64 AppImage destekleniyor.' >&2; exit 1; }
 APP_VERSION=${APP_VERSION:-$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' /app/src/pdfchat_version.py | head -n 1)}
 [[ "$APP_VERSION" =~ ^[a-zA-Z0-9._-]+$ ]] || { echo 'Geçersiz APP_VERSION' >&2; exit 1; }
@@ -25,8 +26,26 @@ mkdir -p "$app/usr/bin" "$app/usr/lib/python3.12" "$app/usr/share" "$app/usr/src
 cp -a /usr/local/bin/python3.12 "$app/usr/bin/python3.12"
 ln -s python3.12 "$app/usr/bin/python3"
 cp -a /usr/local/lib/python3.12/. "$app/usr/lib/python3.12/"
+# Derleme/test ortamına ait paketler ve bayt-kod önbellekleri AppImage'a girmez.
+find "$app/usr/lib/python3.12" -type d -name __pycache__ -prune -exec rm -rf {} +
+find "$app/usr/lib/python3.12" -type f -name '*.pyc' -delete
+# numpy/scipy çalışma zamanında kendi test yardımcılarını import edebilir; test
+# dizinlerini topluca silmek yerine yalnızca test ortamı paketlerini kaldır.
+rm -rf "$app/usr/lib/python3.12/site-packages/pip" \
+       "$app/usr/lib/python3.12/site-packages/setuptools" \
+       "$app/usr/lib/python3.12/site-packages/_distutils_hack" \
+       "$app/usr/lib/python3.12/site-packages/pkg_resources" \
+       "$app/usr/lib/python3.12/site-packages/pytest" \
+       "$app/usr/lib/python3.12/site-packages/_pytest" \
+       "$app/usr/lib/python3.12/site-packages/pluggy" \
+       "$app/usr/lib/python3.12/site-packages/iniconfig" \
+       "$app/usr/lib/python3.12/site-packages"/pytest-*.dist-info \
+       "$app/usr/lib/python3.12/site-packages/distutils-precedence.pth"
 cp -L /usr/local/lib/libpython3.12.so.1.0 "$app/usr/lib/"
 cp -a /app/src/. "$app/usr/src/"
+# Doğrulama amaçlı izole Zeyrek 1.1 modülü ürün çalışma zamanında kullanılmaz.
+rm -rf "$app/usr/src/__pycache__" "$app/usr/src/resources_zeyrek_v1"
+rm -f "$app/usr/src/zeyrek_v1_combined.py"
 # Pinlenmiş ve Docker build sırasında hash/gerçek çıkarımla doğrulanmış model.
 python /app/scripts/install_fastembed_model.py --dir /opt/pdfchat/fastembed-model --verify-only
 mkdir -p "$app/usr/share/pdfchat/fastembed-model"
@@ -68,6 +87,18 @@ for pattern in libX11.so.6 libXext.so.6 libXrender.so.1 libXft.so.2 libfontconfi
   lib="/usr/lib/x86_64-linux-gnu/$pattern"
   [ ! -f "$lib" ] || cp -nL "$lib" "$app/usr/lib/"
 done
+# Tekerleklerin kendi .libs klasöründe taşınan kütüphanenin üst düzey kopyası
+# gereksizdir; aynı adlı kütüphane varsa usr/lib kopyasını kaldır.
+find "$app/usr/lib/python3.12/site-packages" -type f -path '*.libs/*' \
+  -printf '%f\n' | sort -u > "$work/site-libs.txt"
+while IFS= read -r -d '' lib; do
+  base=${lib##*/}
+  if grep -qxF "$base" "$work/site-libs.txt"; then rm -f "$lib"; fi
+done < <(find "$app/usr/lib" -maxdepth 1 -type f -name '*.so*' -print0)
+if find "$app/usr" -type d -name __pycache__ -print -quit | grep -q .; then
+  echo 'HATA: AppDir içinde __pycache__ kaldı' >&2
+  exit 1
+fi
 cat > "$app/AppRun" <<'RUN'
 #!/usr/bin/env bash
 set -e
