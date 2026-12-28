@@ -5,7 +5,7 @@
 # (scripts/artefakt_tazelik.py).
 
 [appimage]
-commit = "3e59e62"
+commit = "e3aec2a"
 kaynak = [
     "src",
     "scripts/appdir_builder.sh",
@@ -18,7 +18,7 @@ kaynak = [
 ]
 
 [exe]
-commit = "3e59e62"
+commit = "e3aec2a"
 kaynak = [
     "src",
     "scripts/pdfchat_exe.spec",
