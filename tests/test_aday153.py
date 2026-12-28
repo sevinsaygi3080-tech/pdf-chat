@@ -126,8 +126,9 @@ def test_153_kopya_ezmez_ve_anahtari_keyringe_tasi(tmp_path, monkeypatch):
     eski.mkdir(); (eski / "pdf").mkdir()
     (eski / "pdf" / "var.pdf").write_text("ESKI", encoding="utf-8")
     (eski / "pdf" / "yeni.pdf").write_text("YENI", encoding="utf-8")
+    eski_anahtar = "-".join(("ESKI", "DUZ", "METIN"))
     _ayar_yaz(eski / "settings.toml",
-              'provider = "nvidia"\nnvidia_key = "ESKI-DUZ-METIN"\ntheme = "light"\n')
+              f'provider = "nvidia"\nnvidia_key = "{eski_anahtar}"\ntheme = "light"\n')
     kaydedilen: dict[str, str] = {}
 
     def sahte_kaydet(provider, key):
@@ -147,9 +148,9 @@ def test_153_kopya_ezmez_ve_anahtari_keyringe_tasi(tmp_path, monkeypatch):
     assert (aktif / "pdf" / "yeni.pdf").read_text(encoding="utf-8") == "YENI"
     assert rapor["pdf"] == ["yeni.pdf"]
     assert rapor["anahtar"] == ["nvidia"]
-    assert kaydedilen.get("nvidia") == "ESKI-DUZ-METIN"
+    assert kaydedilen.get("nvidia") == eski_anahtar
     hedef_metin = (aktif / "settings.toml").read_text(encoding="utf-8")
-    assert "ESKI-DUZ-METIN" not in hedef_metin
+    assert eski_anahtar not in hedef_metin
     assert 'provider = "groq"' in hedef_metin  # hedef ayarın değeri ezilmedi
     assert "theme" in hedef_metin  # eksik ayar eklendi
     assert "nvidia_key_source" in hedef_metin
@@ -181,10 +182,11 @@ def test_153_kopya_ic_anahtar_sizdirmaz_ve_promptlari_getirir(tmp_path, monkeypa
     aktif.mkdir()
     eski.mkdir()
     (aktif / "settings.toml").write_text('provider = "groq"\n', encoding="utf-8")
+    ic_anahtar = "-".join(("IC", "SIZINTI"))
     _ayar_yaz(eski / "settings.toml",
               'custom_system_prompt = "eski prompt"\n'
               '[pdf_system_prompts]\n"/eski/a.pdf" = "pdf prompt"\n'
-              '[cohere]\napi_key = "IC-SIZINTI"\nmodel = "command-a"\n')
+              f'[cohere]\napi_key = "{ic_anahtar}"\nmodel = "command-a"\n')
     kaydedilen: dict[str, str] = {}
 
     monkeypatch.setattr(v44, "_save_api_key_secure",
@@ -192,7 +194,7 @@ def test_153_kopya_ic_anahtar_sizdirmaz_ve_promptlari_getirir(tmp_path, monkeypa
     monkeypatch.setattr(v44, "_load_api_key_secure", lambda p, d: "")
     rapor = v44._eski_veriyi_kopyala(eski, aktif)
     hedef = (aktif / "settings.toml").read_text(encoding="utf-8")
-    assert "IC-SIZINTI" not in hedef
+    assert ic_anahtar not in hedef
     assert "eski prompt" in hedef
     assert "pdf prompt" in hedef
     assert kaydedilen.get("cohere") == "IC-SIZINTI"

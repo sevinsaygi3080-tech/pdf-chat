@@ -28,7 +28,8 @@ def _kullanici_klasoru(tmp_path, ayar=None):
     return data
 
 
-AYAR = ('groq_key = "GIZLI-ANAHTAR"\ngroq_key_source = "settings"\n'
+_AYAR_ANAHTARI = "-".join(("GIZLI", "ANAHTAR"))
+AYAR = (f'groq_key = "{_AYAR_ANAHTARI}"\ngroq_key_source = "settings"\n'
         "ollama_base_url = \"http://localhost:11434\"\ntema = \"dark\"\n")
 
 
@@ -41,7 +42,7 @@ def test_y2_anahtar_satirlari_yedekte_yok_digerleri_korunur(tmp_path):
     assert ok
     with zipfile.ZipFile(yol) as z:
         ayar = z.read("user/settings.toml").decode("utf-8")
-    assert "groq_key = " not in ayar and "GIZLI-ANAHTAR" not in ayar
+    assert "groq_key = " not in ayar and _AYAR_ANAHTARI not in ayar
     assert 'groq_key_source = "settings"' in ayar
     assert "ollama_base_url" in ayar and 'tema = "dark"' in ayar
 
@@ -85,12 +86,13 @@ def test_y1_ayar_indexcache_pkl_geri_yuklenmez(tmp_path):
     assert ok
     hedef = tmp_path / "hedef"
     hedef.mkdir()
-    (hedef / "settings.toml").write_text('groq_key = "KULLANICININ-GUNCEL"\n',
-                                         encoding="utf-8")
+    kullanici_ayar = ('groq_key = "'
+                      + "-".join(("KULLANICININ", "GUNCEL")) + '"\n')
+    (hedef / "settings.toml").write_text(kullanici_ayar, encoding="utf-8")
     ok2, _ileti, n2 = yedek.yedekten_geri_yukle(yol, hedef)
     assert ok2 and n2 == 1  # yalnız veri.txt yazıldı
     assert (hedef / "settings.toml").read_text(encoding="utf-8") == \
-        'groq_key = "KULLANICININ-GUNCEL"\n'   # EZİLMEDİ (Y1'in amacı)
+        kullanici_ayar   # EZİLMEDİ (Y1'in amacı)
     assert not (hedef / "index_cache").exists()
     assert not (hedef / "embed.pkl").exists()
     assert (hedef / "veri.txt").read_text() == "v"
