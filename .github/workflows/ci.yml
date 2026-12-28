@@ -35,10 +35,13 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install development dependencies
+      - name: Set up Python venv
+        run: python3 -m venv .venv
+
+      - name: Install test tools
         run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install -r requirements-dev.txt ruff
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install pytest ruff
 
       - name: Validate release tag
         run: |
@@ -54,19 +57,14 @@ jobs:
 
       - name: Run ruff and focused tests
         run: |
-          python3 -m ruff check scripts/gizli_anahtar_tara.py tests/test_gizli_anahtar_tara.py
-          python3 -m pytest tests/test_gizli_anahtar_tara.py -p no:cacheprovider -q
+          .venv/bin/python -m ruff check scripts/gizli_anahtar_tara.py tests/test_gizli_anahtar_tara.py
+          .venv/bin/python -m pytest tests/test_gizli_anahtar_tara.py -p no:cacheprovider -q
 
   validate:
     runs-on: [self-hosted, Linux, X64, pdfchat]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Install development dependencies
-        run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install -r requirements-dev.txt ruff
 
       - name: Run CI smoke checks
         run: bash scripts/ci_yerel.sh duman
