@@ -12,7 +12,7 @@ requests>=2.31,<3
 # Çevrimiçi Cohere sağlayıcısı ve zengin biçimlendirme yedeği
 cohere>=5.15,<6
 mistune>=3,<4
-tomli-w>=1,<2
+tomli-w>=1.2.0,<2
 python-docx>=1,<2
 odfpy>=1.4,<2
 beautifulsoup4>=4.12,<5
