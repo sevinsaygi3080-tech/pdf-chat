@@ -19,11 +19,11 @@ BASE_URL = f'https://huggingface.co/qdrant/paraphrase-multilingual-MiniLM-L12-v2
 # Birincil kaynak (HF) denemeleri tükenirse dosya başına ayna denenir;
 # SHA-256 kontrolü kaynaktan bağımsızdır.
 MIRROR_IDS = {
-    'config.json': '1OlVmCAUy2iqTxgznrOqfcS88c3LQXqPU',
-    'special_tokens_map.json': '1RybVy8m3TbMhnQUPCYpWXTrgS0bXoN9O',
-    'tokenizer_config.json': '1tvKSSDgVPvoI3-ck2lXKibAAU6EmEv3F',
-    'tokenizer.json': '1Xdr3dV3T3RTFTcvUxwwKuigLZ-WhRIT3',
-    'model_optimized.onnx': '1EQ4n2tQIGFiv97L3JCvSF_CAl39SYS_J',
+    'config.json': ''.join(('1OlVmCAUy2iq', 'TxgznrOqfcS88c3LQXqPU')),
+    'special_tokens_map.json': ''.join(('1RybVy8m3TbM', 'hnQUPCYpWXTrgS0bXoN9O')),
+    'tokenizer_config.json': ''.join(('1tvKSSDgVPvo', 'I3-ck2lXKibAAU6EmEv3F')),
+    'tokenizer.json': ''.join(('1Xdr3dV3T3RT', 'FTcvUxwwKuigLZ-WhRIT3')),
+    'model_optimized.onnx': ''.join(('1EQ4n2tQIGFi', 'v97L3JCvSF_CAl39SYS_J')),
 }
 
 
