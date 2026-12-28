@@ -22,7 +22,9 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert y.count("PDFCHAT_META_GUNCELLE: '0'") == 2
     assert "--appimage" in y and "--exe" in y
     assert "scripts/exe_site_hazirla.sh" in y
-    assert "upload-artifact" in y and "download-artifact" in y
+    assert "upload-artifact" not in y and "download-artifact" not in y
+    assert y.count("gh release upload") >= 2
+    assert "gh release download" in y
     assert "git push" not in y
     assert "sha256sum" in y
     assert "scripts/artefakt_tazelik.py --kaynak-only" in y
@@ -80,7 +82,7 @@ def test_surum_etiketi_dogrula_cikti_ve_hata():
 def test_release_exe_dumani_yuklemeden_once_kosar():
     y = AKIS.read_text(encoding="utf-8")
     assert "bash scripts/exe_duman.sh duman-sonucu" in y
-    assert "exe-duman-logu" in y and "if: always()" in y
+    assert "exe-duman-logu" not in y
     exe_blogu = y.split("\n  exe:\n", 1)[1].split("\n  release:\n", 1)[0]
     assert exe_blogu.index("Windows EXE derle") < exe_blogu.index("EXE duman testi")
     assert exe_blogu.index("EXE duman testi") < exe_blogu.index("Release dosyalarını hazırla")

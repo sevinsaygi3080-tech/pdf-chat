@@ -26,9 +26,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  hazirla:
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sürüm etiketini doğrula
+        run: |
+          set -euo pipefail
+          surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
+          echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Taslak release oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$ETIKET" >/dev/null 2>&1; then
+            echo "Release zaten var: $ETIKET"
+          else
+            gh release create "$ETIKET" \
+              --verify-tag --title "PDF Chat $SURUM" --generate-notes --draft
+          fi
+
   appimage:
+    needs: hazirla
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 120
+    permissions:
+      contents: write
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
@@ -65,14 +99,18 @@ jobs:
              "dist/pdf-chat-$SURUM-x86_64.AppImage.sha256" release-dosyalari/
 
       - name: AppImage paketini yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: appimage-paketi
-          path: release-dosyalari/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$ETIKET" release-dosyalari/* --clobber
 
   exe:
+    needs: hazirla
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 180
+    permissions:
+      contents: write
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
@@ -111,13 +149,6 @@ jobs:
       - name: EXE duman testi (xvfb + wine)
         run: bash scripts/exe_duman.sh duman-sonucu
 
-      - name: EXE duman günlüğünü yükle
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: exe-duman-logu
-          path: duman-sonucu/
-
       - name: Release dosyalarını hazırla
         run: |
           set -euo pipefail
@@ -126,14 +157,15 @@ jobs:
           (cd release-dosyalari && sha256sum "pdf-chat-$SURUM-windows-x86_64.zip" > "pdf-chat-$SURUM-windows-x86_64.zip.sha256")
 
       - name: EXE paketini yükle
-        uses: actions/upload-artifact@v4
-        with:
-          name: exe-paketi
-          path: release-dosyalari/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$ETIKET" release-dosyalari/* --clobber
 
   release:
     runs-on: [self-hosted, Linux, X64, pdfchat]
-    timeout-minutes: 15
+    timeout-minutes: 30
     needs:
       - appimage
       - exe
@@ -154,29 +186,22 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
-      - name: Paketleri indir
-        uses: actions/download-artifact@v4
-        with:
-          path: release-dosyalari
-          merge-multiple: true
-
-      - name: GitHub Release'e yükle
+      - name: Release'i yayımla
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          dosyalar=(release-dosyalari/*)
-          [[ ${#dosyalar[@]} -gt 0 ]] || { echo 'HATA: yüklenecek dosya yok.' >&2; exit 1; }
-          taslak_bayragi=()
-          if [[ "$TASLAK" == "true" ]]; then
-            taslak_bayragi=(--draft)
+          if [[ "$TASLAK" != "true" ]]; then
+            gh release edit "$ETIKET" --draft=false
           fi
-          if gh release view "$ETIKET" >/dev/null 2>&1; then
-            gh release upload "$ETIKET" "${dosyalar[@]}" --clobber
-          else
-            gh release create "$ETIKET" "${dosyalar[@]}" \
-              --verify-tag --title "PDF Chat $SURUM" --generate-notes "${taslak_bayragi[@]}"
-          fi
+
+      - name: Paketleri indir
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf release-dosyalari
+          gh release download "$ETIKET" --dir release-dosyalari
 
       - name: Release sonrası doğrula
         env:
