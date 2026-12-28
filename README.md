@@ -46,17 +46,17 @@ EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde x
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
-Sürüm etiketini oluşturmadan önce iki paketi de aynı kaynak commit'inden derleyin
-(`./pdf-chat.sh --appimage` ve `bash scripts/exe_site_hazirla.sh` sonrasında
-`./pdf-chat.sh --exe`). Ardından meta kaydını commit'leyip etiketi bu commit'e
-koyan adımı çalıştırın:
+Sürüm etiketi oluşturmadan önce sürüm commit'inin temiz olması yeterlidir.
+Aşağıdaki adım her iki artefaktın `dogrulama/derleme-meta.toml` kaydını
+doğrudan güncel kaynak commit'ine sabitler, meta commit'ini oluşturur ve
+etiketi bu commit'e koyar:
 
 ```bash
 python3 scripts/surum_etiketle.py v<APP_VERSION> --push
 ```
 
-Bu adım `dogrulama/derleme-meta.toml` içindeki BUILD-COMMIT kayıtlarını
-güncelleyip commit eder ve etiketi o commit'e taşır; iş akışı da derleme
+Meta commit'i etiketten önce geldiği için etiket ağacı yayımlanan
+artefaktların BUILD-COMMIT kaydını birebir taşır; release iş akışı da derleme
 sırasında paketlere bu kayıtlı commit'i damgalar. Hiçbir şeyi değiştirmeden
 planı görmek için `--dry-run` ekleyin.
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Sürüm etiketini derleme meta kaydıyla birlikte oluşturur.
 
-Derlenmiş paketlerin BUILD-COMMIT değerlerini `dogrulama/derleme-meta.toml`
-dosyasına yazar, meta değişikliğini commit'ler ve etiketi bu commit'e koyar.
-Böylece etiketin ağaç durumu, yayımlanan artefaktların kaydını içerir.
+Her iki artefaktın `dogrulama/derleme-meta.toml` kaydını doğrudan mevcut
+kaynak commit'ine sabitler, meta değişikliğini commit'ler ve etiketi bu
+commit'e koyar. Paket dağıtımındaki BUILD-COMMIT damgası bu kaynak commit'ini
+kullanır; yerel `dist/` içeriği bu kararı etkilemez.
 
 Kullanım:
     python3 scripts/surum_etiketle.py v3.16.0 [--repo KOK]
@@ -21,7 +22,6 @@ _KOK_SCRIPTS = Path(__file__).resolve().parent
 if str(_KOK_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_KOK_SCRIPTS))
 
-import artefakt_tazelik  # noqa: E402
 import derleme_meta_guncelle  # noqa: E402
 import manifest_guncelle  # noqa: E402
 import surum_etiketi_dogrula  # noqa: E402
@@ -63,37 +63,31 @@ def etiketle(kok: Path, etiket: str, *, dry_run: bool = False,
               "commit'leyin veya temizleyin.", file=sys.stderr)
         return 1
 
-    meta_yolu = kok / META_YOLU
-    onceki_meta = meta_yolu.read_text(encoding="utf-8") if meta_yolu.exists() else None
-    sonuc = derleme_meta_guncelle.guncelle(kok, kuru=dry_run)
-    basarili = (any("->" in s or "zaten güncel" in s for s in sonuc)
-                if dry_run
-                else any("güncellendi" in s or "zaten güncel" in s for s in sonuc))
-    if not basarili:
-        for satir in sonuc:
-            print(f"HATA: {satir}", file=sys.stderr)
+    kaynak_commit = _git(kok, "rev-parse", "--short=7", "HEAD").stdout.strip()
+    if not kaynak_commit:
+        print("HATA: HEAD commit'i okunamadı.", file=sys.stderr)
         return 1
-    for satir in sonuc:
-        print(satir)
+    meta_yolu = kok / META_YOLU
+    try:
+        eski_meta = meta_yolu.read_text(encoding="utf-8")
+        yeni_commitler = {"appimage": kaynak_commit, "exe": kaynak_commit}
+        yeni_meta = derleme_meta_guncelle._commit_satirlarini_degistir(
+            eski_meta, yeni_commitler)
+        derleme_meta_guncelle._yeni_metayi_dogrula(yeni_meta, yeni_commitler)
+    except (OSError, ValueError) as hata:
+        print(f"HATA: meta kaydı güncellenemedi: {hata}", file=sys.stderr)
+        return 1
+    print(f"meta: appimage={kaynak_commit}, exe={kaynak_commit}")
+    meta_degisti = yeni_meta != eski_meta
 
-    meta_degisti = ("->" in "\n".join(sonuc) if dry_run
-                    else "güncellendi" in "\n".join(sonuc))
     if dry_run:
         if meta_degisti:
             print(f"dry-run: {META_YOLU} değişikliği commit'lenecek")
         print(f"dry-run: {etiket} etiketi HEAD'e oluşturulacak")
         return 0
 
-    if not dry_run:
-        hatalar, _uyarilar = artefakt_tazelik.denetle(kok, kaynak_only=True)
-        if hatalar:
-            if meta_degisti and onceki_meta is not None:
-                meta_yolu.write_text(onceki_meta, encoding="utf-8")
-            for hata in hatalar:
-                print(f"HATA: {hata}", file=sys.stderr)
-            return 1
-
     if meta_degisti:
+        meta_yolu.write_text(yeni_meta, encoding="utf-8")
         manifest_guncelle.guncelle(kok, [META_YOLU])
         _git(kok, "add", META_YOLU, MANIFEST)
         commit = _git(kok, "commit", "-m", f"derleme: {surum} meta kaydi")
