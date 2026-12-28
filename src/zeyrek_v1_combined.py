@@ -77,6 +77,9 @@ class _ZeyrekFinder(importlib.abc.MetaPathFinder):
         return spec
 
 
+for _ad in list(sys.modules):
+    if _ad == "zeyrek" or _ad.startswith("zeyrek."):
+        del sys.modules[_ad]
 if "zeyrek" not in sys.modules:
     _pkg = types.ModuleType("zeyrek")
     _pkg.__path__ = []
