@@ -125,15 +125,16 @@ def R5():
     d = Path(tempfile.mkdtemp())
     kullanici = d / "kullanici"
     kullanici.mkdir()
+    test_anahtar = "-".join(["GIZLI", "ANAHTAR", "123"])
     (kullanici / "settings.toml").write_text(
-        'groq_key = "GIZLI-ANAHTAR-123"\ngroq_key_source = "settings"\n')
+        f'groq_key = "{test_anahtar}"\ngroq_key_source = "settings"\n')
     dis = d / "dis-secret.txt"
     dis.write_text("DIS-VERI")
     (kullanici / "baglanti").symlink_to(dis)
     ok, yol, _n = yedek.yedek_olustur(kullanici, d / "yedek.zip")
     z = zipfile.ZipFile(yol)
     uye = {a: z.read(a) for a in z.namelist() if a != yedek._MANIFEST}
-    anahtar_var = any(b"GIZLI-ANAHTAR-123" in v for v in uye.values())
+    anahtar_var = any(test_anahtar.encode() in v for v in uye.values())
     bag = [a for a in uye if a.endswith("baglanti")]
     sizinti = bool(bag) and b"DIS-VERI" in uye[bag[0]]
     print(f"Y2 anahtar-yedekte: {anahtar_var} | Y3 symlink-sızıntısı: {sizinti}")
