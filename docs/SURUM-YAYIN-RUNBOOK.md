@@ -179,21 +179,112 @@ GITHUB_TOKEN=... gh release upload vX.Y.Z \
 gh release edit vX.Y.Z --draft=false
 ```
 
-### 5. Yarım kalan yayını otomatik onar
+### 5. Upload kurtarma senaryosu (HTTP 408 / zaman aşımı)
 
-Eksik asset veya kesilmiş yükleme varsa iş akışını idempotent onarım modunda
-çalıştırın; mevcut paketler korunur, eksikler yeniden derlenip yüklenir ve
-doğrulama tekrarlanır:
+Büyük AppImage veya EXE ZIP yüklemesi 408, bağlantı kopması veya zaman aşımıyla
+kesilirse sırayla aşağıdaki adımları uygulayın. Önce mevcut durumu kanıtlayın;
+mevcut bir asset'i doğrulamadan silmeyin.
+
+#### 5.1 Tespit
+
+```bash
+gh release view vX.Y.Z -R sevinsaygi3080-tech/pdf-chat \
+  --json isDraft,tagName,url,assets
+gh run view <RUN_ID> --log-failed
+```
+
+Asset listesinde beklenen paket yoksa veya `state` değeri `uploaded` değilse
+yükleme yarım kalmıştır. Önce yerel dosyaları indirip doğrulayın:
+
+```bash
+rm -rf release-dosyalari && mkdir release-dosyalari
+gh release download vX.Y.Z -R sevinsaygi3080-tech/pdf-chat \
+  --dir release-dosyalari --clobber
+python3 scripts/release_dogrula.py vX.Y.Z \
+  --dosya-dizini release-dosyalari \
+  --repo sevinsaygi3080-tech/pdf-chat
+```
+
+`release_dogrula.py` eksik asset, yanlış boyut veya SHA-256 uyuşmazlığını
+raporlar. GitHub'da `state: starter` kalan asset yükleme tamamlanmadan oluşmuş
+bir kalıntıdır; yeniden yükleme öncesinde kaldırılması gerekir.
+
+#### 5.2 Karar yetkisi
+
+| Durum | İlk uygulama | Karar mercii |
+|---|---|---|
+| Asset eksik veya `starter`; runner çalışıyor | `onarim=true` iş akışı | Sürüm sahibi |
+| Mevcut asset bozuk/boyut veya SHA-256 uyuşmuyor | Yerel dosyayı doğrula, `release_yukle.py` ile yenile | Sürüm sahibi |
+| Runner çevrimdışı veya iş kuyruğa takılmış | Runner'ı kontrol et; gerekirse yeniden başlat | Runner yöneticisi |
+| Token/izin hatası veya tekrarlanan 408 | Token/erişim ve ağ bağlantısını kontrol et; gerekliyse yeni sürümle ilerle | Depo yöneticisi |
+| Release'i silmek veya taslağa almak gerekiyor | Değişiklikten önce onay al | Depo yöneticisi |
+
+Kural: yalnızca yerel boyut ve SHA-256 doğrulaması geçmiş bir dosyayı
+yükleyin. Eski asset'i ezmek için `--clobber` veya `release_yukle.py`
+kullanılacaksa, önce aynı dosyanın yerel doğrulamasını tamamlayın.
+
+#### 5.3 Otomatik onarım
+
+Eksik asset varsa iş akışını idempotent onarım modunda çalıştırın; mevcut
+paketler korunur, eksikler yeniden derlenip yüklenir ve doğrulama tekrarlanır:
 
 ```bash
 gh workflow run "Sürüm Paketleri" \
   -f etiket=vX.Y.Z -f onarim=true
+gh run list --workflow "Sürüm Paketleri" --limit 3
+gh run watch <RUN_ID> --exit-status
 ```
 
-Onarım iş akışı `hazirla`, `appimage`, `exe` ve `release` adımlarını yeniden
-koşar. `onarim=true` iken release üzerinde zaten bulunan AppImage/EXE
-asset'leri yeniden derlenmez; eksik olanlar derlenir. Başarılı onarımın
-ardından "Yayın sonrası doğrulama komutları" bölümünü tekrar çalıştırın.
+Onarım modu `hazirla`, `appimage`, `exe` ve `release` adımlarını yeniden koşar.
+`onarim=true` iken release üzerinde zaten bulunan AppImage/EXE asset'leri
+yeniden derlenmez; eksik olanlar derlenir. Yükleme adımı
+`scripts/release_yukle.py` üzerinden yeniden denenir, yükleme öncesi/sonrası
+boyut ve SHA-256 doğrular.
+
+#### 5.4 Elle yükleme ve `--clobber`
+
+İş akışını çalıştıramıyorsanız önce yerel dosyayı doğrulayın, ancak ondan
+sonra eski asset'i ezin:
+
+```bash
+# Yerel dosya gerçekten tamamlanmış mı?
+ls -lh "dist/pdf-chat-X.Y.Z-x86_64.AppImage"
+sha256sum "dist/pdf-chat-X.Y.Z-x86_64.AppImage"
+
+# Tercih edilen güvenli yol: yeniden deneme + digest doğrulaması
+GITHUB_TOKEN=... python3 scripts/release_yukle.py vX.Y.Z \
+  "dist/pdf-chat-X.Y.Z-x86_64.AppImage" \
+  "dist/pdf-chat-X.Y.Z-x86_64.AppImage.sha256"
+
+# Alternatif: gh CLI ile açıkça üzerine yaz
+gh release upload vX.Y.Z \
+  "dist/pdf-chat-X.Y.Z-x86_64.AppImage" \
+  "dist/pdf-chat-X.Y.Z-x86_64.AppImage.sha256" --clobber
+```
+
+Aynı işlemi EXE ZIP ve `.sha256` dosyası için tekrarlayın. Eski bir etiketi
+kurtarırken çalışma ağacını etiket commit'ine sabitleyin; aksi hâlde yükleme
+güncel `main` derlemesini eski sürümün altına koyabilirsiniz.
+
+#### 5.5 Belgeleri yeniden üret ve doğrula
+
+Paketler tamamlandıktan sonra eksik `SHA256SUMS`, SBOM ve provenance
+dosyalarını yeniden üretin:
+
+```bash
+rm -rf release-dosyalari && mkdir release-dosyalari
+gh release download vX.Y.Z -R sevinsaygi3080-tech/pdf-chat \
+  --dir release-dosyalari --clobber
+python3 scripts/release_belgeleri_uret.py X.Y.Z vX.Y.Z release-dosyalari
+GITHUB_TOKEN=... python3 scripts/release_yukle.py vX.Y.Z \
+  release-dosyalari/SHA256SUMS \
+  "release-dosyalari/pdf-chat-X.Y.Z-sbom.cdx.json" \
+  "release-dosyalari/pdf-chat-X.Y.Z-provenance.json"
+```
+
+Son olarak "Yayın sonrası doğrulama komutları" bölümünü baştan çalıştırın.
+Kurtarma tamamlandıysa sürüm kaydına/PR'ye hangi asset'in yeniden yüklendiğini
+ve doğrulama sonucunu not edin.
 
 ## Yayın sonrası doğrulama komutları
 
