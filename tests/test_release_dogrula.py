@@ -118,3 +118,17 @@ def test_appimage_smoke_cagrilir(tmp_path):
     cagrilan = []
     _dogrula(dizin, release, appimage_smoke=cagrilan.append)
     assert cagrilan == [appimage]
+
+
+def test_taslak_release_etiket_ucu_bulunamazsa_listeden_bulunur(tmp_path):
+    dizin, release, _ = _hazirla(tmp_path)
+    release["draft"] = True
+
+    def api_get(yol):
+        if "/releases/tags/" in yol:
+            return None
+        assert "/releases?" in yol
+        return [{"tag_name": "baska", "draft": True}, release]
+
+    assert mod.dogrula("v1.2.3", dizin, repo="o/r", taslak=True,
+                       api_get=api_get) == ["paket.bin", "paket.bin.sha256"]

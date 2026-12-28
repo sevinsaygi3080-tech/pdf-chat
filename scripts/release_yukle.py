@@ -81,7 +81,14 @@ def _api(yol: str, token: str, yontem: str = "GET", veri: dict | None = None):
 
 
 def _release_al(repo: str, token: str, etiket: str) -> dict | None:
-    return _api(f"/repos/{repo}/releases/tags/{urllib.parse.quote(etiket)}", token)
+    release = _api(
+        f"/repos/{repo}/releases/tags/{urllib.parse.quote(etiket)}", token)
+    if release is not None:
+        return release
+    for aday in _api(f"/repos/{repo}/releases?per_page=100", token) or []:
+        if aday.get("tag_name") == etiket:
+            return aday
+    return None
 
 
 def _assetler(repo: str, token: str, release_id: int) -> dict[str, dict]:

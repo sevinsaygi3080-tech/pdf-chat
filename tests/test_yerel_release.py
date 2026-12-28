@@ -69,3 +69,24 @@ def test_yerel_release_paylasilan_dogrulamayi_kullanir():
     assert "import release_dogrula as paylasilan" in icerik
     assert "_indirme_erisilebilir" in icerik
     assert "_appimage_smoke" in icerik
+
+
+def test_release_yukle_taslak_release_listesinden_bulur(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "release_yukle", ROOT / "scripts" / "release_yukle.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    cagrilar = []
+
+    def sahte_api(yol, token, yontem="GET", veri=None):
+        cagrilar.append(yol)
+        if "/releases/tags/" in yol:
+            return None
+        assert "/releases?" in yol
+        return [{"tag_name": "baska", "draft": True},
+                {"tag_name": "v1.2.3", "draft": True}]
+
+    monkeypatch.setattr(mod, "_api", sahte_api)
+    assert mod._release_al("o/r", "x", "v1.2.3")["tag_name"] == "v1.2.3"
+    assert len(cagrilar) == 2

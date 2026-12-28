@@ -187,6 +187,11 @@ def dogrula(etiket: str, dosya_dizini: Path, *, repo: str | None = None,
 
     release = api_get(f"/repos/{repo}/releases/tags/{urllib.parse.quote(etiket)}")
     if release is None:
+        for aday in api_get(f"/repos/{repo}/releases?per_page=100") or []:
+            if aday.get("tag_name") == etiket:
+                release = aday
+                break
+    if release is None:
         raise DogrulamaHatasi(f"release bulunamadı: {etiket}")
     if release.get("tag_name") != etiket:
         raise DogrulamaHatasi(
