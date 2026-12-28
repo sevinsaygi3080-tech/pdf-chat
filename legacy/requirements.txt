@@ -9,7 +9,7 @@ requests>=2.31.0
 
 # ── TOML ──
 tomli>=2.0.1;python_version<"3.11"
-tomli-w>=1.0.0
+tomli-w>=1.2.0
 
 # ── Çoklu format desteği ──
 python-docx>=1.0.0
