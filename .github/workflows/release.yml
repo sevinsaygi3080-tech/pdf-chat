@@ -44,7 +44,7 @@ jobs:
       contents: write
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Release ortamı ön kontrolü
         env:
@@ -61,7 +61,7 @@ jobs:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -94,7 +94,7 @@ jobs:
       ONARIM: ${{ github.event.inputs.onarim || 'false' }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -168,7 +168,7 @@ jobs:
       ONARIM: ${{ github.event.inputs.onarim || 'false' }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -256,7 +256,7 @@ jobs:
       TASLAK: ${{ github.event.inputs.taslak || vars.TASLAK_RELEASE || 'false' }}
     steps:
       - name: Depoyu çek
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
