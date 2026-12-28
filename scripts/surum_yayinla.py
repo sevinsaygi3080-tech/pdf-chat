@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Tek komutluk sürüm yayını.
+
+Sürümü günceller, MANIFEST'i tazeler, sürüm commit'ini ve meta commit'ini
+oluşturur, etiketi bu commit'e koyar ve dal + etiketi origin'e iter. Etiket
+push'u release iş akışını tetikler.
+
+Kullanım:
+    python3 scripts/surum_yayinla.py v3.17.0 [--dry-run] [--no-push]
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+_KOK_SCRIPTS = Path(__file__).resolve().parent
+if str(_KOK_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_KOK_SCRIPTS))
+
+import manifest_guncelle  # noqa: E402
+import surum_etiketle  # noqa: E402
+
+VERSIYON_DOSYASI = Path("src") / "pdfchat_version.py"
+_APP_SURUM = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
+_SURUM_DESEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z._-]*$")
+_GIT = shutil.which("git") or "git"
+
+
+def _git(kok: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [_GIT, "-C", str(kok), *args], capture_output=True, text=True,
+        check=False,
+    )
+
+
+def _mevcut_surum(kok: Path) -> str:
+    eslesme = _APP_SURUM.search(
+        (kok / VERSIYON_DOSYASI).read_text(encoding="utf-8"))
+    if not eslesme:
+        raise ValueError(f"{VERSIYON_DOSYASI} içinde APP_VERSION bulunamadı")
+    return eslesme.group(1)
+
+
+def yayinla(kok: Path, surum: str, *, dry_run: bool = False,
+            push: bool = True) -> int:
+    kok = Path(kok).resolve()
+    surum = surum[1:] if surum.startswith("v") else surum
+    etiket = f"v{surum}"
+    if not _SURUM_DESEN.match(surum):
+        print(f"HATA: geçersiz sürüm: {surum}", file=sys.stderr)
+        return 1
+    if _git(kok, "rev-parse", "--is-inside-work-tree").returncode != 0:
+        print(f"HATA: git deposu değil: {kok}", file=sys.stderr)
+        return 1
+    if _git(kok, "rev-parse", "--verify", "--quiet", f"refs/tags/{etiket}").returncode == 0:
+        print(f"HATA: etiket zaten var: {etiket}", file=sys.stderr)
+        return 1
+    if _git(kok, "status", "--porcelain").stdout.strip():
+        print("HATA: çalışma ağacı temiz değil; önce değişiklikleri "
+              "commit'leyin veya temizleyin.", file=sys.stderr)
+        return 1
+    if push and not _git(kok, "symbolic-ref", "--short", "HEAD").stdout.strip():
+        print("HATA: --no-push olmadan detached HEAD'de yayın yapılamaz.",
+              file=sys.stderr)
+        return 1
+    try:
+        mevcut = _mevcut_surum(kok)
+    except (OSError, ValueError) as hata:
+        print(f"HATA: {hata}", file=sys.stderr)
+        return 1
+    if surum == mevcut:
+        print(f"HATA: sürüm zaten {surum}; yeni bir sürüm verin.", file=sys.stderr)
+        return 1
+
+    if dry_run:
+        print(f"dry-run: sürüm {mevcut} -> {surum}")
+        print(f"dry-run: {VERSIYON_DOSYASI}, MANIFEST, meta commit, tag {etiket}"
+              + (", push ve release tetikleme" if push else ""))
+        return 0
+
+    versiyon_yolu = kok / VERSIYON_DOSYASI
+    eski_metin = versiyon_yolu.read_text(encoding="utf-8")
+    yeni_metin = _APP_SURUM.sub(f'APP_VERSION = "{surum}"', eski_metin, count=1)
+    versiyon_yolu.write_text(yeni_metin, encoding="utf-8")
+    manifest_guncelle.guncelle(kok, [str(VERSIYON_DOSYASI)])
+    _git(kok, "add", str(VERSIYON_DOSYASI), "MANIFEST.sha256")
+    commit = _git(kok, "commit", "-m", f"surum: {surum}")
+    if commit.returncode != 0:
+        print(f"HATA: sürüm commit'i oluşturulamadı: "
+              f"{(commit.stderr or commit.stdout).strip()}", file=sys.stderr)
+        return 1
+    print(f"sürüm commit'i: {_git(kok, 'rev-parse', '--short', 'HEAD').stdout.strip()}")
+
+    return surum_etiketle.etiketle(kok, etiket, push=push)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ayar = argparse.ArgumentParser(description=__doc__)
+    ayar.add_argument("surum", help="Yeni sürüm (ör. v3.17.0 veya 3.17.0)")
+    ayar.add_argument("--repo", type=Path,
+                      default=Path(__file__).resolve().parents[1])
+    ayar.add_argument("--dry-run", action="store_true",
+                      help="Hiçbir şeyi değiştirmeden planı göster")
+    ayar.add_argument("--no-push", action="store_true",
+                      help="Commit ve etiketi oluştur, origin'e itme")
+    secenek = ayar.parse_args(argv)
+    return yayinla(secenek.repo, secenek.surum,
+                   dry_run=secenek.dry_run, push=not secenek.no_push)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
