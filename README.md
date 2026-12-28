@@ -40,6 +40,14 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
+Yarım kalan bir yayını onarmak için iş akışını `onarim=true` ile çalıştırın:
+
+```bash
+gh workflow run "Sürüm Paketleri" -f etiket=v<APP_VERSION> -f onarim=true
+```
+
+Onarım modunda mevcut AppImage/EXE asset'leri korunur, yalnız eksik paketler derlenip yüklenir; ardından release belgeleri ve API doğrulaması yeniden çalıştırılır.
+
 Derlemeden sonra `scripts/appimage_denetle.py` AppImage içinde zorunlu dosyaları, `__pycache__`/`.pyc` bulunmamasını ve 256 MiB üst boyut sınırını denetler. Yükleme, `scripts/release_yukle.py` üzerinden yeniden denemeli yapılır; her dosyanın yükleme öncesi ve sonrası boyutu ile SHA-256 özeti GitHub API'den doğrulanır. İş akışı `scripts/release_dogrula.py` ile release durumunu ve tüm asset'leri son kez denetler; eksik veya yarım kalan yükleme işi kırmızıya çevirir. Release’e ayrıca toplu `SHA256SUMS`, CycloneDX SBOM (`pdf-chat-<sürüm>-sbom.cdx.json`) ve provenance kaydı (`pdf-chat-<sürüm>-provenance.json`) eklenir.
 
 EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde xvfb + wine ile EXE'yi açar. Günlükte "Zeyrek hazır" ve "Sistem veri preloader tamamlandı" satırları yoksa iş akışı durur ve release oluşmaz.

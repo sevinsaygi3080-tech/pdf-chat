@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      onarim:
+        description: 'Mevcut assetleri koru; yalnız eksikleri derle, yükle ve doğrula'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -71,6 +76,7 @@ jobs:
       contents: write
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+      ONARIM: ${{ github.event.inputs.onarim || 'false' }}
     steps:
       - name: Depoyu çek
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -83,7 +89,23 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Eksik AppImage kontrolü
+        id: eksik
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          atla=false
+          if [[ "$ONARIM" == "true" ]] && \
+             gh release view "$ETIKET" --json assets \
+               --jq '.assets[].name' 2>/dev/null \
+               | grep -Fxq "pdf-chat-$SURUM-x86_64.AppImage"; then
+            atla=true
+          fi
+          echo "atla=$atla" >> "$GITHUB_OUTPUT"
+
       - name: Artefakt kaydını doğrula
+        if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
           python3 scripts/artefakt_tazelik.py --kaynak-only
@@ -91,6 +113,7 @@ jobs:
           echo "PDFCHAT_BUILD_COMMIT=$commit" >> "$GITHUB_ENV"
 
       - name: AppImage derle
+        if: steps.eksik.outputs.atla != 'true'
         env:
           PDFCHAT_META_GUNCELLE: '0'
         run: |
@@ -98,11 +121,13 @@ jobs:
           APP_VERSION="$SURUM" bash ./pdf-chat.sh --appimage
 
       - name: AppImage içerik ve boyut kapısı
+        if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
           python3 scripts/appimage_denetle.py "dist/pdf-chat-$SURUM-x86_64.AppImage"
 
       - name: Release dosyalarını hazırla
+        if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
           mkdir -p release-dosyalari
@@ -110,6 +135,7 @@ jobs:
              "dist/pdf-chat-$SURUM-x86_64.AppImage.sha256" release-dosyalari/
 
       - name: AppImage paketini yükle
+        if: steps.eksik.outputs.atla != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -124,6 +150,7 @@ jobs:
       contents: write
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+      ONARIM: ${{ github.event.inputs.onarim || 'false' }}
     steps:
       - name: Depoyu çek
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -148,7 +175,23 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Eksik EXE kontrolü
+        id: eksik
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          atla=false
+          if [[ "$ONARIM" == "true" ]] && \
+             gh release view "$ETIKET" --json assets \
+               --jq '.assets[].name' 2>/dev/null \
+               | grep -Fxq "pdf-chat-$SURUM-windows-x86_64.zip"; then
+            atla=true
+          fi
+          echo "atla=$atla" >> "$GITHUB_OUTPUT"
+
       - name: Artefakt kaydını doğrula
+        if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
           python3 scripts/artefakt_tazelik.py --kaynak-only
@@ -156,17 +199,21 @@ jobs:
           echo "PDFCHAT_BUILD_COMMIT=$commit" >> "$GITHUB_ENV"
 
       - name: Konak site-packages hazırla
+        if: steps.eksik.outputs.atla != 'true'
         run: bash scripts/exe_site_hazirla.sh
 
       - name: Windows EXE derle
+        if: steps.eksik.outputs.atla != 'true'
         env:
           PDFCHAT_META_GUNCELLE: '0'
         run: bash ./pdf-chat.sh --exe
 
       - name: EXE duman testi (xvfb + wine)
+        if: steps.eksik.outputs.atla != 'true'
         run: bash scripts/exe_duman.sh duman-sonucu
 
       - name: Release dosyalarını hazırla
+        if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
           mkdir -p release-dosyalari
@@ -174,6 +221,7 @@ jobs:
           (cd release-dosyalari && sha256sum "pdf-chat-$SURUM-windows-x86_64.zip" > "pdf-chat-$SURUM-windows-x86_64.zip.sha256")
 
       - name: EXE paketini yükle
+        if: steps.eksik.outputs.atla != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

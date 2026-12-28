@@ -252,3 +252,14 @@ def test_release_yukle_retry_ve_digest_dogrulamasi():
         ["python3", "-m", "py_compile", str(KOK / "scripts" / "release_yukle.py")],
         capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_release_akisi_onarim_modu():
+    y = AKIS.read_text(encoding="utf-8")
+    assert "onarim:" in y
+    assert "ONARIM:" in y
+    assert y.count("id: eksik") == 2
+    assert y.count("Eksik AppImage kontrolü") == 1
+    assert y.count("Eksik EXE kontrolü") == 1
+    assert y.count("steps.eksik.outputs.atla != 'true'") >= 8
+    assert 'gh workflow run "Sürüm Paketleri"' in (KOK / "README.md").read_text(encoding="utf-8")

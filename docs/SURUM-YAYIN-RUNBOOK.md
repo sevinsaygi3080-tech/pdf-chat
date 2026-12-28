@@ -170,6 +170,22 @@ GITHUB_TOKEN=... gh release upload vX.Y.Z \
 gh release edit vX.Y.Z --draft=false
 ```
 
+### 5. Yarım kalan yayını otomatik onar
+
+Eksik asset veya kesilmiş yükleme varsa iş akışını idempotent onarım modunda
+çalıştırın; mevcut paketler korunur, eksikler yeniden derlenip yüklenir ve
+doğrulama tekrarlanır:
+
+```bash
+gh workflow run "Sürüm Paketleri" \
+  -f etiket=vX.Y.Z -f onarim=true
+```
+
+Onarım iş akışı `hazirla`, `appimage`, `exe` ve `release` adımlarını yeniden
+koşar. `onarim=true` iken release üzerinde zaten bulunan AppImage/EXE
+asset'leri yeniden derlenmez; eksik olanlar derlenir. Başarılı onarımın
+ardından "Yayın sonrası doğrulama komutları" bölümünü tekrar çalıştırın.
+
 ## Yayın sonrası doğrulama komutları
 
 Aşağıdaki komutları yayın tamamlandıktan sonra çalıştırın; çıktıları
