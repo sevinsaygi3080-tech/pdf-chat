@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Yerel sürüm yayını: etiketi doğrular, AppImage'i gerekirse derler,
-GitHub Release'ini API üzerinden oluşturur ve paketleri yükler.
+"""Yerel sürüm yayını: etiketi doğrular, AppImage ve Windows EXE paketlerini
+gerekirse derler, GitHub Release'ini API üzerinden oluşturur ve yükler.
 
 GitHub Actions kotası/kesintisi durumunda sürümü yayınlamanın yedek yoludur.
-Gereken: token (GITHUB_TOKEN veya GH_TOKEN, Contents: write) ve Docker.
+Gereken: token (GITHUB_TOKEN veya GH_TOKEN, Contents: write) ve Docker;
+Windows EXE için konakta Python/pip/uv ve Wine derleme imajı gerekir.
 
 Kullanım:
     GITHUB_TOKEN=... python3 scripts/yerel_release.py [vX.Y.Z] [--dry-run]
@@ -20,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -54,6 +56,35 @@ def _sha256(yol: Path) -> str:
         for parca in iter(lambda: f.read(1024 * 1024), b""):
             h.update(parca)
     return h.hexdigest()
+
+
+def _zip_klasoru(klasor: Path, hedef: Path) -> None:
+    with zipfile.ZipFile(hedef, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for dosya in sorted(klasor.rglob("*")):
+            if dosya.is_file():
+                zf.write(dosya, dosya.relative_to(klasor).as_posix())
+
+
+def _exe_paketi_hazirla(surum: str, ortam: dict[str, str]) -> Path:
+    exe_dir = KOK / "dist" / "pdfchat_exe"
+    zip_yolu = KOK / "dist" / f"pdf-chat-{surum}-windows-x86_64.zip"
+    if not zip_yolu.exists():
+        if not (exe_dir / "pdf-chat.exe").is_file():
+            if not (KOK / "build" / "py-site").is_dir():
+                print("EXE site-packages hazırlanıyor...")
+                subprocess.run(
+                    [shutil.which("bash") or "bash",
+                     str(KOK / "scripts" / "exe_site_hazirla.sh")],
+                    cwd=KOK, check=True)
+            print(f"Windows EXE derleniyor: {surum}")
+            subprocess.run(
+                [shutil.which("bash") or "bash",
+                 str(KOK / "pdf-chat.sh"), "--exe"],
+                cwd=KOK, env=dict(ortam, PDFCHAT_META_GUNCELLE="0"), check=True)
+        if not (exe_dir / "pdf-chat.exe").is_file():
+            raise SystemExit("HATA: Windows EXE üretilemedi.")
+        _zip_klasoru(exe_dir, zip_yolu)
+    return zip_yolu
 
 
 def _api(yol: str, token: str, yontem: str = "GET", veri: dict | None = None):
@@ -186,9 +217,13 @@ def main(argv: list[str] | None = None) -> int:
     appimage = KOK / "dist" / f"pdf-chat-{surum}-x86_64.AppImage"
     sha = appimage.with_name(appimage.name + ".sha256")
 
+    exe_zip = KOK / "dist" / f"pdf-chat-{surum}-windows-x86_64.zip"
+    exe_sha = exe_zip.with_name(exe_zip.name + ".sha256")
+
     if a.dry_run:
         print(f"dry-run: etiket={etiket} sürüm={surum}")
         print(f"dry-run: paket={appimage} (var mı: {appimage.exists()})")
+        print(f"dry-run: exe={exe_zip} (var mı: {exe_zip.exists()})")
         return 0
 
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
@@ -197,14 +232,16 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     repo = _repo_slug()
 
+    ortam = dict(os.environ, APP_VERSION=surum)
     if not appimage.exists():
         print(f"AppImage derleniyor: {appimage.name}")
-        ortam = dict(os.environ, APP_VERSION=surum)
         subprocess.run([shutil.which("bash") or "bash", str(KOK / "pdf-chat.sh"), "--appimage"], cwd=KOK, env=ortam)
         if not appimage.exists():
             print("HATA: AppImage üretilemedi.", file=sys.stderr)
             return 1
     sha.write_text(f"{_sha256(appimage)}  {appimage.name}\n", encoding="utf-8")
+    exe_zip = _exe_paketi_hazirla(surum, ortam)
+    exe_sha.write_text(f"{_sha256(exe_zip)}  {exe_zip.name}\n", encoding="utf-8")
 
     release = _release_al(repo, token, etiket)
     if release is None:
@@ -217,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             "prerelease": False,
         })
     print(f"Release: {release['html_url']}")
-    dosyalar = [appimage, sha]
+    dosyalar = [appimage, sha, exe_zip, exe_sha]
     _assetleri_yukle(repo, token, release["id"], dosyalar)
     _release_dogrula(repo, token, etiket, dosyalar)
     print("Tamamlandı.")

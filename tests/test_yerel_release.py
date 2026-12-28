@@ -18,3 +18,26 @@ def test_yerel_release_gecersiz_etiket():
                        capture_output=True, text=True)
     assert r.returncode == 1
     assert "HATA" in r.stderr
+
+
+def test_yerel_release_exe_paketini_de_yukler():
+    icerik = BETIK.read_text(encoding="utf-8")
+    assert "windows-x86_64.zip" in icerik
+    assert "_exe_paketi_hazirla" in icerik
+    assert "exe_site_hazirla.sh" in icerik
+    assert "[appimage, sha, exe_zip, exe_sha]" in icerik
+
+
+def test_zip_klasoru_uretir(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("yerel_release", BETIK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    klasor = tmp_path / "pdfchat_exe" / "_internal"
+    klasor.mkdir(parents=True)
+    (klasor / "data.txt").write_text("icerik", encoding="utf-8")
+    hedef = tmp_path / "paket.zip"
+    mod._zip_klasoru(tmp_path / "pdfchat_exe", hedef)
+    import zipfile
+    with zipfile.ZipFile(hedef) as zf:
+        assert zf.read("_internal/data.txt") == b"icerik"
