@@ -80,11 +80,6 @@ jobs:
       - name: Disk alanı boşalt
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android
 
-      - name: Python 3.12 kur
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: uv kur
         run: python3 -m pip install uv
 
