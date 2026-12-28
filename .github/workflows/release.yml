@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   appimage:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 120
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
@@ -67,7 +67,7 @@ jobs:
           path: release-dosyalari/
 
   exe:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 180
     env:
       ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
@@ -126,7 +126,7 @@ jobs:
           path: release-dosyalari/
 
   release:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 15
     needs:
       - appimage
