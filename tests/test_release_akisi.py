@@ -263,3 +263,10 @@ def test_release_akisi_onarim_modu():
     assert y.count("Eksik EXE kontrolü") == 1
     assert y.count("steps.eksik.outputs.atla != 'true'") >= 8
     assert 'gh workflow run "Sürüm Paketleri"' in (KOK / "README.md").read_text(encoding="utf-8")
+
+
+def test_ci_workflow_eski_calismalari_iptal_eder():
+    y = (KOK / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "concurrency:" in y
+    assert "group: ci-${{ github.ref }}" in y
+    assert "cancel-in-progress: true" in y
