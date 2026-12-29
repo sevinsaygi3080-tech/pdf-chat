@@ -16,3 +16,11 @@ def test_self_hosted_isler_fork_pr_korumali():
         kosucu = is_verisi.get("runs-on", [])
         if isinstance(kosucu, list) and "self-hosted" in kosucu:
             assert is_verisi.get("if") == KORUMA, isim
+
+
+def test_hafif_isler_hosted_runnerda():
+    yaml = pytest.importorskip("yaml")
+    veri = yaml.safe_load(AKIS.read_text(encoding="utf-8"))
+    for isim in ("secret-scan", "manifest-check", "release-dry-run"):
+        assert veri["jobs"][isim]["runs-on"] == "ubuntu-latest"
+        assert int(veri["jobs"][isim]["timeout-minutes"]) <= 15
