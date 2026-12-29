@@ -5,6 +5,7 @@ on:
     workflows:
       - CI
       - Sürüm Paketleri
+      - Tam Test Seti
     types:
       - completed
 

@@ -33,12 +33,18 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 ## Sürüm paketleri (GitHub Release)
 
-`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce runner ortamını (Docker, disk, Wine/EXE builder, uv, model önbelleği ve GitHub upload erişimi) `scripts/release_preflight.py` ile denetler; bu kontrol etiketten önce elle de `python3 scripts/release_preflight.py` olarak çalıştırılabilir. Ardından etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. Önce `.github/workflows/tam-test.yml` tam test setini koşar; bu kapı yeşil olmadan paketleme başlamaz. Aynı tam test iş akışı haftalık olarak (Pazartesi 03:00 UTC) otomatik çalışır ve `Actions → Tam Test Seti → Run workflow` ile elle de başlatılabilir. İş akışı ayrıca runner ortamını (Docker, disk, Wine/EXE builder, uv, model önbelleği ve GitHub upload erişimi) `scripts/release_preflight.py` ile denetler; bu kontrol etiketten önce elle de `python3 scripts/release_preflight.py` olarak çalıştırılabilir. Ardından etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
 
 - `pdf-chat-<sürüm>-x86_64.AppImage` ve `.sha256` dosyası
 - `pdf-chat-<sürüm>-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
+
+`.github/workflows/surum-butunlugu.yml` her pazartesi 05:00 UTC’de en son yayımlanmış sürümü indirir; `SHA256SUMS` ve zorunlu asset’leri doğrular, AppImage `--self-test` çalıştırır. Elle çalıştırmak için:
+
+```bash
+gh workflow run "Sürüm Bütünlüğü" -f etiket=v<APP_VERSION>
+```
 
 Yarım kalan bir yayını onarmak için iş akışını `onarim=true` ile çalıştırın:
 

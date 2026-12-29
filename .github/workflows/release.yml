@@ -51,8 +51,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release_preflight.py
 
+  tam_test:
+    uses: ./.github/workflows/tam-test.yml
+    with:
+      isci: '4'
+
   hazirla:
-    needs: preflight
+    needs:
+      - preflight
+      - tam_test
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 15
     permissions:
