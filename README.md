@@ -40,6 +40,12 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
+`.github/workflows/surum-butunlugu.yml` her pazartesi 05:00 UTC’de en son yayımlanmış sürümü indirir; `SHA256SUMS` ve zorunlu asset’leri doğrular, AppImage `--self-test` çalıştırır. Elle çalıştırmak için:
+
+```bash
+gh workflow run "Sürüm Bütünlüğü" -f etiket=v<APP_VERSION>
+```
+
 Yarım kalan bir yayını onarmak için iş akışını `onarim=true` ile çalıştırın:
 
 ```bash

@@ -302,6 +302,15 @@ ve doğrulama sonucunu not edin.
 
 ## Yayın sonrası doğrulama komutları
 
+`.github/workflows/surum-butunlugu.yml` her pazartesi 05:00 UTC’de en son
+yayımlanmış sürümü indirir; zorunlu asset’leri, `SHA256SUMS`, API SHA-256
+özetlerini ve AppImage `--self-test` sonucunu doğrular. Belirli bir sürümü
+elle doğrulamak için:
+
+```bash
+gh workflow run "Sürüm Bütünlüğü" -f etiket=vX.Y.Z
+```
+
 Aşağıdaki komutları yayın tamamlandıktan sonra çalıştırın; çıktıları
 release kaydına eklemek bilgi kaybını önler.
 
