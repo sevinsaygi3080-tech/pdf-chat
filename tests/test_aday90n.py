@@ -65,14 +65,16 @@ def test_90n_toggle_kilit_mesgulken_donmaz(monkeypatch, tmp_path):
     import threading
     a = _app_kur(monkeypatch, tmp_path)
     kaldirma = threading.Event()
+    kilit_alindi = threading.Event()
 
     def _tut():
         with app.lock_mgr.acquire("pdf"):
+            kilit_alindi.set()
             kaldirma.wait(timeout=15)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    time.sleep(0.15)
+    assert kilit_alindi.wait(timeout=5)
     durumlar: list[tuple[str, str]] = []
     monkeypatch.setattr(a, "_set_status", lambda k, m: durumlar.append((k, m)))
     try:
@@ -105,14 +107,16 @@ def test_90n_token_label_kilit_mesgulken_donmaz(monkeypatch, tmp_path):
                         lambda m, p, h: (700, 100, h))
     # history-MEŞGUL → hızlı-return (eski: 5s bekle + RuntimeError)
     kaldirma = threading.Event()
+    kilit_alindi = threading.Event()
 
     def _tut():
         with app.lock_mgr.acquire("history"):
+            kilit_alindi.set()
             kaldirma.wait(timeout=15)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    time.sleep(0.15)
+    assert kilit_alindi.wait(timeout=5)
     try:
         eski_etiket = a.token_lbl.cget("text")
         bas = time.monotonic()
@@ -155,14 +159,16 @@ def test_90n_token_label_pdf_mesgul_kisa_yeniden_dene(monkeypatch, tmp_path):
     planlanan: list = []
     monkeypatch.setattr(a, "after", lambda ms, fn: planlanan.append((ms, fn)))
     kaldirma = threading.Event()
+    kilit_alindi = threading.Event()
 
     def _tut():
         with app.lock_mgr.acquire("pdf"):
+            kilit_alindi.set()
             kaldirma.wait(timeout=15)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    time.sleep(0.15)
+    assert kilit_alindi.wait(timeout=5)
     try:
         bas = time.monotonic()
         a._update_token_label()

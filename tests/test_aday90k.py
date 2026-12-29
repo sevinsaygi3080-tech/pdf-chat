@@ -82,14 +82,16 @@ def test_90k_kilit_mesgulken_kapanis_temiz_tamamlanir(monkeypatch, tmp_path, cap
                         property(lambda self: 0.5))
 
     kaldirma = threading.Event()
+    kilidi_alindi = threading.Event()
 
     def _kilidi_tut():
         with app.lock_mgr.acquire("pdf"):
+            kilidi_alindi.set()
             kaldirma.wait(timeout=15)  # semantic-iş-parçağı-simülasyonu
 
     t = threading.Thread(target=_kilidi_tut, name="sembolik-indeks")
     t.start()
-    time.sleep(0.15)  # kilidi-alması-için-başlama-payı
+    assert kilidi_alindi.wait(timeout=5)
     # ilk-acquire 5s'te-zaman-aşımına-uğradıktan-SONRA bırak → yeniden-deneme
     # kilit-açılınca-başarılı-olsun (aday-90k'nin-temiz-yolu)
     threading.Timer(6.0, kaldirma.set).start()
@@ -135,14 +137,16 @@ def test_90k_kalici_kilit_kapanisi_yine_de_bitirir(monkeypatch, tmp_path, caplog
 
     # kalici-kilit: iş-parçağı-bitmeyecek (uzun-tutuş; daemon)
     kaldirma = threading.Event()
+    kilidi_alindi = threading.Event()
 
     def _sonsuz_tut():
         with app.lock_mgr.acquire("pdf"):
+            kilidi_alindi.set()
             kaldirma.wait(timeout=30)
 
     t = threading.Thread(target=_sonsuz_tut, name="takilan-indeks", daemon=True)
     t.start()
-    time.sleep(0.15)
+    assert kilidi_alindi.wait(timeout=5)
     try:
         a._on_close()
     finally:

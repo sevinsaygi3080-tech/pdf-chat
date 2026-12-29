@@ -10,6 +10,7 @@ orada ise xdist işçileri ve çocuk süreçler import edemez.
 Araçlar .venv'de olmalı; aşağıdaki test bunu doğrudan pinler.
 """
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -112,6 +113,18 @@ def test_ev_korumasi_fixture_son_deneyimi_var():
     assert "_gercek_evi_koru" in parca[1]  # son-deneyim
     imza = inspect.signature(conftest._test_veri_yolu_korumasi.__wrapped__)
     assert "monkeypatch" in imza.parameters  # kapanış sırası garantisi
+
+
+def test_testler_veri_yolu_envini_sabit_tmp_ile_ayarlamaz():
+    """Veri yolu değişkenleri ortamın geçici kökünden bağımsız olmalı."""
+    kok = Path(__file__).resolve().parent
+    desen = re.compile(
+        r"[\"']PDFCHAT_(?:DATA|SYSTEM)_DIR[\"']\s*,\s*[\"']/tmp/")
+    etkilenen = [
+        p.name for p in kok.glob("test_*.py")
+        if desen.search(p.read_text(encoding="utf-8"))
+    ]
+    assert etkilenen == []
 
 
 def test_cocuk_surec_temp_home_altinda_araclari_bulur():
