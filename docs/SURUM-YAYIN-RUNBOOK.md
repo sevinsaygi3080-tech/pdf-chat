@@ -51,14 +51,28 @@ derlemelerde varsayılan kök `~/.cache/pdfchat` altındadır.
   tedarik zinciri pinleri/SBOM-provenance, yerel yedek yayında Windows EXE
   desteği ve paylaşılan derleme önbellekleri/paralel derleme.
 
-### v3.16.0 yayını bilinen durum (2026-12-28 kontrolü)
+### Eski kısmi yayınlar (2026-12-29 kontrolü)
 
-`gh release view v3.16.0` release'in yayımlanmış olduğunu (`isDraft=false`)
-ancak asset listesinin tamamlanmadığını gösteriyordu: yalnız
-`pdf-chat-3.16.0-windows-x86_64.zip.sha256` yüklenmişti. AppImage, EXE ZIP,
-`SHA256SUMS`, SBOM ve provenance eksikti. Bu durumda "Yerel yedek yayın"
-ve "Release belgelerini tamamla" adımlarını aşağıdaki sırayla uygulayın.
-Eski bir etiketi kurtarırken çalışma ağacını etiket commit'ine sabitleyin:
+Güncel ve eksiksiz sürüm `v3.18.0`'dir; AppImage, Windows EXE, iki `.sha256`,
+`SHA256SUMS`, SBOM ve provenance asset'lerinin tamamı yüklenmiştir. Yayın
+için `onarim=true` akışı, gerçek asset indirme kontrolü ve AppImage
+`--self-test` doğrulaması geçmiştir.
+
+Eski iki release kısmi kalmıştır ve yeni kurulumlar için kullanılmamalıdır:
+
+- `v3.16.0`: yayımlanmış (`isDraft=false`) ancak yalnız iki `.sha256` asset'i var;
+  AppImage, EXE ZIP, `SHA256SUMS`, SBOM ve provenance eksik. Ayrıca aynı etiket
+  için ikinci bir taslak kayıt bulunuyor.
+- `v3.17.0`: taslak ve yalnız EXE `.sha256` asset'ini içeriyor; `v3.18.0`
+  tarafından geçersiz kılındı.
+
+Bu iki kaydı silmek veya taslağa almak yıkıcı bir release değişikliğidir;
+runbook gereği depo yöneticisinden önce açık onay gerekir. Onay verilmeden
+mevcut asset'lere dokunmayın.
+
+Eski bir etiketi kurtarmak gerekirse, "Yerel yedek yayın" ve "Release
+belgelerini tamamla" adımlarını aşağıdaki sırayla uygulayın. Eski bir etiketi
+kurtarırken çalışma ağacını etiket commit'ine sabitleyin:
 
 ```bash
 git fetch origin --tags
