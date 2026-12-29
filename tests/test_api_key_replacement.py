@@ -1,6 +1,7 @@
 """Credentials: replacing an old key must survive switching, failure and restart."""
 import os
 import sys
+import time
 import types
 import pytest
 import pdf_chat_app_v44 as app
@@ -77,6 +78,23 @@ def set_entry(w, value):
     w.api_entry.delete(0, 'end')
     if value:
         w.api_entry.insert(0, value)
+
+
+def _bekle_yanit(w, path, timeout=30):
+    end = time.monotonic() + timeout
+
+    def check():
+        if (any(h['role'] == 'assistant' for h in w.pdf_histories[path])
+                or time.monotonic() >= end):
+            w.quit()
+        else:
+            w.after(20, check)
+
+    w.after(20, check)
+    w.mainloop()
+    answers = [h for h in w.pdf_histories[path] if h['role'] == 'assistant']
+    assert answers
+    return answers
 
 
 @GUI
@@ -299,10 +317,7 @@ def test_full_summary_gui_records_coverage_and_no_double_answer(gui, monkeypatch
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','Bu belge ne hakkında?')
     start_legacy_summary_for_regression(w, path)
     deadline=time.monotonic()+30
-    while time.monotonic()<deadline:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers: break
+    answers = _bekle_yanit(w, path)
     assert len(answers)==1
     assert 'Kapsam:' in answers[0]['content'] and '1-2' in answers[0]['content']
     assert 'Sağlayıcı istek denemeleri:' in answers[0]['content']
@@ -324,10 +339,7 @@ def test_invalid_page_markers_do_not_send_or_claim_coverage(gui, monkeypatch):
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','Bu belge ne hakkında?')
     start_legacy_summary_for_regression(w, path)
     end=time.monotonic()+30
-    while time.monotonic()<end:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers: break
+    answers = _bekle_yanit(w, path)
     assert len(answers)==1 and not calls
     assert 'doğrulanamadı' in answers[0]['content']
 
@@ -345,10 +357,7 @@ def test_local_summary_gui_does_not_need_api_key_or_network(gui, monkeypatch):
     monkeypatch.setattr(w,'_autosave_async',lambda:None)
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','yerel özet')
     w._send(); deadline=time.monotonic()+30
-    while time.monotonic()<deadline:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers: break
+    answers = _bekle_yanit(w, path)
     assert len(answers)==1 and '0 API çağrısı' in answers[0]['content']
 
 @GUI
@@ -366,10 +375,7 @@ def test_summary_length_cut_is_reported_as_incomplete(gui, monkeypatch):
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','Bu belge ne hakkında?')
     start_legacy_summary_for_regression(w, path); end=time.monotonic()+30
     answers=[]
-    while time.monotonic()<end:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers: break
+    answers = _bekle_yanit(w, path)
     assert len(answers)==1 and 'tamamlanmadı' in answers[0]['content']
     assert 'Eksik veya işlenmeyen sayfalar' in answers[0]['content']
     assert 'yarım sonuç' not in answers[0]['content']
@@ -392,10 +398,7 @@ def test_summary_retries_length_once_then_returns_summary(gui, monkeypatch):
     monkeypatch.setattr(w,'_autosave_async',lambda:None)
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','Bu belge ne hakkında?')
     start_legacy_summary_for_regression(w, path); end=time.monotonic()+30; answers=[]
-    while time.monotonic()<end:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers: break
+    answers = _bekle_yanit(w, path)
     assert limits==[1200,2000] and len(answers)==1
     result=answers[0]['content']
     assert result.startswith('Belge dayanışmayı anlatıyor.')
@@ -427,10 +430,7 @@ def test_summary_retry_uses_same_text_and_tracks_both_provider_usages(gui, monke
     monkeypatch.setattr(w,'_autosave_async',lambda:None)
     w.chat_box.delete('1.0','end'); w.chat_box.insert('1.0','Bu belge ne hakkında?')
     start_legacy_summary_for_regression(w, path); end=time.monotonic()+30; answers=[]
-    while time.monotonic()<end:
-        w.update(); time.sleep(.01)
-        answers=[h for h in w.pdf_histories[path] if h['role']=='assistant']
-        if answers:break
+    answers = _bekle_yanit(w, path)
     assert len(answers)==1 and len(posts)==2 and limits==['ollama','ollama']
     assert posts[0]['messages']==posts[1]['messages']
     assert [p['options']['num_predict'] for p in posts]==[1200,2000]
