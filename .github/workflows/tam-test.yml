@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tam-test-${{ github.ref }}
+  group: tam-test-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
