@@ -61,7 +61,7 @@ def test_kaynak_capalari_uc_noktada():
     assert "pdfchat_fitz_compat.uygula()" in conftest
 
 
-def test_app_importinda_uyari_yok_subprocess():
+def test_app_importinda_uyari_yok_subprocess(tmp_path):
     """Gerçek kanıt: temiz subprocess'ta v44 import edilir; stderr'de
     'fitz` API is deprecated' uyarısı OLMAMALI (düzeltme öncesi çıkardı)."""
     kod = (
@@ -72,7 +72,8 @@ def test_app_importinda_uyari_yok_subprocess():
         [sys.executable, "-c", kod],
         capture_output=True, text=True, timeout=180,
         env={**__import__("os").environ,
-             "PDFCHAT_SYSTEM_DIR": "/tmp/fitz-uyum-test", "PDFCHAT_AUTO_DOWNLOAD": "0"},
+             "PDFCHAT_SYSTEM_DIR": str(tmp_path / "fitz-uyum-test"),
+             "PDFCHAT_AUTO_DOWNLOAD": "0"},
     )
     assert sonuc.returncode == 0, sonuc.stderr[-800:]
     assert "IMPORT_OK" in sonuc.stdout
