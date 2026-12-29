@@ -1,3 +1,4 @@
+import copy
 import gc
 import os
 import signal
@@ -141,6 +142,23 @@ def _test_veri_yolu_korumasi(monkeypatch):
     # Testin kendi monkeypatch'i ile yaptığı yamalar test gövdesinde
     # geri alınır; kapanışta hâlâ duran tehlikeli yama kırmızı olur.
     _gercek_evi_koru()
+
+
+@pytest.fixture(autouse=True)
+def _paylasilan_sistem_ayarlarini_izole_et():
+    mod = sys.modules.get("pdf_chat_app_v44")
+    cfg = getattr(mod, "sys_cfg", None) if mod is not None else None
+    if cfg is None:
+        yield
+        return
+    veri = copy.deepcopy(getattr(cfg, "_data", {}))
+    kirli = getattr(cfg, "_dirty", False)
+    yield
+    if isinstance(getattr(cfg, "_data", None), dict):
+        cfg._data.clear()
+        cfg._data.update(veri)
+    if hasattr(cfg, "_dirty"):
+        cfg._dirty = kirli
 
 
 @pytest.fixture(autouse=True)
