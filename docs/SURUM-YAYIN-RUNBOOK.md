@@ -130,7 +130,9 @@ gh run watch <RUN_ID> --exit-status
 ```
 
 - [ ] `hazirla`, `appimage`, `exe` ve `release` işlerinin yeşil olduğunu
-  doğrula. Runner bağlantısı koparsa `runner_kurtarma.yml` ikinci denemeyi
+  doğrula. `runner_saglik.yml` her 10 dakikada bir kuyruğu denetler; 10
+  dakikadan uzun bekleyen iş varsa `Runner sağlık uyarısı` issue'su açar.
+  Runner bağlantısı koparsa `runner_kurtarma.yml` ikinci denemeyi
   kendiliğinden başlatır; bir kez daha yeniden denemek için:
 
 ```bash
