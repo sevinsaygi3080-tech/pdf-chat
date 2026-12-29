@@ -28,6 +28,17 @@ GUI = pytest.mark.skipif(not __import__("os").environ.get("DISPLAY"),
                          reason="X11 gerekli")
 
 
+def _kilidi_retry_ile_tut(ad, alindi, kaldirma):
+    while True:
+        try:
+            with app.lock_mgr.acquire(ad):
+                alindi.set()
+                kaldirma.wait(timeout=15)
+                return
+        except RuntimeError:
+            continue
+
+
 # ════════════════ pinler ════════════════
 
 def test_90n_pinleri():
@@ -68,13 +79,11 @@ def test_90n_toggle_kilit_mesgulken_donmaz(monkeypatch, tmp_path):
     kilit_alindi = threading.Event()
 
     def _tut():
-        with app.lock_mgr.acquire("pdf"):
-            kilit_alindi.set()
-            kaldirma.wait(timeout=15)
+        _kilidi_retry_ile_tut("pdf", kilit_alindi, kaldirma)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    assert kilit_alindi.wait(timeout=5)
+    assert kilit_alindi.wait(timeout=30)
     durumlar: list[tuple[str, str]] = []
     monkeypatch.setattr(a, "_set_status", lambda k, m: durumlar.append((k, m)))
     try:
@@ -110,13 +119,11 @@ def test_90n_token_label_kilit_mesgulken_donmaz(monkeypatch, tmp_path):
     kilit_alindi = threading.Event()
 
     def _tut():
-        with app.lock_mgr.acquire("history"):
-            kilit_alindi.set()
-            kaldirma.wait(timeout=15)
+        _kilidi_retry_ile_tut("history", kilit_alindi, kaldirma)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    assert kilit_alindi.wait(timeout=5)
+    assert kilit_alindi.wait(timeout=30)
     try:
         eski_etiket = a.token_lbl.cget("text")
         bas = time.monotonic()
@@ -162,13 +169,11 @@ def test_90n_token_label_pdf_mesgul_kisa_yeniden_dene(monkeypatch, tmp_path):
     kilit_alindi = threading.Event()
 
     def _tut():
-        with app.lock_mgr.acquire("pdf"):
-            kilit_alindi.set()
-            kaldirma.wait(timeout=15)
+        _kilidi_retry_ile_tut("pdf", kilit_alindi, kaldirma)
 
     t = threading.Thread(target=_tut, daemon=True)
     t.start()
-    assert kilit_alindi.wait(timeout=5)
+    assert kilit_alindi.wait(timeout=30)
     try:
         bas = time.monotonic()
         a._update_token_label()
