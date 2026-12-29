@@ -47,7 +47,8 @@ jobs:
               tests/test_release_akisi.py \
               tests/test_release_dogrula.py \
               tests/test_yerel_release.py \
-              tests/test_gizli_anahtar_tara.py
+              tests/test_gizli_anahtar_tara.py \
+              tests/test_ci_tedarik_zinciri.py
 
 workflows:
   checks:
