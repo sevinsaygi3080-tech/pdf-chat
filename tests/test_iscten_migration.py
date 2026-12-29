@@ -81,10 +81,11 @@ def test_ana_thread_ui_fonksiyonlari_dokunulmadi():
 def test_pompa_ailesi_ilk_planlamalar_koprude_pompalar_dogal_after():
     src = (REPO_KOK / "src" / "pdf_chat_app_v44.py").read_text(encoding="utf-8")
     # ilk-planlama 6 site köprüde:
-    assert src.count("iscten_after(self, 75, finish)") == 3   # document_summary, ocr_index, ocr_index_question
+    ozet = (REPO_KOK / "src" / "pdfchat_ozet_worker.py").read_text(encoding="utf-8")
+    assert src.count("iscten_after(self, 75, finish)") + ozet.count("iscten_after(self, 75, finish)") == 3   # document_summary, ocr_index, ocr_index_question
     assert src.count("iscten_after(self, 50, finish)") == 3   # ocr_question, two_pdf_comparison, local_action
     # finish-içi yeniden-planlamalar bilinçli DOĞAL after (ana-thread pompa):
-    assert src.count("self.after(75, finish)") == 1           # 17711
+    assert src.count("self.after(75, finish)") + ozet.count("self.after(75, finish)") == 1   # ozet worker
     assert src.count("self.after(75,finish)") == 2            # 17790, 17877
     assert src.count("self.after(50, finish)") == 3           # 17942, 18100, 18214
 

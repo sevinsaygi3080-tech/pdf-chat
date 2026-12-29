@@ -285,7 +285,7 @@ def kitap_cevir_penceresi(self):
         try:
             win.update_idletasks()
         except Exception:
-            pass
+            pass  # pencere kapanmışsa arayüz tazeleme zararsız
         try:
             call_api(pkey, anahtar, model,
                      [{"role": "user", "content": "OK"}],
@@ -322,7 +322,7 @@ def kitap_cevir_penceresi(self):
                 win._kitap_son_cikti = _kitap_cevirisi.cikti_yaz(
                     win._kitap_job_dir)
             except Exception:
-                pass
+                pass  # çıktı yazılamazsa özet yine de raporlanır
         fatal = ozet.get("fatal")
         if fatal:
             metin_hata = _saglayici_hata_metni(str(fatal))
@@ -544,7 +544,7 @@ def kitap_cevir_penceresi(self):
             try:
                 _win.after(120, _pompa)
             except Exception:
-                pass
+                pass  # pencere kapanmışsa pompa zamanlaması zararsız
 
     def _baslat() -> None:
         if win._kitap_calisiyor:
@@ -778,7 +778,7 @@ def kitap_cevir_penceresi(self):
         try:
             t_win.after(150, lambda: self._safe_grab(t_win))
         except Exception:
-            pass
+            pass  # pencere kapanmışsa odak alma zararsız
         ctk.CTkLabel(t_win, text=_ui_metin(dil, "kitap_terim_aday_baslik"),
                      font=ctk.CTkFont(size=15, weight="bold")
                      ).pack(anchor="w", padx=14, pady=(12, 2))
@@ -953,7 +953,7 @@ def kitap_onizleme_penceresi(self, job_dir):
     try:
         win.after(150, lambda: self._safe_grab(win))
     except Exception:
-        pass
+        pass  # pencere kapanmışsa odak alma zararsız
     try:
         proje, parcalar = _kitap_cevirisi.isi_yukle(job_dir)
     except Exception as exc:

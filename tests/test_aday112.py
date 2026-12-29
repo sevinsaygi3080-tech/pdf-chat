@@ -17,7 +17,7 @@ def test_112_btn_open_pini():
     assert 'command=lambda: self._switch("openrouter")' in s
     assert "self.btn_open = ctk.CTkButton(" in s
     assert 'self.btn_open.grid(row=0, column=3, sticky="ew", padx=(3, 0))' in s
-    assert "pf.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)" in s   # aday-132: +NV
+    assert "pf.grid_columnconfigure((0, 1, 2, 3, 4, 5), weight=1)" in s   # aday-132: +NV; +Particle
 
 
 def test_112_bes_saglayici_dugme_yazilari_pini():
@@ -35,7 +35,7 @@ def test_112_bes_saglayici_dugme_yazilari_pini():
     # eski ikonlu yazilar geri gelmemeli (kesik yazi regresyonu)
     for eski in ("⚡ Groq", "☁ Ollama", "✦ Cohere"):
         assert f'text="{eski}"' not in s
-    assert "SIDEBAR_WIDTH: int = 340" in s
+    assert "SIDEBAR_WIDTH: int = 340" in (KOK / "src" / "pdfchat_app_config.py").read_text(encoding="utf-8")
 
 
 def test_112_switch_dongusu_4_buton():

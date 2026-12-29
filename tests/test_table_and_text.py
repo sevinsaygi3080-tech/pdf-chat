@@ -1,5 +1,7 @@
 """Regression cases: actual tables, ordinary pipes, code, and no lost lines."""
 import os
+import time
+
 import pytest
 import customtkinter as ctk
 import merged_auxiliary_modules as aux
@@ -117,6 +119,9 @@ def test_real_app_table_and_text():
     import pdf_chat_app_v44 as app
     window = app.App()
     try:
+        for _ in range(50):
+            window.update()
+            time.sleep(0.01)
         text = 'Başlangıç\n\n| İsim | Bilgi |\n| --- | --- |\n| TEST_DEĞER | 23 |\n\n' + ('Tam yanıt. ' * 100) + 'BİTİŞ'
         window._add_msg('assistant', text, _scroll=False)
         window.update()

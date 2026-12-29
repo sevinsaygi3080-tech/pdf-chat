@@ -408,7 +408,7 @@ def test_vektor_parcalar_taban_ve_sayfa(monkeypatch):
     class _Motor:
         def embed(self, metinler):
             for m in metinler:
-                yield [10.0, 1.0] if len(m) > 10 else [0.1, 1.0]
+                yield [0.1, 1.0] if m.endswith("kısa.") else [10.0, 1.0]
 
     monkeypatch.setattr(ya, "_semantik_olcer", lambda: _Motor())
     anlam = ya.anla("parça nedir?", lemmatizer=None)
@@ -433,8 +433,8 @@ def test_semantik_benzerlikler_oncelik_kesiti(monkeypatch):
     cumleler = ["a" * 10, "b" * 11, "c" * 12, "d" * 13, "e" * 14]
     sonuc = ya._semantik_benzerlikler("soru", cumleler, oncelik=[0, 3, 4])
     assert sonuc is not None and len(sonuc) == 5
-    assert gomulen[0] == "soru"
-    gomulen_c = set(gomulen[1:])
+    assert gomulen[0].removeprefix("query: ") == "soru"
+    gomulen_c = {m.removeprefix("passage: ") for m in gomulen[1:]}
     assert gomulen_c == {"a" * 10, "d" * 13, "e" * 14}
     assert sonuc[1] == 0.0 and sonuc[2] == 0.0  # gömülmeyenler 0
 

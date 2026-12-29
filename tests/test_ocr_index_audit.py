@@ -172,7 +172,7 @@ def test_gui_stop_and_cross_pdf_do_not_make_request(tmp_path,monkeypatch):
         original=aud._numbers;ids=[]
         def slow(*a,**k):ids.append(threading.get_ident());time.sleep(.2);return original(*a,**k)
         monkeypatch.setattr(aud,'_numbers',slow)
-        w.after(100,lambda:w.send_btn.invoke());w.chat_box.insert('1.0','OCR dizin denetimi');w._send();wait_for(w,lambda:len(w.history)==2,timeout=15)
+        w.chat_box.insert('1.0','OCR dizin denetimi');w._send();wait_for(w,lambda:bool(ids),timeout=15);w.send_btn.invoke();wait_for(w,lambda:len(w.history)==2,timeout=15)
         assert ids and ids[0]!=threading.get_ident() and 'durduruldu' in w.history[-1]['content'].lower() and not w.history[-1]['sources']
         w._cross_pdf_mode=True;w.chat_box.insert('1.0','OCR dizin denetimi');w._send();wait_for(w,lambda:len(w.history)==4)
         assert 'Çapraz PDF modunu kapatıp' in w.history[-1]['content']

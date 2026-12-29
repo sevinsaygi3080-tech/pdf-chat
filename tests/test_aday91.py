@@ -102,10 +102,10 @@ def test_91_f0_fitz_yuzey_envanteri_kilitli():
         for m in re.finditer(r"fitz\.([A-Za-z_]+)", yol.read_text(encoding="utf-8")):
             envanter[m.group(1)] = envanter.get(m.group(1), 0) + 1
     beklenen = {
-        "open": 32, "Rect": 7, "TEXT_PRESERVE_WHITESPACE": 5,
+        "open": 36, "Rect": 7, "TEXT_PRESERVE_WHITESPACE": 5,
         "TEXT_DEHYPHENATE": 5, "LINK_NAMED": 5, "TEXTFLAGS_TEXT": 4,
-        "LINK_GOTO": 4, "Matrix": 3, "csRGB": 2, "FileDataError": 2,
-        "EmptyFileError": 1,
+        "LINK_GOTO": 4, "Matrix": 5, "csRGB": 3, "csGRAY": 1,
+        "FileDataError": 2, "EmptyFileError": 1,
     }
     assert envanter == beklenen, f"fitz-yüzeyi-değişti: {envanter}"
 
@@ -123,7 +123,7 @@ def test_91_f0_govde_methodlarini_sayar():
             govde.setdefault(ad, 0)
             govde[ad] += t.count(ad)
     assert govde["get_text("] >= 20        # metin-çekirdeği → F2
-    assert govde["get_pixmap("] == 3       # render → F3 (yüzey-kilitli)
+    assert govde["get_pixmap("] == 5       # render → F3 (yüzey-kilitli)
     assert govde["search_for("] >= 1       # görüntüleyici-araması → F2
     assert govde[".page_count"] >= 3       # F1-doküman-modeli
     assert govde["is_encrypted"] >= 2      # F1-open-parite
@@ -915,7 +915,7 @@ def test_91_f8_modul_seviyesi_kapi_kapsama():
         moduller.append(yol.name)
         assert re.search(r"^import pdfchat_fitz_compat as _fitz_compat$", t, re.M), yol.name
         assert "_fitz_compat.uygula()" in t, yol.name
-    assert len(moduller) == 21, moduller
+    assert len(moduller) == 23, moduller
     import tempfile
     env = {**os.environ, "PYTHONPATH": str(SRC),
            "PDFCHAT_AUTO_DOWNLOAD": "0",

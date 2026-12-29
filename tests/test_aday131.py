@@ -42,8 +42,8 @@ def zincir_ortam(monkeypatch):
 
 
 def test_sira_ilk_saglayici_once_tekrarsiz(zincir_ortam):
-    assert app._provider_chain_sirasi("groq") == ["groq", "ollama", "openrouter", "nvidia"]
-    assert app._provider_chain_sirasi("cohere") == ["cohere", "ollama", "openrouter", "groq", "nvidia"]
+    assert app._provider_chain_sirasi("groq") == ["groq", "ollama", "openrouter", "nvidia", "particle"]
+    assert app._provider_chain_sirasi("cohere") == ["cohere", "ollama", "openrouter", "groq", "nvidia", "particle"]
 
 
 def test_gecici_hatada_siradakine_gecer(monkeypatch, zincir_ortam):
@@ -126,4 +126,4 @@ def test_iptal_zinciri_durdurur(monkeypatch, zincir_ortam):
 def test_env_sirasi_ayarlari_ezer(monkeypatch):
     monkeypatch.setenv("PDFCHAT_PROVIDER_CHAIN", "openrouter,ollama")
     monkeypatch.setattr(app, "load_settings", lambda: {"provider_chain": "groq"}, raising=True)
-    assert app._provider_chain_sirasi("cohere") == ["cohere", "openrouter", "ollama", "groq", "nvidia"]
+    assert app._provider_chain_sirasi("cohere") == ["cohere", "openrouter", "ollama", "groq", "nvidia", "particle"]

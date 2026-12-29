@@ -625,7 +625,7 @@ class CeviriHafizasi:
             try:
                 self._db.close()
             except Exception:
-                pass
+                pass  # kapanışta temizlik hatası işlemi engellemez
 
 
 # ── Map aşaması ────────────────────────────────────────────────────
@@ -675,7 +675,7 @@ def parcalari_cevir(
             try:
                 on_event(olay)
             except Exception:
-                pass
+                pass  # olay dinleyicisi hatası çeviri akışını durdurmaz
 
     def _kaydet() -> None:
         proje["updated"] = _simdi()
@@ -775,7 +775,7 @@ def parcalari_cevir(
                            proje.get("target_lang", "Turkish"),
                            proje.get("provider", ""), proje.get("model", ""))
                 except Exception:
-                    pass
+                    pass  # kalite kontrolü hatası parçayı yine de kaydeder
             return parca, True, ""
         hata_metni = hata_metni or "çeviri kalite kontrolünden geçemedi"
         parca["error"] = hata_metni

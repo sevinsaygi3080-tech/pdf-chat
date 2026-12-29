@@ -64,8 +64,9 @@ def test_paket_yolu_artefakt_turune_gore_yol_verir(ortak_mod, tmp_path):
     assert ortak_mod.paket_yolu(tmp_path, "appimage") == appimage
 
 
-def test_git_sarmalayici_cikti_ve_kod_dondurur(ortak_mod, tmp_path):
+def test_git_sarmalayici_cikti_ve_kod_dondurur(ortak_mod, tmp_path, monkeypatch):
     """git yardımcısı komutu koşar, çıktıyı yakalar, hata kodunu döndürür."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     sonuc = ortak_mod.git(tmp_path, "rev-parse", "--git-dir")
     assert sonuc.returncode != 0
     assert sonuc.stdout == ""
@@ -74,8 +75,9 @@ def test_git_sarmalayici_cikti_ve_kod_dondurur(ortak_mod, tmp_path):
     assert sonuc.stdout.startswith("git version")
 
 
-def test_head_oku_depo_yok_head_yok_head_var(ortak_mod, tmp_path):
+def test_head_oku_depo_yok_head_yok_head_var(ortak_mod, tmp_path, monkeypatch):
     """Depo yoksa (None, None); boş depoda hata; commit varsa özet döner."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     assert ortak_mod.head_oku(tmp_path) == (None, None)
     depo = tmp_path / "depo"
     depo.mkdir()

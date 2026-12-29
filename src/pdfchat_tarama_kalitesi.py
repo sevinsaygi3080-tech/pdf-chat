@@ -17,6 +17,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+# aday-91 F8: modül tek-başına import edildiğinde de motor-kapısı çalışır
+import pdfchat_fitz_compat as _fitz_compat
+_fitz_compat.uygula()
+
 try:  # numpy/PIL görüntü ölçümleri için gerekli
     import numpy as _np
 except Exception:  # pragma: no cover - kurulumsuz ortamda net hata verilir
@@ -380,7 +384,7 @@ def ocr_sayfa(pdf_path: str | Path, page_no: int, *, dpi: int = 250,
         try:
             guvenler.append(float(kelime.get("confidence", 0.0)))
         except (TypeError, ValueError):
-            pass
+            pass  # bozuk güven alanı ortalamayı düşürmez
     ort = sum(guvenler) / len(guvenler) if guvenler else 0.0
     return SayfaOcr(page=page_no, text=metin.strip(), confidence=round(ort, 1),
                     visible=len(gorunen), candidates=len(adaylar))

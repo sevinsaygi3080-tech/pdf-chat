@@ -196,7 +196,8 @@ def test_akis_yazici_sayfa_no_normalizasyonu_bayt_birebir(tmp_path):
 
 def test_belge_ceviri_worker_kaynak_pinleri():
     import inspect
-    src = inspect.getsource(app)
+    src = inspect.getsource(app) + "\n" + Path(app.__file__).with_name(
+        "pdfchat_belge_cevirisi_worker.py").read_text(encoding="utf-8")
     assert "yazici = BelgeCeviriAkisYazici()" in src
     assert "yazici.satir_ekle(sayfa_no, metin, cevirilen)" in src
     assert "satirlar.append((sayfa_no, metin, cevirilen))" not in src

@@ -32,7 +32,7 @@ def test_data_root_tanimi_ve_varsayilan():
 def test_prepare_sirasi_tasima_once():
     src = BETIK.read_text(encoding="utf-8")
     assert ("prepare() { check_project; aday77_data_tasi; "
-            'mkdir -p "$DATA_ROOT/user" "$DATA_ROOT/system"; check_docker; '
+            'mkdir -p "$DATA_ROOT/user" "$DATA_ROOT/system" "$CACHE_ROOT"; check_docker; '
             "migrate_legacy_home; }") in src
 
 

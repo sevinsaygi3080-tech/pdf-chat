@@ -131,7 +131,7 @@ def test_semantic_cache_tarifi_dokunulmaz_kalir():
     assert '_embedding_settings' not in source
     import pdfchat_semantic_compat
     assert pdfchat_semantic_compat.SEMANTIC_BUILD_RECIPE == \
-        'token-bounded-weighted-by-codepoints-v1'
+        'token-bounded-weighted-by-codepoints-v2+e5-prefix-v1'
 
 
 def test_unload_entegrasyonu_kaynak_duzeyinde():

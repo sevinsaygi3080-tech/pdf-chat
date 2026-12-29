@@ -86,7 +86,7 @@ def test_change_bad_to_good_updates_dedicated_status(window, monkeypatch):
     setkey(w, 'bad'); w._save_api_key()
     wait(w, lambda: 'geçersiz' in w.key_status_lbl.cget('text'))
     setkey(w, 'good')
-    assert 'değişti' in w.key_status_lbl.cget('text')
+    wait(w, lambda: 'değişti' in w.key_status_lbl.cget('text'))
     w._save_api_key()
     wait(w, lambda: 'doğrulandı' in w.key_status_lbl.cget('text'))
     w._set_status('ok', 'Bir belge yüklendi')

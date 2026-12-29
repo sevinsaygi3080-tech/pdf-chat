@@ -3,6 +3,10 @@ from __future__ import annotations
 
 import queue
 
+# aday-91 F8: modül tek-başına import edildiğinde de motor-kapısı çalışır
+import pdfchat_fitz_compat as _fitz_compat
+_fitz_compat.uygula()
+
 
 def viewer_ceviri_penceresi(self, pdf_path, toplam_sayfa, page_entry):
     """Görüntüleyicide sayfa çevirisi: hedef dil seç, yerel motorla çevir.

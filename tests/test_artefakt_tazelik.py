@@ -574,11 +574,14 @@ def test_ci_yerel_surum_zinciri_mod_ve_gate(tam_depo, tam_mod):
 
     # 3) Kaynak commit'i paketten sonrasına atsa, gerçek CI koşumu KIRMIZI olur.
     _kaynak_degistir_ve_commit_et(kok, "x = 3\n", "kaynak degisti")
+    ic_env = {k: v for k, v in os.environ.items()
+              if k != "PDFCHAT_CI_BASETEMP"}
+    ic_env.update(PDFCHAT_PYTHON=str(_ci_yapay_python(kok)),
+                  PDFCHAT_CI_KILIT="ci-sonuclari/.kilit-test")
     sonuc = subprocess.run(
         ["bash", "scripts/ci_yerel.sh", "surum"],
         cwd=kok,
-        env={**os.environ, "PDFCHAT_PYTHON": str(_ci_yapay_python(kok)),
-             "PDFCHAT_CI_KILIT": "ci-sonuclari/.kilit-test"},
+        env=ic_env,
         capture_output=True, text=True, check=False,
     )
     assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr
@@ -770,10 +773,13 @@ def test_ci_yerel_surum_driftte_strict_kirmizi(depo, tmp_path):
         encoding="utf-8",
     )
     sahte_py.chmod(0o755)
+    ic_env = {k: v for k, v in os.environ.items()
+              if k != "PDFCHAT_CI_BASETEMP"}
+    ic_env["PDFCHAT_PYTHON"] = str(sahte_py)
     sonuc = subprocess.run(
         ["bash", "scripts/ci_yerel.sh", "surum"],
         cwd=kok,
-        env={**os.environ, "PDFCHAT_PYTHON": str(sahte_py)},
+        env=ic_env,
         capture_output=True, text=True, check=False,
     )
     assert sonuc.returncode == 1, sonuc.stdout + sonuc.stderr

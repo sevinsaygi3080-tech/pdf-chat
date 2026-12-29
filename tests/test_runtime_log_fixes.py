@@ -173,12 +173,12 @@ def test_semantic_intent_resolver_reload_always_minilm(monkeypatch):
     1024-boyutlu sorgu 384-boyutlu şablonla çarpıp niyet çözümlemeyi bozar.
     """
     import pdfchat_models as m
-    monkeypatch.setenv("PDFCHAT_EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
-    # import sonrası MODEL_NAME env'den okunur
-    import importlib
-    importlib.reload(m)
-    assert m.MODEL_NAME == "intfloat/multilingual-e5-large"
+    monkeypatch.setattr(m, "MODEL_NAME", "intfloat/multilingual-e5-large")
 
+    monkeypatch.setattr(aux, "TextEmbedding", lambda **kw: type("Embed", (), {
+        "model_name": kw.get("model_name"),
+        "embed": lambda self, qs: iter([[1.0, 0.0]]),
+    })())
     resolver = aux.SemanticIntentResolver()
     assert resolver._ensure_loaded() is True
     assert resolver._model.model_name == "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"

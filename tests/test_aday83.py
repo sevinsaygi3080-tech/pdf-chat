@@ -81,7 +81,9 @@ def test_izinli_json_v44_sifir_ve_toplam_24():
 
 
 def test_t2_daraltmalari_yerinde():
-    kayit = _try_pinleri(V44.read_text(encoding="utf-8"))
+    kaynak = V44.read_text(encoding="utf-8") + "\n" + (
+        ROOT / "src" / "pdfchat_url_indirme_ui.py").read_text(encoding="utf-8")
+    kayit = _try_pinleri(kaynak)
 
     def bul(fn_son: str, attr: str) -> list[list[str]]:
         eslesen = [t for f, a, t in kayit

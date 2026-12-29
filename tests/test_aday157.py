@@ -32,7 +32,7 @@ def test_157_varsayilan_sira_ve_anahtarsiz_isareti(monkeypatch):
                         lambda: _ayar("", {"groq": "g1", "ollama": "o1"}))
     # ilk=groq: sira groq > ollama > openrouter > nvidia; son ikisi anahtarsiz
     metin = v44._zincir_gosterim_metni("groq", _ayar("", {"groq": "g1", "ollama": "o1"}))
-    assert metin == "Sıra: Groq > Ollama Cloud > OpenRouter (anahtarsız) > NVIDIA (anahtarsız)"
+    assert metin == "Sıra: Groq > Ollama Cloud > OpenRouter (anahtarsız) > NVIDIA (anahtarsız) > Particle (anahtarsız)"
 
 
 def test_157_ayar_sirasi_ve_ilk_halka_her_zaman(monkeypatch):
@@ -51,7 +51,7 @@ def test_157_env_ayari_gecer(monkeypatch):
     ayar = _ayar("", {"nvidia": "n1", "groq": "g1", "ollama": "o1", "openrouter": "r1"})
     monkeypatch.setattr(v44, "load_settings", lambda: ayar)
     metin = v44._zincir_gosterim_metni("cohere", ayar)
-    assert metin == "Sıra: Cohere > NVIDIA > Groq > Ollama Cloud > OpenRouter"
+    assert metin == "Sıra: Cohere > NVIDIA > Groq > Ollama Cloud > OpenRouter > Particle (anahtarsız)"
 
 
 def test_157_anahtar_degeri_metne_girmez(monkeypatch):

@@ -75,6 +75,7 @@ def _sahte_app():
     obj._maybe_add_ai_msg = lambda *a, **k: None
     obj._deliver_offline_answer = lambda *a, **k: None
     obj._clear_failed_stream = lambda ctx: None
+    obj._pdf_sistem_promptu = lambda *a, **k: None
     obj.update_idletasks = lambda: None
     return obj
 
