@@ -63,17 +63,10 @@ taslağı depo sahibinin onayıyla GitHub Releases sayfasından silinmiştir. Gi
 etiketleri `v3.16.0` ve `v3.17.0` geriye dönük izlenebilirlik için korunur;
 bu etiketlerin artık bir release kaydı yoktur.
 
-Eski bir etiketi kurtarmak gerekirse, "Yerel yedek yayın" ve "Release
-belgelerini tamamla" adımlarını aşağıdaki sırayla uygulayın. Eski bir etiketi
-kurtarırken çalışma ağacını etiket commit'ine sabitleyin:
-
-```bash
-git fetch origin --tags
-git worktree add ../pdf-chat-v3.16.0 v3.16.0
-cd ../pdf-chat-v3.16.0
-GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.16.0 --dry-run
-GITHUB_TOKEN=... python3 scripts/yerel_release.py v3.16.0
-```
+Bu iki etiketi eski araçlarla yeniden yayımlamayın; `v3.16.0` dönemindeki
+betikler Windows EXE paketlemesini içermediği için eksik release üretir.
+Bunun yerine güncel ve eksiksiz `v3.18.0` veya sonraki sürümü kullanın;
+bakım gerekirse yeni bir yama sürümü çıkarın.
 
 ## Adım adım yayın kontrol listesi
 
