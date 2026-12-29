@@ -1,0 +1,62 @@
+name: Tam Test Seti
+
+on:
+  workflow_dispatch:
+    inputs:
+      isci:
+        description: 'Paralel xdist işçi sayısı (varsayılan 4)'
+        required: false
+        default: '4'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tam-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tam-test:
+    name: Tam test seti
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python venv
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements-dev.txt
+
+      - name: Run full test suite
+        env:
+          ISCI: ${{ inputs.isci }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$ISCI" =~ ^[0-9]+$ ]] || (( ISCI < 1 || ISCI > 16 )); then
+            echo "Geçersiz işçi sayısı: $ISCI (1-16 arasında bir tam sayı olmalı)" >&2
+            exit 1
+          fi
+
+          BASETEMP="$(mktemp -d "${RUNNER_TEMP:-/tmp}/pdfchat-tam-XXXXXX")"
+          export PDFCHAT_CI_BASETEMP="$BASETEMP"
+          trap 'rm -rf "$BASETEMP"' EXIT
+
+          RUN=()
+          if command -v xvfb-run >/dev/null 2>&1; then
+            RUN=(xvfb-run -a)
+          fi
+
+          cd src
+          "${RUN[@]}" env \
+            PDFCHAT_TEST_TIMEOUT=180 \
+            PDFCHAT_CI_BASETEMP="$BASETEMP" \
+            ../.venv/bin/python -m pytest \
+            ../tests \
+            -n "$ISCI" --dist worksteal \
+            --basetemp="$BASETEMP/tam" \
+            -q
