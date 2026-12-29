@@ -1073,3 +1073,133 @@ dist/.builder-stamp/<ad>.sha256 stampıyla uyuşmazsa (veya imaj/stamp yoksa)
 rebuild; stamp yalnız başarılı build'den sonra yazılır. Üç builder (nuitka/
 exe/mingw) aynı yapıya geçirildi. Ana imaj (pdf-chat:dev) bilinçli kapsam-
 dışı: onun rebuild'i explicit --build/--all ritüelidir.
+
+---
+
+## aday-140 (2026-12-12): birlikte-koşum aday-92 kırmızıları + aday-91 pypdf toplama hatası
+Kök neden: App penceresinin destroy() yolu, global _DIS_AKTARIM_ONAYI ve _YALNIZ_YEREL_ONAYI köprülerini bırakmıyordu; yıkılan kökün bound-method kalıntıları sonraki testlerin aday-92 kapısında ölü pencereye gitti. destroy() artık yalnız kendi köprüsünü bırakır. aday-91 için pypdf ve pypdfium2 bu makinede eksikti; requirements.txt pinleriyle kuruldu, kod kusursuzdu.
+## aday-139 (2026-12-12): uzak kopyayla uzlaşma
+Uzak 4 commit birleştirildi. Uzak özet: belgeli KVKK onayı (sohbet/belge), markdown dışa aktarım, gizlilik durumu etiketi, açılışta PDF listesi düzeltmesi, CI ve sade README + docs/KULLANIM.md. Yerel zincir işleri korundu: sağlayıcı zinciri belgeli gizlilik bağlamını her halkada taşır; akış düşüşü belge bağlamı içinde çalışır. LICENSE yerel imzayla kaldı. MIN_SIZE 680: uzak gizlilik kontrolleri alt-şeridi büyüttü.
+## PDFium görüntüleyici kolu (2026-12-12)
+
+PdfVisualViewer artık iki motorda da çalışır: pymupdf kuruluysa o,
+yalnız pypdfium2 kuruluysa PDFium katmanı (aday-91 shim). Görüntüleyici
+zaten ortak `fitz` katmanını kullanıyordu; eksik tek parça
+`Rect.get_area` idi (seçim testi kullanır) — shim'e eklendi. Motor yoksa
+mesaj artık motor-nötr: "PDF motoru bulunamadı. pip install pypdfium2".
+Canlı koşum: venv'de pypdfium2 ile open/get_pixmap/search/get_text(words)
++ get_area doğrulandı. Testler: tests/test_pdfium_viewer_branch.py.
+GUI uçtan uca: PdfVisualViewer GUI testleri (aday88/90p/tkinterweb,
+16 passed) `PDFCHAT_PDF_ENGINE=pypdfium2` altında pencerede geçti.
+Fikstürler PDF'i yazmak için gerçek pymupdf ister (shim yazamaz);
+yoksa temiz skip — yalnız yazımı değil, görüntüleyici yolunu sınar.
+## aday-86c sarı bayrak — UI göstergesi (2026-12-12)
+
+OCR dizini oluşturma koşumu bitince rapor artık sarı bayrak satırını taşır:
+şüpheli alan varsa "⚠ Sarı bayrak: bu koşumda N şüpheli alan bulundu;
+görüntüden doğrulayın", yoksa "Sarı bayrak: şüpheli alan yok." Durum
+satırı da şüpheli alan varken sarı (warn) renkte aynı uyarıyı gösterir.
+Sayı yalnız bu koşumdaki yeni OCR sayfalarından toplanır; eski kayıtlar
+sayıya girmez. Test: tests/test_aday86.py::test_sari_bayrak_toplam_ve_rapor.
+## aday-117 bayrakları 3 derleme yoluna da (2026-12-12)
+
+Eskiden aday-117'nin 6 bayrağı yalnız `./pdf-chat.sh --nuitka` (Docker)
+yolundaydı; `scripts/nuitka_derle.sh`, `scripts/nuitka_derle_windows.ps1`
+ve `scripts/nuitka-windows-exe.yml` bayraksız derleniyordu (zeyrek/
+resources/mistune/pygments/huggingface_hub binary'e giremezdi). Üç yerel
+yola aynı 6 bayrak eklendi; `tests/test_aday97.py` içinde pinleniyor.
+#3825 yorumu: taslak hâlâ hazır, gönderim kullanıcıda — başlığına durum
+notu eklendi.
+## aday-138 (2026-12-12): aday-137 düşüş dalı sadeleştirme (inceleme)
+İç `try/finally` ve QA yerellerinin tekrar kurulumu kaldırıldı; dış
+`finally` temizliği sürdürüyor. Davranış aynı.
+## aday-137 (2026-12-12): Akışta ilk kelime öncesi geçici hatada akışsız zincire düşüş
+`_worker_streaming`: `_do_streaming` hiç token akıtmadan geçici hata verirse
+(`_gecici_saglayici_hatasi`) cevap akışsız zincirden (`_call_api_chained`)
+gelir, `on_complete` ile gösterilir. Token akmışsa, akış bitmişse, iptal
+edilmişse ya da hata kalıcıysa (KVKK, HTTP 401) düşüş olmaz. Pinler:
+`tests/test_aday137.py` (sahte işçi; ağ yok).
+## aday-135 (2026-12-12): Akışsız normal sohbete ücretsiz-önce zincir
+`_call_api_chained` (akışsız `call_api` üstünde): `send_message` +
+`send_message_multi` zincirden geçer — yalnız geçici hata
+(`RetryableAPIError`, HTTP 429/500/502/503/504) sıradakine geçirir; kalıcı
+hata, KVKK-reddi ve iptal zinciri durdurur. Akışlı yol (token akışı)
+değişmez; geçiş kuralı `_gecici_saglayici_hatasi` tek yardımcısında toplandı
+(adayı-131 zinciri de bunu kullanır). Bağlam bütçesi yedeğe geçince yeniden
+hesaplanmaz (aday-131 ile aynı sadelik). Pinler: `tests/test_aday135.py`.
+İnceleme tutumu (aday-136): halka kurma `_zincir_halkalari` tek üreticisinde
+toplandı (aday-131/135 aynı iskeleti paylaşır); iptal parametresi akışsız
+sohbetten kaldırıldı (kullanılmıyordu); log kodu `status_code` yerine
+sağlayıcı adını taşır. Davranış birebir.
+## zincir-bozuk-model (2026-12-15): Bozuk model zincir geçişi
+
+Zincir yalnız geçici hatada sıradaki sağlayıcıya geçiyordu. Model
+kaldırılmış, erişime kapalı, koşul onayı eksik, kredi yok veya işlevi
+bozuksa zincir duruyordu. Artık bu beş durum sıradakine geçer.
+Kimlik hatası, KVKK reddi ve iptal zinciri durdurur.
+Kod ayrımı: `MODEL_NOT_FOUND`, `MODEL_TERMS_REQUIRED` ve
+`CREDIT_REQUIRED`. Pinler: `tests/test_aday135.py`,
+`tests/test_aday132.py`, `tests/test_aday109.py`.
+## aday-132 (2026-12-12): NVIDIA NIM sağlayıcı
+Kullanıcı anahtarı canlı sınandı: `GET /v1/models` 200 (33 model);
+sohbet modelleri yanıt verir (`thinkingmachines/inkling-2-small`,
+`poolside/laguna-xs-2.1`, `moonshotai/kimi-k3.1-pro`,
+`nvidia/nemotron-3.5-lightning-30b-a3b`).
+Sağlayıcı en sade hâliyle eklendi: `PROVIDERS["nvidia"]`, anahtar kontrolü
+(`/v1/models`), hız sınırı, `call_nvidia` (akışsız sohbet dalı),
+`_call_economic_summary_once` NVIDIA dalı (OpenRouter ile aynı
+OpenAI-uyumlu `choices` biçimi), `NVIDIA_TIMEOUT_SEC`, zincir sırası
+son halka (`groq > ollama > openrouter > nvidia`), NV düğmesi ve KVKK
+etiketi. Akışlı sohbet değişmez (NVIDIA akışsız çalışır). Pinler:
+`tests/test_aday132.py` (offline fake-session). Anahtar yalnız yerel
+ayar dosyalarında durur; Git'e girmez.
+## aday-131 (2026-12-12): Akışsız yollarda ücretsiz-önce sağlayıcı zinciri
+`_call_economic_summary_chained`: ilk sağlayıcı kullanıcının seçimi; sonra
+ayar `provider_chain` ya da `PDFCHAT_PROVIDER_CHAIN` (virgüllü), varsayılan
+`groq > ollama > openrouter`. Yedek kendi ilk modelini ve kendi anahtarını
+kullanır; anahtarsız atlanır. Yalnız geçici hatada (zaman aşımı, 429, 5xx)
+sıradakine geçilir; kalıcı hata, KVKK-reddi ve iptal zinciri durdurur.
+`strict_exact` (doğrulanmış plan) zincire girmez. Tam metin özeti ve OCR
+soruları zincirle çalışır; normal akışlı sohbet değişmez. Zincir de geçici
+hatayla biterse son hata çağırana gider — ağ yoksa mevcut çevrimdışı yedek
+devrededir (bkz. should_fall_offline).
+## aday-130 (2026-12-12): Yalnız-yerel kalıcı kilit + gönderim-öncesi şeffaflık
+Tasarım: dogrulama/aday-130-yerel-kilit-ui-tasarimi.md (Seçenek-A). Öncelik: env (PDFCHAT_YEREL_SENARYO) > config.toml [gizlilik] yalniz_yerel > varsayılan true. Sağlayıcı satırı altına "Yalnız-yerel modu (belge-içerik ağa-gönderilmez)" düğmesi (anında-kalıcı yazım); chat-başlığında rozet: 🛡 yalnız-yerel / ☁ {sağlayıcı}. Kilit-açık + yerel-yetersiz + anahtar-kurulu ise üç-seçenekli açık onay: bu-sohbet-için-izin / bu-belge-için-hatırla / iptal; iptalde ağ-çağrısı YOK, çevrimdışı ekstraktif yanıt. Ağ-katmanı (aday-92 KVKK kapısı) yedek-kapı olarak aynı akışı uygular. Pinler: tests/test_aday130.py (9 test; üç-dal + env-ezmesi + <50ms toggle + iptalde post-yok + rozet + tek-pencere üç-düğme). MANIFEST.sha256 yenilendi (391 satır; paket_dogrula OK).
+## B1 (2026-12-12): HTML kelime sırası — shim satır-gruplama + span üretimi
+Kök: `_satir_gruplari` `round(oy/2)` anahtarı ±1.4pt baseline-jitter'ı yanlış satırlara bölüyordu + dict span'ları tek-run altında toplayıp bbox-x ile sıralamak karışık fontlu satırda kelimeleri taşıyordu (shim: 'cumlede vurgulu ... Bu'; pymupdf doğru). Düzeltme (`src/pdfchat_pdfium_compat.py`): oy-farkı toleransı (`max(2.0, 0.25×size)`) zincirleme satır gruplama + ardışık-run span'ları (bbox-x sıralama kaldırıldı). Pinler: `tests/test_b1_sira.py` (3 test: jitter'li fikstürde sıra + kaynak pinleri + HTML E2E). Regresyon: aday92/94/95/96/99/130 ile 42 passed; ruff temiz; MANIFEST yenilendi.
+## aday-126 (2026-12-12): test_manager sahte df — ortam-bağımlı 5GB-guard flaky'si kapandı
+Kök: appimage() 5GB-disk-guard'ı gerçek `df -Pk $ROOT/dist` okuyordu; testler tmp_path → küçük-tmpfs'de (`/tmp` ~2GB boş) guard-RED → 3 test düşüyordu (test_all + 2 appimage testi). Kod-bug değil, test-kusuru. Düzeltme: `_mock_project` + `test_all_invokes_expected_steps` fakebin'ine sahte `df` (27GB boş bildirir; eşiğin üstünde) — guard yapısı aynen sınanır, yalnız ölçüm yapaydır. Üretim betiği aynen kaldı. Pinler: test_manager içinde 2 aday-126 testi (sahte-df çıktısı + awk $4 okuması; kaynak pinleri). Doğrulama: test_manager 35 passed; ruff temiz; MANIFEST yenilendi.
+
+## aday-120b Aşama-3 — imza-kapısı + LOUD + tekrarlanabilir-bench (2026-11-19)
+Bırakma artık disk-cache'in pipeline-imzasını bellekteki-indeksle-karşılaştırır
+(bozuk/eski-cache → ERTELE; ~20 s-rebuild-koruması); `_deserialize_index`
+tüm-None-nedenlerini loglar; `bm25_bench.py --disk` restore-kanıtını betikten
+üretir; GUI-grup xvfb-koşumu kabul-listesinde. Genel-in-flight-guard
+kapatıldı (Aşama-4 envanteri: yarış-yok). Semantik-bırakma adayı Aşama-5
+ölçümüyle DÜŞÜK-DEĞERLİ bulundu ve KAPATILDI (kod değişikliği yok; bkz.
+aday-120b belgesi Aşama-5).
+
+
+## Hijyen-üçlüsü kapanışı (2026-11-12): README-bölme + yerel-CI + _send-kararı
+
+- **README-bölme (dr7-O3):** eski-144-aday-bölümü `dogrulama/README-arsiv.md`'ye
+  birebir-taşındı (2509→~95-satır); yeni-bölümler-yine-topa-gelir, birikince-
+  arşive-taşınır. Arşiv-içerik-birebir (wc/grep-teyitli).
+- **Yerel-CI (dr7-O1):** `.github`-YOK bilinçli-süreç-kararı (ZIP/Drive-
+  dağıtımı; GitHub-host-yok) → yerine `scripts/ci_yerel.sh`: tüm-kapı-zinciri
+  tek-komutta (ortam→ruff→collect→duman-testleri→paket+MANIFEST-dogrula).
+- **CI kısa özeti:** `python3 scripts/ci_ozet.py ci-sonuclari` test sayısı, kapsam ve kapı sonuçlarını yazar; kısa görünüm için `python3 scripts/ci_ozet.py --kisa ci-sonuclari`.
+- **_send-refactor (dr7-Y1):** YAPILMAMA-kararı — gözlem-gerçek-ama-defect-değil;
+  942-satırlık-GUI-metodunda-partial-test-örtüsüyle-cerrahi-risk >> okunabilirlik-
+  kazancı (aday-65-decision-deseni). Ters-karar-için-açık-kullanıcı-işi gerekli.
+
+
+## aday-91 F7 (2026-11-17): lisans-katmanı — EULA taslağı + üçüncü-taraf bildirimi
+
+Özel-ticari EULA (LICENSE; yer-tutucular 2026-12-12'de dolduruldu: hak sahibi
+VEDAT ŞAHBAZ; iletişim VSAHBAZ@gmail.com; hukuk Türkiye Cumhuriyeti; yargı
+yeri İzmir iş mahkemeleri) ve
+THIRD_PARTY_NOTICES.md (paket-meta-verilerinden üretilmiş) eklendi.
+Bulgu: EbookLib (EPUB) AGPLv3+ → isteğe-bağlı bağımlılıklara taşındı;
+zorunlu bağımlılık ağacı AGPL-sız. EPUB kodu zaten ImportError-guard'lı.
+Testler: test_aday91.py.
