@@ -71,6 +71,12 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Etiket kaynağını doğrula
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          python3 scripts/etiket_kaynak_dogrula.py "$ETIKET"
+
       - name: Taslak release oluştur
         env:
           GH_TOKEN: ${{ github.token }}
