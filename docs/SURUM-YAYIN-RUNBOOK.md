@@ -23,8 +23,13 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 `.github/workflows/release.yml` etiket push'unda veya
 `workflow_dispatch` ile çalışır:
 
-1. `hazirla`: etiketi doğrular, `APP_VERSION` ile karşılaştırır ve release
-   sayfasını (gerekirse taslak olarak) oluşturur.
+0. `tam_test`: `.github/workflows/tam-test.yml` çağrılır ve tam test seti
+   koşar (~32 dk). Bu kapı yeşil olmadan sonraki işler başlamaz. Aynı iş
+   akışı haftalık olarak (Pazartesi 03:00 UTC) ve `Actions → Tam Test Seti`
+   üzerinden elle de çalıştırılabilir.
+1. `hazirla`: `preflight` ve `tam_test` sonrasında etiketi doğrular,
+   `APP_VERSION` ile karşılaştırır ve release sayfasını (gerekirse taslak
+   olarak) oluşturur.
 2. `appimage` ve `exe`: `hazirla` sonrasında **paralel** çalışır. AppImage
    içerik/boyut kapısından, EXE ise xvfb + Wine duman testinden geçer.
 3. `release`: iki paketi indirir; `SHA256SUMS`, CycloneDX SBOM ve provenance
@@ -143,8 +148,9 @@ gh run list --workflow "Sürüm Paketleri" --limit 5
 gh run watch <RUN_ID> --exit-status
 ```
 
-- [ ] `hazirla`, `appimage`, `exe` ve `release` işlerinin yeşil olduğunu
-  doğrula. Runner bağlantısı koparsa `runner_kurtarma.yml` ikinci denemeyi
+- [ ] `tam_test`, `preflight`, `hazirla`, `appimage`, `exe` ve `release`
+  işlerinin yeşil olduğunu doğrula. Tam test seti yaklaşık 32 dakika sürer.
+  Runner bağlantısı koparsa `runner_kurtarma.yml` ikinci denemeyi
   kendiliğinden başlatır; bir kez daha yeniden denemek için:
 
 ```bash

@@ -1,7 +1,16 @@
 name: Tam Test Seti
 
 on:
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
+    inputs:
+      isci:
+        description: 'Paralel xdist işçi sayısı (varsayılan 4)'
+        required: false
+        default: '4'
+        type: string
+  workflow_call:
     inputs:
       isci:
         description: 'Paralel xdist işçi sayısı (varsayılan 4)'
@@ -34,7 +43,7 @@ jobs:
 
       - name: Run full test suite
         env:
-          ISCI: ${{ inputs.isci }}
+          ISCI: ${{ inputs.isci || '4' }}
         run: |
           set -euo pipefail
           if [[ ! "$ISCI" =~ ^[0-9]+$ ]] || (( ISCI < 1 || ISCI > 16 )); then
