@@ -189,7 +189,7 @@ jobs:
             PIP_CACHE_DIR="$PDFCHAT_CACHE_DIR/pip" \
               "$PDFCHAT_CACHE_DIR/venv/bin/python" -m pip install uv
           fi
-          echo "$(dirname "$uv_bin")" >> "$GITHUB_PATH"
+          dirname "$uv_bin" >> "$GITHUB_PATH"
 
       - name: Sürüm etiketini doğrula
         run: |

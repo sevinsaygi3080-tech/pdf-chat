@@ -27,9 +27,13 @@ concurrency:
 
 jobs:
   tam-test:
-    name: Tam test seti
+    name: Tam test seti (${{ matrix.grup }}/4)
     runs-on: [self-hosted, Linux, X64, pdfchat]
-    timeout-minutes: 120
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        grup: [1, 2, 3, 4]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,9 +45,17 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install -r requirements-dev.txt
 
+      - name: Test grubunu belirle
+        run: |
+          set -euo pipefail
+          python3 scripts/tam_test_gruplari.py \
+            --grup "${{ matrix.grup }}" --toplam 4 \
+            > "$RUNNER_TEMP/test-grubu.txt"
+
       - name: Run full test suite
         env:
           ISCI: ${{ inputs.isci || '4' }}
+          GRUP: ${{ matrix.grup }}
         run: |
           set -euo pipefail
           if [[ ! "$ISCI" =~ ^[0-9]+$ ]] || (( ISCI < 1 || ISCI > 16 )); then
@@ -60,12 +72,14 @@ jobs:
             RUN=(xvfb-run -a)
           fi
 
+          mapfile -t TEST_DOSYALARI < <(sed 's#^#../#' "$RUNNER_TEMP/test-grubu.txt")
           cd src
           "${RUN[@]}" env \
             PDFCHAT_TEST_TIMEOUT=180 \
             PDFCHAT_CI_BASETEMP="$BASETEMP" \
             ../.venv/bin/python -m pytest \
-            ../tests \
+            "${TEST_DOSYALARI[@]}" \
             -n "$ISCI" --dist worksteal \
-            --basetemp="$BASETEMP/tam" \
+            --basetemp="$BASETEMP/tam-$GRUP" \
+            --durations=20 --durations-min=1.0 \
             -q

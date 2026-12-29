@@ -13,6 +13,9 @@ def test_tam_test_workflow_pinleri():
     assert "cron: '0 3 * * 1'" in y
     assert "workflow_dispatch:" in y
     assert "group: tam-test-${{ github.workflow }}-${{ github.ref }}" in y
+    assert "grup: [1, 2, 3, 4]" in y
+    assert "timeout-minutes: 30" in y
+    assert "--durations=20" in y
 
 
 def test_tam_test_yaml_gecerli():
