@@ -115,27 +115,26 @@ python3 scripts/artefakt_tazelik.py --strict
 python3 scripts/paket_dogrula.py
 ```
 
-- [ ] Sürüm hazırlığı için ayrı dal aç ve planı önce gör:
+- [ ] Sürüm hazırlığı planını önce gör:
 
 ```bash
-git switch -c surum/vX.Y.Z
-python3 scripts/surum_yayinla.py vX.Y.Z --dry-run
+python3 scripts/surum_yayinla.py vX.Y.Z --pr --dry-run
 ```
 
 ### 2. Sürümü etiketle ve yayını tetikle
 
 - [ ] Sürümü yükselt, MANIFEST'i tazele, sürüm/meta commit'lerini oluştur ve
-  etiketi yerelde koy. `--no-push`, korumalı `main` dalına push yapılmamasını
-  sağlar:
+  `origin/main` tabanlı sürüm dalını push et; PR'ı aç:
 
 ```bash
-python3 scripts/surum_yayinla.py vX.Y.Z --no-push
-git push -u origin surum/vX.Y.Z
-gh pr create --fill
+python3 scripts/surum_yayinla.py vX.Y.Z --pr
+gh pr create --fill --base main
 ```
 
-- [ ] PR zorunlu kontrollerden yeşil geçip birleştikten sonra etiketi push
-  et; release iş akışı etiket push'uyla kendiliğinden başlar:
+- [ ] PR'ı **merge commit** ile birleştir; squash veya rebase etiketin
+  gösterdiği commit'i `main` geçmişinden koparır. PR zorunlu kontrollerden
+  yeşil geçip birleştikten sonra etiketi push et; release iş akışı etiket
+  push'uyla kendiliğinden başlar:
 
 ```bash
 git switch main
