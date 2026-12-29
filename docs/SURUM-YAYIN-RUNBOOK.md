@@ -21,7 +21,7 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 
 ## CI ve otomasyon
 
-- `.github/workflows/ci.yml`: secret scan, manifest doğrulama, release dry-run, `actionlint` ve duman testleri.
+- `.github/workflows/ci.yml`: secret scan, manifest doğrulama, sürüm etiketi doğrulaması (`Release dry-run` işi), `actionlint` ve duman testleri.
 - `.github/workflows/tam-test.yml`: tam test seti; haftalık Pazartesi 03:00 UTC ve sürüm öncesi kapı. Elle: `gh workflow run "Tam Test Seti" -f isci=4`.
 - `.github/workflows/surum-butunlugu.yml`: haftalık yayın bütünlüğü; elle: `gh workflow run "Sürüm Bütünlüğü" -f etiket=vX.Y.Z`.
 - `.github/workflows/runner_saglik.yml`: 10 dakikalık kuyruk denetimi; 10 dakikayı aşan işlerde `Runner sağlık uyarısı` issue'su açar.

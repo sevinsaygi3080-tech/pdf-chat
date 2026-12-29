@@ -96,7 +96,7 @@ Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse paralel o
 
 Depo iki CI katmanı kullanır:
 
-- **GitHub Actions — `CI`**: Her push ve PR'da secret scan, `MANIFEST.sha256` doğrulaması, release dry-run, `actionlint` workflow doğrulaması ve duman testlerini koşar.
+- **GitHub Actions — `CI`**: Her push ve PR'da secret scan, `MANIFEST.sha256` doğrulaması, sürüm etiketi doğrulaması (`Release dry-run` işi), `actionlint` workflow doğrulaması ve duman testlerini koşar.
 - **CircleCI — `checks`**: Hızlı geri bildirim için ruff, manifest/secret scan ve odaklı release testlerini çalıştırır.
 
 Uzun doğrulamalar self-hosted `armut-pdfchat` runner'ında zamanlanır:
