@@ -18,6 +18,17 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 - Sürüm numarası `src/pdfchat_version.py` içindeki `APP_VERSION` ile
   eşleşmelidir. Etiket biçimi `vX.Y.Z` olmalıdır.
 
+## CI ve otomasyon
+
+- `.github/workflows/ci.yml`: secret scan, manifest doğrulama, release dry-run, `actionlint` ve duman testleri.
+- `.github/workflows/tam-test.yml`: tam test seti; haftalık Pazartesi 03:00 UTC ve sürüm öncesi kapı. Elle: `gh workflow run "Tam Test Seti" -f isci=4`.
+- `.github/workflows/surum-butunlugu.yml`: haftalık yayın bütünlüğü; elle: `gh workflow run "Sürüm Bütünlüğü" -f etiket=vX.Y.Z`.
+- `.github/workflows/runner_saglik.yml`: 10 dakikalık kuyruk denetimi; 10 dakikayı aşan işlerde `Runner sağlık uyarısı` issue'su açar.
+- `.github/workflows/runner_kurtarma.yml`: runner bağlantısı kopan başarısız koşuları bir kez yeniden dener.
+- CircleCI: `.circleci/config.yml` içindeki `checks` işi hızlı PR kontrollerini yapar; uzun derleme ve tam test self-hosted runner'da kalır.
+
+`main` için zorunlu kontroller: `Secret scan`, `Manifest check`, `Release dry-run`, `validate` ve `ci/circleci: checks`. Güncel sürüm `v3.18.0`'dir; `v3.16.0` ve `v3.17.0` release kayıtları sahip onayıyla kaldırılmış, Git etiketleri korunmuştur.
+
 ## Yayın akışı özeti
 
 `.github/workflows/release.yml` etiket push'unda veya
