@@ -50,10 +50,10 @@ def test_ev_korumasi_modul_veri_yamasi_durdurur(monkeypatch):
     monkeypatch.undo()
 
 
-def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch):
+def test_ev_korumasi_modul_yamasi_gecici_icinde_gecer(monkeypatch, tmp_path):
     """tmp_path yaması kırmızı yapmaz (normal test biçimi)."""
     import pdf_chat_app_v44 as app
-    monkeypatch.setattr(app, "DATA_DIR", "/tmp/pdfchat-tests-x/data")
+    monkeypatch.setattr(app, "DATA_DIR", str(tmp_path / "data"))
     conftest._gercek_evi_koru()  # istisna yoksa geçer
 
 

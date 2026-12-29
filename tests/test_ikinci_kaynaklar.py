@@ -425,10 +425,10 @@ def test_dockerfile_ve_selftest_ct2_duman_kapisi():
     assert kabuk.count("tiktoken, ctranslate2, sentencepiece,") == 2
 
 
-def test_motor_hata_mesaji_gercek_hatayi_gosterir(monkeypatch):
+def test_motor_hata_mesaji_gercek_hatayi_gosterir(monkeypatch, tmp_path):
     """ImportError maskelenmez: hangi modülün neden yüklenemediği mesajda."""
     import pdfchat_translate as tr
-    monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", "/tmp/olmayan-deney-taşınabilir")
+    monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path / "olmayan-deney-taşınabilir"))
     motor = tr.YerelCeviri()
     monkeypatch.setitem(sys.modules, "ctranslate2", None)  # import → ImportError
     with pytest.raises(tr.CeviriMotoruHata) as ei:

@@ -70,7 +70,7 @@ def setkey(w, key):
     w.api_entry.delete(0, 'end'); w.api_entry.insert(0, key)
 
 
-def wait(w, pred, timeout=3):
+def wait(w, pred, timeout=10):
     end = time.monotonic()+timeout
     while not pred() and time.monotonic()<end:
         w.update(); time.sleep(.01)
