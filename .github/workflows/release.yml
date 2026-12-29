@@ -45,6 +45,8 @@ jobs:
     steps:
       - name: Depoyu çek
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
       - name: Release ortamı ön kontrolü
         env:
@@ -71,6 +73,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
       - name: Sürüm etiketini doğrula
         run: |
@@ -78,11 +81,23 @@ jobs:
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
 
+      - name: Etiket kaynağını doğrula
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          python3 scripts/etiket_kaynak_dogrula.py "$ETIKET"
+          echo "ETIKET_COMMIT=$(git rev-parse "refs/tags/$ETIKET^{commit}")" >> "$GITHUB_ENV"
+
       - name: Taslak release oluştur
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          uzak=$(git ls-remote --tags origin "refs/tags/$ETIKET^{}" | awk '{print $1}')
+          if [ "$uzak" != "$ETIKET_COMMIT" ]; then
+            echo "HATA: etiket uzakta taşınmış ($ETIKET): $uzak != $ETIKET_COMMIT" >&2
+            exit 1
+          fi
           if gh release view "$ETIKET" >/dev/null 2>&1; then
             echo "Release zaten var: $ETIKET"
           else
@@ -104,6 +119,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
       - name: Sürüm etiketini doğrula
         run: |
@@ -178,6 +194,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
       - name: uv kur
         run: |
@@ -266,12 +283,20 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
           surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
           echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Etiket kaynağını doğrula
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          python3 scripts/etiket_kaynak_dogrula.py "$ETIKET"
+          echo "ETIKET_COMMIT=$(git rev-parse "refs/tags/$ETIKET^{commit}")" >> "$GITHUB_ENV"
 
       - name: Paketleri indir
         env:
@@ -301,6 +326,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          uzak=$(git ls-remote --tags origin "refs/tags/$ETIKET^{}" | awk '{print $1}')
+          if [ "$uzak" != "$ETIKET_COMMIT" ]; then
+            echo "HATA: etiket uzakta taşınmış ($ETIKET): $uzak != $ETIKET_COMMIT" >&2
+            exit 1
+          fi
           if [[ "$TASLAK" == "true" ]]; then
             python3 scripts/release_dogrula.py "$ETIKET" \
               --dosya-dizini release-dosyalari --taslak
