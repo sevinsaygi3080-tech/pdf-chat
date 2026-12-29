@@ -14,7 +14,8 @@ concurrency:
 jobs:
   secret-scan:
     name: Secret scan
-    runs-on: [self-hosted, Linux, X64, pdfchat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,7 +25,8 @@ jobs:
 
   manifest-check:
     name: Manifest check
-    runs-on: [self-hosted, Linux, X64, pdfchat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +36,8 @@ jobs:
 
   release-dry-run:
     name: Release dry-run
-    runs-on: [self-hosted, Linux, X64, pdfchat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,14 +64,38 @@ jobs:
 
       - name: Run ruff and focused tests
         run: |
-          .venv/bin/python -m ruff check scripts/gizli_anahtar_tara.py tests/test_gizli_anahtar_tara.py
-          .venv/bin/python -m pytest tests/test_gizli_anahtar_tara.py -p no:cacheprovider -q
+          .venv/bin/python -m ruff check \
+            scripts/gizli_anahtar_tara.py \
+            tests/test_gizli_anahtar_tara.py \
+            tests/test_ci_runner_guvenligi.py
+          .venv/bin/python -m pytest \
+            tests/test_gizli_anahtar_tara.py \
+            tests/test_ci_runner_guvenligi.py \
+            -p no:cacheprovider -q
 
   validate:
-    runs-on: [self-hosted, Linux, X64, pdfchat]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+
+      - name: Install display and Tk dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-tk xvfb
+
+      - name: Validate workflow files
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" -w /repo \
+            rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 \
+            -color
 
       - name: Run CI smoke checks
         env:
