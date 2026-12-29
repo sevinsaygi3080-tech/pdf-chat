@@ -60,19 +60,19 @@ EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde x
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
-`main` dalı korumalı olduğu için sürüm hazırlığı ayrı bir dalda yapılır ve PR
-ile birleştirilir. Sürümü yükseltmek, MANIFEST'i tazelemek, sürüm ve meta
-commit'lerini oluşturmak ve yerel etiketi koymak için:
+`main` dalı korumalı olduğu için sürüm hazırlığı `--pr` ile ayrı bir daldan
+PR olarak açılır. Komut `origin/main` tabanlı `surum/v...` dalını oluşturur,
+sürüm ve meta commit'lerini hazırlar, yalnız dalı push eder:
 
 ```bash
-git switch -c surum/v<YENI_SURUM>
-python3 scripts/surum_yayinla.py v<YENI_SURUM> --no-push
-git push -u origin surum/v<YENI_SURUM>
-gh pr create --fill
+python3 scripts/surum_yayinla.py v<YENI_SURUM> --pr
+gh pr create --fill --base main
 ```
 
-PR zorunlu kontrollerle yeşile gelip birleştikten sonra etiketi push ederek
-release iş akışını tetikleyin:
+Release PR'ını squash veya rebase değil **merge commit** ile birleştirin;
+aksi halde etiketin gösterdiği commit `main` geçmişinde kalmaz. PR zorunlu
+kontrollerle yeşile gelip birleştikten sonra etiketi push ederek release iş
+akışını tetikleyin:
 
 ```bash
 git switch main
@@ -80,10 +80,10 @@ git pull --ff-only origin main
 git push origin v<YENI_SURUM>
 ```
 
-`--no-push` olmadan çalıştırılan komut doğrudan `main`'e push etmeye çalışır
-ve korumalı dalda reddedilir. Yalnızca meta commit'ini ve etiketi hazırlamak
-için `python3 scripts/surum_etiketle.py v<APP_VERSION>` kullanılabilir; bu
-durumda da dal ve etiket, PR birleştikten sonra ayrı ayrı push edilir.
+`--pr` yalnızca temiz `main` dalından çalışır ve uzak sürüm dalı varsa
+durdurur. `--no-push`, dal ve etiketi hazırlayıp push etmeden bırakır. Dal ve
+etiketi elle hazırlamak için `python3 scripts/surum_etiketle.py v<APP_VERSION>`
+kullanılabilir.
 
 Meta commit'i etiketten önce geldiği için etiket ağacı yayımlanan
 artefaktların BUILD-COMMIT kaydını birebir taşır; release iş akışı da derleme

@@ -14,6 +14,7 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import fcntl
 import re
 import shutil
 import subprocess
@@ -33,11 +34,33 @@ _SURUM_DESEN = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z._-]*$")
 _GIT = shutil.which("git") or "git"
 
 
-def _git(kok: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [_GIT, "-C", str(kok), *args], capture_output=True, text=True,
-        check=False,
-    )
+def _git(kok: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            [_GIT, "-C", str(kok), *args], capture_output=True, text=True,
+            check=False, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(
+            [_GIT, "-C", str(kok), *args], 124, "",
+            "git komutu zaman aşımına uğradı",
+        )
+
+
+def _kilit_al(kok: Path):
+    git_dizini = _git(kok, "rev-parse", "--git-dir").stdout.strip()
+    if not git_dizini:
+        return None
+    yol = Path(git_dizini)
+    if not yol.is_absolute():
+        yol = kok / yol
+    kilit = open(yol / "pdfchat-release.lock", "w", encoding="utf-8")
+    try:
+        fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        kilit.close()
+        return None
+    return kilit
 
 
 def _mevcut_surum(kok: Path) -> str:
@@ -63,23 +86,43 @@ def yayinla(kok: Path, surum: str, *, dry_run: bool = False,
     if _git(kok, "rev-parse", "--is-inside-work-tree").returncode != 0:
         print(f"HATA: git deposu değil: {kok}", file=sys.stderr)
         return 1
-    if _git(kok, "rev-parse", "--verify", "--quiet", f"refs/tags/{etiket}").returncode == 0:
-        print(f"HATA: etiket zaten var: {etiket}", file=sys.stderr)
-        return 1
     if _git(kok, "status", "--porcelain").stdout.strip():
         print("HATA: çalışma ağacı temiz değil; önce değişiklikleri "
               "commit'leyin veya temizleyin.", file=sys.stderr)
         return 1
     dal = _dal_adi(kok)
+    if pr and dal == "main":
+        hedef_dal = f"surum/{etiket}"
+        dal_var = _git(kok, "rev-parse", "--verify", "--quiet",
+                       f"refs/heads/{hedef_dal}").returncode == 0
+        etiket_var = _git(kok, "rev-parse", "--verify", "--quiet",
+                          f"refs/tags/{etiket}").returncode == 0
+        if dal_var and etiket_var:
+            it = _git(
+                kok, "-c", "push.followTags=false", "push", "-u",
+                "--no-follow-tags", "origin",
+                f"refs/heads/{hedef_dal}:refs/heads/{hedef_dal}", timeout=120,
+            )
+            if it.returncode != 0:
+                print(f"HATA: sürüm dalı itilemedi: "
+                      f"{(it.stderr or it.stdout).strip()}", file=sys.stderr)
+                return 1
+            print(f"sürüm dalı yeniden push edildi: {hedef_dal}")
+            print("PR açmak için: gh pr create --fill --base main")
+            print("PR'ı merge commit ile birleştirin; squash/rebase etiketi ana dala taşımaz.")
+            print(f"PR birleştikten sonra etiketi tetikleyin: git push origin {etiket}")
+            return 0
+    if _git(kok, "rev-parse", "--verify", "--quiet", f"refs/tags/{etiket}").returncode == 0:
+        print(f"HATA: etiket zaten var: {etiket}", file=sys.stderr)
+        return 1
     if (push or pr) and not dal:
         print("HATA: --pr veya push için bir dalda olunmalı (detached HEAD değil).",
               file=sys.stderr)
         return 1
-    if push and not pr and dal == "main":
-        print("HATA: 'main' korumalı; doğrudan push yapılamaz. "
-              "Sürüm dalı için --pr kullanın veya --no-push ile hazırlayın.",
-              file=sys.stderr)
+    if pr and dal != "main":
+        print("HATA: --pr yalnızca main dalından çalıştırılmalı.", file=sys.stderr)
         return 1
+    guard_error = push and not pr and dal == "main"
     try:
         mevcut = _mevcut_surum(kok)
     except (OSError, ValueError) as hata:
@@ -92,21 +135,45 @@ def yayinla(kok: Path, surum: str, *, dry_run: bool = False,
     if dry_run:
         print(f"dry-run: sürüm {mevcut} -> {surum}")
         if pr:
-            hedef_dal = f"surum/{etiket}" if dal == "main" else dal
+            hedef_dal = f"surum/{etiket}"
             print(f"dry-run: dal {hedef_dal}, {VERSIYON_DOSYASI}, MANIFEST, "
                   f"meta commit, tag {etiket}; yalnız dal push edilecek")
         else:
             print(f"dry-run: {VERSIYON_DOSYASI}, MANIFEST, meta commit, tag {etiket}"
                   + (", push ve release tetikleme" if push else ""))
+        if guard_error:
+            print("dry-run: uyarı — main'e doğrudan push korumalı dalda reddedilir.")
         return 0
 
-    if pr and dal == "main":
+    if guard_error:
+        print("HATA: 'main' korumalı; doğrudan push yapılamaz. "
+              "Sürüm dalı için --pr kullanın veya --no-push ile hazırlayın.",
+              file=sys.stderr)
+        return 1
+
+    if pr:
         hedef_dal = f"surum/{etiket}"
         if _git(kok, "rev-parse", "--verify", "--quiet",
                 f"refs/heads/{hedef_dal}").returncode == 0:
             print(f"HATA: sürüm dalı zaten var: {hedef_dal}", file=sys.stderr)
             return 1
-        gecis = _git(kok, "switch", "-c", hedef_dal)
+        uzak_dal = _git(kok, "ls-remote", "--heads", "origin",
+                        f"refs/heads/{hedef_dal}", timeout=120)
+        if uzak_dal.returncode != 0:
+            print(f"HATA: uzak sürüm dalı denetlenemedi: "
+                  f"{(uzak_dal.stderr or uzak_dal.stdout).strip()}",
+                  file=sys.stderr)
+            return 1
+        if uzak_dal.stdout.strip():
+            print(f"HATA: sürüm dalı uzakta zaten var: {hedef_dal}",
+                  file=sys.stderr)
+            return 1
+        getir = _git(kok, "fetch", "origin", "main", timeout=120)
+        if getir.returncode != 0:
+            print(f"HATA: origin/main getirilemedi: "
+                  f"{(getir.stderr or getir.stdout).strip()}", file=sys.stderr)
+            return 1
+        gecis = _git(kok, "switch", "-c", hedef_dal, "origin/main")
         if gecis.returncode != 0:
             print(f"HATA: sürüm dalı oluşturulamadı: "
                   f"{(gecis.stderr or gecis.stdout).strip()}", file=sys.stderr)
@@ -131,13 +198,17 @@ def yayinla(kok: Path, surum: str, *, dry_run: bool = False,
         return sonuc
     if pr:
         dal = _dal_adi(kok)
-        it = _git(kok, "push", "-u", "origin", dal)
+        it = _git(
+            kok, "-c", "push.followTags=false", "push", "-u", "--no-follow-tags",
+            "origin", f"refs/heads/{dal}:refs/heads/{dal}", timeout=120,
+        )
         if it.returncode != 0:
             print(f"HATA: sürüm dalı itilemedi: "
                   f"{(it.stderr or it.stdout).strip()}", file=sys.stderr)
             return 1
         print(f"sürüm dalı push edildi: {dal}")
         print("PR açmak için: gh pr create --fill --base main")
+        print("PR'ı merge commit ile birleştirin; squash/rebase etiketi ana dala taşımaz.")
         print(f"PR birleştikten sonra etiketi tetikleyin: git push origin {etiket}")
     return 0
 
@@ -155,9 +226,17 @@ def main(argv: list[str] | None = None) -> int:
     gruplu.add_argument("--pr", action="store_true",
                         help="Sürüm dalı oluştur, dalı push et; etiketi PR sonrasına bırak")
     secenek = ayar.parse_args(argv)
-    return yayinla(secenek.repo, secenek.surum,
-                   dry_run=secenek.dry_run, push=not secenek.no_push,
-                   pr=secenek.pr)
+    kok = secenek.repo.resolve()
+    kilit = _kilit_al(kok)
+    if kilit is None:
+        print("HATA: başka bir sürüm yayını sürüyor.", file=sys.stderr)
+        return 1
+    try:
+        return yayinla(kok, secenek.surum,
+                       dry_run=secenek.dry_run, push=not secenek.no_push,
+                       pr=secenek.pr)
+    finally:
+        kilit.close()
 
 
 if __name__ == "__main__":

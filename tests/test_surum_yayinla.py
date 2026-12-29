@@ -43,6 +43,8 @@ def _uzak_ekle(kok: Path, tmp_path: Path) -> Path:
     uzak = tmp_path / "origin.git"
     subprocess.run(["git", "init", "--bare", "-q", str(uzak)], check=True)
     _git(kok, "remote", "add", "origin", str(uzak))
+    dal = _git(kok, "branch", "--show-current")
+    _git(kok, "push", "-q", "-u", "origin", dal)
     return uzak
 
 
@@ -97,6 +99,29 @@ def test_main_dalginda_dogrudan_push_reddedilir(tmp_path):
     assert 'APP_VERSION = "3.16.0"' in (
         kok / "src" / "pdfchat_version.py").read_text(encoding="utf-8")
     assert _git(kok, "status", "--porcelain") == ""
+
+
+def test_main_dalginda_dry_run_plan_verir(tmp_path):
+    kok = _repo(tmp_path)
+    _git(kok, "branch", "-m", "main")
+    _uzak_ekle(kok, tmp_path)
+    r = subprocess.run(
+        [sys.executable, str(BETIK), "v3.17.0", "--repo", str(kok), "--dry-run"],
+        capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert "dry-run:" in r.stdout
+    assert 'APP_VERSION = "3.16.0"' in (
+        kok / "src" / "pdfchat_version.py").read_text(encoding="utf-8")
+
+
+def test_pr_modu_main_disinda_reddedilir(tmp_path):
+    kok = _repo(tmp_path)
+    _git(kok, "branch", "-m", "main")
+    _git(kok, "switch", "-c", "konu")
+    _uzak_ekle(kok, tmp_path)
+    r = subprocess.run([sys.executable, str(BETIK), "v3.17.0", "--repo", str(kok), "--pr"],
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and "main" in r.stderr
 
 
 def test_pr_modu_dal_olusturur_ve_etiketi_itmez(tmp_path):
