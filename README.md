@@ -60,17 +60,30 @@ EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde x
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
-Tek komutla sürümü yükseltmek, MANIFEST'i tazelemek, sürüm ve meta
-commit'lerini oluşturmak, etiketi bu commit'e koymak ve dal + etiketi push
-edip release iş akışını tetiklemek için:
+`main` dalı korumalı olduğu için sürüm hazırlığı ayrı bir dalda yapılır ve PR
+ile birleştirilir. Sürümü yükseltmek, MANIFEST'i tazelemek, sürüm ve meta
+commit'lerini oluşturmak ve yerel etiketi koymak için:
 
 ```bash
-python3 scripts/surum_yayinla.py v<YENI_SURUM>
+git switch -c surum/v<YENI_SURUM>
+python3 scripts/surum_yayinla.py v<YENI_SURUM> --no-push
+git push -u origin surum/v<YENI_SURUM>
+gh pr create --fill
 ```
 
-Yalnızca sürümün mevcut kaynak commit'ine sabitlenmiş meta commit'ini ve
-etiketi oluşturmak için `python3 scripts/surum_etiketle.py v<APP_VERSION> --push`
-kullanılabilir.
+PR zorunlu kontrollerle yeşile gelip birleştikten sonra etiketi push ederek
+release iş akışını tetikleyin:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git push origin v<YENI_SURUM>
+```
+
+`--no-push` olmadan çalıştırılan komut doğrudan `main`'e push etmeye çalışır
+ve korumalı dalda reddedilir. Yalnızca meta commit'ini ve etiketi hazırlamak
+için `python3 scripts/surum_etiketle.py v<APP_VERSION>` kullanılabilir; bu
+durumda da dal ve etiket, PR birleştikten sonra ayrı ayrı push edilir.
 
 Meta commit'i etiketten önce geldiği için etiket ağacı yayımlanan
 artefaktların BUILD-COMMIT kaydını birebir taşır; release iş akışı da derleme
@@ -84,6 +97,21 @@ GITHUB_TOKEN=... python3 scripts/yerel_release.py v<APP_VERSION>
 ```
 
 Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse paralel olarak Docker ile derler, `.sha256` dosyalarını üretir ve GitHub Release'ini REST API üzerinden oluşturup tüm paketleri yükler. Derleme önbellekleri varsayılan olarak `~/.cache/pdfchat` altında kalıcı tutulur; `PDFCHAT_CACHE_DIR` ve `PDFCHAT_MODEL_CACHE` ile paylaşılan bir konuma yönlendirilebilir. Windows EXE derlemesi için konakta Python/pip/uv ve Wine derleme imajı gerekir. `--dry-run` yalnız doğrulayıp planı yazar.
+
+## CI ve doğrulama
+
+Depo iki CI katmanı kullanır:
+
+- **GitHub Actions — `CI`**: Her push ve PR'da secret scan, `MANIFEST.sha256` doğrulaması, sürüm etiketi doğrulaması (`Release dry-run` işi), `actionlint` workflow doğrulaması ve duman testlerini koşar.
+- **CircleCI — `checks`**: Hızlı geri bildirim için ruff, manifest/secret scan ve odaklı release testlerini çalıştırır.
+
+Uzun doğrulamalar self-hosted `armut-pdfchat` runner'ında zamanlanır:
+
+- **Tam Test Seti**: Haftalık (Pazartesi 03:00 UTC) ve her sürüm öncesi zorunlu kapı olarak tüm test setini koşar; `Actions → Tam Test Seti → Run workflow` ile elle başlatılabilir.
+- **Sürüm Bütünlüğü**: Pazartesi 05:00 UTC'de en son yayımlanmış sürümün asset'lerini, `SHA256SUMS` dosyasını, API SHA-256 özetlerini ve AppImage `--self-test` sonucunu doğrular.
+- **Runner Sağlık Kontrolü**: Her 10 dakikada bir kuyruğu denetler; 10 dakikadan uzun bekleyen iş varsa `Runner sağlık uyarısı` issue'su açar.
+
+`main` dalına doğrudan push kapalıdır; değişiklikler PR ve zorunlu kontrollerle birleştirilir. Güncel eksiksiz sürüm `v3.18.0`'dir; `v3.16.0` ve `v3.17.0` için eksik release kayıtları kaldırılmıştır, Git etiketleri korunur. Ayrıntılar için [Sürüm Yayını Runbook'u](docs/SURUM-YAYIN-RUNBOOK.md).
 
 ## Belgeler
 
