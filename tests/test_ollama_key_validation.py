@@ -67,7 +67,7 @@ def window(monkeypatch, tmp_path):
 
 
 def setkey(w, key):
-    w.api_entry.delete(0, 'end'); w.api_entry.insert(0, key)
+    w._api_text_var.set(key)
 
 
 def wait(w, pred, timeout=10):
