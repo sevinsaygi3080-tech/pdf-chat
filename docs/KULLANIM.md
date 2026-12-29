@@ -68,7 +68,7 @@ Kenar çubuğundaki `Çeviri Geçmişi` düğmesi kayıtlı belge ve not çeviri
 
 ## Sağlayıcılar ve gizlilik
 
-Uygulama arayüzünde şu sohbet sağlayıcıları desteklenir: **Groq**, **Ollama**, **Cohere** ve **OpenRouter**. Hesap, model ve API anahtarı gereksinimleri sağlayıcıya göre değişir. Ollama varsayılan olarak `https://ollama.com` bulut servisini kullanır. Kendi yerel Ollama sunucunuzu kullanmak için `PDFCHAT_OLLAMA_BASE_URL` veya uygulama ayarındaki `ollama_base_url` değerini, uygulamanın çalıştığı ortamdan erişilebilen sunucu adresine ayarlayın. Docker içindeki `localhost`, ana makineniz değil uygulama konteyneridir.
+Uygulama arayüzünde şu sohbet sağlayıcıları desteklenir: **Groq**, **Ollama**, **Cohere**, **OpenRouter** ve **NVIDIA**. NVIDIA sağlayıcısı NVIDIA NIM API anahtarı ister ve akışsız sohbet dalıyla çalışır. Hesap, model ve API anahtarı gereksinimleri sağlayıcıya göre değişir. Ollama varsayılan olarak `https://ollama.com` bulut servisini kullanır. Kendi yerel Ollama sunucunuzu kullanmak için `PDFCHAT_OLLAMA_BASE_URL` veya uygulama ayarındaki `ollama_base_url` değerini, uygulamanın çalıştığı ortamdan erişilebilen sunucu adresine ayarlayın. Docker içindeki `localhost`, ana makineniz değil uygulama konteyneridir.
 
 Bulut sağlayıcısına PDF içeriği gönderilmeden önce uygulama açık onay ister; onay verilmezse ilgili istek gönderilmez. Yerel Ollama adresi kullanıldığında belge metni bu cihazdan çıkmaz. Sağlayıcıya gönderilen içerikler ilgili hizmetin gizlilik koşullarına tabidir.
 
