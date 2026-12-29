@@ -7,8 +7,9 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 
 ## Ön koşullar
 
-- Depo `main` dalında ve çalışma ağacı temiz olmalı; detached HEAD ile
-  `surum_yayinla.py` push yapamaz.
+- Çalışma ağacı temiz olmalı. `main` korumalı olduğundan sürüm hazırlığı
+  ayrı bir dalda yapılır ve PR ile birleştirilir; `main`'e doğrudan push
+  edilemez. Detached HEAD ile `--no-push` dışında komut çalıştırılmaz.
 - Docker çalışıyor olmalı. Windows EXE derlemesi için konakta Python, pip,
   uv ve Wine derleme imajı gerekir.
 - GitHub Actions self-hosted runner'ı `[self-hosted, Linux, X64, pdfchat]`
@@ -123,23 +124,35 @@ python3 scripts/artefakt_tazelik.py --strict
 python3 scripts/paket_dogrula.py
 ```
 
-- [ ] Yeni sürüm planını önce gör:
+- [ ] Sürüm hazırlığı için ayrı dal aç ve planı önce gör:
 
 ```bash
+git switch -c surum/vX.Y.Z
 python3 scripts/surum_yayinla.py vX.Y.Z --dry-run
 ```
 
 ### 2. Sürümü etiketle ve yayını tetikle
 
-- [ ] Tek komutla sürümü yükselt, MANIFEST'i tazele, sürüm/meta
-  commit'lerini oluştur, etiketi koy ve `main` ile etiketi push et:
+- [ ] Sürümü yükselt, MANIFEST'i tazele, sürüm/meta commit'lerini oluştur ve
+  etiketi yerelde koy. `--no-push`, korumalı `main` dalına push yapılmamasını
+  sağlar:
 
 ```bash
-python3 scripts/surum_yayinla.py vX.Y.Z
+python3 scripts/surum_yayinla.py vX.Y.Z --no-push
+git push -u origin surum/vX.Y.Z
+gh pr create --fill
 ```
 
-Bu komut başarılıysa release iş akışı etiket push'uyla kendiliğinden
-başlar. Elle tetiklemek gerekiyorsa:
+- [ ] PR zorunlu kontrollerden yeşil geçip birleştikten sonra etiketi push
+  et; release iş akışı etiket push'uyla kendiliğinden başlar:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git push origin vX.Y.Z
+```
+
+Elle tetiklemek gerekiyorsa:
 
 ```bash
 gh workflow run "Sürüm Paketleri" -f etiket=vX.Y.Z

@@ -54,17 +54,30 @@ EXE yüklenmeden önce duman testi koşar: `scripts/exe_duman.sh` imaj içinde x
 
 EXE'yi elle derlemeden önce `bash scripts/exe_site_hazirla.sh` çalıştırın. Bu betik `build/py-site` klasörünü hazırlar; `Dockerfile.exe` bu klasörü kullanır. GitHub Actions bu adımı kendisi yapar.
 
-Tek komutla sürümü yükseltmek, MANIFEST'i tazelemek, sürüm ve meta
-commit'lerini oluşturmak, etiketi bu commit'e koymak ve dal + etiketi push
-edip release iş akışını tetiklemek için:
+`main` dalı korumalı olduğu için sürüm hazırlığı ayrı bir dalda yapılır ve PR
+ile birleştirilir. Sürümü yükseltmek, MANIFEST'i tazelemek, sürüm ve meta
+commit'lerini oluşturmak ve yerel etiketi koymak için:
 
 ```bash
-python3 scripts/surum_yayinla.py v<YENI_SURUM>
+git switch -c surum/v<YENI_SURUM>
+python3 scripts/surum_yayinla.py v<YENI_SURUM> --no-push
+git push -u origin surum/v<YENI_SURUM>
+gh pr create --fill
 ```
 
-Yalnızca sürümün mevcut kaynak commit'ine sabitlenmiş meta commit'ini ve
-etiketi oluşturmak için `python3 scripts/surum_etiketle.py v<APP_VERSION> --push`
-kullanılabilir.
+PR zorunlu kontrollerle yeşile gelip birleştikten sonra etiketi push ederek
+release iş akışını tetikleyin:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git push origin v<YENI_SURUM>
+```
+
+`--no-push` olmadan çalıştırılan komut doğrudan `main`'e push etmeye çalışır
+ve korumalı dalda reddedilir. Yalnızca meta commit'ini ve etiketi hazırlamak
+için `python3 scripts/surum_etiketle.py v<APP_VERSION>` kullanılabilir; bu
+durumda da dal ve etiket, PR birleştikten sonra ayrı ayrı push edilir.
 
 Meta commit'i etiketten önce geldiği için etiket ağacı yayımlanan
 artefaktların BUILD-COMMIT kaydını birebir taşır; release iş akışı da derleme
