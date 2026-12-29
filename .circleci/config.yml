@@ -7,16 +7,39 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Install check tools
-          command: python -m pip install --quiet --requirement requirements-ci.txt
-      - run:
-          name: Lint
-          command: ruff check .
+          name: Doküman değişikliklerini sınıflandır
+          command: |
+            set -eu
+            timeout 30s git fetch --quiet origin main || true
+            changed="$(git diff --name-only --no-renames origin/main...HEAD 2>/dev/null || true)"
+            non_manifest="$(printf '%s\n' "$changed" \
+              | grep -vx 'MANIFEST.sha256' || true)"
+            non_docs="$(printf '%s\n' "$non_manifest" \
+              | grep -vE '^(docs/|README\.md$|LICENSE$|THIRD_PARTY_NOTICES\.md$|dogrulama/.*\.md$|man/.*)' \
+              || true)"
+            if [ -n "$non_manifest" ] && [ -z "$non_docs" ]; then
+              echo "export DOCS_ONLY=1" >> "${BASH_ENV:-/dev/null}"
+            else
+              echo "export DOCS_ONLY=0" >> "${BASH_ENV:-/dev/null}"
+            fi
       - run:
           name: Manifest and secret scan
           command: |
             python3 scripts/paket_dogrula.py
             python3 scripts/gizli_anahtar_tara.py
+      - run:
+          name: Doküman-only ise ağır adımları atla
+          command: |
+            if [ "${DOCS_ONLY:-0}" = "1" ]; then
+              echo "Yalnız doküman değişti; kurulum, lint ve test adımları atlanıyor."
+              circleci-agent step halt
+            fi
+      - run:
+          name: Install check tools
+          command: python -m pip install --quiet --requirement requirements-ci.txt
+      - run:
+          name: Lint
+          command: ruff check .
       - run:
           name: Focused release tests
           command: |
