@@ -11,6 +11,7 @@ def test_runner_kurtarma_workflow_pinleri():
     y = AKIS.read_text(encoding="utf-8")
     assert "workflow_run:" in y and "completed" in y
     assert "      - CI\n" in y and "Sürüm Paketleri" in y
+    assert "      - Tam Test Seti\n" in y
     assert "runs-on: ubuntu-latest" in y
     assert "actions: write" in y and "checks: read" in y
     assert "lost communication" in y

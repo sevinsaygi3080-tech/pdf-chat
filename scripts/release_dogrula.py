@@ -119,14 +119,22 @@ def _appimage_smoke(appimage: Path) -> None:
         appimage.chmod(appimage.stat().st_mode | 0o111)
     with tempfile.TemporaryDirectory(prefix="pdfchat-release-smoke-") as tmp:
         kok = Path(tmp)
-        env = dict(os.environ)
-        env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
-        env["TMPDIR"] = tmp
-        env["HOME"] = str(kok / "home")
-        env["XDG_CONFIG_HOME"] = str(kok / "home" / ".config")
-        env["XDG_DATA_HOME"] = str(kok / "home" / ".local" / "share")
-        env["PDFCHAT_DATA_DIR"] = str(kok / "user")
-        env["PDFCHAT_SYSTEM_DIR"] = str(kok / "system")
+        env = {
+            "PATH": os.environ.get(
+                "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"),
+            "LANG": os.environ.get("LANG", "C.UTF-8"),
+            "TZ": os.environ.get("TZ", "UTC"),
+            "APPIMAGE_EXTRACT_AND_RUN": "1",
+            "TMPDIR": tmp,
+            "HOME": str(kok / "home"),
+            "XDG_CONFIG_HOME": str(kok / "home" / ".config"),
+            "XDG_DATA_HOME": str(kok / "home" / ".local" / "share"),
+            "PDFCHAT_DATA_DIR": str(kok / "user"),
+            "PDFCHAT_SYSTEM_DIR": str(kok / "system"),
+        }
+        for ad in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"):
+            if os.environ.get(ad):
+                env[ad] = os.environ[ad]
         for yol in (env["HOME"], env["XDG_CONFIG_HOME"],
                     env["XDG_DATA_HOME"], env["PDFCHAT_DATA_DIR"],
                     env["PDFCHAT_SYSTEM_DIR"]):
@@ -232,10 +240,16 @@ def dogrula(etiket: str, dosya_dizini: Path, *, repo: str | None = None,
     if indirme_kontrol is not None:
         for dosya in dosyalar:
             indirme_kontrol(uzak[dosya.name])
-    appimage = next(
-        (p for p in dosyalar
-         if re.fullmatch(r"pdf-chat-.+-x86_64\.AppImage", p.name)), None)
-    if appimage is not None:
+    appimage_adi = f"pdf-chat-{etiket.removeprefix('v')}-x86_64.AppImage"
+    appimage = next((p for p in dosyalar if p.name == appimage_adi), None)
+    if appimage is None:
+        eski_appimage = [p.name for p in dosyalar
+                         if re.fullmatch(r"pdf-chat-.+-x86_64\.AppImage", p.name)]
+        if eski_appimage:
+            raise DogrulamaHatasi(
+                "AppImage sürümü etiketle uyuşmuyor: "
+                f"{', '.join(eski_appimage)} (beklenen: {appimage_adi})")
+    else:
         (appimage_smoke or _appimage_smoke)(appimage)
         print(f"AppImage smoke testi geçti: {appimage.name}")
 
