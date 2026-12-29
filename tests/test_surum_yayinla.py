@@ -85,3 +85,30 @@ def test_mevcut_surum_ve_kirli_agac_reddedilir(tmp_path):
     r = subprocess.run([sys.executable, str(BETIK), "v3.17.0", "--repo", str(kok)],
                        capture_output=True, text=True)
     assert r.returncode == 1 and "temiz değil" in r.stderr
+
+
+def test_main_dalginda_dogrudan_push_reddedilir(tmp_path):
+    kok = _repo(tmp_path)
+    _git(kok, "branch", "-m", "main")
+    _uzak_ekle(kok, tmp_path)
+    r = subprocess.run([sys.executable, str(BETIK), "v3.17.0", "--repo", str(kok)],
+                       capture_output=True, text=True)
+    assert r.returncode == 1 and "korumalı" in r.stderr
+    assert 'APP_VERSION = "3.16.0"' in (
+        kok / "src" / "pdfchat_version.py").read_text(encoding="utf-8")
+    assert _git(kok, "status", "--porcelain") == ""
+
+
+def test_pr_modu_dal_olusturur_ve_etiketi_itmez(tmp_path):
+    kok = _repo(tmp_path)
+    _git(kok, "branch", "-m", "main")
+    uzak = _uzak_ekle(kok, tmp_path)
+    r = subprocess.run([sys.executable, str(BETIK), "v3.17.0", "--repo", str(kok), "--pr"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert _git(kok, "branch", "--show-current") == "surum/v3.17.0"
+    assert _git(uzak, "for-each-ref", "--format=%(refname:short)",
+                "refs/heads/surum/v3.17.0") == "surum/v3.17.0"
+    assert _git(uzak, "tag", "-l", "v3.17.0") == ""
+    assert _git(kok, "tag", "-l", "v3.17.0") == "v3.17.0"
+    assert "git push origin v3.17.0" in r.stdout
