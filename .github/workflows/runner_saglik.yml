@@ -31,10 +31,17 @@ jobs:
           RUNNER_KUYRUK_ESIK_DK: '10'
         run: |
           set -uo pipefail
-          if python3 scripts/runner_kuyruk_kontrol.py > saglik-raporu.txt; then
+          rc=0
+          python3 scripts/runner_kuyruk_kontrol.py > saglik-raporu.txt || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "sorun=0" >> "$GITHUB_OUTPUT"
-          else
+            echo "hata=0" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" -eq 1 ]; then
             echo "sorun=1" >> "$GITHUB_OUTPUT"
+            echo "hata=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "sorun=0" >> "$GITHUB_OUTPUT"
+            echo "hata=1" >> "$GITHUB_OUTPUT"
           fi
           cat saglik-raporu.txt
           {
@@ -48,27 +55,37 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SORUN: ${{ steps.tani.outputs.sorun }}
+          HATA: ${{ steps.tani.outputs.hata }}
           RAPOR: saglik-raporu.txt
           ESIK_DK: '10'
         run: |
           set -euo pipefail
+          if [ "$HATA" = "1" ]; then
+            echo "Denetim çalıştırılamadı; uyarı kaydı güncellenmedi." >&2
+            exit 1
+          fi
           mevcut="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
-            --limit 100 --json number,title \
+            --search '"Runner sağlık uyarısı" in:title' --limit 100 \
+            --json number,title \
             --jq '.[] | select(.title == "Runner sağlık uyarısı") | .number' \
             | head -1)"
           if [ "$SORUN" = "1" ]; then
+            {
+              echo "Self-hosted runner kuyruğunda ${ESIK_DK} dakikadan uzun bekleyen iş var."
+              echo
+              echo '```text'
+              cat "$RAPOR"
+              echo '```'
+              echo
+              echo "Çalışma: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            } > uyari-govdesi.md
             if [ -z "$mevcut" ]; then
-              {
-                echo "Self-hosted runner kuyruğunda ${ESIK_DK} dakikadan uzun bekleyen iş var."
-                echo
-                cat "$RAPOR"
-                echo
-                echo "Çalışma: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-              } > uyari-govdesi.md
               gh issue create --repo "$GITHUB_REPOSITORY" \
                 --title "Runner sağlık uyarısı" --body-file uyari-govdesi.md
             else
-              echo "Açık uyarı kaydı zaten var: #$mevcut"
+              gh issue edit "$mevcut" --repo "$GITHUB_REPOSITORY" \
+                --body-file uyari-govdesi.md
+              echo "Açık uyarı kaydı güncellendi: #$mevcut"
             fi
             exit 1
           fi
