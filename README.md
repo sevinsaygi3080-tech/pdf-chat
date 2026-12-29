@@ -989,7 +989,7 @@ onayı yerel-Ollama için sorulmaz).
 **Nuitka (aday-97):** Windows-exe yalnız hedef-platformda derlenir
 (cross-compile-yok). Hazır-yollar: `scripts/nuitka_derle.sh` (Linux),
 `scripts/nuitka_derle_windows.ps1` (Windows-PC) ve
-`.github/workflows/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
+`scripts/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
 alternatif/elle yol; sürüm yayını release.yml Docker+wine `--exe`
 yoluyla yapılır). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
 gcc-14, hello-standalone derlendi ve çalıştı (NK-SMOKE-OK).
@@ -1028,7 +1028,7 @@ Windows-exe **Docker ile** üretilir (GitHub-Actions/PS1 gerekmez):
   test edilmemiştir; ilk derleme sorunlarında Dockerfile.exe logu teşhis verir.
   tesseract (OCR) exe dışında ayrı Windows kurulumudur.
 - Nuitka-yolu (aday-97) alternatif olarak durur: scripts/nuitka_derle.sh
-  (Linux), .github/workflows/nuitka-windows-exe.yml, Windows-PS1.
+  (Linux), scripts/nuitka-windows-exe.yml, Windows-PS1.
 
 ## aday-101 (2026-11-17): Linux çalıştırılabilir — Docker-yolu (--nuitka)
 
