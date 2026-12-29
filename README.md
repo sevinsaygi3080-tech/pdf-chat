@@ -989,7 +989,7 @@ onayı yerel-Ollama için sorulmaz).
 **Nuitka (aday-97):** Windows-exe yalnız hedef-platformda derlenir
 (cross-compile-yok). Hazır-yollar: `scripts/nuitka_derle.sh` (Linux),
 `scripts/nuitka_derle_windows.ps1` (Windows-PC) ve
-`scripts/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
+`.github/workflows/nuitka-windows-exe.yml` (CI; yalnız workflow_dispatch,
 alternatif/elle yol; sürüm yayını release.yml Docker+wine `--exe`
 yoluyla yapılır). Araç-zinciri-smoke-kanıtı: nuitka 2.8.10 +
 gcc-14, hello-standalone derlendi ve çalıştı (NK-SMOKE-OK).
@@ -1028,7 +1028,7 @@ Windows-exe **Docker ile** üretilir (GitHub-Actions/PS1 gerekmez):
   test edilmemiştir; ilk derleme sorunlarında Dockerfile.exe logu teşhis verir.
   tesseract (OCR) exe dışında ayrı Windows kurulumudur.
 - Nuitka-yolu (aday-97) alternatif olarak durur: scripts/nuitka_derle.sh
-  (Linux), scripts/nuitka-windows-exe.yml, Windows-PS1.
+  (Linux), .github/workflows/nuitka-windows-exe.yml, Windows-PS1.
 
 ## aday-101 (2026-11-17): Linux çalıştırılabilir — Docker-yolu (--nuitka)
 
@@ -1042,7 +1042,7 @@ Windows-exe **Docker ile** üretilir (GitHub-Actions/PS1 gerekmez):
   çalışma-zamanında pypdfium2-shim bağlanır).
 - Veri-dizini: PDFCHAT_DATA_ROOT ile verilir (Docker-/data mantığı yoktur).
 - Windows-exe-yolu: ./pdf-chat.sh --exe (aday-100); CI-Nuitka-alternatifi:
-  scripts/nuitka-windows-exe.yml (aday-97).
+  .github/workflows/nuitka-windows-exe.yml (aday-97).
 
 ## aday-102 (2026-11-18): --nuitka/--exe 127-yaması
 `nuitka_derle`+`exe_derle` içindeki tanımsız `ensure_docker` çağrısı gerçek-yardımcı `check_docker`
@@ -1176,7 +1176,7 @@ sayıya girmez. Test: tests/test_aday86.py::test_sari_bayrak_toplam_ve_rapor.
 
 Eskiden aday-117'nin 6 bayrağı yalnız `./pdf-chat.sh --nuitka` (Docker)
 yolundaydı; `scripts/nuitka_derle.sh`, `scripts/nuitka_derle_windows.ps1`
-ve `scripts/nuitka-windows-exe.yml` bayraksız derleniyordu (zeyrek/
+ve `.github/workflows/nuitka-windows-exe.yml` bayraksız derleniyordu (zeyrek/
 resources/mistune/pygments/huggingface_hub binary'e giremezdi). Üç yerel
 yola aynı 6 bayrak eklendi; `tests/test_aday97.py` içinde pinleniyor.
 #3825 yorumu: taslak hâlâ hazır, gönderim kullanıcıda — başlığına durum
