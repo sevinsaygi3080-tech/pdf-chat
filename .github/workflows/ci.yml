@@ -64,8 +64,14 @@ jobs:
 
       - name: Run ruff and focused tests
         run: |
-          .venv/bin/python -m ruff check scripts/gizli_anahtar_tara.py tests/test_gizli_anahtar_tara.py
-          .venv/bin/python -m pytest tests/test_gizli_anahtar_tara.py -p no:cacheprovider -q
+          .venv/bin/python -m ruff check \
+            scripts/gizli_anahtar_tara.py \
+            tests/test_gizli_anahtar_tara.py \
+            tests/test_ci_runner_guvenligi.py
+          .venv/bin/python -m pytest \
+            tests/test_gizli_anahtar_tara.py \
+            tests/test_ci_runner_guvenligi.py \
+            -p no:cacheprovider -q
 
   validate:
     runs-on: ubuntu-latest
