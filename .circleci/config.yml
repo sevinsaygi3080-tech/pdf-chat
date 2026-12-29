@@ -1,0 +1,32 @@
+version: 2.1
+
+jobs:
+  checks:
+    docker:
+      - image: cimg/python:3.13
+    steps:
+      - checkout
+      - run:
+          name: Install check tools
+          command: python -m pip install --quiet ruff pytest pyyaml
+      - run:
+          name: Lint
+          command: ruff check .
+      - run:
+          name: Manifest and secret scan
+          command: |
+            python3 scripts/paket_dogrula.py
+            python3 scripts/gizli_anahtar_tara.py
+      - run:
+          name: Focused release tests
+          command: |
+            python3 -m pytest -q \
+              tests/test_release_akisi.py \
+              tests/test_release_dogrula.py \
+              tests/test_yerel_release.py \
+              tests/test_gizli_anahtar_tara.py
+
+workflows:
+  checks:
+    jobs:
+      - checks
