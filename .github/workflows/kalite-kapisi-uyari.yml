@@ -1,0 +1,67 @@
+name: Kalite Kapısı Uyarısı
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Sürüm Paketleri
+      - Tam Test Seti
+      - Sürüm Bütünlüğü
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: kalite-kapisi-uyari
+  cancel-in-progress: false
+
+jobs:
+  uyari:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Başarısız koşu için issue aç veya güncelle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          OLAY: ${{ github.event.workflow_run.event }}
+          SONUC: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          baslik="Kalite kapısı başarısız: $WORKFLOW"
+          govde=$(printf '**İş akışı:** %s\n**Sonuç:** %s\n**Dal:** %s\n**Tetikleyen olay:** %s\n**Koşu:** %s\n' \
+            "$WORKFLOW" "$SONUC" "${BRANCH:-bilinmiyor}" "$OLAY" "$RUN_URL")
+          mevcut=""
+          for deneme in 1 2 3; do
+            if mevcut=$(gh issue list --repo "$REPO" --state open \
+              --search "$baslik in:title" --json number --jq '.[0].number // empty'); then
+              break
+            fi
+            if [ "$deneme" -eq 3 ]; then
+              echo "HATA: issue listesi 3 denemede alınamadı." >&2
+              exit 1
+            fi
+            sleep $((deneme * 2))
+          done
+          if [ -n "$mevcut" ]; then
+            komut=(gh issue comment "$mevcut" --repo "$REPO" --body "$govde")
+          else
+            komut=(gh issue create --repo "$REPO" --title "$baslik" --body "$govde")
+          fi
+          for deneme in 1 2 3; do
+            if "${komut[@]}"; then
+              exit 0
+            fi
+            if [ "$deneme" -eq 3 ]; then
+              echo "HATA: uyarı issue'su 3 denemede oluşturulamadı/güncellenemedi." >&2
+              exit 1
+            fi
+            sleep $((deneme * 2))
+          done
