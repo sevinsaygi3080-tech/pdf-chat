@@ -11,3 +11,4 @@ defusedxml>=0.7.1,<1
 pytest-xdist>=3.9.0,<4  # tam-suite paralel koşum (ci_yerel.sh -n auto --dist loadfile); yoksa seri koşar
 # nuitka buradan çıktı: derleme aracıdır, test aracı değil.
 # -> requirements-build.txt (derleme öncesi ayrıca kurulur).
+PyYAML==6.0.4  # dokuman tutarlilik testi ve YAML ayristirma
