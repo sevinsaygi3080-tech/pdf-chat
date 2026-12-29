@@ -9,7 +9,9 @@ kalır, geçerli yol testi de korumayı çağırmaktan ibarettir.
 orada ise xdist işçileri ve çocuk süreçler import edemez.
 Araçlar .venv'de olmalı; aşağıdaki test bunu doğrudan pinler.
 """
+import ast
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -112,6 +114,70 @@ def test_ev_korumasi_fixture_son_deneyimi_var():
     assert "_gercek_evi_koru" in parca[1]  # son-deneyim
     imza = inspect.signature(conftest._test_veri_yolu_korumasi.__wrapped__)
     assert "monkeypatch" in imza.parameters  # kapanış sırası garantisi
+
+
+def _sabit_tmp_env_atamalari(kaynak: str) -> list[str]:
+    agac = ast.parse(kaynak)
+    kirli: set[str] = set()
+
+    def _isimler(hedef):
+        return {e.id for e in ast.walk(hedef) if isinstance(e, ast.Name)}
+
+    def _tmp_icerir(ifade):
+        return any(
+            (isinstance(n, ast.Constant) and isinstance(n.value, str)
+             and n.value.startswith("/tmp/"))
+            or (isinstance(n, ast.Name) and n.id in kirli)
+            for n in ast.walk(ifade)
+        )
+
+    for _ in range(20):
+        once = len(kirli)
+        for node in ast.walk(agac):
+            if isinstance(node, ast.Assign) and _tmp_icerir(node.value):
+                for hedef in node.targets:
+                    kirli |= _isimler(hedef)
+            elif (isinstance(node, ast.AnnAssign) and node.value is not None
+                  and _tmp_icerir(node.value)):
+                kirli |= _isimler(node.target)
+        if len(kirli) == once:
+            break
+
+    env_adlari = {"PDFCHAT_DATA_DIR", "PDFCHAT_SYSTEM_DIR"}
+    bulunan = []
+    for node in ast.walk(agac):
+        if (isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "setenv" and len(node.args) >= 2):
+            ad, deger = node.args[0], node.args[1]
+            if (isinstance(ad, ast.Constant) and ad.value in env_adlari
+                    and _tmp_icerir(deger)):
+                bulunan.append(str(ad.value))
+        elif isinstance(node, ast.Assign):
+            for hedef in node.targets:
+                if isinstance(hedef, ast.Subscript):
+                    dilim = hedef.slice
+                    if (isinstance(dilim, ast.Constant)
+                            and dilim.value in env_adlari
+                            and _tmp_icerir(node.value)):
+                        bulunan.append(str(dilim.value))
+        elif isinstance(node, ast.Dict):
+            for anahtar, deger in zip(node.keys, node.values):
+                if (isinstance(anahtar, ast.Constant)
+                        and anahtar.value in env_adlari
+                        and _tmp_icerir(deger)):
+                    bulunan.append(str(anahtar.value))
+    return bulunan
+
+
+def test_testler_veri_yolu_envini_sabit_tmp_ile_ayarlamaz():
+    """Veri yolu değişkenleri ortamın geçici kökünden bağımsız olmalı."""
+    kok = Path(__file__).resolve().parent
+    etkilenen = [
+        p.name for p in kok.glob("test_*.py")
+        if _sabit_tmp_env_atamalari(p.read_text(encoding="utf-8"))
+    ]
+    assert etkilenen == []
 
 
 def test_cocuk_surec_temp_home_altinda_araclari_bulur():

@@ -94,7 +94,7 @@ if "$PDFCHAT_PYTHON" -c "import sys; raise SystemExit(0 if sys.prefix != sys.bas
     exit 1
   fi
 fi
-"$PDFCHAT_PYTHON" -m pip install -q --ignore-installed ruff
+"$PDFCHAT_PYTHON" -m pip install -q --ignore-installed --requirement requirements-ci.txt
 
 # Tam-suite paralel koşar (pytest-xdist, dosya-bazlı dağıtım: aynı dosya
 # tek işçide — sıra/durum korunur); araç yoksa seri koşar, kapı aynı kalır.
@@ -245,6 +245,7 @@ _ci_kos duman \
     ../tests/test_semantic_index_on_ek.py \
     ../tests/test_gomme_sozlesmesi.py \
     ../tests/test_gizli_anahtar_tara_genis.py \
+    ../tests/test_ci_tedarik_zinciri.py \
     --basetemp="$BASTEMP/duman"
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz

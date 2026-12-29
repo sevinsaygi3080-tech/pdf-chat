@@ -1,0 +1,98 @@
+name: Sürüm Bütünlüğü
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      etiket:
+        description: 'Doğrulanacak sürüm etiketi (boşsa en son yayımlanmış sürüm)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  dogrula:
+    name: Sürüm bütünlüğü
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 60
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Sürüm etiketini belirle
+        id: etiket
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIRILEN_ETIKET: ${{ inputs.etiket }}
+        run: |
+          set -euo pipefail
+          if [ -n "${GIRILEN_ETIKET:-}" ]; then
+            etiket="$GIRILEN_ETIKET"
+          else
+            etiket="$(gh api --paginate --slurp \
+              "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq '[.[][] | select(.draft == false)] | sort_by(.published_at) | last | .tag_name // empty')"
+          fi
+          if [ -z "$etiket" ]; then
+            echo "HATA: yayımlanmış sürüm bulunamadı" >&2
+            exit 1
+          fi
+          echo "etiket=$etiket" >> "$GITHUB_OUTPUT"
+          echo "Doğrulanacak sürüm: $etiket"
+
+      - name: Sürüm bütünlüğünü doğrula
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIKET: ${{ steps.etiket.outputs.etiket }}
+        run: |
+          set -euo pipefail
+          SURUM="${ETIKET#v}"
+          basarili=0
+          for deneme in 1 2 3; do
+            echo "Doğrulama denemesi $deneme/3"
+            rm -rf release-dosyalari
+            if (
+              set -euo pipefail
+              gh release download "$ETIKET" --repo "$GITHUB_REPOSITORY" --dir release-dosyalari
+              cd release-dosyalari
+              test -f SHA256SUMS
+              sha256sum -c SHA256SUMS
+              find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
+                | sort > "$RUNNER_TEMP/indirilenler.txt"
+              awk '{print $2}' SHA256SUMS | sort > "$RUNNER_TEMP/beklenen.txt"
+              if [ -n "$(comm -23 "$RUNNER_TEMP/indirilenler.txt" "$RUNNER_TEMP/beklenen.txt")" ]; then
+                echo "HATA: SHA256SUMS şu asset'leri kapsamıyor:" >&2
+                comm -23 "$RUNNER_TEMP/indirilenler.txt" "$RUNNER_TEMP/beklenen.txt" >&2
+                exit 1
+              fi
+              for desen in \
+                "pdf-chat-$SURUM-x86_64.AppImage" \
+                "pdf-chat-$SURUM-x86_64.AppImage.sha256" \
+                "pdf-chat-$SURUM-windows-x86_64.zip" \
+                "pdf-chat-$SURUM-windows-x86_64.zip.sha256" \
+                "pdf-chat-$SURUM-sbom.cdx.json" \
+                "pdf-chat-$SURUM-provenance.json"; do
+                if ! compgen -G "$desen" >/dev/null; then
+                  echo "HATA: release asset eksik: $desen" >&2
+                  exit 1
+                fi
+              done
+              python3 ../scripts/release_dogrula.py "$ETIKET" \
+                --dosya-dizini . \
+                --repo "$GITHUB_REPOSITORY"
+            ); then
+              basarili=1
+              break
+            fi
+            if [ "$deneme" -lt 3 ]; then
+              echo "Doğrulama başarısız; 30 saniye sonra yeniden denenecek."
+              sleep 30
+            fi
+          done
+          if [ "$basarili" -ne 1 ]; then
+            echo "HATA: sürüm bütünlüğü üç denemede doğrulanamadı." >&2
+            exit 1
+          fi
