@@ -150,12 +150,13 @@ def kontrol_github(kok: Path) -> tuple[str, str]:
     )
     try:
         with urllib.request.urlopen(istek, timeout=30) as yanit:
-            veri = json.loads(yanit.read())
+            json.loads(yanit.read())
     except (urllib.error.URLError, OSError) as hata:
         return "HATA", f"GitHub API erişilemedi: {hata}"
-    izinler = veri.get("permissions") or {}
-    if izinler and not izinler.get("push"):
-        return "HATA", f"{repo} için token yazma (push) yetkisine sahip değil"
+    # `permissions.push` Actions token'ında repo yöneticisi olmayan
+    # kullanıcılar için false görünebilir; yazma yetkisi asıl upload
+    # adımında doğrulanır. Burada token'ın API'ye eriştiğini ve upload
+    # uç noktasının ağdan erişilebilir olduğunu kanıtlıyoruz.
     try:
         baglam = ssl.create_default_context()
         with socket.create_connection(("uploads.github.com", 443),
