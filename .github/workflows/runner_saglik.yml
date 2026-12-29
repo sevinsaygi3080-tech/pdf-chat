@@ -1,0 +1,78 @@
+name: Runner Sağlık Kontrolü
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  issues: write
+  contents: read
+
+concurrency:
+  group: runner-saglik
+  cancel-in-progress: false
+
+jobs:
+  kontrol:
+    name: Runner kuyruk kontrolü
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Kuyruğu denetle
+        id: tani
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          RUNNER_KUYRUK_ESIK_DK: '10'
+        run: |
+          set -uo pipefail
+          if python3 scripts/runner_kuyruk_kontrol.py > saglik-raporu.txt; then
+            echo "sorun=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "sorun=1" >> "$GITHUB_OUTPUT"
+          fi
+          cat saglik-raporu.txt
+          {
+            echo "## Runner sağlık raporu"
+            echo '```'
+            cat saglik-raporu.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Uyarı kaydını güncelle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SORUN: ${{ steps.tani.outputs.sorun }}
+          RAPOR: saglik-raporu.txt
+          ESIK_DK: '10'
+        run: |
+          set -euo pipefail
+          mevcut="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open \
+            --limit 100 --json number,title \
+            --jq '.[] | select(.title == "Runner sağlık uyarısı") | .number' \
+            | head -1)"
+          if [ "$SORUN" = "1" ]; then
+            if [ -z "$mevcut" ]; then
+              {
+                echo "Self-hosted runner kuyruğunda ${ESIK_DK} dakikadan uzun bekleyen iş var."
+                echo
+                cat "$RAPOR"
+                echo
+                echo "Çalışma: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              } > uyari-govdesi.md
+              gh issue create --repo "$GITHUB_REPOSITORY" \
+                --title "Runner sağlık uyarısı" --body-file uyari-govdesi.md
+            else
+              echo "Açık uyarı kaydı zaten var: #$mevcut"
+            fi
+            exit 1
+          fi
+          if [ -n "$mevcut" ]; then
+            gh issue close "$mevcut" --repo "$GITHUB_REPOSITORY" \
+              --comment "Runner kuyruğu normal; son kontrol: $(date -u +'%Y-%m-%dT%H:%M:%SZ')."
+          fi
