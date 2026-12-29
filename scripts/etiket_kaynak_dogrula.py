@@ -9,14 +9,17 @@ Etiket commit'i ana dalın atası değilse komut sıfır dışı kodla çıkar.
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+_GIT = shutil.which("git") or "git"
+
 
 def _git(kok: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", "-C", str(kok), *args], capture_output=True, text=True,
+        [_GIT, "-C", str(kok), *args], capture_output=True, text=True,
         check=False,
     )
 
