@@ -3,7 +3,7 @@ version: 2.1
 jobs:
   checks:
     docker:
-      - image: cimg/python:3.13
+      - image: cimg/python:3.13@sha256:9f006263378fea9e9aca04cbcc05f343ccf589a53127e07ad40fb55e50144329
     steps:
       - checkout
       - run:
@@ -36,7 +36,7 @@ jobs:
             fi
       - run:
           name: Install check tools
-          command: python -m pip install --quiet ruff pytest pyyaml
+          command: python -m pip install --quiet --requirement requirements-ci.txt
       - run:
           name: Lint
           command: ruff check .
@@ -47,7 +47,8 @@ jobs:
               tests/test_release_akisi.py \
               tests/test_release_dogrula.py \
               tests/test_yerel_release.py \
-              tests/test_gizli_anahtar_tara.py
+              tests/test_gizli_anahtar_tara.py \
+              tests/test_ci_tedarik_zinciri.py
 
 workflows:
   checks:
