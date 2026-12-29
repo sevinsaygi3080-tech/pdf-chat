@@ -107,7 +107,8 @@ def test_semantik_birakma_adayi_kapandi():
     assert 'rec.pop("semantic_index"' not in APP
     assert "Açık-aday: semantik-bırakma" not in APP
     assert "Açık-aday: semantik-bırakma" not in (KOK / "README.md").read_text(encoding="utf-8")
-    duz = " ".join((KOK / "README.md").read_text(encoding="utf-8").split())
+    duz = " ".join((KOK / "dogrulama" / "README-gelistirme-arsivi.md")
+                   .read_text(encoding="utf-8").split())
     assert "Semantik-bırakma adayı Aşama-5 ölçümüyle DÜŞÜK-DEĞERLİ bulundu ve KAPATILDI" in duz
 
 
