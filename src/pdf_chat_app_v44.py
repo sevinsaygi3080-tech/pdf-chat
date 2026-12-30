@@ -11740,7 +11740,7 @@ def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
             try:
                 os.unlink(tmp)
             except OSError:
-                pass
+                pass  # geçici dosya temizliği; asıl hata yukarı taşınır
 
 
 def _migrate_legacy_pdf_session(pdf_path: str) -> str:
@@ -11763,7 +11763,7 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         return hedef
     meta = data.get("_meta")
     meta_yolu = meta.get("pdf_path") if isinstance(meta, dict) else None
-    if not meta_yolu:
+    if not isinstance(meta_yolu, str) or not meta_yolu:
         log.warning(
             "Eski oturumda sahiplik bilgisi yok; güvenli taşınmadı: %s", eski)
         return hedef
@@ -11774,8 +11774,9 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
                 eski,
             )
             return hedef
-    except OSError:
-        pass
+    except (OSError, TypeError, RuntimeError):
+        log.warning("Sahiplik doğrulanamadı; taşınmadı: %s", eski, exc_info=True)
+        return hedef
     if tomli_w is None:
         log.warning("Eski PDF oturumu taşınamadı (tomli_w yok): %s", eski)
         return hedef
@@ -11853,7 +11854,7 @@ def _migrate_path_based_pdf_session(pdf_path: str) -> str:
         try:
             os.replace(yol_dosyasi, yol_dosyasi.with_name(yol_dosyasi.name + ".migrated"))
         except OSError:
-            pass
+            pass  # taşıma tamam; eski dosya yerinde kalsa da veri güvende
         log.info("Yol-kimlikli PDF oturumu içerik kimliğine taşındı: %s",
                  Path(hedef).name)
     except (OSError, ValueError, TypeError) as e:
@@ -11994,7 +11995,7 @@ def _pdf_oturum_kilidi(path: str):
                     f.seek(0)
                     msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
                 except OSError:
-                    pass
+                    pass  # kilit dosya kapanınca da bırakılır
     else:
         import fcntl
         with open(kilit_yolu, "a+b") as f:
@@ -22072,7 +22073,7 @@ class App(ctk.CTk):
                                  path, aday)
                         return aday
             except OSError:
-                pass
+                pass  # dosya okunamadı; eşleşme yok, alttaki akış sürer
 
         return None
 

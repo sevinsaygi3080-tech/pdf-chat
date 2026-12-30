@@ -104,4 +104,5 @@ print('B1H:', ok, hata, n)
     assert r.returncode == 0, r.stderr[-500:]
     t = hedef.read_text(encoding="utf-8")
     import re
-    assert _SATIR in re.sub(r"\s+", " ", t), t[:2000]
+    metin = re.sub(r"<[^>]+>", "", t)  # <strong> gibi biçim etiketleri sırayı etkilemez
+    assert _SATIR in re.sub(r"\s+", " ", metin), t[:2000]
