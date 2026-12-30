@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY requirements.txt requirements-optional.txt ./
 RUN if [ "$INSTALL_OPTIONAL" = 1 ]; then pip install -r requirements-optional.txt; else pip install -r requirements.txt; fi \
-    && pip install 'pytest>=8,<9' \
+    && pip install 'pytest>=9.0.3,<10' \
     && python -c "import ctranslate2, sentencepiece" # duman-kapısı: eksik/bozuk kurulum derlemeyi DÜŞÜRÜR (2026-11-09 koşum bulgusu)
 # spaCy model sürümü kütüphane ile eşleşir; resmi yayım checksum kontrolü.
 RUN (curl -fsSL --retry 3 -o /tmp/xx_sent_ud_sm-3.8.0-py3-none-any.whl \
