@@ -124,6 +124,10 @@ def _adim_adim(expr_norm: str) -> tuple[list[str], str]:
     cur = expr_norm
     sayi = r"(-?\d+(?:\.\d+)?)"
     for _ in range(40):
+        if re.fullmatch(r"\s*1\s*\*\*\s*[0-9\s*.\-]+", cur):
+            adimlar.append(f"{cur.strip()} = 1")
+            cur = "1"
+            continue
         m = re.search(r"\(([^()]+)\)", cur)
         if m and not re.search(r"[A-Za-z]", m.group(1)):
             try:

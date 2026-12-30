@@ -95,6 +95,11 @@ def test_99_asiri_us_zinciri_tasmaz():
     assert adimlar == []
 
 
+def test_99_bir_tabanli_us_zinciri_birdir():
+    _, kalan = fa._adim_adim("1 ** 100 ** 100")
+    assert kalan == "1"
+
+
 def test_99_gate_hijyeni():
     g = fa.senaryo_raporu(KITAPCIK)
     assert g["profil"]
