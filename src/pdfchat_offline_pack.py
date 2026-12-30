@@ -23,6 +23,11 @@ from pathlib import Path, PurePosixPath
 PAKET_ADI = "pdf-chat-{surum}-offline-data"
 SHA256SUMS = "SHA256SUMS"
 _ÖZET_SATIRI = re.compile(r"^([0-9a-f]{64})  (.+)$")
+_CEVIRI_PAKETLERI = {"tr_en", "en_tr", "it_en", "en_it"}
+_KOK_DOSYALARI = {SHA256SUMS, "README.txt"}
+_MAKS_DOSYA_BOYUT = 1024 * 1024 * 1024
+_MAKS_TOPLAM_BOYUT = 2 * 1024 * 1024 * 1024
+_MAKS_UYE_SAYISI = 10000
 
 
 class OfflinePaketHatasi(RuntimeError):
@@ -71,15 +76,25 @@ def arsiv_olustur(kök: Path, çıktı_dizini: Path, sürüm: str,
     üretilen: list[Path] = []
     if "tar.xz" in biçimler:
         hedef = çıktı_dizini / f"{ad}.tar.xz"
-        with tarfile.open(hedef, "w:xz") as arşiv:
-            for yol in dosyalar:
-                arşiv.add(yol, arcname=yol.relative_to(kök).as_posix(), recursive=False)
+        geçici = hedef.with_name(f".{hedef.name}.{os.getpid()}.tmp")
+        try:
+            with tarfile.open(geçici, "w:xz") as arşiv:
+                for yol in dosyalar:
+                    arşiv.add(yol, arcname=yol.relative_to(kök).as_posix(), recursive=False)
+            os.replace(geçici, hedef)
+        finally:
+            geçici.unlink(missing_ok=True)
         üretilen.append(hedef)
     if "zip" in biçimler:
         hedef = çıktı_dizini / f"{ad}.zip"
-        with zipfile.ZipFile(hedef, "w", compression=zipfile.ZIP_STORED) as arşiv:
-            for yol in dosyalar:
-                arşiv.write(yol, arcname=yol.relative_to(kök).as_posix())
+        geçici = hedef.with_name(f".{hedef.name}.{os.getpid()}.tmp")
+        try:
+            with zipfile.ZipFile(geçici, "w", compression=zipfile.ZIP_STORED) as arşiv:
+                for yol in dosyalar:
+                    arşiv.write(yol, arcname=yol.relative_to(kök).as_posix())
+            os.replace(geçici, hedef)
+        finally:
+            geçici.unlink(missing_ok=True)
         üretilen.append(hedef)
     return üretilen
 
@@ -88,10 +103,20 @@ def _güvenli_ad(ad: str) -> PurePosixPath:
     if not ad or "\x00" in ad or "\\" in ad:
         raise OfflinePaketHatasi(f"Güvensiz arşiv yolu: {ad!r}")
     posix = PurePosixPath(ad)
-    if (posix.is_absolute() or any(p in ("", ".", "..") for p in posix.parts)
+    if (not posix.parts or posix.is_absolute()
+            or any(p in ("", ".", "..") for p in posix.parts)
             or ":" in posix.parts[0]):
         raise OfflinePaketHatasi(f"Güvensiz arşiv yolu: {ad!r}")
     return posix
+
+
+def _sistem_yolu_izinli(ad: str) -> bool:
+    parçalar = PurePosixPath(ad).parts
+    if len(parçalar) < 4 or parçalar[0] != "system":
+        return False
+    if parçalar[1] == "models" and parçalar[2] == "fastembed-pinned":
+        return True
+    return parçalar[1] == "translate" and parçalar[2] in _CEVIRI_PAKETLERI
 
 
 def _güvenli_yol(kök: Path, ad: str) -> Path:
@@ -99,13 +124,27 @@ def _güvenli_yol(kök: Path, ad: str) -> Path:
     return kök.joinpath(*posix.parts)
 
 
+def _boyut_kontrol(ad: str, boyut: int, toplam: int, adet: int) -> tuple[int, int]:
+    if adet + 1 > _MAKS_UYE_SAYISI:
+        raise OfflinePaketHatasi("Arşivdeki dosya sayısı sınırı aşıyor")
+    if boyut < 0 or boyut > _MAKS_DOSYA_BOYUT:
+        raise OfflinePaketHatasi(f"Arşiv üyesi çok büyük: {ad}")
+    toplam += boyut
+    if toplam > _MAKS_TOPLAM_BOYUT:
+        raise OfflinePaketHatasi("Arşivin açılmış boyutu sınırı aşıyor")
+    return toplam, adet + 1
+
+
 def _tar_cikar(arsiv: Path, hedef_kök: Path) -> None:
+    toplam = 0
+    adet = 0
     with tarfile.open(arsiv, "r:*") as tf:
         for üye in tf:
             hedef = _güvenli_yol(hedef_kök, üye.name)
             if üye.isdir():
                 hedef.mkdir(parents=True, exist_ok=True)
             elif üye.isfile():
+                toplam, adet = _boyut_kontrol(üye.name, üye.size, toplam, adet)
                 hedef.parent.mkdir(parents=True, exist_ok=True)
                 kaynak = tf.extractfile(üye)
                 if kaynak is None:
@@ -117,6 +156,8 @@ def _tar_cikar(arsiv: Path, hedef_kök: Path) -> None:
 
 
 def _zip_cikar(arsiv: Path, hedef_kök: Path) -> None:
+    toplam = 0
+    adet = 0
     with zipfile.ZipFile(arsiv) as zf:
         for bilgi in zf.infolist():
             hedef = _güvenli_yol(hedef_kök, bilgi.filename)
@@ -126,6 +167,7 @@ def _zip_cikar(arsiv: Path, hedef_kök: Path) -> None:
             if bilgi.is_dir():
                 hedef.mkdir(parents=True, exist_ok=True)
                 continue
+            toplam, adet = _boyut_kontrol(bilgi.filename, bilgi.file_size, toplam, adet)
             hedef.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(bilgi) as kaynak, hedef.open("wb") as çıktı:
                 shutil.copyfileobj(kaynak, çıktı)
@@ -173,6 +215,9 @@ def _bütünlük_doğrula(kök: Path) -> None:
         if fazla:
             ayrıntı.append(f"listelenmemiş={fazla[:5]}")
         raise OfflinePaketHatasi(f"{SHA256SUMS} ile arşiv uyuşmuyor ({', '.join(ayrıntı)})")
+    for ad in beklenen:
+        if ad not in _KOK_DOSYALARI and not _sistem_yolu_izinli(ad):
+            raise OfflinePaketHatasi(f"Arşivde izin verilmeyen dosya: {ad}")
     for ad, özet in beklenen.items():
         yol = kök.joinpath(*PurePosixPath(ad).parts)
         if _sha256(yol) != özet:
@@ -190,8 +235,63 @@ def _varsayılan_sistem_dizini() -> Path:
     return Path(xdg).expanduser() / "pdf-chat/data/system"
 
 
+def _sil(yol: Path) -> None:
+    if yol.is_symlink() or yol.is_file():
+        yol.unlink(missing_ok=True)
+    elif yol.is_dir():
+        shutil.rmtree(yol)
+
+
+def _kurulum_parcalari(sistem_kaynak: Path) -> list[tuple[Path, str]]:
+    parçalar: list[tuple[Path, str]] = []
+    fastembed = sistem_kaynak / "models" / "fastembed-pinned"
+    if fastembed.is_dir():
+        parçalar.append((fastembed, "models/fastembed-pinned"))
+    çeviri = sistem_kaynak / "translate"
+    if çeviri.is_dir():
+        for paket in sorted(çeviri.iterdir()):
+            if paket.is_dir() and paket.name in _CEVIRI_PAKETLERI:
+                parçalar.append((paket, f"translate/{paket.name}"))
+    if not parçalar:
+        raise OfflinePaketHatasi("Arşivde kurulabilir FastEmbed veya çeviri verisi yok")
+    return parçalar
+
+
+def _atomik_kur(sistem_kaynak: Path, hedef_sistem: Path) -> None:
+    parçalar = _kurulum_parcalari(sistem_kaynak)
+    hedef_sistem.mkdir(parents=True, exist_ok=True)
+    kurulan: list[tuple[Path, Path, bool]] = []
+    try:
+        for kaynak, göreli in parçalar:
+            hedef = hedef_sistem.joinpath(*göreli.split("/"))
+            hedef.parent.mkdir(parents=True, exist_ok=True)
+            yedek = hedef.parent / f".{hedef.name}.eski-{os.getpid()}"
+            if yedek.exists() or yedek.is_symlink():
+                _sil(yedek)
+            eski_var = hedef.exists() or hedef.is_symlink()
+            if eski_var:
+                os.replace(hedef, yedek)
+            try:
+                os.replace(kaynak, hedef)
+            except Exception:
+                if eski_var:
+                    os.replace(yedek, hedef)
+                raise
+            kurulan.append((hedef, yedek, eski_var))
+    except Exception:
+        for hedef, yedek, eski_var in reversed(kurulan):
+            _sil(hedef)
+            if eski_var and (yedek.exists() or yedek.is_symlink()):
+                os.replace(yedek, hedef)
+        raise
+    else:
+        for _hedef, yedek, eski_var in kurulan:
+            if eski_var:
+                _sil(yedek)
+
+
 def yukle_arsivi(arsiv: Path, hedef_sistem: Path | None = None) -> Path:
-    """Arşivi doğrular ve ``system/`` içeriğini hedefe birleştirir."""
+    """Arşivi doğrular ve model/çeviri dizinlerini atomik olarak kurar."""
     arşiv = Path(arsiv).expanduser()
     if not arşiv.is_file():
         raise OfflinePaketHatasi(f"Arşiv bulunamadı: {arşiv}")
@@ -214,8 +314,7 @@ def yukle_arsivi(arsiv: Path, hedef_sistem: Path | None = None) -> Path:
         kaynak = kök / "system"
         if not kaynak.is_dir():
             raise OfflinePaketHatasi("Arşivde 'system/' dizini yok")
-        hedef_sistem.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(kaynak, hedef_sistem, dirs_exist_ok=True)
+        _atomik_kur(kaynak, hedef_sistem)
     return hedef_sistem
 
 

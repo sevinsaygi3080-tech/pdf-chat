@@ -62,11 +62,41 @@ def test_zip_yol_gecisi_reddedilir(tmp_path):
         mod.yukle_arsivi(arşiv, tmp_path / "hedef" / "system")
 
 
+def test_tar_kok_nokta_girdisi_reddedilir(tmp_path):
+    arşiv = tmp_path / "kok.tar.xz"
+    with tarfile.open(arşiv, "w:xz") as tf:
+        bilgi = tarfile.TarInfo(".")
+        bilgi.type = tarfile.DIRTYPE
+        tf.addfile(bilgi)
+    with pytest.raises(mod.OfflinePaketHatasi, match="Güvensiz"):
+        mod.yukle_arsivi(arşiv, tmp_path / "hedef" / "system")
+
+
+def test_izin_verilmeyen_sistem_dosyasi_reddedilir(tmp_path):
+    kok = _ornek_kok(tmp_path)
+    (kok / "system" / "config").mkdir()
+    (kok / "system" / "config" / "config.toml").write_text("ayar", encoding="utf-8")
+    üretilen = mod.arsiv_olustur(kok, tmp_path / "cikti", "3.18.0", ("zip",))
+    with pytest.raises(mod.OfflinePaketHatasi, match="izin verilmeyen"):
+        mod.yukle_arsivi(üretilen[0], tmp_path / "hedef" / "system")
+
+
+def test_ilgisiz_sistem_verisi_korunur(tmp_path):
+    kok = _ornek_kok(tmp_path)
+    arşiv = mod.arsiv_olustur(kok, tmp_path / "cikti", "3.18.0", ("zip",))[0]
+    hedef = tmp_path / "hedef" / "system"
+    (hedef / "config").mkdir(parents=True)
+    (hedef / "config" / "config.toml").write_text("kullanıcı ayarı", encoding="utf-8")
+    mod.yukle_arsivi(arşiv, hedef)
+    assert (hedef / "config" / "config.toml").read_text() == "kullanıcı ayarı"
+    assert (hedef / "models" / "fastembed-pinned" / "config.json").is_file()
+
+
 def test_sha256_uyusmazligi_reddedilir(tmp_path):
     arşiv = tmp_path / "bozuk.zip"
     with zipfile.ZipFile(arşiv, "w") as zf:
-        zf.writestr("SHA256SUMS", "0" * 64 + "  system/model.bin\n")
-        zf.writestr("system/model.bin", "veri")
+        zf.writestr("SHA256SUMS", "0" * 64 + "  system/models/fastembed-pinned/config.json\n")
+        zf.writestr("system/models/fastembed-pinned/config.json", "veri")
     with pytest.raises(mod.OfflinePaketHatasi, match="SHA-256 uyuşmuyor"):
         mod.yukle_arsivi(arşiv, tmp_path / "hedef" / "system")
 
@@ -104,11 +134,12 @@ def test_appimage_betikleri_cevrimdisi_komutlari_tasir():
     assert "--offline-data-yukle" in betik
     assert "--offline-data-durum" in betik
     assert "pdfchat_offline_pack.py" in betik
+    assert "CALLER_PWD" in betik and "$CALLER_PWD/$ARSIV" in betik
 
 
 def test_release_akisi_cevrimdisi_paketi_uretir_ve_yukler():
     akış = (KOK / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "offline_pack:" in akış
     assert "scripts/offline_paket_uret.py" in akış
-    assert "offline-data.tar.xz" in akış
+    assert "--bicim tar.xz,zip" in akış
     assert "offline_paket" in akış

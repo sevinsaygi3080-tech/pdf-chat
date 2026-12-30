@@ -109,13 +109,19 @@ export TCL_LIBRARY="$HERE/usr/share/tcltk/tcl8.6" TK_LIBRARY="$HERE/usr/share/tc
 export PDFCHAT_DATA_DIR="${PDFCHAT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pdf-chat/data/user}"
 export PDFCHAT_SYSTEM_DIR="${PDFCHAT_SYSTEM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pdf-chat/data/system}"
 mkdir -p "$PDFCHAT_DATA_DIR" "$PDFCHAT_SYSTEM_DIR"
+CALLER_PWD="$(pwd -P)"
 cd "$HERE/usr/src"
 if [ "${1:-}" = --offline-data-yukle ] || [ "${1:-}" = --offline-data-import ]; then
   if [ -z "${2:-}" ]; then
     echo "Kullanım: $0 --offline-data-yukle <veri-paketi.tar.xz|.zip>" >&2
     exit 2
   fi
-  exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_offline_pack.py" --yukle "$2"
+  ARSIV="$2"
+  case "$ARSIV" in
+    /*) ;;
+    *) ARSIV="$CALLER_PWD/$ARSIV" ;;
+  esac
+  exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_offline_pack.py" --yukle "$ARSIV"
 fi
 if [ "${1:-}" = --offline-data-durum ] || [ "${1:-}" = --offline-data-status ]; then
   exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_offline_pack.py" --durum
