@@ -31,11 +31,9 @@ if tkinter is not None and not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli'
     _ORIJINAL_TK_DESTROY = tkinter.Tk.destroy
 
     def _guvenli_tk_destroy(self):
-        try:
-            _ORIJINAL_TK_DESTROY(self)
-        finally:
-            if getattr(self, 'tk', None) is not None:
-                self.tk = None
+        _ORIJINAL_TK_DESTROY(self)
+        if getattr(self, 'tk', None) is not None:
+            self.tk = None
 
     _guvenli_tk_destroy._pdfchat_tk_guvenli = True
     tkinter.Tk.destroy = _guvenli_tk_destroy
