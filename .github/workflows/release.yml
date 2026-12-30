@@ -267,12 +267,71 @@ jobs:
           set -euo pipefail
           python3 scripts/release_yukle.py "$ETIKET" release-dosyalari/*
 
+  offline_pack:
+    needs: hazirla
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+      ONARIM: ${{ github.event.inputs.onarim || 'false' }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
+
+      - name: Sürüm etiketini doğrula
+        run: |
+          set -euo pipefail
+          surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
+          echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Eksik çevrimdışı paket kontrolü
+        id: offline_eksik
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          atla=false
+          if [[ "$ONARIM" == "true" ]] && \
+             gh release view "$ETIKET" --json assets \
+               --jq '.assets[].name' 2>/dev/null \
+               | grep -Fxq "pdf-chat-$SURUM-offline-data.tar.xz" && \
+             gh release view "$ETIKET" --json assets \
+               --jq '.assets[].name' 2>/dev/null \
+               | grep -Fxq "pdf-chat-$SURUM-offline-data.zip"; then
+            atla=true
+          fi
+          echo "atla=$atla" >> "$GITHUB_OUTPUT"
+
+      - name: Çevrimdışı veri paketini üret
+        if: steps.offline_eksik.outputs.atla != 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/offline_paket_uret.py \
+            --cikti-dizini offline-paket \
+            --surum "$SURUM" \
+            --fastembed-kaynak "$PDFCHAT_MODEL_CACHE" \
+            --bicim tar.xz,zip
+
+      - name: Çevrimdışı veri paketini yükle
+        if: steps.offline_eksik.outputs.atla != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release_yukle.py "$ETIKET" offline-paket/*
+
   release:
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 30
     needs:
       - appimage
       - exe
+      - offline_pack
     permissions:
       contents: write
     env:

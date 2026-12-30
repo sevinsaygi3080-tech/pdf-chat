@@ -245,6 +245,7 @@ _ci_kos duman \
     ../tests/test_semantic_index_on_ek.py \
     ../tests/test_gomme_sozlesmesi.py \
     ../tests/test_gizli_anahtar_tara_genis.py \
+    ../tests/test_offline_paket.py \
     ../tests/test_ci_tedarik_zinciri.py \
     ../tests/test_dokuman_tutarliligi.py \
     --basetemp="$BASTEMP/duman"

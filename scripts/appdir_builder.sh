@@ -110,6 +110,16 @@ export PDFCHAT_DATA_DIR="${PDFCHAT_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share
 export PDFCHAT_SYSTEM_DIR="${PDFCHAT_SYSTEM_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/pdf-chat/data/system}"
 mkdir -p "$PDFCHAT_DATA_DIR" "$PDFCHAT_SYSTEM_DIR"
 cd "$HERE/usr/src"
+if [ "${1:-}" = --offline-data-yukle ] || [ "${1:-}" = --offline-data-import ]; then
+  if [ -z "${2:-}" ]; then
+    echo "Kullanım: $0 --offline-data-yukle <veri-paketi.tar.xz|.zip>" >&2
+    exit 2
+  fi
+  exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_offline_pack.py" --yukle "$2"
+fi
+if [ "${1:-}" = --offline-data-durum ] || [ "${1:-}" = --offline-data-status ]; then
+  exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_offline_pack.py" --durum
+fi
 if [ "${1:-}" = --models ]; then
   exec "$HERE/usr/bin/python3" "$HERE/usr/src/pdfchat_models.py"
 fi

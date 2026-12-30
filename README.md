@@ -22,7 +22,7 @@ AppImage'i bu makinede üretmek için:
 ./pdf-chat.sh --appimage
 ```
 
-Varsayılan çıktı `dist/pdf-chat-<sürüm>-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. AppImage boyutunu küçük tutmak için FastEmbed ONNX modeli pakete gömülmez; ilk kullanımda mevcut model indirme akışıyla (veya `--models` ile) kullanıcı verisine indirilir. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
+Varsayılan çıktı `dist/pdf-chat-<sürüm>-x86_64.AppImage` olur. `APP_VERSION` ayarlanırsa dosya adı bu sürüm değerini kullanır. AppImage boyutunu küçük tutmak için FastEmbed ONNX modeli ve Argos çeviri paketleri gömülmez; ilk kullanımda indirilir veya release sayfasındaki isteğe bağlı çevrimdışı veri paketiyle içe aktarılır. Üretilen dosyayı çalıştırılabilir yapıp başlatabilirsiniz:
 
 ```bash
 chmod +x dist/pdf-chat-<sürüm>-x86_64.AppImage
@@ -33,10 +33,21 @@ Depoda sabit bir indirme bağlantısı yoktur; yukarıdaki komut yerel derleme i
 
 ## Sürüm paketleri (GitHub Release)
 
-`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce runner ortamını (Docker, disk, Wine/EXE builder, uv, model önbelleği ve GitHub upload erişimi) `scripts/release_preflight.py` ile denetler; bu kontrol etiketten önce elle de `python3 scripts/release_preflight.py` olarak çalıştırılabilir. Ardından etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler. İki paketi GitHub Release sayfasına yükler:
+`v<APP_VERSION>` gibi bir sürüm etiketi push edilince `.github/workflows/release.yml` iş akışı çalışır. İş akışı önce runner ortamını (Docker, disk, Wine/EXE builder, uv, model önbelleği ve GitHub upload erişimi) `scripts/release_preflight.py` ile denetler; bu kontrol etiketten önce elle de `python3 scripts/release_preflight.py` olarak çalıştırılabilir. Ardından etiket sürümünün `APP_VERSION` değeriyle aynı olduğunu ve `dogrulama/derleme-meta.toml` kaydının etikete kaynak farkı olmadan dahil olduğunu denetler. Sonra AppImage ve Windows EXE paketlerini Docker ile derler ve isteğe bağlı çevrimdışı veri paketini üretir. Üç paketi GitHub Release sayfasına yükler:
 
 - `pdf-chat-<sürüm>-x86_64.AppImage` ve `.sha256` dosyası
 - `pdf-chat-<sürüm>-windows-x86_64.zip` (içinde `pdf-chat.exe` ve `_internal/` klasörü) ve `.sha256` dosyası
+- `pdf-chat-<sürüm>-offline-data.tar.xz` ve `pdf-chat-<sürüm>-offline-data.zip` (FastEmbed MiniLM ONNX modeli, dört Argos çeviri paketi, `SHA256SUMS` ve kullanım notları)
+
+Çevrimdışı veri paketini AppImage içine aktarmak için:
+
+```bash
+./pdf-chat-<sürüm>-x86_64.AppImage \
+  --offline-data-yukle pdf-chat-<sürüm>-offline-data.tar.xz
+./pdf-chat-<sürüm>-x86_64.AppImage --offline-data-durum
+```
+
+Paket Linux'ta elle de açılabilir: `tar -xJf pdf-chat-<sürüm>-offline-data.tar.xz -C ~/.local/share/pdf-chat/data`. Zip biçimi aynı `system/` düzenini taşır. Arşiv yalnızca model ve çeviri verisi içerir; API anahtarı, kullanıcı verisi, GGUF modeli veya OCR verisi içermez.
 
 İş akışı elle de başlatılabilir (`workflow_dispatch`, girdi `etiket`). Manuel başlatmada `taslak` seçeneği açık release yerine taslak release oluşturur. Etiket push'unda taslak istenirse depo değişkeni `TASLAK_RELEASE=true` ayarlanır.
 
@@ -46,7 +57,7 @@ Yarım kalan bir yayını onarmak için iş akışını `onarim=true` ile çalı
 gh workflow run "Sürüm Paketleri" -f etiket=v<APP_VERSION> -f onarim=true
 ```
 
-Onarım modunda mevcut AppImage/EXE asset'leri korunur, yalnız eksik paketler derlenip yüklenir; ardından release belgeleri ve API doğrulaması yeniden çalıştırılır.
+Onarım modunda mevcut AppImage/EXE ve çevrimdışı veri paketi asset'leri korunur, yalnız eksik paketler derlenip yüklenir; ardından release belgeleri ve API doğrulaması yeniden çalıştırılır.
 
 Derlemeden sonra `scripts/appimage_denetle.py` AppImage içinde zorunlu dosyaları, `__pycache__`/`.pyc` bulunmamasını ve 256 MiB üst boyut sınırını denetler. Yükleme, `scripts/release_yukle.py` üzerinden yeniden denemeli yapılır; her dosyanın yükleme öncesi ve sonrası boyutu ile SHA-256 özeti GitHub API'den doğrulanır. İş akışı `scripts/release_dogrula.py` ile release durumunu ve tüm asset'leri son kez denetler; eksik veya yarım kalan yükleme işi kırmızıya çevirir. Release’e ayrıca toplu `SHA256SUMS`, CycloneDX SBOM (`pdf-chat-<sürüm>-sbom.cdx.json`) ve provenance kaydı (`pdf-chat-<sürüm>-provenance.json`) eklenir.
 

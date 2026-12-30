@@ -14,6 +14,27 @@ cd pdf-chat
 
 AppImage'i bu makinede oluşturmak için `./pdf-chat.sh --appimage` çalıştırın. Varsayılan çıktı `dist/pdf-chat-<sürüm>-x86_64.AppImage` dosyasıdır. AppImage oluşturulması da Docker kullanır. Depoda yayımlanmış AppImage indirme bağlantısı olduğu varsayılmamalıdır.
 
+## Çevrimdışı veri paketi
+
+Sürüm sayfasında AppImage ve Windows EXE yanında `pdf-chat-<sürüm>-offline-data.tar.xz` ve `.zip` dosyaları bulunur. Paket FastEmbed MiniLM ONNX modelini ve dört Argos çeviri paketini (`tr_en`, `en_tr`, `it_en`, `en_it`) içerir; API anahtarı, kullanıcı verisi, GGUF modeli veya OCR verisi içermez. Paket isteğe bağlıdır; çevrimiçi indirme akışı çalışmaya devam eder.
+
+AppImage kullanıyorsanız paketi doğrudan içe aktarabilirsiniz:
+
+```bash
+./pdf-chat-<sürüm>-x86_64.AppImage \
+  --offline-data-yukle pdf-chat-<sürüm>-offline-data.tar.xz
+./pdf-chat-<sürüm>-x86_64.AppImage --offline-data-durum
+```
+
+İçe aktarma önce arşivi geçici dizine açar, yol güvenliğini ve `SHA256SUMS` özetlerini doğrular, sonra yalnızca `system/` içeriğini uygulamanın veri dizinine birleştirir. Elle kurulum için Linux'ta arşivi `~/.local/share/pdf-chat/data` altına çıkarın:
+
+```bash
+mkdir -p ~/.local/share/pdf-chat/data
+tar -xJf pdf-chat-<sürüm>-offline-data.tar.xz -C ~/.local/share/pdf-chat/data
+```
+
+Zip arşivi aynı `system/` düzenini taşır; içeriği uygulamanın sistem veri köküne çıkarın. Paket yalnızca çevrimdışı dil modeli ve çeviri verisi sağlar; sohbet için seçilen sağlayıcı ayrıca çevrimiçi hesap gerektirebilir.
+
 İsteğe bağlı paketler, `INSTALL_OPTIONAL=1 ./pdf-chat.sh --run` veya `INSTALL_OPTIONAL=1 ./pdf-chat.sh --all` ile istenebilir. Bu bağımlılıkların bazıları farklı lisanslara, AGPL bileşenleri de isteğe bağlı listeye dahildir. Kurmadan önce [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) ve [`LICENSE`](../LICENSE) dosyalarını inceleyin.
 
 ## İlk açılış
