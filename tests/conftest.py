@@ -26,13 +26,18 @@ pdfchat_fitz_compat.uygula()
 
 # Tk kökü yok edildikten sonra Tcl yorumlayıcısını ana evrede bırak.
 # Aksi durumda işçi evresindeki çöp toplama yorumlayıcıyı silince
-# Tcl_AsyncDelete ile süreç çöküyor.
+# Tcl_AsyncDelete ile süreç çöküyor. Yorumlayıcıya bir referans da
+# saklanır; böylece arka plan işi bitince son Tk sarmalayıcısını işçi
+# evresi serbest bıraksa bile Tcl yıkımı orada tetiklenmez.
+_PDFCHAT_TK_YORUMLAYICILARI = []
 if tkinter is not None and not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli', False):
     _ORIJINAL_TK_DESTROY = tkinter.Tk.destroy
 
     def _guvenli_tk_destroy(self):
         _ORIJINAL_TK_DESTROY(self)
-        if getattr(self, 'tk', None) is not None:
+        tk_app = getattr(self, 'tk', None)
+        if tk_app is not None:
+            _PDFCHAT_TK_YORUMLAYICILARI.append(tk_app)
             self.tk = None
 
     _guvenli_tk_destroy._pdfchat_tk_guvenli = True
