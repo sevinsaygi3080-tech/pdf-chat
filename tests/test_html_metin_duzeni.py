@@ -30,6 +30,25 @@ def test_span_html_kalin_ve_egik_bicimi_korur():
     )
 
 
+def test_rtl_ve_dikey_yonde_span_araligi():
+    rtl = [
+        {"text": "ikinci", "bbox": (50, 0, 80, 10), "size": 12, "flags": 0},
+        {"text": "birinci", "bbox": (10, 0, 40, 10), "size": 12, "flags": 0},
+    ]
+    assert ph._spanlari_birlestir(rtl, yon=(-1.0, 0.0)) == "ikinci birinci"
+    dikey = [
+        {"text": "ust", "bbox": (0, 0, 10, 20), "size": 12, "flags": 0},
+        {"text": "alt", "bbox": (0, 35, 10, 55), "size": 12, "flags": 0},
+    ]
+    assert ph._spanlari_birlestir(dikey, yon=(0.0, 1.0)) == "ust alt"
+
+
+def test_font_adindan_kalin_algilanir():
+    span = {"text": "kalin", "bbox": (0, 0, 30, 10), "size": 12,
+            "flags": 0, "font": "DejaVuSans-Bold"}
+    assert ph._spanlari_birlestir([span], html=True) == "<strong>kalin</strong>"
+
+
 def test_ligaturler_normalize_edilir():
     assert ph._normalize_text("ﬁnal ﬀ ﬂ ﬃ") == "final ff fl ffi"
 

@@ -50,30 +50,54 @@ def _normalize_text(metin: str) -> str:
     return unicodedata.normalize("NFC", metin).translate(_LIGATURLER)
 
 
-def _span_arasi_bosluk(onceki: dict, simdiki: dict) -> bool:
-    """İki span arasında boşluk gerekip gerekmediğini koordinattan kestirir."""
+def _span_kalin(span: dict) -> bool:
+    flags = int(span.get("flags", 0) or 0)
+    font = str(span.get("font", "")).lower()
+    return bool(flags & 16) or "bold" in font or "black" in font
+
+
+def _span_egik(span: dict) -> bool:
+    flags = int(span.get("flags", 0) or 0)
+    font = str(span.get("font", "")).lower()
+    return bool(flags & 2) or "italic" in font or "oblique" in font
+
+
+def _span_mono(span: dict) -> bool:
+    flags = int(span.get("flags", 0) or 0)
+    font = str(span.get("font", "")).lower()
+    return bool(flags & 8) or "mono" in font or "courier" in font
+
+
+def _span_arasi_bosluk(onceki: dict, simdiki: dict,
+                       yon: tuple[float, float] = (1.0, 0.0)) -> bool:
+    """İki span arasında boşluk gerekip gerekmediğini yazı yönünde ölçer."""
     a = onceki.get("bbox")
     b = simdiki.get("bbox")
     if not a or not b or len(a) < 4 or len(b) < 4:
         return True
-    aralik = float(b[0]) - float(a[2])
+    dx, dy = yon
+    if abs(dx) >= abs(dy):
+        aralik = (a[0] - b[2]) if dx < 0 else (b[0] - a[2])
+    else:
+        aralik = (a[1] - b[3]) if dy < 0 else (b[1] - a[3])
     boy = max(float(onceki.get("size", 0.0)), float(simdiki.get("size", 0.0)), 1.0)
     return aralik > max(0.12 * boy, 0.5)
 
 
-def _span_html(span: dict, metin: str) -> str:
+def _span_html(span: dict, metin: str, *, kalin_etiketi: bool = True) -> str:
     parca = _html.escape(_normalize_text(metin))
-    flags = int(span.get("flags", 0) or 0)
-    if flags & 8:
+    if _span_mono(span):
         parca = f"<code>{parca}</code>"
-    if flags & 16:
+    if kalin_etiketi and _span_kalin(span):
         parca = f"<strong>{parca}</strong>"
-    if flags & 2:
+    if _span_egik(span):
         parca = f"<em>{parca}</em>"
     return parca
 
 
-def _spanlari_birlestir(spanlar: list[dict], *, html: bool = False) -> str:
+def _spanlari_birlestir(spanlar: list[dict], *, html: bool = False,
+                        yon: tuple[float, float] = (1.0, 0.0),
+                        kalin_etiketi: bool = True) -> str:
     parcalar: list[str] = []
     onceki: dict | None = None
     onceki_metin = ""
@@ -84,9 +108,12 @@ def _spanlari_birlestir(spanlar: list[dict], *, html: bool = False) -> str:
         if (onceki is not None and parcalar
                 and not onceki_metin[-1:].isspace()
                 and not metin[:1].isspace()
-                and _span_arasi_bosluk(onceki, span)):
+                and _span_arasi_bosluk(onceki, span, yon)):
             parcalar.append(" ")
-        parcalar.append(_span_html(span, metin) if html else _normalize_text(metin))
+        if html:
+            parcalar.append(_span_html(span, metin, kalin_etiketi=kalin_etiketi))
+        else:
+            parcalar.append(_normalize_text(metin))
         onceki = span
         onceki_metin = metin
     return "".join(parcalar).strip()
@@ -127,9 +154,10 @@ def convert_pdf_to_html(pdf_path: str, html_path: str) -> tuple[bool, str, int]:
                             continue
                         agirlik[round(float(span.get("size", 12.0)), 1)] += len(metin)
                         flags = int(span.get("flags", 0) or 0)
-                        if flags & 8:
+                        font = str(span.get("font", "")).lower()
+                        if _span_mono(span):
                             font_agirlik["mono"] += len(metin)
-                        elif flags & 4:
+                        elif (flags & 4) or "serif" in font or "times" in font:
                             font_agirlik["serif"] += len(metin)
                         else:
                             font_agirlik["sans"] += len(metin)
@@ -218,29 +246,39 @@ def convert_pdf_to_html(pdf_path: str, html_path: str) -> tuple[bool, str, int]:
             for blok in page.get_text("dict", flags=text_flags).get("blocks", []):
                 satirlar: list[str] = []
                 satirlar_html: list[str] = []
+                satirlar_baslik_html: list[str] = []
                 en_buyuk = 0.0
                 span_var = False
                 tum_kalin = True
                 for satir in blok.get("lines", []):
                     spanlar = satir.get("spans", [])
-                    parca = _spanlari_birlestir(spanlar)
+                    yon_raw = satir.get("dir") or (1.0, 0.0)
+                    try:
+                        yon = (float(yon_raw[0]), float(yon_raw[1]))
+                    except (TypeError, ValueError, IndexError):
+                        yon = (1.0, 0.0)
+                    parca = _spanlari_birlestir(spanlar, yon=yon)
                     if parca:
                         satirlar.append(parca)
-                        satirlar_html.append(_spanlari_birlestir(spanlar, html=True))
+                        satirlar_html.append(
+                            _spanlari_birlestir(spanlar, html=True, yon=yon))
+                        satirlar_baslik_html.append(
+                            _spanlari_birlestir(spanlar, html=True, yon=yon,
+                                                kalin_etiketi=False))
                     for span in spanlar:
                         boy = float(span.get("size", 0.0))
                         if boy > en_buyuk:
                             en_buyuk = boy
                         if str(span.get("text", "")).strip():
                             span_var = True
-                            if not (int(span.get("flags", 0) or 0) & 16):
+                            if not _span_kalin(span):
                                 tum_kalin = False
                 tum_kalin = tum_kalin and span_var
                 metin = " ".join(satirlar).strip()
                 if not metin:
                     continue
-                metin_esc = _html.escape(metin)
                 metin_html = " ".join(satirlar_html).strip()
+                baslik_html = " ".join(satirlar_baslik_html).strip()
                 oran = en_buyuk / govde
                 etiket = None
                 if oran >= 2.0:
@@ -252,9 +290,7 @@ def convert_pdf_to_html(pdf_path: str, html_path: str) -> tuple[bool, str, int]:
                 elif tum_kalin and oran >= 1.12:
                     etiket = "h4"
                 if etiket:
-                    parcalar.append(f"<{etiket}>{metin_esc}</{etiket}>")
-                elif tum_kalin and len(metin) <= 80:
-                    parcalar.append(f"<p class='paragraph'><strong>{metin_esc}</strong></p>")
+                    parcalar.append(f"<{etiket}>{baslik_html}</{etiket}>")
                 else:
                     parcalar.append(f"<p class='paragraph'>{metin_html}</p>")
             if parcalar:
