@@ -193,3 +193,23 @@ def test_restore_tasinan_pdf_tek_kayit_ve_sayaclar(tmp_path):
     assert nesne._query_counter == 3
     assert nesne._response_counter == 3
     assert nesne.history == mesajlar
+
+
+def test_silinen_son_cift_oturumu_diskten_siler(tmp_path):
+    pdf = _pdf(tmp_path / "bosalan.pdf", b"%PDF-1.4 bosalan")
+    sid = "20261230_110000_aaaa9999"
+    cift = [{"role": "user", "content": "s"},
+            {"role": "assistant", "content": "c"}]
+    app.save_pdf_session(str(pdf), sid, cift)
+    nesne = object.__new__(app.App)
+    nesne.active_pdf_path = str(pdf)
+    nesne.history = list(cift)
+    nesne.pdf_histories = {str(pdf): list(cift)}
+    nesne.session_id = sid
+    nesne._save_pdf_sessions = lambda: None
+    nesne._load_history_to_ui = lambda h: None
+    nesne._set_status = lambda k, t: None
+
+    nesne._delete_message_pair(nesne.history[0])
+
+    assert app.load_pdf_session(str(pdf), sid) is None

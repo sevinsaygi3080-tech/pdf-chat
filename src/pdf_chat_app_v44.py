@@ -14147,6 +14147,9 @@ class App(ctk.CTk):
             if self.active_pdf_path:
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
         self._save_pdf_sessions()
+        if (not self.history and self.active_pdf_path
+                and getattr(self, "session_id", None)):
+            delete_session_from_pdf(self.active_pdf_path, self.session_id)
         self._load_history_to_ui(self.history)
         self._set_status("ok", _ui_metin(_ui_dili(), "cift_silindi"))
 
@@ -21337,8 +21340,7 @@ class App(ctk.CTk):
                 log.info("  - %s: %d messages", path, len(msgs))
 
             if not all_h:
-                log.warning("_prepare_save_data: No messages in pdf_histories")
-                return None
+                log.warning("_prepare_save_data: pdf geçmişleri boş; oturum yine yazılacak")
 
             # Lazy loading: Widget'lardan tüm PDF path'lerini al
             all_paths = list(self.pdf_widgets.keys())
