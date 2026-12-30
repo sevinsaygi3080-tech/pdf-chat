@@ -33,7 +33,7 @@ env:
   PDFCHAT_MODEL_CACHE: ${{ github.workspace }}/../.pdfchat-cache/models/fastembed-pinned
 
 concurrency:
-  group: surum-${{ github.ref }}
+  group: surum-${{ github.event.inputs.etiket || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -267,12 +267,50 @@ jobs:
           set -euo pipefail
           python3 scripts/release_yukle.py "$ETIKET" release-dosyalari/*
 
+  offline_pack:
+    needs: hazirla
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      ETIKET: ${{ github.event.inputs.etiket || github.ref_name }}
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.etiket || github.ref_name }}
+
+      - name: Sürüm etiketini doğrula
+        run: |
+          set -euo pipefail
+          surum=$(python3 scripts/surum_etiketi_dogrula.py "$ETIKET")
+          echo "SURUM=$surum" >> "$GITHUB_ENV"
+
+      - name: Çevrimdışı veri paketini üret
+        run: |
+          set -euo pipefail
+          python3 scripts/offline_paket_uret.py \
+            --cikti-dizini offline-paket \
+            --surum "$SURUM" \
+            --fastembed-kaynak "$PDFCHAT_MODEL_CACHE" \
+            --bicim tar.xz,zip
+
+      - name: Çevrimdışı veri paketini yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/release_yukle.py "$ETIKET" offline-paket/*
+
   release:
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 30
     needs:
       - appimage
       - exe
+      - offline_pack
     permissions:
       contents: write
     env:

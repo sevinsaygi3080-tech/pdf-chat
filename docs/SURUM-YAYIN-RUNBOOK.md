@@ -42,9 +42,11 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 1. `hazirla`: `preflight` ve `tam_test` sonrasında etiketi doğrular,
    `APP_VERSION` ile karşılaştırır ve release sayfasını (gerekirse taslak
    olarak) oluşturur.
-2. `appimage` ve `exe`: `hazirla` sonrasında **paralel** çalışır. AppImage
-   içerik/boyut kapısından, EXE ise xvfb + Wine duman testinden geçer.
-3. `release`: iki paketi indirir; `SHA256SUMS`, CycloneDX SBOM ve provenance
+2. `appimage`, `exe` ve `offline_pack`: `hazirla` sonrasında **paralel**
+   çalışır. AppImage içerik/boyut kapısından, EXE xvfb + Wine duman testinden
+   geçer. `offline_pack` FastEmbed modelini ve dört Argos çeviri paketini
+   SHA-256 doğrulamalı `.tar.xz` ve `.zip` arşivlerine paketler.
+3. `release`: tüm asset'leri indirir; `SHA256SUMS`, CycloneDX SBOM ve provenance
    belgelerini üretir, yükler, release'i yayımlar ve API doğrulamasını yapar.
 
 Derleme önbellekleri self-hosted runner'da checkout dışındaki paylaşılan
@@ -191,6 +193,14 @@ GITHUB_TOKEN=... python3 scripts/yerel_release.py vX.Y.Z
 Betik önce mevcut AppImage/EXE dosyalarını kullanır; eksik olanları
 paylaşılan önbelleklerden yararlanarak derler, `.sha256` dosyalarını üretir
 ve API doğrulamasını yapar.
+
+- [ ] Çevrimdışı veri paketi eksikse üret ve yükle:
+
+```bash
+python3 scripts/offline_paket_uret.py --cikti-dizini dist/offline \
+  --fastembed-kaynak "$PDFCHAT_MODEL_CACHE"
+GH_TOKEN=... python3 scripts/release_yukle.py vX.Y.Z dist/offline/*
+```
 
 - [ ] Release belgelerini tamamla (iş akışındaki `release` işi çalışmadıysa):
 
@@ -345,6 +355,8 @@ Beklenen asset'ler:
 - `pdf-chat-X.Y.Z-x86_64.AppImage.sha256`
 - `pdf-chat-X.Y.Z-windows-x86_64.zip`
 - `pdf-chat-X.Y.Z-windows-x86_64.zip.sha256`
+- `pdf-chat-X.Y.Z-offline-data.tar.xz`
+- `pdf-chat-X.Y.Z-offline-data.zip`
 - `SHA256SUMS`
 - `pdf-chat-X.Y.Z-sbom.cdx.json`
 - `pdf-chat-X.Y.Z-provenance.json`
