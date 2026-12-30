@@ -21340,8 +21340,7 @@ class App(ctk.CTk):
                 log.info("  - %s: %d messages", path, len(msgs))
 
             if not all_h:
-                log.warning("_prepare_save_data: No messages in pdf_histories")
-                return None
+                log.warning("_prepare_save_data: pdf geçmişleri boş; oturum yine yazılacak")
 
             # Lazy loading: Widget'lardan tüm PDF path'lerini al
             all_paths = list(self.pdf_widgets.keys())
