@@ -85,6 +85,57 @@ def test_baska_pdfnin_eski_dosyasi_tasinmaz(tmp_path):
     assert not Path(app._get_pdf_session_path(str(pdf))).exists()
 
 
+def test_revizyonlu_eszamanli_mesajlar_birlesir(tmp_path):
+    pdf = _pdf(tmp_path / "revizyon.pdf", b"%PDF-1.4 revizyon")
+    sid = "20261230_104600_aaaa1111"
+    ilk = [{"role": "user", "content": "ilk", "_uid": "u1"}]
+    a = {"role": "assistant", "content": "A", "_uid": "ua"}
+    b = {"role": "assistant", "content": "B", "_uid": "ub"}
+    app.save_pdf_session(str(pdf), sid, ilk)
+    app.save_pdf_session(str(pdf), sid, ilk + [a])
+
+    yol = str(Path(app._get_pdf_session_path(str(pdf))).resolve())
+    app._SESSION_BASE_REV[(yol, app._session_key(sid))] = 1
+    app.save_pdf_session(str(pdf), sid, ilk + [b])
+
+    yuklenen = app.load_pdf_session(str(pdf), sid)
+    assert [m["content"] for m in yuklenen] == ["ilk", "A", "B"]
+    assert all("_uid" not in m for m in yuklenen)
+
+    app._SESSION_BASE_REV[(yol, app._session_key(sid))] = 1
+    app.save_pdf_session(str(pdf), sid, ilk + [b])
+    assert [m["content"] for m in app.load_pdf_session(str(pdf), sid)] == [
+        "ilk", "A", "B"]
+
+
+def test_ayni_metinli_eszamanli_sorular_kaybolmaz(tmp_path):
+    pdf = _pdf(tmp_path / "ayni_soru.pdf", b"%PDF-1.4 ayni")
+    sid = "20261230_104700_bbbb2222"
+    ilk = [{"role": "user", "content": "ilk", "_uid": "u1"}]
+    soru_a = {"role": "user", "content": "aynı soru", "_uid": "qa"}
+    soru_b = {"role": "user", "content": "aynı soru", "_uid": "qb"}
+    app.save_pdf_session(str(pdf), sid, ilk)
+    app.save_pdf_session(str(pdf), sid, ilk + [soru_a])
+
+    yol = str(Path(app._get_pdf_session_path(str(pdf))).resolve())
+    app._SESSION_BASE_REV[(yol, app._session_key(sid))] = 1
+    app.save_pdf_session(str(pdf), sid, ilk + [soru_b])
+
+    assert [m["content"] for m in app.load_pdf_session(str(pdf), sid)] == [
+        "ilk", "aynı soru", "aynı soru"]
+
+
+def test_revizyon_guncelken_mesaj_silme_korunur(tmp_path):
+    pdf = _pdf(tmp_path / "silme_rev.pdf", b"%PDF-1.4 silme")
+    sid = "20261230_104800_cccc3333"
+    tam = [{"role": "user", "content": "1", "_uid": "1"},
+           {"role": "assistant", "content": "2", "_uid": "2"},
+           {"role": "user", "content": "3", "_uid": "3"}]
+    app.save_pdf_session(str(pdf), sid, tam)
+    app.save_pdf_session(str(pdf), sid, [tam[0], tam[2]])
+    assert [m["content"] for m in app.load_pdf_session(str(pdf), sid)] == ["1", "3"]
+
+
 def test_bozuk_oturum_dosyasi_kenara_alinir(tmp_path):
     pdf = _pdf(tmp_path / "bozuk.pdf", b"%PDF-1.4 bozuk oturum")
     sid = "20261230_104500_abab1212"

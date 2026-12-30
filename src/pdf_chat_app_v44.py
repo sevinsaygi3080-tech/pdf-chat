@@ -11966,6 +11966,109 @@ def _url_indirme_hedefi(data_pdf_dir: str, url: str, content_type: str) -> tuple
     return str(Path(data_pdf_dir) / ad), ad
 
 
+_SESSION_BASE_REV: dict[tuple[str, str], int] = {}
+
+
+def _mesaj_uid_uret() -> str:
+    return uuid.uuid4().hex
+
+
+def _mesaj_ozu(mesaj: dict) -> str:
+    return json.dumps(
+        {k: v for k, v in mesaj.items() if k != "_uid"},
+        sort_keys=True, ensure_ascii=False, default=str)
+
+
+def _mesaj_uid_temizle(mesaj: dict) -> dict:
+    if "_uid" not in mesaj:
+        return mesaj
+    return {k: v for k, v in mesaj.items() if k != "_uid"}
+
+
+def _mesaj_uidlerini_tamamla(
+        mesajlar: list[dict], disk: list[dict] | None = None) -> list[dict]:
+    sonuc = []
+    for i, ham in enumerate(mesajlar):
+        mesaj = dict(ham)
+        uid = mesaj.get("_uid")
+        if not uid:
+            if disk and i < len(disk):
+                eski = disk[i]
+                eski_uid = eski.get("_uid")
+                if eski_uid and _mesaj_ozu(eski) == _mesaj_ozu(mesaj):
+                    uid = eski_uid
+            if not uid:
+                uid = "legacy-" + hashlib.sha256(
+                    f"{i}:{_mesaj_ozu(mesaj)}".encode("utf-8")).hexdigest()[:16]
+        mesaj["_uid"] = uid
+        sonuc.append(mesaj)
+    return sonuc
+
+
+def _mesaj_listesi_birlestir(disk: list, yeni: list) -> list:
+    """Kimlik tabanlı birleştirme: iki örnekteki eklemeleri korur."""
+    if not isinstance(disk, list) or not disk:
+        return _mesaj_uidlerini_tamamla(list(yeni))
+    disk2 = _mesaj_uidlerini_tamamla(list(disk))
+    yeni2 = _mesaj_uidlerini_tamamla(list(yeni), disk2)
+    yeni_harita = {m["_uid"]: m for m in yeni2}
+    birlesik: list = []
+    gorulen: set[str] = set()
+    for mesaj in disk2:
+        uid = mesaj["_uid"]
+        if uid in yeni_harita:
+            birlesik.append(yeni_harita[uid])
+            gorulen.add(uid)
+        else:
+            birlesik.append(mesaj)
+            gorulen.add(uid)
+    for mesaj in yeni2:
+        uid = mesaj["_uid"]
+        if uid not in gorulen:
+            birlesik.append(mesaj)
+            gorulen.add(uid)
+    max_history = getattr(CONFIG, "SESSION_HISTORY_MAX", None)
+    if isinstance(max_history, int) and max_history > 0:
+        birlesik = birlesik[-max_history:]
+    return birlesik
+
+
+def _oturum_rev_anahtari(path: str, sk: str) -> tuple[str, str]:
+    return (str(Path(path).resolve()), sk)
+
+
+def _oturum_rev_oku(data: dict, sk: str) -> int:
+    meta = data.get("_meta")
+    if isinstance(meta, dict):
+        revs = meta.get("session_revs")
+        if isinstance(revs, dict):
+            try:
+                return int(revs.get(sk, 0) or 0)
+            except (TypeError, ValueError):
+                return 0
+    return 0
+
+
+def _oturum_rev_yaz(data: dict, sk: str, rev: int) -> None:
+    meta = data.get("_meta")
+    if not isinstance(meta, dict):
+        meta = {}
+        data["_meta"] = meta
+    revs = meta.get("session_revs")
+    if not isinstance(revs, dict):
+        revs = {}
+        meta["session_revs"] = revs
+    revs[sk] = rev
+
+
+def _oturum_taban_rev(path: str, sk: str) -> int | None:
+    return _SESSION_BASE_REV.get(_oturum_rev_anahtari(path, sk))
+
+
+def _oturum_taban_rev_yaz(path: str, sk: str, rev: int) -> None:
+    _SESSION_BASE_REV[_oturum_rev_anahtari(path, sk)] = rev
+
+
 @contextmanager
 def _pdf_oturum_kilidi(path: str):
     """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
@@ -12086,22 +12189,41 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
                         "%s — %s", path, tasima_hatasi)
 
     # Bu oturum için mesajları GÜNCELLE
+    _sk = _session_key(session_id)
+    disk_rev = _oturum_rev_oku(data, _sk)
+    taban_rev = _oturum_taban_rev(path, _sk)
+    bayat = taban_rev is not None and taban_rev < disk_rev
+    yeni_rev = disk_rev + 1
     if not messages:
-        _sk = _session_key(session_id)
         if _sk in data:
             del data[_sk]
     else:
-        # Mesaj listesinin kopyasını al
-        data[_session_key(session_id)] = (
-            list(messages)
-        )
+        yeni_liste = list(messages)
+        disk_liste = data.get(_sk)
+        if isinstance(disk_liste, list):
+            if bayat:
+                yeni_liste = _mesaj_listesi_birlestir(disk_liste, yeni_liste)
+            else:
+                yeni_liste = _mesaj_uidlerini_tamamla(
+                    yeni_liste, disk_liste)
+        else:
+            yeni_liste = _mesaj_uidlerini_tamamla(yeni_liste)
+        max_history = getattr(CONFIG, "SESSION_HISTORY_MAX", None)
+        if isinstance(max_history, int) and max_history > 0:
+            yeni_liste = yeni_liste[-max_history:]
+        data[_sk] = yeni_liste
 
+    eski_meta = data.get("_meta")
+    eski_revs = eski_meta.get("session_revs") if isinstance(eski_meta, dict) else None
     data["_meta"] = {
         "pdf_path": pdf_path,
         "doc_id": _belge_kimligi(pdf_path),
         "updated_at": datetime.now().isoformat(),
         "app_version": APP_VERSION,
     }
+    if eski_revs:
+        data["_meta"]["session_revs"] = eski_revs
+    _oturum_rev_yaz(data, _sk, yeni_rev)
 
     # Kaydet
     try:
@@ -12114,6 +12236,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             else:
                 os.fsync(f.fileno())
         os.replace(tmp, path)
+        _oturum_taban_rev_yaz(path, _sk, yeni_rev)
 
         final_sessions = [k for k in data if k.startswith("session_")]
         log.info(
@@ -12150,15 +12273,18 @@ def _load_pdf_session_locked(pdf_path: str,
     try:
         with open(path, "rb") as f:
             data = tomllib.load(f)
-        messages = data.get(_session_key(session_id))
+        _sk = _session_key(session_id)
+        messages = data.get(_sk)
         if messages:
+            _oturum_taban_rev_yaz(path, _sk, _oturum_rev_oku(data, _sk))
             log.info(
                 "PDF oturumu yüklendi: %s [session=%s, msgs=%d]",
                 path,
                 session_id[:8],
                 len(messages),
             )
-            return list(messages)
+            return [_mesaj_uid_temizle(m) if isinstance(m, dict) else m
+                    for m in messages]
         return None
     except (OSError, ValueError, KeyError, TypeError) as e:
         # OSError: dosya; ValueError: TOML decode; KeyError/TypeError: format.
@@ -12608,13 +12734,17 @@ def load_all_pdf_histories_for_session(session_id: str) -> dict[str, list[dict]]
             # Bu oturum için kayıt var mı?
             _sk = _session_key(session_id)
             if _sk in data and isinstance(data[_sk], list):
+                _oturum_taban_rev_yaz(path, _sk, _oturum_rev_oku(data, _sk))
                 # PDF path'i meta'dan veya filename'den bul
                 pdf_path = data.get("_meta", {}).get("pdf_path", "")
                 if not pdf_path:
                     # Filename'den tahmin et
                     base = fname.replace(".toml", "").replace("_", " ")
                     pdf_path = base  # Fallback
-                histories[pdf_path] = list(data[_sk])
+                histories[pdf_path] = [
+                    _mesaj_uid_temizle(m) if isinstance(m, dict) else m
+                    for m in data[_sk]
+                ]
         except (OSError, KeyError, ValueError, TypeError) as e:
             # OSError: dosya/izin; KeyError/TypeError: oturum formatı bozuk;
             # ValueError: TOML decode error.
@@ -14190,7 +14320,7 @@ class App(ctk.CTk):
             history = list(temel or [])
             self._response_counter += 1
             history.append({
-                "role": "assistant", "content": text, "sources": [], "confidence": "",
+                "role": "assistant", "_uid": _mesaj_uid_uret(), "content": text, "sources": [], "confidence": "",
                 "model": "yerel", "ts": datetime.now().strftime("%H:%M"),
                 "response_num": self._response_counter,
             })
@@ -14240,7 +14370,7 @@ class App(ctk.CTk):
                     history = list(self.pdf_histories.get(target_path, []))
                     self._response_counter += 1
                     history.append({
-                        "role": "assistant", "content": notice,
+                        "role": "assistant", "_uid": _mesaj_uid_uret(), "content": notice,
                         "sources": list(range(first_page, last_page + 1)),
                         "confidence": "", "model": model,
                         "ts": datetime.now().strftime("%H:%M"),
@@ -14341,7 +14471,7 @@ class App(ctk.CTk):
                     history = list(self.pdf_histories.get(target_path, []))
                     self._response_counter += 1
                     history.append({
-                        "role": "assistant", "content": notice,
+                        "role": "assistant", "_uid": _mesaj_uid_uret(), "content": notice,
                         "sources": list(range(first_page, last_page + 1)),
                         "confidence": "", "model": "yerel-ceviri",
                         "ts": datetime.now().strftime("%H:%M"),
@@ -14444,7 +14574,7 @@ class App(ctk.CTk):
                     history = list(self.pdf_histories.get(target_path, []))
                     self._response_counter += 1
                     history.append({
-                        "role": "assistant", "content": notice,
+                        "role": "assistant", "_uid": _mesaj_uid_uret(), "content": notice,
                         "sources": [], "confidence": "",
                         "model": "yerel-ceviri",
                         "ts": datetime.now().strftime("%H:%M"),
@@ -18641,7 +18771,7 @@ class App(ctk.CTk):
                 with lock_mgr.acquire("history"):
                     history = list(self.pdf_histories.get(target_path, []))
                     self._response_counter += 1
-                    history.append({"role": "assistant", "content": text, "show_tables": True,
+                    history.append({"role": "assistant", "_uid": _mesaj_uid_uret(), "content": text, "show_tables": True,
                                     "sources": sources, "confidence": confidence,
                                     "model": model if online else "yerel",
                                     "ts": datetime.now().strftime("%H:%M"), "response_num": self._response_counter})
@@ -18937,7 +19067,7 @@ class App(ctk.CTk):
                     target_history = list(self.pdf_histories.get(target_path, []))
                     self._response_counter += 1
                     target_history.append({
-                        "role": "assistant", "content": response_text,
+                        "role": "assistant", "_uid": _mesaj_uid_uret(), "content": response_text,
                         "sources": sources, "confidence": "", "model": "yerel",
                         "ts": datetime.now().strftime("%H:%M"),
                         "response_num": self._response_counter,
@@ -19282,6 +19412,7 @@ class App(ctk.CTk):
             self.history.append(
                 {
                     "role": "user",
+                    "_uid": _mesaj_uid_uret(),
                     "content": text,
                     "ts": datetime.now().strftime("%H:%M"),
                     "model": model,
@@ -19762,6 +19893,7 @@ class App(ctk.CTk):
                         self._response_counter += 1
                         _entry: dict[str, Any] = {
                             "role": "assistant",
+                            "_uid": _mesaj_uid_uret(),
                             "content": stream_clean,
                             "show_tables": True,
                             "sources": stream_sources or [],
@@ -20368,6 +20500,7 @@ class App(ctk.CTk):
                 target_history.append(
                     {
                         "role": "assistant",
+                        "_uid": _mesaj_uid_uret(),
                         "content": clean,
                         "show_tables": show_tables,
                         "sources": sources or [],  # type: ignore[dict-item]
@@ -21225,6 +21358,7 @@ class App(ctk.CTk):
             self._response_counter += 1
             entry: dict = {
                 "role": "assistant",
+                "_uid": _mesaj_uid_uret(),
                 "content": display_text,
                 "sources": pages,
                 "confidence": "",
