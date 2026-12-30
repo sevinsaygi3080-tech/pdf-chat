@@ -11695,6 +11695,30 @@ def _path_based_pdf_session_path(pdf_path: str) -> str:
     return str(Path(CONFIG.PDF_SESSIONS_DIR) / f"path-{ozet}.toml")
 
 
+def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
+    if tomli_w is None:
+        raise OSError("tomli_w yok")
+    Path(hedef).parent.mkdir(parents=True, exist_ok=True)
+    _fd, tmp = tempfile.mkstemp(
+        dir=str(Path(hedef).parent), prefix=".tmp_", suffix=".toml")
+    try:
+        with os.fdopen(_fd, "wb") as f:
+            tomli_w.dump(data, f)
+            f.flush()
+            if os.name == "nt":
+                _fsync_windows(f)
+            else:
+                os.fsync(f.fileno())
+        os.replace(tmp, hedef)
+        tmp = None
+    finally:
+        if tmp and Path(tmp).exists():
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+
+
 def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     """Eski ad-bazlı oturum dosyasını içerik-kimlikli dosyaya taşır.
 
@@ -11703,8 +11727,6 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     ``.migrated`` uzantısıyla korunur, böylece veri kaybı olmaz.
     """
     hedef = _get_pdf_session_path(pdf_path)
-    if Path(hedef).exists():
-        return hedef
     eski = Path(_legacy_pdf_session_path(pdf_path))
     if not eski.is_file():
         return hedef
@@ -11733,37 +11755,44 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     if tomli_w is None:
         log.warning("Eski PDF oturumu taşınamadı (tomli_w yok): %s", eski)
         return hedef
-    if not isinstance(meta, dict):
-        meta = {}
-        data["_meta"] = meta
-    meta["doc_id"] = _belge_kimligi(pdf_path)
-    tmp = None
-    try:
-        Path(hedef).parent.mkdir(parents=True, exist_ok=True)
-        _fd, tmp = tempfile.mkstemp(
-            dir=str(Path(hedef).parent), prefix=".tmp_", suffix=".toml")
-        with os.fdopen(_fd, "wb") as f:
-            tomli_w.dump(data, f)
-            f.flush()
-            if os.name == "nt":
-                _fsync_windows(f)
-            else:
-                os.fsync(f.fileno())
-        os.replace(tmp, hedef)
-        tmp = None
+    if Path(hedef).exists():
         try:
-            os.replace(eski, eski.with_name(eski.name + ".migrated"))
-        except OSError:
-            log.warning("Eski oturum dosyası arşivlenemedi: %s", eski)
-        log.info("Eski PDF oturumu içerik kimliğine taşındı: %s", Path(hedef).name)
-    except (OSError, ValueError, TypeError) as e:
-        log.warning("Eski PDF oturumu taşınamadı: %s — %s", eski, e)
-    finally:
-        if tmp and Path(tmp).exists():
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
+            with Path(hedef).open("rb") as f:
+                hedef_veri = tomllib.load(f)
+            if not isinstance(hedef_veri, dict):
+                return hedef
+            catismalar = []
+            for k, v in data.items():
+                if k.startswith("_"):
+                    continue
+                if k not in hedef_veri or not hedef_veri[k]:
+                    hedef_veri[k] = v
+                elif hedef_veri[k] != v:
+                    catismalar.append(k)
+            if catismalar:
+                log.warning(
+                    "Eski oturum çakışan kayıtlar içeriyor; dosya korundu: %s (%s)",
+                    eski, ", ".join(sorted(catismalar)))
+                return hedef
+            _pdf_oturum_dosyasini_yaz(hedef, hedef_veri)
+        except (OSError, ValueError, TypeError) as e:
+            log.warning("Eski oturum birleştirilemedi: %s — %s", eski, e)
+            return hedef
+    else:
+        if not isinstance(meta, dict):
+            meta = {}
+            data["_meta"] = meta
+        meta["doc_id"] = _belge_kimligi(pdf_path)
+        try:
+            _pdf_oturum_dosyasini_yaz(hedef, data)
+        except (OSError, ValueError, TypeError) as e:
+            log.warning("Eski PDF oturumu taşınamadı: %s — %s", eski, e)
+            return hedef
+    try:
+        os.replace(eski, eski.with_name(eski.name + ".migrated"))
+    except OSError:
+        log.warning("Eski oturum dosyası arşivlenemedi: %s", eski)
+    log.info("Eski PDF oturumu içerik kimliğine taşındı: %s", Path(hedef).name)
     return hedef
 
 
@@ -11832,8 +11861,6 @@ def _meta_ile_oturum_dosyasi_bul(pdf_path: str) -> str | None:
 
 def _hazirla_pdf_session_path(pdf_path: str) -> str:
     hedef = _get_pdf_session_path(pdf_path)
-    if Path(hedef).exists():
-        return hedef
     _migrate_legacy_pdf_session(pdf_path)
     if not Path(hedef).exists():
         _migrate_path_based_pdf_session(pdf_path)

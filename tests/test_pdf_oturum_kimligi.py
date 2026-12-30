@@ -135,6 +135,27 @@ def test_benzersiz_olmayan_basename_eslestirilmez(tmp_path):
     assert app.App._resolve_pdf_path(str(eski), {str(yeni)}) is None
 
 
+def test_ayni_icerikli_ikinci_eski_oturum_birlesir(tmp_path):
+    icerik = b"%PDF-1.4 ayni icerik"
+    p1 = _pdf(tmp_path / "bir" / "bir.pdf", icerik)
+    p2 = _pdf(tmp_path / "iki" / "iki.pdf", icerik)
+    sid1, sid2 = "20261230_109000_aaaa0001", "20261230_109000_aaaa0002"
+    for pdf, sid, metin in ((p1, sid1, "birinci"), (p2, sid2, "ikinci")):
+        eski = Path(app._legacy_pdf_session_path(str(pdf)))
+        eski.parent.mkdir(parents=True, exist_ok=True)
+        app.tomli_w.dump({
+            "_meta": {"pdf_path": str(pdf)},
+            app._session_key(sid): [{"role": "user", "content": metin}],
+        }, eski.open("wb"))
+
+    assert app.load_pdf_session(str(p1), sid1) == [
+        {"role": "user", "content": "birinci"}]
+    assert app.load_pdf_session(str(p2), sid2) == [
+        {"role": "user", "content": "ikinci"}]
+    assert app.load_pdf_session(str(p1), sid1) == [
+        {"role": "user", "content": "birinci"}]
+
+
 def test_restore_tasinan_pdf_tek_kayit_ve_sayaclar(tmp_path):
     eski = _pdf(tmp_path / "eski" / "kitap.pdf", b"%PDF-1.4 restore")
     yeni = tmp_path / "yeni" / "yeni_ad.pdf"
