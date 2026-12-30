@@ -24673,7 +24673,7 @@ def _zeyrek_arka_planda_yukle(pencere_ref) -> None:
             if not pencere._shutting_down and pencere.tb_zeyrek_badge.winfo_exists():
                 pencere.tb_zeyrek_badge.grid(row=0, column=2, padx=2)
         except (RuntimeError, tk.TclError, AttributeError):
-            pass
+            log.debug("Zeyrek rozeti: pencere kapanmış veya ana döngü yok")
 
     pencere = pencere_ref()
     if (pencere is None or getattr(pencere, "_shutting_down", False)
