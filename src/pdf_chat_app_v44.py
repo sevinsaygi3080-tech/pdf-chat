@@ -21413,13 +21413,15 @@ class App(ctk.CTk):
                 # current_history listesinin kopyasını al ki temizleme ile çakışmasın
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
 
-            # Her PDF'i kendi dosyasına kaydet
+            # Her PDF'i kendi dosyasına kaydet; boşalan oturumları diskten sil
             for pdf_path, messages in self.pdf_histories.items():
-                if messages and len(messages) > 0:  # Boş olmayan geçmişleri kaydet
+                if messages and len(messages) > 0:
                     save_pdf_session(pdf_path, self.session_id, messages)
                     log.debug(
                         "Session autosaved: %s (%d msgs)", Path(pdf_path).name, len(messages)
                     )
+                else:
+                    delete_session_from_pdf(pdf_path, self.session_id)
 
     def _load_pdf_sessions(self, session_id: str) -> dict[str, list[dict]]:
         """Belirli oturum için tüm PDF'lerin geçmişlerini yükle."""

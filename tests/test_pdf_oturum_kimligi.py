@@ -193,3 +193,18 @@ def test_restore_tasinan_pdf_tek_kayit_ve_sayaclar(tmp_path):
     assert nesne._query_counter == 3
     assert nesne._response_counter == 3
     assert nesne.history == mesajlar
+
+
+def test_bosalan_oturum_diskten_silinir(tmp_path):
+    pdf = _pdf(tmp_path / "bosalan.pdf", b"%PDF-1.4 bosalan")
+    sid = "20261230_110000_aaaa9999"
+    app.save_pdf_session(str(pdf), sid, [{"role": "user", "content": "x"}])
+    nesne = object.__new__(app.App)
+    nesne.active_pdf_path = str(pdf)
+    nesne.history = []
+    nesne.pdf_histories = {str(pdf): []}
+    nesne.session_id = sid
+
+    nesne._save_pdf_sessions()
+
+    assert app.load_pdf_session(str(pdf), sid) is None
