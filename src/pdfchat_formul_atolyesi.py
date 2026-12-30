@@ -136,10 +136,9 @@ def _adim_adim(expr_norm: str) -> tuple[list[str], str]:
             cur = cur[:m.start()] + _fmt_sayi(ic) + cur[m.end():]
             continue
         # ** (sağdan: 2**3**2 önce 3**2'yi hesaplar)
-        m = None
-        for m in re.finditer(
-                r"(?=" + sayi + r"\s*\*\*\s*" + sayi + r")", cur):
-            pass
+        eslesmeler = list(re.finditer(
+            r"(?=" + sayi + r"\s*\*\*\s*" + sayi + r")", cur))
+        m = eslesmeler[-1] if eslesmeler else None
         if m:
             a, b = float(m.group(1)), float(m.group(2))
             if abs(a) > 1e6 or abs(b) > 1e6:
