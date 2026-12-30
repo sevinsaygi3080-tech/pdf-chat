@@ -213,3 +213,18 @@ def test_silinen_son_cift_oturumu_diskten_siler(tmp_path):
     nesne._delete_message_pair(nesne.history[0])
 
     assert app.load_pdf_session(str(pdf), sid) is None
+
+
+def test_gecersiz_meta_yolu_tasinmaz(tmp_path):
+    pdf = _pdf(tmp_path / "gecersiz.pdf", b"%PDF-1.4 gecersiz")
+    sid = "20261230_111500_aaaa0000"
+    eski = Path(app._legacy_pdf_session_path(str(pdf)))
+    eski.parent.mkdir(parents=True, exist_ok=True)
+    app.tomli_w.dump({
+        "_meta": {"pdf_path": 123},
+        app._session_key(sid): [{"role": "user", "content": "x"}],
+    }, eski.open("wb"))
+
+    assert app.load_pdf_session(str(pdf), sid) is None
+    assert eski.exists()
+    assert not Path(app._get_pdf_session_path(str(pdf))).exists()

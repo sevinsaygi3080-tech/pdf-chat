@@ -11763,7 +11763,7 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         return hedef
     meta = data.get("_meta")
     meta_yolu = meta.get("pdf_path") if isinstance(meta, dict) else None
-    if not meta_yolu:
+    if not isinstance(meta_yolu, str) or not meta_yolu:
         log.warning(
             "Eski oturumda sahiplik bilgisi yok; güvenli taşınmadı: %s", eski)
         return hedef
@@ -11774,7 +11774,7 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
                 eski,
             )
             return hedef
-    except OSError:
+    except (OSError, TypeError, RuntimeError):
         log.warning("Sahiplik doğrulanamadı; taşınmadı: %s", eski, exc_info=True)
         return hedef
     if tomli_w is None:
