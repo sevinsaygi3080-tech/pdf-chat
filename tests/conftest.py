@@ -6,9 +6,13 @@ import subprocess
 import sys
 import tempfile
 import threading
-import tkinter
 import traceback
 from pathlib import Path
+
+try:
+    import tkinter
+except ModuleNotFoundError:
+    tkinter = None
 
 import pytest
 
@@ -23,7 +27,7 @@ pdfchat_fitz_compat.uygula()
 # Tk kökü yok edildikten sonra Tcl yorumlayıcısını ana evrede bırak.
 # Aksi durumda işçi evresindeki çöp toplama yorumlayıcıyı silince
 # Tcl_AsyncDelete ile süreç çöküyor.
-if not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli', False):
+if tkinter is not None and not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli', False):
     _ORIJINAL_TK_DESTROY = tkinter.Tk.destroy
 
     def _guvenli_tk_destroy(self):

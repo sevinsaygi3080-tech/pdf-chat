@@ -11719,6 +11719,23 @@ def _benzersiz_bozuk_dosya_yolu(path: str) -> str:
     raise OSError(f"Benzersiz bozuk dosya yolu bulunamadı: {path}")
 
 
+def _pdf_oturum_verisini_oku(path: str) -> dict[str, Any]:
+    with open(path, "rb") as f:
+        ham = f.read()
+    if not ham:
+        return {}
+    metin = ham.decode("utf-8")
+    if "tomli" in sys.modules:
+        import tomli
+
+        veri = tomli.loads(metin)
+    else:
+        veri = tomllib.loads(metin)
+    if not isinstance(veri, dict):
+        raise ValueError("PDF oturum dosyası sözlük değil")
+    return veri
+
+
 def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
     if tomli_w is None:
         raise OSError("tomli_w yok")
@@ -11755,11 +11772,8 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     if not eski.is_file():
         return hedef
     try:
-        with eski.open("rb") as f:
-            data = tomllib.load(f)
-    except (OSError, tomllib.TOMLDecodeError, ValueError):
-        return hedef
-    if not isinstance(data, dict):
+        data = _pdf_oturum_verisini_oku(str(eski))
+    except (OSError, ValueError, TypeError):
         return hedef
     meta = data.get("_meta")
     meta_yolu = meta.get("pdf_path") if isinstance(meta, dict) else None
@@ -11782,10 +11796,7 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         return hedef
     if Path(hedef).exists():
         try:
-            with Path(hedef).open("rb") as f:
-                hedef_veri = tomllib.load(f)
-            if not isinstance(hedef_veri, dict):
-                return hedef
+            hedef_veri = _pdf_oturum_verisini_oku(hedef)
             catismalar = []
             for k, v in data.items():
                 if k.startswith("_"):
@@ -11832,25 +11843,13 @@ def _migrate_path_based_pdf_session(pdf_path: str) -> str:
     if tomli_w is None:
         return hedef
     try:
-        with yol_dosyasi.open("rb") as f:
-            data = tomllib.load(f)
-        if not isinstance(data, dict):
-            return hedef
+        data = _pdf_oturum_verisini_oku(str(yol_dosyasi))
         meta = data.get("_meta")
         if not isinstance(meta, dict):
             meta = {}
             data["_meta"] = meta
         meta["doc_id"] = _belge_kimligi(pdf_path)
-        _fd, tmp = tempfile.mkstemp(
-            dir=str(Path(hedef).parent), prefix=".tmp_", suffix=".toml")
-        with os.fdopen(_fd, "wb") as f:
-            tomli_w.dump(data, f)
-            f.flush()
-            if os.name == "nt":
-                _fsync_windows(f)
-            else:
-                os.fsync(f.fileno())
-        os.replace(tmp, hedef)
+        _pdf_oturum_dosyasini_yaz(hedef, data)
         try:
             os.replace(yol_dosyasi, yol_dosyasi.with_name(yol_dosyasi.name + ".migrated"))
         except OSError:
@@ -11871,15 +11870,14 @@ def _meta_ile_oturum_dosyasi_bul(pdf_path: str) -> str | None:
         return None
     for aday in adaylar:
         try:
-            with aday.open("rb") as f:
-                data = tomllib.load(f)
+            data = _pdf_oturum_verisini_oku(str(aday))
             meta = data.get("_meta")
             if not isinstance(meta, dict):
                 continue
             if str(meta.get("doc_id", "")).startswith("pdf-") and meta.get("pdf_path"):
                 if Path(str(meta["pdf_path"])).resolve() == hedef_yol:
                     return str(aday)
-        except (OSError, tomllib.TOMLDecodeError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError):
             continue
     return None
 
@@ -12030,25 +12028,9 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     # Mevcut veriyi yükle
     data: dict[str, Any] = {}
 
-    def _oturum_verisini_oku() -> dict[str, Any]:
-        with open(path, "rb") as f:
-            ham = f.read()
-        if not ham:
-            return {}
-        metin = ham.decode("utf-8")
-        if "tomli" in sys.modules:
-            import tomli
-
-            veri = tomli.loads(metin)
-        else:
-            veri = tomllib.loads(metin)
-        if not isinstance(veri, dict):
-            raise ValueError("PDF oturum dosyası sözlük değil")
-        return veri
-
     if Path(path).exists() and Path(path).stat().st_size > 0:
         try:
-            data = _oturum_verisini_oku()
+            data = _pdf_oturum_verisini_oku(path)
             session_keys = [k for k in data if k.startswith("session_")]
             log.debug(
                 "Mevcut PDF oturum dosyası yüklendi: %s, %d oturum bulundu",
@@ -12064,7 +12046,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             log.exception(
                 "PDF oturum dosyası bozuk olabilir: %s — %s", path, e)
             try:
-                data = _oturum_verisini_oku()
+                data = _pdf_oturum_verisini_oku(path)
                 log.info("PDF oturum dosyası eşzamanlı olarak düzeltilmiş: %s", path)
             except (OSError, UnicodeDecodeError) as e2:
                 log.exception(
@@ -12106,15 +12088,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
 
     # Kaydet
     try:
-        _fd, tmp = tempfile.mkstemp(dir=str(Path(path).parent), prefix=".tmp_", suffix=".toml")  # aday-53 (G2)
-        with os.fdopen(_fd, "wb") as f:
-            tomli_w.dump(data, f)
-            f.flush()
-            if os.name == "nt":
-                _fsync_windows(f)
-            else:
-                os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _pdf_oturum_dosyasini_yaz(path, data)
 
         final_sessions = [k for k in data if k.startswith("session_")]
         log.info(
@@ -12149,8 +12123,7 @@ def _load_pdf_session_locked(pdf_path: str,
         return None
 
     try:
-        with open(path, "rb") as f:
-            data = tomllib.load(f)
+        data = _pdf_oturum_verisini_oku(path)
         messages = data.get(_session_key(session_id))
         if messages:
             log.info(
@@ -12173,22 +12146,11 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
     if tomli_w is None or not Path(path).exists():
         return False
     try:
-        with open(path, "rb") as f:
-            data = tomllib.load(f)
-
+        data = _pdf_oturum_verisini_oku(path)
         _sk = _session_key(session_id)
         if _sk in data:
             del data[_sk]
-
-            _fd, tmp = tempfile.mkstemp(dir=str(Path(path).parent), prefix=".tmp_", suffix=".toml")  # aday-53 (G2)
-            with os.fdopen(_fd, "wb") as f:
-                tomli_w.dump(data, f)
-                f.flush()
-                if os.name == "nt":
-                    _fsync_windows(f)
-                else:
-                    os.fsync(f.fileno())
-            os.replace(tmp, path)
+            _pdf_oturum_dosyasini_yaz(path, data)
             log.info("PDF oturumu silindi: %s [session=%s]", path, session_id[:8])
             return True
         return False
