@@ -84,13 +84,20 @@ def _degerlendir(ifade_norm: str) -> tuple[float | None, list[str], str | None]:
         return None, [], f"izin-dışı-öğe: {type(dugum).__name__}"
     if degiskenler:
         return None, sorted(set(degiskenler)), None
-    # '**' aşırı-üstel-koruması: |operand|≤1e6 (sabit-denetim)
+    # '**' aşırı-üstel-koruması: üs sabit, iç içe üs yok ve |üs|≤1000
     for dugum in ast.walk(agac):
         if isinstance(dugum, ast.BinOp) and isinstance(dugum.op, ast.Pow):
-            for yan in (dugum.left, dugum.right):
-                if isinstance(yan, ast.Constant) and isinstance(yan.value, (int, float)) \
-                        and abs(yan.value) > 1e6:
-                    return None, [], "üs-sınırı-aşıldı"
+            us = dugum.right
+            if isinstance(us, ast.UnaryOp):
+                us = us.operand
+            taban_ic_us = any(
+                isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow)
+                for y in (dugum.left, dugum.right) for n in ast.walk(y)
+            )
+            if (taban_ic_us or not isinstance(us, ast.Constant)
+                    or not isinstance(us.value, (int, float))
+                    or abs(us.value) > 1000):
+                return None, [], "üs-sınırı-aşıldı"
     try:
         sonuc = float(eval(compile(agac, "<aday99>", "eval")))  # noqa: S307 — allowlist-üstü
     except ZeroDivisionError:
@@ -128,15 +135,18 @@ def _adim_adim(expr_norm: str) -> tuple[list[str], str]:
             adimlar.append(f"({m.group(1).strip()}) = {_fmt_sayi(ic)}")
             cur = cur[:m.start()] + _fmt_sayi(ic) + cur[m.end():]
             continue
-        # ** (sağdan-değil — basit-sol-sıra; 2-operand)
-        m = re.search(sayi + r"\s*\*\*\s*" + sayi, cur)
+        # ** (sağdan: 2**3**2 önce 3**2'yi hesaplar)
+        m = None
+        for m in re.finditer(
+                r"(?=" + sayi + r"\s*\*\*\s*" + sayi + r")", cur):
+            pass
         if m:
             a, b = float(m.group(1)), float(m.group(2))
             if abs(a) > 1e6 or abs(b) > 1e6:
                 break
             v = a ** b
             adimlar.append(f"{m.group(1)} ** {m.group(2)} = {_fmt_sayi(v)}")
-            cur = cur[:m.start()] + _fmt_sayi(v) + cur[m.end():]
+            cur = cur[:m.start(1)] + _fmt_sayi(v) + cur[m.end(2):]
             continue
         # × ÷ (soldan)
         m = re.search(sayi + r"\s*([*/])\s*" + sayi, cur)

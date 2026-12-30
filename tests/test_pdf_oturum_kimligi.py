@@ -85,6 +85,21 @@ def test_baska_pdfnin_eski_dosyasi_tasinmaz(tmp_path):
     assert not Path(app._get_pdf_session_path(str(pdf))).exists()
 
 
+def test_bozuk_oturum_dosyasi_kenara_alinir(tmp_path):
+    pdf = _pdf(tmp_path / "bozuk.pdf", b"%PDF-1.4 bozuk oturum")
+    sid = "20261230_104500_abab1212"
+    hedef = Path(app._get_pdf_session_path(str(pdf)))
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    hedef.write_bytes(b"bozuk toml {")
+    mesaj = [{"role": "user", "content": "kurtarilan"}]
+
+    app.save_pdf_session(str(pdf), sid, mesaj)
+
+    assert app.load_pdf_session(str(pdf), sid) == mesaj
+    assert list(hedef.parent.glob("*.bozuk"))
+    assert not list(hedef.parent.glob(f"{hedef.stem}.*.toml"))
+
+
 def test_olmayan_pdf_yol_kimligiyle_calisir(tmp_path):
     yok = str(tmp_path / "silinmis.pdf")
     sid = "20261230_104000_eeee5555"

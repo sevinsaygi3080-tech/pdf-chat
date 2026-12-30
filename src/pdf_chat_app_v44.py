@@ -5726,6 +5726,7 @@ def _consume_groq_stream(
     # Aday 11: on_token/parse istisnasında response açık kalıyordu (bağlantı
     # sızıntısı); döngü try/finally içinde — her çıkışta (istisna ve iptal
     # dahil) tam bir kapatma garantisi vardır.
+    bitti = False
     try:
         for line in combined_iter:
             # İptal kontrolü — her satırda
@@ -5734,13 +5735,24 @@ def _consume_groq_stream(
                 _log_groq_dusuk()  # aday-90o: bayat-sayaç-bir-sonrakine-taşınmasın
                 return full_tokens, True
             if line == b"data: [DONE]":
+                bitti = True
                 break
+            if line.startswith(b"data:") and b'"error"' in line:
+                try:
+                    hata_verisi = json.loads(line.split(b":", 1)[1].strip())
+                except (ValueError, IndexError):
+                    hata_verisi = None
+                if isinstance(hata_verisi, dict) and hata_verisi.get("error"):
+                    raise RetryableAPIError(
+                        f"Akış hatası: {line[6:200]!r}", 200)
             delta = _parse_groq_stream_line(line)
             if delta:
                 full_tokens.append(delta)
                 on_token(delta)
     finally:
         resp.close()
+    if not bitti and not getattr(_STREAM_STATE, "finish_reason", None):
+        _set_last_finish_reason("interrupted")
     _log_groq_dusuk()  # aday-90o: düşen-satır-telemetrisi (sessiz-yutma-yok)
     return full_tokens, False
 
@@ -11972,11 +11984,19 @@ def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> No
             )
         except Exception as e:
             log.exception(
-                "PDF oturum dosyası okuma HATASI (Üzerine yazılmayacak): %s — %s", path, e
+                "PDF oturum dosyası okuma HATASI (bozuk dosya kenara alınacak): %s — %s",
+                path, e
             )
-            # Dosya bozuksa üzerine yazıp veriyi yok etmeyelim, yeni bir isimle devam edelim
-            path = path.replace(".toml", f".{uuid.uuid4().hex[:4]}.toml")
-            log.warning("Yeni dosya yoluna kaydedilecek: %s", path, exc_info=True)  # aday-66: traceback-koru
+            data = {}
+            bozuk_yol = f"{path}.{uuid.uuid4().hex[:4]}.bozuk"
+            try:
+                os.replace(path, bozuk_yol)
+                log.warning("Bozuk PDF oturum dosyası kenara alındı: %s", bozuk_yol)
+            except OSError as tasima_hatasi:
+                log.warning(
+                    "Bozuk dosya kenara alınamadı: %s — %s", path, tasima_hatasi)
+                path = path.replace(".toml", f".{uuid.uuid4().hex[:4]}.toml")
+                log.warning("Yeni dosya yoluna kaydedilecek: %s", path)
 
     # Bu oturum için mesajları GÜNCELLE
     if not messages:
