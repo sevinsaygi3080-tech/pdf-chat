@@ -11707,6 +11707,18 @@ def _path_based_pdf_session_path(pdf_path: str) -> str:
     return str(Path(CONFIG.PDF_SESSIONS_DIR) / f"path-{ozet}.toml")
 
 
+def _benzersiz_bozuk_dosya_yolu(path: str) -> str:
+    for _ in range(10):
+        aday = f"{path}.{uuid.uuid4().hex}.bozuk"
+        try:
+            fd = os.open(aday, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            os.close(fd)
+            return aday
+        except FileExistsError:
+            continue
+    raise OSError(f"Benzersiz bozuk dosya yolu bulunamadı: {path}")
+
+
 def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
     if tomli_w is None:
         raise OSError("tomli_w yok")
@@ -11964,39 +11976,62 @@ def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> No
 
     # Mevcut veriyi yükle
     data: dict[str, Any] = {}
+
+    def _oturum_verisini_oku() -> dict[str, Any]:
+        with open(path, "rb") as f:
+            ham = f.read()
+        if not ham:
+            return {}
+        metin = ham.decode("utf-8")
+        if "tomli" in sys.modules:
+            import tomli
+
+            veri = tomli.loads(metin)
+        else:
+            veri = tomllib.loads(metin)
+        if not isinstance(veri, dict):
+            raise ValueError("PDF oturum dosyası sözlük değil")
+        return veri
+
     if Path(path).exists() and Path(path).stat().st_size > 0:
         try:
-            with open(path, "rb") as f:
-                # tomllib bazen sıkıntı çıkarabiliyor, tomli varsa onu kullan
-                if "tomli" in sys.modules:
-                    import tomli
-
-                    data = tomli.load(f)
-                else:
-                    data = tomllib.load(f)
-
-            # Kritik: Veri yüklendiyse ama session'lar yoksa logla
+            data = _oturum_verisini_oku()
             session_keys = [k for k in data if k.startswith("session_")]
             log.debug(
                 "Mevcut PDF oturum dosyası yüklendi: %s, %d oturum bulundu",
                 Path(path).name,
                 len(session_keys),
             )
+        except (OSError, UnicodeDecodeError) as e:
+            log.exception(
+                "PDF oturum dosyası okunamadı; mevcut dosya korunuyor: %s — %s",
+                path, e)
+            return
         except Exception as e:
             log.exception(
-                "PDF oturum dosyası okuma HATASI (bozuk dosya kenara alınacak): %s — %s",
-                path, e
-            )
-            data = {}
-            bozuk_yol = f"{path}.{uuid.uuid4().hex[:4]}.bozuk"
+                "PDF oturum dosyası bozuk olabilir: %s — %s", path, e)
             try:
-                os.replace(path, bozuk_yol)
-                log.warning("Bozuk PDF oturum dosyası kenara alındı: %s", bozuk_yol)
-            except OSError as tasima_hatasi:
-                log.warning(
-                    "Bozuk dosya kenara alınamadı: %s — %s", path, tasima_hatasi)
-                path = path.replace(".toml", f".{uuid.uuid4().hex[:4]}.toml")
-                log.warning("Yeni dosya yoluna kaydedilecek: %s", path)
+                data = _oturum_verisini_oku()
+                log.info("PDF oturum dosyası eşzamanlı olarak düzeltilmiş: %s", path)
+            except (OSError, UnicodeDecodeError) as e2:
+                log.exception(
+                    "PDF oturum dosyası okunamadı; mevcut dosya korunuyor: %s — %s",
+                    path, e2)
+                return
+            except Exception as e2:
+                log.exception(
+                    "PDF oturum dosyası bozuk; kenara alınacak: %s — %s",
+                    path, e2)
+                data = {}
+                try:
+                    bozuk_yol = _benzersiz_bozuk_dosya_yolu(path)
+                    os.replace(path, bozuk_yol)
+                    log.warning(
+                        "Bozuk PDF oturum dosyası kenara alındı: %s", bozuk_yol)
+                except OSError as tasima_hatasi:
+                    log.warning(
+                        "Bozuk dosya kenara alınamadı; asıl yol kullanılacak: "
+                        "%s — %s", path, tasima_hatasi)
 
     # Bu oturum için mesajları GÜNCELLE
     if not messages:

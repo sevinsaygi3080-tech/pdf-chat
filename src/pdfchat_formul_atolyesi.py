@@ -136,14 +136,23 @@ def _adim_adim(expr_norm: str) -> tuple[list[str], str]:
             cur = cur[:m.start()] + _fmt_sayi(ic) + cur[m.end():]
             continue
         # ** (sağdan: 2**3**2 önce 3**2'yi hesaplar)
+        taban = r"(\d+(?:\.\d+)?)"
+        uslu = r"(-?\d+(?:\.\d+)?)"
         eslesmeler = list(re.finditer(
-            r"(?=" + sayi + r"\s*\*\*\s*" + sayi + r")", cur))
+            r"(?=" + taban + r"\s*\*\*\s*" + uslu + r")", cur))
         m = eslesmeler[-1] if eslesmeler else None
         if m:
             a, b = float(m.group(1)), float(m.group(2))
-            if abs(a) > 1e6 or abs(b) > 1e6:
+            if abs(a) > 1e6 or abs(b) > 1000:
                 break
-            v = a ** b
+            try:
+                v = 1.0 if a == 1 else a ** b
+            except (OverflowError, ZeroDivisionError):
+                break
+            if not (-1e308 < v < 1e308):
+                break
+            if abs(v) > 1000 and cur[:m.start(1)].rstrip().endswith("**"):
+                break
             adimlar.append(f"{m.group(1)} ** {m.group(2)} = {_fmt_sayi(v)}")
             cur = cur[:m.start(1)] + _fmt_sayi(v) + cur[m.end(2):]
             continue

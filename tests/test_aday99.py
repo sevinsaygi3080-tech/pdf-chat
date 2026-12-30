@@ -82,6 +82,19 @@ def test_99_zincirli_us_sagdan_hesaplanir():
     assert d is None and hata == "üs-sınırı-aşıldı"
 
 
+def test_99_negatifli_us_zinciri_dogru_cozulur():
+    _, kalan = fa._adim_adim("-2 ** 2 ** 2")
+    assert kalan == "-16"
+    _, kalan2 = fa._adim_adim("2 ** -3 ** 2")
+    assert abs(float(kalan2) - 1 / 512) < 1e-6
+
+
+def test_99_asiri_us_zinciri_tasmaz():
+    adimlar, kalan = fa._adim_adim("9 ** 9 ** 9")
+    assert kalan == "9 ** 9 ** 9"
+    assert adimlar == []
+
+
 def test_99_gate_hijyeni():
     g = fa.senaryo_raporu(KITAPCIK)
     assert g["profil"]
