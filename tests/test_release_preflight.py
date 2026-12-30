@@ -1,5 +1,6 @@
 """Release öncesi runner ortamı ön kontrolü testleri."""
 import importlib.util
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,7 @@ def test_preflight_workflow_ve_script_pinleri():
     y = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "preflight:" in y
     assert "scripts/release_preflight.py" in y
-    assert "needs: preflight" in y
+    assert re.search(r"hazirla:\s+needs:\s+- preflight", y)
     s = BETIK.read_text(encoding="utf-8")
     for parca in ("docker", "disk", "wine", "uv", "model", "github"):
         assert parca in s

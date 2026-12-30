@@ -70,6 +70,34 @@ def test_99_guvenlik_izin_disi():
     # üs-sınırı
     d4, _, h4 = fa._degerlendir("9999999 ** 9999999")
     assert d4 is None and h4 and "sınır" in h4
+    d5, _, h5 = fa._degerlendir("9 ** 9 ** 9")
+    assert d5 is None and h5 and "sınır" in h5
+
+
+def test_99_zincirli_us_sagdan_hesaplanir():
+    adimlar, kalan = fa._adim_adim("2 ** 3 ** 2")
+    assert adimlar[0] == "3 ** 2 = 9"
+    assert kalan == "512"
+    d, _, hata = fa._degerlendir("2 ** 3 ** 2")
+    assert d is None and hata == "üs-sınırı-aşıldı"
+
+
+def test_99_negatifli_us_zinciri_dogru_cozulur():
+    _, kalan = fa._adim_adim("-2 ** 2 ** 2")
+    assert kalan == "-16"
+    _, kalan2 = fa._adim_adim("2 ** -3 ** 2")
+    assert abs(float(kalan2) - 1 / 512) < 1e-6
+
+
+def test_99_asiri_us_zinciri_tasmaz():
+    adimlar, kalan = fa._adim_adim("9 ** 9 ** 9")
+    assert kalan == "9 ** 9 ** 9"
+    assert adimlar == []
+
+
+def test_99_bir_tabanli_us_zinciri_birdir():
+    _, kalan = fa._adim_adim("1 ** 100 ** 100")
+    assert kalan == "1"
 
 
 def test_99_gate_hijyeni():

@@ -24,7 +24,7 @@ def taninan_dist_dosyalari(kok: Path) -> set[str]:
               for yol in dist.glob(desen) if yol.is_file()}
     # AppImage'lar, EXE ve EXE'nin tamamı (_internal dahil) beklenen içeriktir.
     paketler = set()
-    for desen in (APPIMAGE_KALIBI, "pdfchat_exe/**"):
+    for desen in (APPIMAGE_KALIBI, "pdfchat_exe/**/*"):
         paketler.update(str(yol.relative_to(dist))
                        for yol in dist.glob(desen) if yol.is_file())
     # AppImage yan dosyaları (.sha256 ve .commit) de tanınır.

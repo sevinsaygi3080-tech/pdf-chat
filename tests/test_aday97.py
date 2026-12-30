@@ -64,7 +64,7 @@ def test_97_windows_ps1_pini():
 def test_97_ci_workflow_pini():
     # snapshot-güvenli-birincil: scripts/ kopyası (.github nokta-dizini
     # sandbox-snapshot'ında-düşebilir; zip-ritüeli İKİSİNİ de alır)
-    y = (KOK / "scripts" / "nuitka-windows-exe.yml").read_text(
+    y = (KOK / ".github" / "workflows" / "nuitka-windows-exe.yml").read_text(
         encoding="utf-8")
     assert "runs-on: windows-latest" in y
     assert "workflow_dispatch" in y

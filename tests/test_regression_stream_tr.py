@@ -99,12 +99,18 @@ def consume_stream():
         # aday-90o: consume-artık-düşen-satır-telemetrisi-helper'ını çağırır
         # (izole-ns için gerçek holder+helper kopyası verilir; log-stub sessiz)
         _GROQ_STREAM_DUSUK={"value": 0},
+        _STREAM_STATE=types.SimpleNamespace(finish_reason=None),
     )
 
     def _log_groq_dusuk():
         ns["_GROQ_STREAM_DUSUK"]["value"] = 0
 
+    def _set_last_finish_reason(reason):
+        if reason:
+            ns["_STREAM_STATE"].finish_reason = reason
+
     ns["_log_groq_dusuk"] = _log_groq_dusuk
+    ns["_set_last_finish_reason"] = _set_last_finish_reason
     import requests  # fonksiyon imzası requests.Response kullanıyor
     ns["requests"] = requests
     exec(code, ns)
@@ -181,6 +187,26 @@ def test_response_closed_on_normal_completion(consume_stream):
         consume_stream.__globals__["_parse_groq_stream_line"] = lambda line: None
     assert cancelled is False and tokens == ["t"]
     assert resp.closed is True
+
+
+def test_done_olmadan_biten_akis_interrupted_olur(consume_stream):
+    ns = consume_stream.__globals__
+    ns["_STREAM_STATE"].finish_reason = None
+    ns["_parse_groq_stream_line"] = lambda line: "t"
+    try:
+        tokens, cancelled = consume_stream(_FakeResp([b'data: {"x":1}']),
+                                           lambda t: None, None)
+    finally:
+        ns["_parse_groq_stream_line"] = lambda line: None
+    assert cancelled is False and tokens == ["t"]
+    assert ns["_STREAM_STATE"].finish_reason == "interrupted"
+
+
+def test_akis_ortasinda_hata_olayi_yukseltilir(consume_stream):
+    hata = b'data: {"error":{"message":"akis koptu"}}'
+    with pytest.raises(RetryableAPIError) as info:
+        consume_stream(_FakeResp([hata]), lambda t: None, None)
+    assert "Akış hatası" in str(info.value)
 
 
 # ---------------------------------------------------------------- Türkçe harf
