@@ -102,9 +102,8 @@ def main(argv: list[str] | None = None) -> int:
     if not bicimler or any(b not in {"tar.xz", "zip"} for b in bicimler):
         raise SystemExit("HATA: --bicim yalnız tar.xz ve/veya zip olabilir")
 
-    from pdfchat_translate import PAKETLER
-
     if args.ceviri_paketleri.strip().lower() in {"tum", "tüm", "all"}:
+        from pdfchat_translate import PAKETLER
         ciftler = list(PAKETLER)
     else:
         ciftler = [c.strip() for c in args.ceviri_paketleri.split(",") if c.strip()]
