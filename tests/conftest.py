@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tkinter
 import traceback
 from pathlib import Path
 
@@ -17,6 +18,24 @@ sys.path.insert(0, str(root / 'src'))
 import pdfchat_fitz_compat
 
 pdfchat_fitz_compat.uygula()
+
+
+# Tk kökü yok edildikten sonra Tcl yorumlayıcısını ana evrede bırak.
+# Aksi durumda işçi evresindeki çöp toplama yorumlayıcıyı silince
+# Tcl_AsyncDelete ile süreç çöküyor.
+if not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli', False):
+    _ORIJINAL_TK_DESTROY = tkinter.Tk.destroy
+
+    def _guvenli_tk_destroy(self):
+        try:
+            _ORIJINAL_TK_DESTROY(self)
+        finally:
+            if getattr(self, 'tk', None) is not None:
+                self.tk = None
+
+    _guvenli_tk_destroy._pdfchat_tk_guvenli = True
+    tkinter.Tk.destroy = _guvenli_tk_destroy
+
 _test_data = tempfile.TemporaryDirectory(prefix='pdfchat-tests-')
 # Gerçek eve yazmayı kapat: Path.home() ve ~ bu geçici klasörü görür.
 # Test araçları .venv'de olmalı (ci_yerel.sh requirements-dev.txt kurar);
