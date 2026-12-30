@@ -85,6 +85,31 @@ def test_baska_pdfnin_eski_dosyasi_tasinmaz(tmp_path):
     assert not Path(app._get_pdf_session_path(str(pdf))).exists()
 
 
+def test_eszamanli_oturum_eklemeleri_birlesir(tmp_path):
+    pdf = _pdf(tmp_path / "ortak_oturum.pdf", b"%PDF-1.4 ortak")
+    sid = "20261230_104400_abab3434"
+    ilk = [{"role": "user", "content": "ilk"}]
+    app.save_pdf_session(str(pdf), sid, ilk)
+    app.save_pdf_session(str(pdf), sid, ilk + [{"role": "assistant", "content": "A"}])
+    app.save_pdf_session(str(pdf), sid, ilk + [{"role": "assistant", "content": "B"}])
+
+    assert app.load_pdf_session(str(pdf), sid) == ilk + [
+        {"role": "assistant", "content": "A"},
+        {"role": "assistant", "content": "B"},
+    ]
+
+
+def test_oturum_mesaj_silme_birlesirmede_geri_gelmez(tmp_path):
+    pdf = _pdf(tmp_path / "silme_oturum.pdf", b"%PDF-1.4 silme")
+    sid = "20261230_104500_abab5656"
+    tam = [{"role": "user", "content": "1"},
+           {"role": "assistant", "content": "2"},
+           {"role": "user", "content": "3"}]
+    app.save_pdf_session(str(pdf), sid, tam)
+    app.save_pdf_session(str(pdf), sid, [tam[0], tam[2]])
+    assert app.load_pdf_session(str(pdf), sid) == [tam[0], tam[2]]
+
+
 def test_bozuk_oturum_dosyasi_kenara_alinir(tmp_path):
     pdf = _pdf(tmp_path / "bozuk.pdf", b"%PDF-1.4 bozuk oturum")
     sid = "20261230_104500_abab1212"

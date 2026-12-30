@@ -12023,6 +12023,27 @@ def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> No
                       kilit_hedefi, e)
 
 
+def _mesaj_listesi_birlestir(eski: list, yeni: list) -> list:
+    """Eşzamanlı oturum düzenlemelerinde iki mesaj listesini birleştirir."""
+    if not isinstance(eski, list) or not eski:
+        return list(yeni)
+
+    def _alt_dizi_mi(kucuk: list, buyuk: list) -> bool:
+        it = iter(buyuk)
+        return all(any(eleman == aday for aday in it) for eleman in kucuk)
+
+    if yeni == eski:
+        return list(yeni)
+    if len(yeni) <= len(eski) and _alt_dizi_mi(yeni, eski):
+        return list(yeni)
+    if len(eski) <= len(yeni) and _alt_dizi_mi(eski, yeni):
+        return list(yeni)
+    i = 0
+    while i < min(len(eski), len(yeni)) and eski[i] == yeni[i]:
+        i += 1
+    return list(eski[:i]) + list(eski[i:]) + list(yeni[i:])
+
+
 def _save_pdf_session_locked(pdf_path: str, session_id: str,
                              messages: list[dict], path: str) -> None:
 
@@ -12091,10 +12112,12 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
         if _sk in data:
             del data[_sk]
     else:
-        # Mesaj listesinin kopyasını al
-        data[_session_key(session_id)] = (
-            list(messages)
-        )
+        _sk = _session_key(session_id)
+        yeni_liste = list(messages)
+        mevcut_liste = data.get(_sk)
+        if isinstance(mevcut_liste, list):
+            yeni_liste = _mesaj_listesi_birlestir(mevcut_liste, yeni_liste)
+        data[_sk] = yeni_liste
 
     data["_meta"] = {
         "pdf_path": pdf_path,
