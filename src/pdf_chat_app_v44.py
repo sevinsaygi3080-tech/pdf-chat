@@ -11640,7 +11640,7 @@ def _handle_corrupt_session(path: str) -> None:
 #  PDF SESSIONS (Her PDF için ayrı oturum dosyası)
 #  Format: {session_id: [messages], ...}
 # ══════════════════════════════════════════════════════════════════
-_PDF_SESSION_HASH_CACHE: dict[str, tuple[tuple[int, int], str]] = {}
+_PDF_SESSION_HASH_CACHE: dict[str, tuple[tuple[int, ...], str]] = {}
 
 
 def _pdf_icerik_ozeti(pdf_path: str) -> str | None:
@@ -11652,7 +11652,8 @@ def _pdf_icerik_ozeti(pdf_path: str) -> str | None:
     except OSError:
         return None
     anahtar = str(pdf.resolve())
-    imza = (durum.st_size, durum.st_mtime_ns)
+    imza = (durum.st_size, durum.st_mtime_ns, durum.st_ctime_ns,
+            durum.st_dev, durum.st_ino)
     kayit = _PDF_SESSION_HASH_CACHE.get(anahtar)
     if kayit and kayit[0] == imza:
         return kayit[1]
@@ -11688,6 +11689,12 @@ def _get_pdf_session_path(pdf_path: str) -> str:
     return str(Path(CONFIG.PDF_SESSIONS_DIR) / f"{_belge_kimligi(pdf_path)}.toml")
 
 
+def _path_based_pdf_session_path(pdf_path: str) -> str:
+    yol = str(Path(pdf_path).resolve())
+    ozet = hashlib.sha256(yol.encode("utf-8")).hexdigest()
+    return str(Path(CONFIG.PDF_SESSIONS_DIR) / f"path-{ozet}.toml")
+
+
 def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     """Eski ad-bazlı oturum dosyasını içerik-kimlikli dosyaya taşır.
 
@@ -11710,16 +11717,19 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         return hedef
     meta = data.get("_meta")
     meta_yolu = meta.get("pdf_path") if isinstance(meta, dict) else None
-    if meta_yolu:
-        try:
-            if Path(meta_yolu).resolve() != Path(pdf_path).resolve():
-                log.warning(
-                    "Eski oturum dosyası başka PDF'ye ait; taşınmadı: %s",
-                    eski,
-                )
-                return hedef
-        except OSError:
-            pass
+    if not meta_yolu:
+        log.warning(
+            "Eski oturumda sahiplik bilgisi yok; güvenli taşınmadı: %s", eski)
+        return hedef
+    try:
+        if Path(meta_yolu).resolve() != Path(pdf_path).resolve():
+            log.warning(
+                "Eski oturum dosyası başka PDF'ye ait; taşınmadı: %s",
+                eski,
+            )
+            return hedef
+    except OSError:
+        pass
     if tomli_w is None:
         log.warning("Eski PDF oturumu taşınamadı (tomli_w yok): %s", eski)
         return hedef
@@ -11757,10 +11767,80 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
     return hedef
 
 
+def _migrate_path_based_pdf_session(pdf_path: str) -> str:
+    """Dosya okunamazken yol-kimliğiyle kaydedilmiş oturumu içerik kimliğine taşır."""
+    hedef = _get_pdf_session_path(pdf_path)
+    if Path(hedef).exists():
+        return hedef
+    yol_dosyasi = Path(_path_based_pdf_session_path(pdf_path))
+    if not yol_dosyasi.is_file() or _pdf_icerik_ozeti(pdf_path) is None:
+        return hedef
+    if tomli_w is None:
+        return hedef
+    try:
+        with yol_dosyasi.open("rb") as f:
+            data = tomllib.load(f)
+        if not isinstance(data, dict):
+            return hedef
+        meta = data.get("_meta")
+        if not isinstance(meta, dict):
+            meta = {}
+            data["_meta"] = meta
+        meta["doc_id"] = _belge_kimligi(pdf_path)
+        _fd, tmp = tempfile.mkstemp(
+            dir=str(Path(hedef).parent), prefix=".tmp_", suffix=".toml")
+        with os.fdopen(_fd, "wb") as f:
+            tomli_w.dump(data, f)
+            f.flush()
+            if os.name == "nt":
+                _fsync_windows(f)
+            else:
+                os.fsync(f.fileno())
+        os.replace(tmp, hedef)
+        try:
+            os.replace(yol_dosyasi, yol_dosyasi.with_name(yol_dosyasi.name + ".migrated"))
+        except OSError:
+            pass
+        log.info("Yol-kimlikli PDF oturumu içerik kimliğine taşındı: %s",
+                 Path(hedef).name)
+    except (OSError, ValueError, TypeError) as e:
+        log.warning("Yol-kimlikli PDF oturumu taşınamadı: %s — %s", yol_dosyasi, e)
+    return hedef
+
+
+def _meta_ile_oturum_dosyasi_bul(pdf_path: str) -> str | None:
+    """PDF okunamıyorsa _meta.pdf_path eşleşen içerik-kimlikli dosyayı bulur."""
+    hedef_yol = Path(pdf_path).resolve()
+    try:
+        adaylar = sorted(Path(CONFIG.PDF_SESSIONS_DIR).glob("*.toml"))
+    except OSError:
+        return None
+    for aday in adaylar:
+        try:
+            with aday.open("rb") as f:
+                data = tomllib.load(f)
+            meta = data.get("_meta")
+            if not isinstance(meta, dict):
+                continue
+            if str(meta.get("doc_id", "")).startswith("pdf-") and meta.get("pdf_path"):
+                if Path(str(meta["pdf_path"])).resolve() == hedef_yol:
+                    return str(aday)
+        except (OSError, tomllib.TOMLDecodeError, ValueError, TypeError):
+            continue
+    return None
+
+
 def _hazirla_pdf_session_path(pdf_path: str) -> str:
     hedef = _get_pdf_session_path(pdf_path)
+    if Path(hedef).exists():
+        return hedef
+    _migrate_legacy_pdf_session(pdf_path)
     if not Path(hedef).exists():
-        _migrate_legacy_pdf_session(pdf_path)
+        _migrate_path_based_pdf_session(pdf_path)
+    if not Path(hedef).exists():
+        eski_yol = _meta_ile_oturum_dosyasi_bul(pdf_path)
+        if eski_yol:
+            return eski_yol
     return hedef
 
 
@@ -11942,16 +12022,9 @@ def load_pdf_session(pdf_path: str, session_id: str) -> list[dict] | None:
 
 
 
-def delete_session_from_pdf(pdf_path: str, session_id: str) -> bool:
-    """PDF'den belirli bir oturumu sil."""
-    if tomli_w is None:
+def _delete_session_from_session_file(path: str, session_id: str) -> bool:
+    if tomli_w is None or not Path(path).exists():
         return False
-
-    path = _hazirla_pdf_session_path(pdf_path)
-
-    if not Path(path).exists():
-        return False
-
     try:
         with open(path, "rb") as f:
             data = tomllib.load(f)
@@ -11960,7 +12033,6 @@ def delete_session_from_pdf(pdf_path: str, session_id: str) -> bool:
         if _sk in data:
             del data[_sk]
 
-            # Kaydet
             _fd, tmp = tempfile.mkstemp(dir=str(Path(path).parent), prefix=".tmp_", suffix=".toml")  # aday-53 (G2)
             with os.fdopen(_fd, "wb") as f:
                 tomli_w.dump(data, f)
@@ -11976,6 +12048,15 @@ def delete_session_from_pdf(pdf_path: str, session_id: str) -> bool:
     except (OSError, ValueError, KeyError, TypeError) as e:
         log.exception("PDF oturum silme hatası: %s — %s", path, e)
         return False
+
+
+def delete_session_from_pdf(pdf_path: str, session_id: str) -> bool:
+    """PDF'den belirli bir oturumu sil."""
+    if tomli_w is None:
+        return False
+
+    path = _hazirla_pdf_session_path(pdf_path)
+    return _delete_session_from_session_file(path, session_id)
 
 
 def message_pair_indices(history: list[dict], index: int) -> tuple[int, int] | None:
@@ -16980,6 +17061,10 @@ class App(ctk.CTk):
                     kayitli = None
                 if kayitli:
                     self.pdf_histories[path] = list(kayitli)
+                    q, r = self._extract_max_counters(kayitli)
+                    self._query_counter = max(getattr(self, "_query_counter", 0), q)
+                    self._response_counter = max(
+                        getattr(self, "_response_counter", 0), r)
                     log.info("_set_active_pdf: içerik kimliğiyle %d mesaj yüklendi",
                              len(kayitli))
             if path not in self.pdf_histories:
@@ -21801,9 +21886,8 @@ class App(ctk.CTk):
     def _resolve_pdf_path(
         path: str,
         loaded_pdfs: set[str],
-        basename_to_loaded: dict[str, str],
     ) -> str | None:
-        """Session path'ini yüklü PDF'ler arasında 4-kademeli eşleştirme ile bul."""
+        """Session path'ini yüklü PDF'ler arasında eşleştirir."""
         # 1. _to_absolute_path ile dene (session'dan relative gelebilir)
         try:
             candidate = str(Path(_to_absolute_path(path)))
@@ -21833,13 +21917,6 @@ class App(ctk.CTk):
             except OSError:
                 pass
 
-        # 5. Basename fallback yalnız basename benzersizse
-        bname = Path(path).name
-        if bname in basename_to_loaded:
-            match = basename_to_loaded[bname]
-            log.info("Path basename ile eşleştirildi: %s -> %s", path, match)
-            return match
-
         return None
 
     @staticmethod
@@ -21866,16 +21943,8 @@ class App(ctk.CTk):
         total_messages = 0
         max_query_num = 0
         max_response_num = 0
-        ad_sayilari: dict[str, int] = {}
-        for p in loaded_pdfs:
-            ad = Path(p).name
-            ad_sayilari[ad] = ad_sayilari.get(ad, 0) + 1
-        basename_to_loaded = {
-            Path(p).name: p for p in loaded_pdfs if ad_sayilari[Path(p).name] == 1
-        }
-
         for path, msgs in pdf_histories_data.items():
-            np_ = self._resolve_pdf_path(path, loaded_pdfs, basename_to_loaded)
+            np_ = self._resolve_pdf_path(path, loaded_pdfs)
             valid = [m for m in msgs if m.get("role") in ("user", "assistant")]
 
             if np_ is not None and np_ in loaded_pdfs:
@@ -21893,6 +21962,25 @@ class App(ctk.CTk):
                     loaded_pdfs,
                 )
 
+        if session_id:
+            for pdf_path in loaded_pdfs:
+                if pdf_path in self.pdf_histories:
+                    continue
+                mesajlar = load_pdf_session(pdf_path, session_id)
+                if mesajlar:
+                    self.pdf_histories[pdf_path] = list(mesajlar)
+                    q, r = self._extract_max_counters(mesajlar)
+                    max_query_num = max(max_query_num, q)
+                    max_response_num = max(max_response_num, r)
+                    log.info("İçerik kimliğiyle history yüklendi: %s",
+                             Path(pdf_path).name)
+
+            for path, msgs in list(self.pdf_histories.items()):
+                if path in loaded_pdfs or Path(path).exists():
+                    continue
+                if any(msgs == self.pdf_histories.get(lp) for lp in loaded_pdfs):
+                    del self.pdf_histories[path]
+
         self._query_counter = max_query_num
         self._response_counter = max_response_num
         log.info(
@@ -21901,15 +21989,6 @@ class App(ctk.CTk):
             self._response_counter,
         )
         log.info("Total messages restored: %d", total_messages)
-
-        if session_id:
-            for pdf_path in loaded_pdfs:
-                if pdf_path in self.pdf_histories:
-                    continue
-                mesajlar = load_pdf_session(pdf_path, session_id)
-                if mesajlar:
-                    self.pdf_histories[pdf_path] = list(mesajlar)
-                    log.info("İçerik kimliğiyle history yüklendi: %s", Path(pdf_path).name)
 
         for pdf_path in loaded_pdfs:
             if pdf_path not in self.pdf_histories:
@@ -22190,9 +22269,10 @@ class App(ctk.CTk):
                     try:
                         with open(pdf_session_path, "rb") as f:
                             data = tomllib.load(f)
-                        if session_id in data:
-                            delete_session_from_pdf(
-                                data.get("_meta", {}).get("pdf_path", ""), session_id
+                        if (session_id in data
+                                or _session_key(session_id) in data):
+                            _delete_session_from_session_file(
+                                pdf_session_path, session_id
                             )
                     except (OSError, ValueError, KeyError, TypeError) as e:
                         ExceptionManager.handle(e, "Oturum dosyas\u0131 okuma")
