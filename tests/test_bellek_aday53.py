@@ -109,8 +109,8 @@ def test_g2_kaynak_pini_sabit_tmp_yok():
     assert 'path + ".tmp"' not in kaynak
     assert 'self._file_path + ".tmp"' not in kaynak
     assert 'pdf_session_path + ".tmp"' not in kaynak
-    assert kaynak.count('tempfile.mkstemp(') >= 9  # eski 2 + yeni 7
-    assert kaynak.count('os.fdopen(_fd, "wb")') >= 7
+    assert kaynak.count('tempfile.mkstemp(') >= 8  # ortak atomik yazıcı sonrası
+    assert kaynak.count('os.fdopen(_fd, "wb")') >= 6
 
 
 # ─────────────── G4: veri-dizinleri 0700 ───────────────
