@@ -75,6 +75,12 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
+      - name: GitHub CLI yolunu ekle
+        run: |
+          if ! command -v gh >/dev/null 2>&1 && [ -x "$HOME/.local/bin/gh" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
@@ -120,6 +126,12 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.inputs.etiket || github.ref_name }}
+
+      - name: GitHub CLI yolunu ekle
+        run: |
+          if ! command -v gh >/dev/null 2>&1 && [ -x "$HOME/.local/bin/gh" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Sürüm etiketini doğrula
         run: |
@@ -282,6 +294,12 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
+      - name: GitHub CLI yolunu ekle
+        run: |
+          if ! command -v gh >/dev/null 2>&1 && [ -x "$HOME/.local/bin/gh" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+
       - name: Sürüm etiketini doğrula
         run: |
           set -euo pipefail
@@ -322,6 +340,12 @@ jobs:
         with:
           fetch-depth: 0
           ref: ${{ github.event.inputs.etiket || github.ref_name }}
+
+      - name: GitHub CLI yolunu ekle
+        run: |
+          if ! command -v gh >/dev/null 2>&1 && [ -x "$HOME/.local/bin/gh" ]; then
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
 
       - name: Sürüm etiketini doğrula
         run: |
