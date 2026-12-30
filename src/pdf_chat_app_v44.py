@@ -11966,13 +11966,65 @@ def _url_indirme_hedefi(data_pdf_dir: str, url: str, content_type: str) -> tuple
     return str(Path(data_pdf_dir) / ad), ad
 
 
+@contextmanager
+def _pdf_oturum_kilidi(path: str):
+    """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
+    kilit_yolu = f"{path}.lock"
+    Path(kilit_yolu).parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import msvcrt
+        with open(kilit_yolu, "a+b") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                f.write(b"0")
+                f.flush()
+            f.seek(0)
+            for _ in range(300):
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise OSError(f"Oturum kilidi alınamadı: {kilit_yolu}")
+            try:
+                yield
+            finally:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+    else:
+        import fcntl
+        with open(kilit_yolu, "a+b") as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
 def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> None:
     """PDF'nin belirli oturumuna mesajları kaydet. Eski oturumları korur."""
     if tomli_w is None:
         log.error("tomli_w yüklü değil - PDF oturumu kaydedilemiyor")
         return
+    kilit_hedefi = _get_pdf_session_path(pdf_path)
+    try:
+        with _pdf_oturum_kilidi(kilit_hedefi):
+            _migrate_legacy_pdf_session(pdf_path)
+            if not Path(kilit_hedefi).exists():
+                _migrate_path_based_pdf_session(pdf_path)
+            _save_pdf_session_locked(
+                pdf_path, session_id, messages, kilit_hedefi)
+    except OSError as e:
+        log.exception("PDF oturumu kaydedilemedi (kilit/disk hatası): %s — %s",
+                      kilit_hedefi, e)
 
-    path = _hazirla_pdf_session_path(pdf_path)
+
+def _save_pdf_session_locked(pdf_path: str, session_id: str,
+                             messages: list[dict], path: str) -> None:
 
     # Mevcut veriyi yükle
     data: dict[str, Any] = {}
@@ -12078,6 +12130,18 @@ def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> No
 
 def load_pdf_session(pdf_path: str, session_id: str) -> list[dict] | None:
     """PDF'nin belirli oturumundan mesajları yükle."""
+    kilit_hedefi = _get_pdf_session_path(pdf_path)
+    try:
+        with _pdf_oturum_kilidi(kilit_hedefi):
+            return _load_pdf_session_locked(pdf_path, session_id)
+    except OSError as e:
+        log.exception("PDF oturumu yüklenemedi (kilit/disk hatası): %s — %s",
+                      kilit_hedefi, e)
+        return None
+
+
+def _load_pdf_session_locked(pdf_path: str,
+                             session_id: str) -> list[dict] | None:
     path = _hazirla_pdf_session_path(pdf_path)
 
     if not Path(path).exists():
@@ -12137,8 +12201,15 @@ def delete_session_from_pdf(pdf_path: str, session_id: str) -> bool:
     if tomli_w is None:
         return False
 
-    path = _hazirla_pdf_session_path(pdf_path)
-    return _delete_session_from_session_file(path, session_id)
+    kilit_hedefi = _get_pdf_session_path(pdf_path)
+    try:
+        with _pdf_oturum_kilidi(kilit_hedefi):
+            path = _hazirla_pdf_session_path(pdf_path)
+            return _delete_session_from_session_file(path, session_id)
+    except OSError as e:
+        log.exception("PDF oturumu silinemedi (kilit/disk hatası): %s — %s",
+                      kilit_hedefi, e)
+        return False
 
 
 def message_pair_indices(history: list[dict], index: int) -> tuple[int, int] | None:
@@ -21858,6 +21929,8 @@ class App(ctk.CTk):
             check_session,
             legacy_history,
         )
+        for path, _, _, _ in loaded:
+            _pdf_icerik_ozeti(path)
 
     @staticmethod
     def _resolve_active_pdf_target(active_path: str | None, paths: list[str]) -> str:
