@@ -11769,11 +11769,18 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         return hedef
     try:
         if Path(meta_yolu).resolve() != Path(pdf_path).resolve():
+            # Taşınmış aynı-adlı PDF: eski yol yoksa ve basename aynıysa kurtar.
+            eski_yol = Path(meta_yolu)
+            if (eski_yol.exists()
+                    or eski_yol.name != Path(pdf_path).name):
+                log.warning(
+                    "Eski oturum dosyası başka PDF'ye ait; taşınmadı: %s",
+                    eski,
+                )
+                return hedef
             log.warning(
-                "Eski oturum dosyası başka PDF'ye ait; taşınmadı: %s",
-                eski,
-            )
-            return hedef
+                "Eski oturum taşınmış aynı adlı PDF'ye bağlanıyor: %s -> %s",
+                meta_yolu, pdf_path)
     except OSError:
         pass
     if tomli_w is None:
@@ -11966,12 +11973,50 @@ def _url_indirme_hedefi(data_pdf_dir: str, url: str, content_type: str) -> tuple
     return str(Path(data_pdf_dir) / ad), ad
 
 
+@contextmanager
+def _pdf_oturum_kilidi(path: str):
+    """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
+    kilit_yolu = f"{path}.lock"
+    Path(kilit_yolu).parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import msvcrt
+        with open(kilit_yolu, "a+b") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                f.write(b"0")
+                f.flush()
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+    else:
+        import fcntl
+        with open(kilit_yolu, "a+b") as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
 def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> None:
     """PDF'nin belirli oturumuna mesajları kaydet. Eski oturumları korur."""
     if tomli_w is None:
         log.error("tomli_w yüklü değil - PDF oturumu kaydedilemiyor")
         return
+    kilit_hedefi = _get_pdf_session_path(pdf_path)
+    with _pdf_oturum_kilidi(kilit_hedefi):
+        _save_pdf_session_locked(pdf_path, session_id, messages)
 
+
+def _save_pdf_session_locked(pdf_path: str, session_id: str,
+                             messages: list[dict]) -> None:
     path = _hazirla_pdf_session_path(pdf_path)
 
     # Mevcut veriyi yükle
@@ -21846,6 +21891,7 @@ class App(ctk.CTk):
             path = str(Path(path).resolve())
             if not Path(path).exists():
                 continue
+            _pdf_icerik_ozeti(path)
             loaded.append((path, None, 0, []))  # placeholder
 
         iscten_after(self, 

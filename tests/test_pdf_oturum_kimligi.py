@@ -68,6 +68,26 @@ def test_eski_ad_bazli_oturum_icerik_kimligine_tasinir(tmp_path):
     ]
 
 
+def test_tasinmis_ayni_adli_pdf_eski_oturumu_kurtarilir(tmp_path):
+    eski_pdf = _pdf(tmp_path / "eski" / "kitap.pdf", b"%PDF-1.4 tasinmis eski")
+    yeni_pdf = tmp_path / "yeni" / "kitap.pdf"
+    yeni_pdf.parent.mkdir(parents=True, exist_ok=True)
+    sid = "20261230_102500_dddd5555"
+    eski = Path(app._legacy_pdf_session_path(str(eski_pdf)))
+    eski.parent.mkdir(parents=True, exist_ok=True)
+    app.tomli_w.dump({
+        "_meta": {"pdf_path": str(eski_pdf)},
+        app._session_key(sid): [{"role": "user", "content": "tasindi"}],
+    }, eski.open("wb"))
+    shutil.move(str(eski_pdf), str(yeni_pdf))
+
+    assert app.load_pdf_session(str(yeni_pdf), sid) == [
+        {"role": "user", "content": "tasindi"}]
+    assert not eski.exists()
+    assert app.load_pdf_session(str(yeni_pdf), sid) == [
+        {"role": "user", "content": "tasindi"}]
+
+
 def test_baska_pdfnin_eski_dosyasi_tasinmaz(tmp_path):
     pdf = _pdf(tmp_path / "ortak.pdf", b"%PDF-1.4 yeni belge")
     baska = _pdf(tmp_path / "baska.pdf", b"%PDF-1.4 baska belge")
