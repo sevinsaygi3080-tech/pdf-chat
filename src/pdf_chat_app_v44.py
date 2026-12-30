@@ -60,6 +60,7 @@ import re
 import shutil
 import threading
 import time
+import weakref
 import tkinter as tk
 import uuid
 import numpy as np  # aday-122 (DIŞ-ANALİZ-14): koşulsuz — fastembed-yokken/monkey-patch-True-yolda NameError-sız
@@ -12746,6 +12747,8 @@ class App(ctk.CTk):
         queue is queried on this root's Tcl interpreter, not other Tk roots.
         This method is for the Tk thread, just like tkinter's own destroy().
         """
+        self._shutting_down = True
+        self._loading_cancelled = True
         try:
             for timer_id in self.tk.splitlist(self.tk.call("after", "info")):
                 try:
@@ -13053,7 +13056,14 @@ class App(ctk.CTk):
 
         # Zeyrek'i arka planda lazy yükle (ilk sorgu bekleme olmadan hazır olsun)
         if ZEYREK_AVAILABLE and CONFIG.ZEYREK_ENABLED:
-            thread_tracker.start(target=self._preload_lemmatizer, name="zeyrek_loader")
+            if type(self)._preload_lemmatizer is _PRELOAD_LEMMATIZER_ORIJINAL:
+                thread_tracker.start(
+                    target=_zeyrek_arka_planda_yukle,
+                    args=(weakref.ref(self),),
+                    name="zeyrek_loader",
+                )
+            else:
+                thread_tracker.start(target=self._preload_lemmatizer, name="zeyrek_loader")
 
         # Önişlem modelini arka planda ısın (warmup) — soğuk başlangıç gecikmesini önler
         # aday-120: model-dosyası konumda-yoksa spawn'ın anlamı yok (kullanıcı-kuralı)
@@ -24640,6 +24650,40 @@ class App(ctk.CTk):
             self.prog_frame.grid_remove()
         except tk.TclError as e:
             ExceptionManager.handle(e, "Widget işlemi", notify_user=False)
+
+
+_PRELOAD_LEMMATIZER_ORIJINAL = App._preload_lemmatizer
+
+
+def _zeyrek_arka_planda_yukle(pencere_ref) -> None:
+    """Zeyrek'i pencere nesnesini canlı tutmadan arka planda yükler."""
+    loaded = _lemmatizer._ensure_loaded()
+    if not loaded:
+        log.info("Zeyrek yüklenemedi — suffix fallback aktif")
+        return
+    for word in ["belge", "sayfa", "bilgi", "içerik", "konular"]:
+        _lemmatizer.get_stem(word)
+
+    def _rozeti_goster() -> None:
+        pencere = pencere_ref()
+        if (pencere is None or getattr(pencere, "_shutting_down", False)
+                or getattr(pencere, "tk", None) is None):
+            return
+        try:
+            if not pencere._shutting_down and pencere.tb_zeyrek_badge.winfo_exists():
+                pencere.tb_zeyrek_badge.grid(row=0, column=2, padx=2)
+        except (RuntimeError, tk.TclError, AttributeError):
+            log.debug("Zeyrek rozeti: pencere kapanmış veya ana döngü yok")
+
+    pencere = pencere_ref()
+    if (pencere is None or getattr(pencere, "_shutting_down", False)
+            or getattr(pencere, "tk", None) is None):
+        return
+    try:
+        pencere.after(0, _rozeti_goster)
+    except (RuntimeError, tk.TclError, AttributeError):
+        log.debug("Zeyrek rozeti: pencere kapanmış veya ana döngü yok")
+    log.info("Zeyrek preload tamamlandı")
 
 
 # ══════════════════════════════════════════════════════════════════
