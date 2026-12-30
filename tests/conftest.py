@@ -9,6 +9,11 @@ import threading
 import traceback
 from pathlib import Path
 
+try:
+    import tkinter
+except ModuleNotFoundError:
+    tkinter = None
+
 import pytest
 
 root = Path(__file__).resolve().parents[1]
@@ -17,6 +22,22 @@ sys.path.insert(0, str(root / 'src'))
 import pdfchat_fitz_compat
 
 pdfchat_fitz_compat.uygula()
+
+
+# Tk kökü yok edildikten sonra Tcl yorumlayıcısını ana evrede bırak.
+# Aksi durumda işçi evresindeki çöp toplama yorumlayıcıyı silince
+# Tcl_AsyncDelete ile süreç çöküyor.
+if tkinter is not None and not getattr(tkinter.Tk.destroy, '_pdfchat_tk_guvenli', False):
+    _ORIJINAL_TK_DESTROY = tkinter.Tk.destroy
+
+    def _guvenli_tk_destroy(self):
+        _ORIJINAL_TK_DESTROY(self)
+        if getattr(self, 'tk', None) is not None:
+            self.tk = None
+
+    _guvenli_tk_destroy._pdfchat_tk_guvenli = True
+    tkinter.Tk.destroy = _guvenli_tk_destroy
+
 _test_data = tempfile.TemporaryDirectory(prefix='pdfchat-tests-')
 # Gerçek eve yazmayı kapat: Path.home() ve ~ bu geçici klasörü görür.
 # Test araçları .venv'de olmalı (ci_yerel.sh requirements-dev.txt kurar);
