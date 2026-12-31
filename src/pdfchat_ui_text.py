@@ -799,6 +799,10 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "No saved PDF session was found.",
         "de": "Keine gespeicherte PDF-Sitzung gefunden.",
     },
+    "oturum_basligi": {"tr": "Oturum başlığı", "en": "Session title", "de": "Sitzungstitel"},
+    "oturum_etiketleri": {"tr": "Etiketler (virgülle ayırın)", "en": "Tags (separate with commas)", "de": "Stichwörter (durch Kommas trennen)"},
+    "oturum_duzenle_baslik": {"tr": "Oturum bilgilerini düzenle", "en": "Edit session details", "de": "Sitzungsdetails bearbeiten"},
+    "oturum_meta_kaydedilemedi": {"tr": "Oturum başlığı/etiketleri kaydedilemedi.", "en": "Could not save the session title/tags.", "de": "Sitzungstitel/-stichwörter konnten nicht gespeichert werden."},
     "oturum_mesaj_ozeti": {
         "tr": "{oturum} oturum · {mesaj} mesaj",
         "en": "{oturum} sessions · {mesaj} messages",

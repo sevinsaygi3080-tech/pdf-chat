@@ -39,6 +39,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from pdfchat_oturum_meta import (
+    oturum_basligi_oku as _oturum_basligi_oku,
+    oturum_etiketleri_oku as _oturum_etiketleri_oku,
+)
+
 __all__ = [
     "HistoryMatch",
     "HistorySearchResult",
@@ -70,6 +75,8 @@ class HistoryMatch:
     pdf_path: str | None = None
     session_id: str | None = None
     saved_at: str | None = None
+    session_title: str | None = None
+    session_tags: tuple[str, ...] = ()
 
 
 @dataclass
@@ -157,7 +164,9 @@ def make_snippet(content: str, offset: int, keyword_len: int, width: int = SNIPP
 
 def _match_for_message(keyword: str, msg: dict, *, kind: str, label: str,
                        index: int | None, file: str | None, pdf_path: str | None,
-                       session_id: str | None, saved_at: str | None) -> HistoryMatch | None:
+                       session_id: str | None, saved_at: str | None,
+                       session_title: str | None = None,
+                       session_tags: tuple[str, ...] = ()) -> HistoryMatch | None:
     content = msg.get("content")
     if not isinstance(content, str) or not content:
         return None
@@ -179,6 +188,7 @@ def _match_for_message(keyword: str, msg: dict, *, kind: str, label: str,
         match_count=count, snippet=make_snippet(content, offset, len(needle)),
         message_index=index, file=file, pdf_path=pdf_path,
         session_id=session_id, saved_at=saved_at,
+        session_title=session_title, session_tags=session_tags,
     )
 
 
@@ -284,21 +294,49 @@ def search_pdf_sessions_file(path: str | Path, keyword: str,
     pdf_path = meta.get("pdf_path") if isinstance(meta.get("pdf_path"), str) else None
     updated = meta.get("updated_at") if isinstance(meta.get("updated_at"), str) else None
     pdf_name = Path(pdf_path).name if pdf_path else p.stem
+    needle = tr_lower(keyword).translate(OCR_KATLAMA)
     out: list[HistoryMatch] = []
     for key in sorted(k for k in data if isinstance(k, str) and k.startswith("session_")):
         msgs = data[key]
         if not isinstance(msgs, list):
             continue
         short = key[len("session_"):][:8] or key
+        baslik = _oturum_basligi_oku(data, key)
+        etiketler = tuple(_oturum_etiketleri_oku(data, key))
         label = f"{pdf_name} · oturum {short}"
+        if baslik:
+            label += f" · {baslik}"
+        if etiketler:
+            label += " · " + " ".join(f"#{e}" for e in etiketler)
+        onceki_uzunluk = len(out)
         for i, _count, _offset in find_in_messages(msgs, keyword):
             if len(out) >= limit:
                 return out, None
-            m = _match_for_message(keyword, msgs[i], kind="pdf", label=label,
-                                   index=None, file=str(p), pdf_path=pdf_path,
-                                   session_id=key, saved_at=updated)
+            m = _match_for_message(
+                keyword, msgs[i], kind="pdf", label=label, index=None,
+                file=str(p), pdf_path=pdf_path, session_id=key,
+                saved_at=updated, session_title=baslik or None,
+                session_tags=etiketler)
             if m:
                 out.append(m)
+        if len(out) == onceki_uzunluk and needle:
+            baslik_eslesir = bool(baslik) and needle in tr_lower(baslik).translate(OCR_KATLAMA)
+            etiket_eslesen = [e for e in etiketler
+                              if needle in tr_lower(e).translate(OCR_KATLAMA)]
+            if baslik_eslesir or etiket_eslesen:
+                if len(out) >= limit:
+                    return out, None
+                parcalar = []
+                if baslik_eslesir:
+                    parcalar.append(f"Başlık: {baslik}")
+                if etiket_eslesen:
+                    parcalar.append("Etiket: " + ", ".join(etiket_eslesen))
+                out.append(HistoryMatch(
+                    keyword=keyword, source_kind="pdf", label=label, role="oturum",
+                    match_count=1, snippet=" · ".join(parcalar),
+                    file=str(p), pdf_path=pdf_path, session_id=key,
+                    saved_at=updated, session_title=baslik or None,
+                    session_tags=etiketler))
     return out, None
 
 
