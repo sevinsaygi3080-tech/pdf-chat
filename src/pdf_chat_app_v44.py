@@ -14085,6 +14085,10 @@ class App(ctk.CTk):
         from pdfchat_gecmis_arama_ui import copy_history_report
         return copy_history_report(self, report)
 
+    def _open_selected_history_match(self, secim, win) -> None:
+        from pdfchat_gecmis_arama_ui import open_selected_history_match
+        return open_selected_history_match(self, secim, win)
+
     def _clear_search_highlights(self) -> None:
         if self.search_result_lbl is not None:
             self.search_result_lbl.configure(text="")
@@ -17235,10 +17239,10 @@ class App(ctk.CTk):
         from pdfchat_pdf_widget_ui import add_pdf_widget
         return add_pdf_widget(self, path)
 
-    def _set_active_pdf(self, path: str, skip_ui_rebuild: bool = False) -> None:
+    def _set_active_pdf(self, path: str, skip_ui_rebuild: bool = False) -> bool:
         if not lock_mgr.try_acquire("send"):
             self._set_status("err", _ui_metin(_ui_dili(), "istek_devam_pdf_degismez"))
-            return
+            return False
         lock_mgr.release("send")
 
         # EPUB veya DOCX dosyası ise PDF'e dönüştür
@@ -17263,7 +17267,7 @@ class App(ctk.CTk):
                         else:
                             log.error("%s→PDF dönüşüm başarısız", ext.upper())
                             self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
-                            return
+                            return False
                     else:
                         log.error("%s→PDF dönüşüm başarısız", ext.upper())
                         self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
@@ -17271,7 +17275,7 @@ class App(ctk.CTk):
                 except Exception as e:
                     log.exception("%s→PDF dönüşüm hatası: %s", ext.upper(), e)
                     self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
-                    return
+                    return False
 
         # Lazy loading: PDF cache'te yoksa yükle
         newly_loaded = False
@@ -17281,7 +17285,7 @@ class App(ctk.CTk):
                     text, pages = read_pdf_cached(path)
                     if not text.strip():
                         self._set_status("err", _ui_metin(_ui_dili(), "pdf_bos"))
-                        return
+                        return False
                     self.pdfs[path] = {
                         "text": text,
                         "pages": pages,
@@ -17293,7 +17297,7 @@ class App(ctk.CTk):
                 except Exception as e:
                     log.exception("PDF yükleme hatası: %s — %s", path, e)
                     self._set_status("err", _ui_metin(_ui_dili(), "pdf_yuklenemedi"))
-                    return
+                    return False
 
             old_active = self.active_pdf_path
             self.active_pdf_path = path
@@ -17302,7 +17306,7 @@ class App(ctk.CTk):
         if newly_loaded:
             self._start_restored_indexes(path, info["text"], info["pages"])
         if old_active == path:
-            return
+            return True
 
         # aday-120b Aşama-2: geçiş-anında eski-aktif pasifleşti → BM25'i
         # disk-cache varsa bırak (metalar kalır; restore ~0.6 s).
@@ -17406,6 +17410,7 @@ class App(ctk.CTk):
                         ad=info['name'], sayfa=_okuma['sayfa']))
         except Exception:
             log.debug("Okuma konumu bildirisi verilemedi", exc_info=True)
+        return True
 
     def _refresh_pdf_widgets(self) -> None:
         for path in self.pdf_widgets:
@@ -22440,36 +22445,40 @@ class App(ctk.CTk):
     def _load_pdf_session_by_id(self, pdf_path: str, session_id: str, win: Any) -> None:
         """Belirli bir PDF'nin belirli bir oturumunu yükle."""
         try:
-            # PDF'yi aktif et (yüklenmişse)
             normalized_pdf = str(Path(pdf_path).resolve())
-            found = False
-            for loaded_pdf in self.pdfs:
-                if str(Path(loaded_pdf).resolve()) == normalized_pdf:
-                    self._set_active_pdf(loaded_pdf)
-                    found = True
-                    break
-
-            if not found:
-                # PDF yüklenmemiş, kullanıcıya bildir
-                messagebox.showwarning(
-                    "PDF Yüklenmemiş",
-                    f"Bu oturum '{Path(pdf_path).name}' PDF'sine ait.\n\n"
-                    "Önce PDF'i yüklemeniz gerekir.",
-                )
+            loaded_pdf = next(
+                (p for p in self.pdfs
+                 if str(Path(p).resolve()) == normalized_pdf), None)
+            if loaded_pdf is None:
+                if not Path(pdf_path).exists():
+                    messagebox.showwarning(
+                        "PDF Yüklenmemiş",
+                        f"Bu oturum '{Path(pdf_path).name}' PDF'sine ait.\n\n"
+                        "Önce PDF'i yüklemeniz gerekir.",
+                    )
+                    return
+                loaded_pdf = pdf_path
+            if not self._set_active_pdf(loaded_pdf):
                 return
 
-            # Oturum mesajlarını yükle
             histories = load_all_pdf_histories_for_session(session_id)
+            mesajlar = histories.get(loaded_pdf) or histories.get(pdf_path)
+            if not mesajlar:
+                for yol, kayit in histories.items():
+                    if str(Path(yol).resolve()) == normalized_pdf:
+                        mesajlar = kayit
+                        break
 
-            if pdf_path in histories and histories[pdf_path]:
-                self.pdf_histories[pdf_path] = histories[pdf_path]
+            if mesajlar:
+                self.pdf_histories[loaded_pdf] = list(mesajlar)
+                self.history = list(mesajlar)
                 self.session_id = session_id
-                self._rebuild_chat_ui(histories[pdf_path])
+                self._rebuild_chat_ui(self.history)
                 self._update_pdf_msg_badges()
                 win.destroy()
                 self._set_status("ok", _ui_metin(_ui_dili(), "oturum_yuklendi").format(oid=session_id[:15]))
                 messagebox.showinfo(
-                    "Yüklendi", f"Oturum başarıyla yüklendi!\n{len(histories[pdf_path])} mesaj"
+                    "Yüklendi", f"Oturum başarıyla yüklendi!\n{len(mesajlar)} mesaj"
                 )
             else:
                 messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"), _ui_metin(_ui_dili(), "oturum_verisi_yok"))
