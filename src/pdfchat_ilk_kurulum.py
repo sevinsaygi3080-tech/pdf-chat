@@ -22,7 +22,7 @@ class IlkKurulumRaporu:
 
 _NEDEN_METINLERI = {
     "anahtar_yok": "Seçili sağlayıcının API anahtarı tanımlı değil; bulut yanıtı kullanılamaz.",
-    "yalniz_yerel": "Yalnız-yerel modu etkin ({kaynak}); belge içeriği ağa gönderilmez.",
+    "yalniz_yerel": "Yalnız-yerel modu etkin ({kaynak}); belge içeriği varsayılan olarak ağa gönderilmez (onaylı gönderim istisnaları olabilir).",
 }
 
 
