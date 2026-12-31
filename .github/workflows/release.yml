@@ -326,6 +326,9 @@ jobs:
   release:
     runs-on: [self-hosted, Linux, X64, pdfchat]
     timeout-minutes: 30
+    concurrency:
+      group: surum-yayinlama
+      cancel-in-progress: false
     needs:
       - appimage
       - exe
