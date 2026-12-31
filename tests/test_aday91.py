@@ -20,8 +20,6 @@ import sys
 import pytest
 from pypdf import PdfWriter
 
-pytestmark = pytest.mark.slow
-
 KOK = pathlib.Path(__file__).resolve().parents[1]
 SRC = KOK / "src"
 
