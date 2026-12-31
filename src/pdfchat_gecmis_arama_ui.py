@@ -103,7 +103,7 @@ def run_history_search(self, entry, status, report, search_btn):
     try:
         if str(search_btn.cget("state")) == "disabled":
             return
-    except Exception:
+    except Exception:  # gerekçe: sahte/özel düğmede durum sorgusu başarısız olabilir
         pass
     keyword = entry.get().strip()
     if not keyword:
@@ -219,6 +219,6 @@ def open_selected_history_match(self, secim, win):
             try:
                 self.msg_area._all_messages = list(self.history)
                 self.msg_area.reveal_message_index(msg_idx)
-            except Exception:
+            except Exception:  # gerekçe: kaydırma/vurgulama kozmetik, oturum açılmıştır
                 pass
         self._set_status("ok", _ui_metin(_ui_dili(), "gecerli_sohbet_sonucu"))

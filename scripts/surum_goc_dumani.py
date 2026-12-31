@@ -75,7 +75,7 @@ def _temel_ortam(work: Path) -> dict[str, str]:
     system = work / "system"
     for yol in (home, user, system, home / ".config", home / ".local" / "share"):
         yol.mkdir(parents=True, exist_ok=True)
-    return {
+    ortam = {
         "PATH": os.environ.get(
             "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"),
         "LANG": os.environ.get("LANG", "C.UTF-8"),
@@ -87,6 +87,10 @@ def _temel_ortam(work: Path) -> dict[str, str]:
         "PDFCHAT_SYSTEM_DIR": str(system),
         "PDFCHAT_AUTO_DOWNLOAD": "0",
     }
+    for ad in ("DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR"):
+        if os.environ.get(ad):
+            ortam[ad] = os.environ[ad]
+    return ortam
 
 
 def _appimage_cikar(appimage: Path, hedef: Path, *, timeout: int) -> Path:
@@ -130,9 +134,11 @@ def _gomulu_calistir(kok: Path, betik: str, args: list[str], env: dict[str, str]
     ortam["PATH"] = str(usr / "bin") + ":" + ortam.get("PATH", "")
     if (usr / "bin" / "tesseract").is_file():
         ortam["TESSDATA_PREFIX"] = str(usr / "share" / "tessdata")
-    sonuc = _komut(
-        [str(kok / "usr" / "bin" / "python3"), str(betik_yolu), *args],
-        env=ortam, cwd=kok, timeout=timeout, ad=ad)
+    komut = [str(kok / "usr" / "bin" / "python3"), str(betik_yolu), *args]
+    xvfb = shutil.which("xvfb-run")
+    if xvfb:
+        komut = [xvfb, "-a", *komut]
+    sonuc = _komut(komut, env=ortam, cwd=kok, timeout=timeout, ad=ad)
     print(sonuc.stdout.strip())
     return sonuc.stdout
 

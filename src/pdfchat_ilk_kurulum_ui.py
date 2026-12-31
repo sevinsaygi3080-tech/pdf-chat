@@ -124,11 +124,11 @@ def ilk_kurulum_penceresi(self):
                     durum_lbl.configure(
                         text=_ui_metin(_ui_dili(), "denetim_basarisiz").format(veri=veri),
                         text_color=C["err"])
-        except queue.Empty:
+        except queue.Empty:  # gerekçe: arka plan denetimi henüz sonuç üretmedi
             pass
         try:
             win.after(150, _pompa)
-        except (RuntimeError, tk.TclError):
+        except (RuntimeError, tk.TclError):  # gerekçe: pencere kapandıysa yoklama durur
             pass
 
     def _raporu_iste() -> None:

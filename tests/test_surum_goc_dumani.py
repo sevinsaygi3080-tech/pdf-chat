@@ -38,3 +38,12 @@ def test_release_akisi_goc_dumanini_yayindan_once_kosar():
     assert y.index("Paketleri indir") < y.index("Sürüm göç duman kapısı")
     assert y.index("Sürüm göç duman kapısı") < y.index("Release belgelerini üret")
 
+
+
+def test_goc_dumani_ortami_display_degiskenlerini_tasir(monkeypatch, tmp_path):
+    mod = _modul()
+    monkeypatch.setenv("DISPLAY", ":99")
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    ortam = mod._temel_ortam(tmp_path)
+    assert ortam["DISPLAY"] == ":99"
+    assert ortam["WAYLAND_DISPLAY"] == "wayland-0"

@@ -240,7 +240,7 @@ def _yedekle(yol: Path) -> bool:
     except OSError:
         try:
             gecici.unlink()
-        except OSError:
+        except OSError:  # gerekçe: geçici dosya temizliği; asıl hata çağırana döner
             pass
         return False
 

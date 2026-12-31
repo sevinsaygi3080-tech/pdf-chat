@@ -379,12 +379,12 @@ def oturum_dosyasini_yaz(hedef: Path, veri: dict[str, Any]) -> bool:
         if fd is not None:
             try:
                 os.close(fd)
-            except OSError:
+            except OSError:  # gerekçe: fd kapanış hatası temizlik akışını bozmaz
                 pass
         if gecici is not None:
             try:
                 os.unlink(gecici)
-            except OSError:
+            except OSError:  # gerekçe: geçici dosya zaten yoksa silme hatası yok sayılır
                 pass
 
 
