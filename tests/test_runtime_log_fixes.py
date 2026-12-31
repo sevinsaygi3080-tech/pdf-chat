@@ -172,6 +172,7 @@ def test_semantic_intent_resolver_reload_always_minilm(monkeypatch):
     Şablonlar MiniLM (384-boyut) ile embed edildiği için, e5-large seçiliyse
     1024-boyutlu sorgu 384-boyutlu şablonla çarpıp niyet çözümlemeyi bozar.
     """
+    pytest.importorskip("fastembed")
     import pdfchat_models as m
     monkeypatch.setattr(m, "MODEL_NAME", "intfloat/multilingual-e5-large")
 

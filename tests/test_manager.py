@@ -12,6 +12,8 @@ import tomllib
 import pytest
 from pathlib import Path
 
+pytestmark = pytest.mark.slow
+
 PROJECT = Path(__file__).resolve().parents[1]
 
 

@@ -5,8 +5,12 @@ import json
 import threading
 import time
 
+import pytest
+
 import pdf_chat_app_v44 as app_mod
 from test_kutuphane import GUI, _kur
+
+pytestmark = pytest.mark.slow
 
 
 def _pump(win, kosul, sure=15.0):

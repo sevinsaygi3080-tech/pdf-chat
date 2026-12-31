@@ -19,6 +19,8 @@ import pdf_chat_app_v44 as app
 import pdfchat_ayna as ayna_mod
 import pdfchat_translate as tr
 
+pytestmark = pytest.mark.slow
+
 ROOT = Path(__file__).resolve().parent.parent
 
 

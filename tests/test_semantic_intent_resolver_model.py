@@ -12,9 +12,13 @@ doğrulanır.
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
+
+pytest.importorskip("fastembed")
 
 import numpy as np
 import merged_auxiliary_modules as aux
