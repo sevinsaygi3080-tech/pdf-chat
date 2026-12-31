@@ -1020,6 +1020,28 @@ class TurkishLemmatizer:
                 return direct(word)
         return analyzer.analyze(word)
 
+    @staticmethod
+    def _parse_analizlerini_duzlestir(parses: Any) -> list[Any]:
+        """Zeyrek analyze çıktısını düz Parse listesine indirger.
+
+        Yerel zeyrek_combined sözcük başına ``[[Parse, ...]]`` döndürürken
+        harici zeyrek paketi düz ``[Parse, ...]`` döndürür. İkisini de aynı
+        tüketiciye uygun biçime getirmek Windows EXE'nin harici yedeğe
+        düşmesiyle oluşan uyumsuzluğu önler.
+        """
+        if not parses or isinstance(parses, (str, bytes, dict)):
+            return []
+        if isinstance(parses, (list, tuple)):
+            duz = [p for p in parses if hasattr(p, "lemma")]
+            if duz:
+                return duz
+            for grup in parses:
+                if isinstance(grup, (list, tuple)):
+                    grup_parcalari = [p for p in grup if hasattr(p, "lemma")]
+                    if grup_parcalari:
+                        return grup_parcalari
+        return []
+
     def _ensure_loaded(self) -> bool:
         """
         B1-05: Analizciyi lazy olarak yükler. Başarısız olursa 30 saniye sonra yeniden dene.
@@ -1161,11 +1183,12 @@ class TurkishLemmatizer:
             return stem
         except Exception:
             return stem
-        if not parses or not parses[0]:
+        analizler = self._parse_analizlerini_duzlestir(parses)
+        if not analizler:
             return stem
         nouns = set()
         direct_non_noun = False
-        for parse in parses[0]:
+        for parse in analizler:
             formatted = getattr(parse, "formatted", "")
             if not isinstance(formatted, str):
                 continue
@@ -1219,7 +1242,8 @@ class TurkishLemmatizer:
             return min(cleaned, key=lambda item: (len(item), item))
         # Zeyrek represents an unknown word as lemma "Unk". It is a status,
         # not the word's root; keep the original identifier/name searchable.
-        if parses and parses[0] and all(getattr(p, "lemma", None) == "Unk" for p in parses[0]):
+        analizler = self._parse_analizlerini_duzlestir(parses)
+        if analizler and all(getattr(p, "lemma", None) == "Unk" for p in analizler):
             return word
         return self._suffix_fallback(word)
 
@@ -1246,10 +1270,10 @@ class TurkishLemmatizer:
     def _clean_parse_lemmas(self, parses: Any) -> set[str]:
         """zeyrek analyze() çıktısındaki lemma'ları normalize ederek toplar."""
         out: set[str] = set()
-        if not parses or not parses[0]:
+        analyses = self._parse_analizlerini_duzlestir(parses)
+        if not analyses:
             return out
         # Do not let an unrelated proper-name reading override a common noun.
-        analyses = parses[0]
         common = [p for p in analyses if not re.search(r"\[[^\]]*,Prop\]", getattr(p, "formatted", ""))]
         for parse in common or analyses:
             norm = self._normalize_lemma(parse.lemma)
@@ -1331,11 +1355,10 @@ class TurkishLemmatizer:
             return set()
 
         out: set[str] = set()
-        if parses and parses[0]:
-            for parse in parses[0]:
-                norm = self._normalize_lemma(parse.lemma)
-                if norm:
-                    out.add(norm)
+        for parse in self._parse_analizlerini_duzlestir(parses):
+            norm = self._normalize_lemma(parse.lemma)
+            if norm:
+                out.add(norm)
         return out
 
     def _collect_zeyrek_lemmatize_forms(self, word: str) -> set[str]:

@@ -3396,8 +3396,22 @@ class DictionaryItem:
         return self.id_ == other.id_ and self.lemma == other.lemma and self.index == other.index
 
 
+def _zeyrek_resources_dir(kok: Path | None = None) -> Path:
+    """Paketlenmiş EXE'de kaynak dizinini aday konumlardan bulur."""
+    kok = kok or Path(__file__).resolve().parent
+    adaylar = [
+        kok / 'resources',
+        kok / 'zeyrek' / 'resources',
+        kok.parent / 'resources',
+    ]
+    for aday in adaylar:
+        if (aday / 'tr' / 'master-dictionary.dict').is_file():
+            return aday
+    return adaylar[0]
+
+
 class RootLexicon:
-    RESOURCES_DIR = Path(__file__).resolve().parent / 'resources'
+    RESOURCES_DIR = _zeyrek_resources_dir()
     DEFAULT_DICTIONARY_RESOURCES = [
         "tr/master-dictionary.dict",
         "tr/non-tdk.dict",
