@@ -2187,6 +2187,40 @@ def _discover_gguf_models() -> list[tuple[str, int]]:
     return models
 
 
+def ilk_kurulum_raporu_olustur(settings: dict[str, Any], *, provider: str = "groq",
+                               dnd_denetleyici=None):
+    """İlk kurulum/sağlık tanılaması raporunu diskten üretir (ağ yok)."""
+    from pdfchat_ilk_kurulum import ilk_kurulum_raporu
+
+    provider = provider if provider in PROVIDERS else "groq"
+    saglayici = PROVIDERS[provider]
+    model = str(settings.get(f"{provider}_model", "") or "")
+    if not model and saglayici.get("models"):
+        model = saglayici["models"][0]
+    anahtarlar = {
+        ad: bool(_load_api_key_secure(ad, settings).strip())
+        for ad in PROVIDERS
+    }
+    yalniz_yerel, kaynak = _yalniz_yerel_durum()
+    saglik_satirlari = _saglik_raporu(
+        data_dir=DATA_DIR,
+        gguf_denetleyici=_discover_gguf_models,
+        anahtar_denetleyici=lambda: bool(
+            _load_api_key_secure("groq", settings).strip()),
+        dnd_denetleyici=dnd_denetleyici,
+    )
+    return ilk_kurulum_raporu(
+        saglik_satirlari,
+        saglayici_etiketi=str(saglayici.get("label", provider)),
+        model=model,
+        anahtar_var=anahtarlar.get(provider, False),
+        anahtarli_saglayici=sum(anahtarlar.values()),
+        toplam_saglayici=len(PROVIDERS),
+        yalniz_yerel=yalniz_yerel,
+        yalniz_yerel_kaynak=kaynak,
+    )
+
+
 @lru_cache(maxsize=128)
 def _model_quality_score(filename: str) -> int:
     """GGUF dosya adından model kalite skoru hesapla.
@@ -14649,6 +14683,7 @@ class App(ctk.CTk):
             ("btn_yalniz_yerel", "yalnız_yerel"),
             ("key_check_btn", "kontrol"),
             ("key_doctor_btn", "anahtar_doktoru_baslik"),
+            ("ilk_kurulum_btn", "ilk_kurulum_tanilama"),
             ("btn_ayarlar", "ayarlar"),
             ("btn_ceviri_gecmisi", "ceviri_gecmisi"),
             ("cross_pdf_check", "capraz_pdf_modu"),
@@ -15060,6 +15095,11 @@ class App(ctk.CTk):
                                     justify="left", wraplength=600, text_color=C["dim"])
         arac_not_lbl.pack(fill="x", padx=14, pady=(0, 10))
         metinler.append((arac_not_lbl, "araclar_notu"))
+        self.ilk_kurulum_btn = ctk.CTkButton(
+            tab_arac, text=_ui_metin(dil, "ilk_kurulum_tanilama"),
+            width=240, height=32, command=self._ilk_kurulum_penceresi)
+        self.ilk_kurulum_btn.pack(anchor="w", padx=14, pady=(0, 6))
+        metinler.append((self.ilk_kurulum_btn, "ilk_kurulum_tanilama"))
         arac_btn = ctk.CTkButton(tab_arac, text=_ui_metin(dil, "baslik_sistem_sagligi"),
                                  width=240, height=32, command=self._saglik_penceresi)
         arac_btn.pack(anchor="w", padx=14, pady=(0, 6))
@@ -15197,6 +15237,15 @@ class App(ctk.CTk):
     def _saglik_penceresi(self):
         from pdfchat_saglik_ui import saglik_penceresi
         return saglik_penceresi(self)
+
+    def _ilk_kurulum_raporu(self):
+        return ilk_kurulum_raporu_olustur(
+            self._settings, provider=self.provider,
+            dnd_denetleyici=self._surukle_birak_durumu)
+
+    def _ilk_kurulum_penceresi(self):
+        from pdfchat_ilk_kurulum_ui import ilk_kurulum_penceresi
+        return ilk_kurulum_penceresi(self)
 
     def _anahtar_satirlari(self) -> list[tuple[str, str, str, str]]:
         """aday-154: (sağlayıcı, kaynak+uzunluk, anahtar, kaynak etiketi).
@@ -24824,6 +24873,10 @@ def main() -> None:
     # aday-162: --version GUI açmadan sürüm + kısa commit yazdırır.
     if "--version" in sys.argv[1:]:
         print(f"PDF Chat {surum_metni()}")
+        return
+    if "--ilk-kurulum" in sys.argv[1:]:
+        from pdfchat_ilk_kurulum import metin_raporu
+        print(metin_raporu(ilk_kurulum_raporu_olustur(load_settings())))
         return
     if any(a in sys.argv[1:] for a in ("--oturum-dogrula", "--oturum-onar")):
         from pdfchat_oturum_onarim import main as _oturum_onarim_main
