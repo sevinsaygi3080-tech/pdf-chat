@@ -238,6 +238,7 @@ from pdfchat_oturum_veri import (
     mesaj_kayitlarini_hazirla as _mesaj_kayitlarini_hazirla,
     mesaj_kimligini_ata as _mesaj_kimligini_ata,
     oturum_cakismalarini_ekle as _oturum_cakismalarini_ekle,
+    oturum_cakismalarini_sil as _oturum_cakismalarini_sil,
     oturum_mesajlarini_birlestir as _oturum_mesajlarini_birlestir,
     oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
     oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
@@ -12194,6 +12195,7 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                     tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
             _oturum_mezarlarini_yaz(data, _sk, tombstones)
+            _oturum_cakismalarini_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):
                 revs = meta.get("session_revisions")
@@ -21463,10 +21465,13 @@ class App(ctk.CTk):
                     log.debug(
                         "Session autosaved: %s (%d msgs)", Path(pdf_path).name, len(messages)
                     )
-            if cakisma_sayisi:
-                iscten_after(self, 0, lambda n=cakisma_sayisi: self._set_status(
-                    "warn",
-                    _ui_metin(_ui_dili(), "oturum_cakismasi").format(sayi=n)))
+            self._oturum_cakisma_uyarisi(cakisma_sayisi)
+
+    def _oturum_cakisma_uyarisi(self, sayi: int) -> None:
+        if sayi:
+            iscten_after(self, 0, lambda n=sayi: self._set_status(
+                "warn",
+                _ui_metin(_ui_dili(), "oturum_cakismasi").format(sayi=n)))
 
     def _load_pdf_sessions(self, session_id: str) -> dict[str, list[dict]]:
         """Belirli oturum için tüm PDF'lerin geçmişlerini yükle."""
@@ -22518,6 +22523,7 @@ class App(ctk.CTk):
                 ]
                 for sid in sessions_to_remove:
                     del data[sid]
+                    _oturum_cakismalarini_sil(data, sid)
                 removed = len(sessions_to_remove)
                 if len([k for k in data if not k.startswith("_")]) == 0:
                     os.remove(pdf_session_path)
@@ -24614,7 +24620,9 @@ class App(ctk.CTk):
                     current_history = list(self.history)
                     if current_history and len(current_history) > 0:
                         # Mevcut oturumu diske yaz
-                        save_pdf_session(self.active_pdf_path, self.session_id, current_history)
+                        cakismalar = save_pdf_session(
+                            self.active_pdf_path, self.session_id, current_history)
+                        self._oturum_cakisma_uyarisi(len(cakismalar or []))
                         log.info(
                             "Temizle öncesi oturum kaydedildi: %s → %s (%d mesaj)",
                             Path(self.active_pdf_path).name,

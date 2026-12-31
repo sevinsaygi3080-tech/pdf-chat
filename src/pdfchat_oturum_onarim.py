@@ -138,8 +138,10 @@ def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str],
         uyarilar.append(f"{anahtar} için etkin oturum yok; mezar taşı korundu")
     ham_cakismalar = veri.get("_conflicts")
     if isinstance(ham_cakismalar, dict):
-        sayi = sum(len(v) for v in ham_cakismalar.values()
-                   if isinstance(v, list))
+        sayi = sum(
+            1 for kayitlar in ham_cakismalar.values()
+            if isinstance(kayitlar, list)
+            for kayit in kayitlar if isinstance(kayit, dict))
         if sayi:
             uyarilar.append(f"{sayi} kurtarılabilir oturum çakışması kaydı var")
 

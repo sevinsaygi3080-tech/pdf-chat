@@ -166,6 +166,17 @@ def oturum_cakismalarini_ekle(data: dict[str, Any], session_key: str,
     data["_conflicts"] = tumu
 
 
+def oturum_cakismalarini_sil(data: dict[str, Any], session_key: str) -> None:
+    tumu = data.get("_conflicts")
+    if not isinstance(tumu, dict):
+        return
+    tumu.pop(session_key, None)
+    if tumu:
+        data["_conflicts"] = tumu
+    else:
+        data.pop("_conflicts", None)
+
+
 def oturum_mesajlarini_birlestir(
     disk_messages: Any,
     gelen_messages: Any,
@@ -223,15 +234,6 @@ def oturum_mesajlarini_birlestir(
                 rev = max(eski["rev"] + (gelen_rev == eski["rev"]),
                           gelen_rev)
             else:
-                if cakismalar is not None:
-                    cakismalar.append({
-                        "id": kimlik,
-                        "winner": "gelen",
-                        "local": {"rev": eski["rev"],
-                                  **_mesaj_icerigi(eski)},
-                        "incoming": {"rev": gelen_rev, **_mesaj_icerigi(kayit)},
-                        "zaman": datetime.now().isoformat(timespec="seconds"),
-                    })
                 rev = max(eski["rev"] + 1, gelen_rev)
             kayit["id"] = kimlik
             kayit["rev"] = rev
@@ -374,6 +376,19 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                 return True
 
             birlesik = dict(disk_veri)
+            cakisma_birlestir = {}
+            for kaynak_veri in (disk_veri, gelen_veri):
+                kaynak_cakisma = kaynak_veri.get("_conflicts")
+                if not isinstance(kaynak_cakisma, dict):
+                    continue
+                for anahtar, kayitlar in kaynak_cakisma.items():
+                    if not isinstance(anahtar, str) or not isinstance(kayitlar, list):
+                        continue
+                    cakisma_birlestir.setdefault(anahtar, []).extend(
+                        k for k in kayitlar if isinstance(k, dict))
+            if cakisma_birlestir:
+                birlesik["_conflicts"] = {
+                    k: v[-CAKISMA_SINIRI:] for k, v in cakisma_birlestir.items()}
             anahtarlar = {
                 k for k in (*disk_veri.keys(), *gelen_veri.keys())
                 if isinstance(k, str) and k.startswith("session_")
