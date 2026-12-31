@@ -9,9 +9,7 @@ def eslesme_hedefi(eslesme):
     if eslesme is None:
         return None
     if eslesme.source_kind == "pdf" and eslesme.session_id:
-        sid = eslesme.session_id
-        if sid.startswith("session_"):
-            sid = sid[len("session_"):]
+        sid = eslesme.session_id.removeprefix("session_")
         if eslesme.pdf_path:
             return ("pdf", eslesme.pdf_path, sid)
         if eslesme.file:
@@ -73,10 +71,10 @@ def open_history_search(self):
         command=lambda: self._open_selected_history_match(secim, win),
     )
     ac_btn.pack(side="left")
-    win._pdfchat_arama_secim = secim
-    win._pdfchat_arama_ac = ac_btn
     report = ctk.CTkTextbox(win, wrap="word", font=ctk.CTkFont(size=12))
     report.pack(fill="both", expand=True, padx=12, pady=(6, 4))
+    report._pdfchat_secim = secim
+    report._pdfchat_ac = ac_btn
     copy_btn = ctk.CTkButton(
         win, text=_ui_metin(_ui_dili(), "raporu_kopyala"), width=120, height=30,
         command=lambda: self._copy_history_report(report),
@@ -143,12 +141,8 @@ def show_history_report(self, status, report, search_btn, result):
     report.delete("1.0", "end")
     report.insert("1.0", text)
     n = len(result.matches)
-    try:
-        win = report.winfo_toplevel()
-    except Exception:
-        win = None
-    secim = getattr(win, "_pdfchat_arama_secim", None) if win else None
-    ac_btn = getattr(win, "_pdfchat_arama_ac", None) if win else None
+    secim = getattr(report, "_pdfchat_secim", None)
+    ac_btn = getattr(report, "_pdfchat_ac", None)
     if secim is not None:
         secim._pdfchat_eslesmeler = list(result.matches)
     if secim is not None and ac_btn is not None:
