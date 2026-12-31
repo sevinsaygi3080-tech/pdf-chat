@@ -21,10 +21,13 @@ concurrency:
 
 jobs:
   uyari:
-    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
+    if: >-
+      github.event.workflow_run.conclusion == 'success' ||
+      github.event.workflow_run.conclusion == 'failure' ||
+      github.event.workflow_run.conclusion == 'timed_out'
     runs-on: ubuntu-latest
     steps:
-      - name: Başarısız koşu için issue aç veya güncelle
+      - name: Başarılı koşuda issue kapat; başarısız koşuda issue aç veya güncelle
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -38,10 +41,26 @@ jobs:
           baslik="Kalite kapısı başarısız: $WORKFLOW"
           govde=$(printf '**İş akışı:** %s\n**Sonuç:** %s\n**Dal:** %s\n**Tetikleyen olay:** %s\n**Koşu:** %s\n' \
             "$WORKFLOW" "$SONUC" "${BRANCH:-bilinmiyor}" "$OLAY" "$RUN_URL")
-          mevcut=""
+
+          retry_kos() {
+            local deneme
+            for deneme in 1 2 3; do
+              if "$@"; then
+                return 0
+              fi
+              if [ "$deneme" -eq 3 ]; then
+                echo "HATA: komut 3 denemede tamamlanamadı: $*" >&2
+                return 1
+              fi
+              sleep $((deneme * 2))
+            done
+          }
+
+          mevcut_metin=""
           for deneme in 1 2 3; do
-            if mevcut=$(gh issue list --repo "$REPO" --state open \
-              --search "$baslik in:title" --json number --jq '.[0].number // empty'); then
+            if mevcut_metin=$(gh issue list --repo "$REPO" --state open --limit 100 \
+              --search "$baslik in:title" --json number,title \
+              | jq -r --arg baslik "$baslik" '.[] | select(.title == $baslik) | .number'); then
               break
             fi
             if [ "$deneme" -eq 3 ]; then
@@ -50,18 +69,32 @@ jobs:
             fi
             sleep $((deneme * 2))
           done
-          if [ -n "$mevcut" ]; then
-            komut=(gh issue comment "$mevcut" --repo "$REPO" --body "$govde")
-          else
-            komut=(gh issue create --repo "$REPO" --title "$baslik" --body "$govde")
+
+          acik_sayilar=()
+          while IFS= read -r numara; do
+            if [ -n "$numara" ]; then
+              acik_sayilar+=("$numara")
+            fi
+          done <<< "$mevcut_metin"
+
+          if [ "$SONUC" = "success" ]; then
+            for numara in "${acik_sayilar[@]}"; do
+              retry_kos gh issue close "$numara" --repo "$REPO" --reason completed --comment "$govde"
+            done
+            exit 0
           fi
-          for deneme in 1 2 3; do
-            if "${komut[@]}"; then
-              exit 0
+
+          if [ "${#acik_sayilar[@]}" -eq 0 ]; then
+            retry_kos gh issue create --repo "$REPO" --title "$baslik" --body "$govde"
+            exit 0
+          fi
+
+          kanonik=$(printf '%s\n' "${acik_sayilar[@]}" | sort -n | head -n1)
+          for numara in "${acik_sayilar[@]}"; do
+            if [ "$numara" = "$kanonik" ]; then
+              continue
             fi
-            if [ "$deneme" -eq 3 ]; then
-              echo "HATA: uyarı issue'su 3 denemede oluşturulamadı/güncellenemedi." >&2
-              exit 1
-            fi
-            sleep $((deneme * 2))
+            retry_kos gh issue close "$numara" --repo "$REPO" --reason not_planned \
+              --comment "Bu iş akışı için kanonik kalite kapısı issue'su #$kanonik; tekrar olan bu kayıt kapatıldı."
           done
+          retry_kos gh issue comment "$kanonik" --repo "$REPO" --body "$govde"
