@@ -14085,6 +14085,10 @@ class App(ctk.CTk):
         from pdfchat_gecmis_arama_ui import copy_history_report
         return copy_history_report(self, report)
 
+    def _open_selected_history_match(self, secim, win) -> None:
+        from pdfchat_gecmis_arama_ui import open_selected_history_match
+        return open_selected_history_match(self, secim, win)
+
     def _clear_search_highlights(self) -> None:
         if self.search_result_lbl is not None:
             self.search_result_lbl.configure(text="")
