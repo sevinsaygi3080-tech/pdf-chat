@@ -470,6 +470,7 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                 birlesik["_conflicts"] = {
                     k: v[-CAKISMA_SINIRI:] for k, v in cakisma_birlestir.items()}
             ozet_birlestir: dict[str, list[str]] = {}
+            ozet_gorulen: dict[str, set[str]] = {}
             for kaynak_veri in (disk_veri, gelen_veri):
                 kaynak_ozet = kaynak_veri.get("_tombstone_digests")
                 if not isinstance(kaynak_ozet, dict):
@@ -478,8 +479,11 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                     if not isinstance(anahtar, str) or not isinstance(kayitlar, list):
                         continue
                     hedef = ozet_birlestir.setdefault(anahtar, [])
+                    gorulen = ozet_gorulen.setdefault(anahtar, set())
                     for ozet in kayitlar:
-                        if isinstance(ozet, str) and ozet and ozet not in hedef:
+                        if (isinstance(ozet, str) and ozet
+                                and ozet not in gorulen):
+                            gorulen.add(ozet)
                             hedef.append(ozet)
             if ozet_birlestir:
                 birlesik["_tombstone_digests"] = ozet_birlestir
