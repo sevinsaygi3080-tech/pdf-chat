@@ -17,6 +17,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
+from pdfchat_oturum_veri import oturum_dosyasini_birlestir
+
 log = logging.getLogger("pdfchat")  # aday-66 (dr9-S1)
 
 _ONEK = "user/"
@@ -140,87 +142,6 @@ def _oturum_toml_mu(arc: str) -> bool:
             and arc.endswith(".toml"))
 
 
-def _oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
-    """Yerel oturum TOML'u ile yedekteki TOML'u güvenli biçimde birleştirir.
-
-    Mesajlar kimlik/revizyon kurallarıyla birleştirilir; silme mezar taşları
-    iki taraftan da korunur. Yerel bozuk/okunamazsa mevcut dosya korunur ve
-    birleştirme başarısız sayılır.
-    """
-    try:
-        import pdf_chat_app_v44 as app
-    except Exception as exc:  # pragma: no cover - ağır GUI bağımlılığı yoksa
-        log.warning("Oturum birleştirme için uygulama yüklenemedi: %s", exc)
-        return False
-    try:
-        disk_veri = app._pdf_oturum_verisini_oku(str(mevcut))
-        gelen_veri = app.tomllib.loads(gelen_bayt.decode("utf-8"))
-    except (OSError, ValueError, TypeError, UnicodeDecodeError) as exc:
-        log.warning("Oturum birleştirme verisi okunamadı (%s): %s",
-                    mevcut.name, exc)
-        return False
-    if not isinstance(disk_veri, dict) or not isinstance(gelen_veri, dict):
-        return False
-
-    birlesik = dict(disk_veri)
-    anahtarlar = {
-        k for k in (*disk_veri.keys(), *gelen_veri.keys())
-        if isinstance(k, str) and k.startswith("session_")
-    }
-    for anahtar in sorted(anahtarlar):
-        yerel_mesajlar = app._oturum_mesajlarini_oku(disk_veri, anahtar)
-        gelen_mesajlar = app._oturum_mesajlarini_oku(gelen_veri, anahtar)
-        yerel_mezarlar = app._oturum_mezarlarini_oku(disk_veri, anahtar)
-        gelen_mezarlar = app._oturum_mezarlarini_oku(gelen_veri, anahtar)
-        mezarlar = {
-            kimlik: max(yerel_mezarlar.get(kimlik, 0),
-                        gelen_mezarlar.get(kimlik, 0))
-            for kimlik in set(yerel_mezarlar) | set(gelen_mezarlar)
-        }
-        mesajlar, mezarlar = app._oturum_mesajlarini_birlestir(
-            yerel_mesajlar, gelen_mesajlar, mezarlar)
-        if mesajlar:
-            birlesik[anahtar] = mesajlar
-        else:
-            birlesik.pop(anahtar, None)
-        app._oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
-
-    yerel_meta = disk_veri.get("_meta") if isinstance(disk_veri.get("_meta"), dict) else {}
-    gelen_meta = gelen_veri.get("_meta") if isinstance(gelen_veri.get("_meta"), dict) else {}
-    meta = dict(yerel_meta or gelen_meta)
-    for alan in ("pdf_path", "doc_id"):
-        if not meta.get(alan) and gelen_meta.get(alan):
-            meta[alan] = gelen_meta[alan]
-    revizyonlar = {}
-    for kaynak in (yerel_meta, gelen_meta):
-        ham = kaynak.get("session_revisions") if isinstance(kaynak, dict) else None
-        if isinstance(ham, dict):
-            for anahtar, deger in ham.items():
-                if (isinstance(anahtar, str) and isinstance(deger, int)
-                        and not isinstance(deger, bool)):
-                    revizyonlar[anahtar] = max(revizyonlar.get(anahtar, 0), deger)
-    for anahtar in anahtarlar:
-        mesajlar = birlesik.get(anahtar)
-        if isinstance(mesajlar, list) and mesajlar:
-            en_yuksek = max(int(m.get("rev", 1)) for m in mesajlar
-                            if isinstance(m, dict))
-            revizyonlar[anahtar] = max(revizyonlar.get(anahtar, 0), en_yuksek)
-    meta["session_revisions"] = revizyonlar
-    meta["schema_version"] = max(
-        int(meta.get("schema_version", 0) or 0),
-        int(getattr(app, "_OTURUM_SEMA_SURUMU", 2)))
-    meta["app_version"] = getattr(app, "APP_VERSION", meta.get("app_version", ""))
-    meta["updated_at"] = datetime.now().isoformat()
-    birlesik["_meta"] = meta
-    try:
-        app._pdf_oturum_dosyasini_yaz(str(mevcut), birlesik)
-    except (OSError, ValueError, TypeError) as exc:
-        log.warning("Oturum birleştirilmiş dosya yazılamadı (%s): %s",
-                    mevcut.name, exc)
-        return False
-    return True
-
-
 # Aday 20 (#5): bozuk/kötü niyetli arşive karşı akıtma + üst sınırlar.
 _GERI_YUKLEME_UYE_UST_BAYT = 512 * 1024 * 1024
 _GERI_YUKLEME_TOPLAM_UST_BAYT = 2 * 1024 * 1024 * 1024
@@ -284,7 +205,7 @@ def yedekten_geri_yukle(zip_yolu, data_dir) -> tuple:
                             "sınırı aşıldı", sayi)
                 if _oturum_toml_mu(bilgi.filename) and hedef.exists():
                     try:
-                        if not _oturum_dosyasini_birlestir(hedef, zf.read(bilgi)):
+                        if not oturum_dosyasini_birlestir(hedef, zf.read(bilgi)):
                             return (False, "Oturum dosyası birleştirilemedi: "
                                     f"{bilgi.filename[:60]}", sayi)
                     except (OSError, zipfile.BadZipFile) as exc:

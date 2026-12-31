@@ -233,6 +233,15 @@ from pdfchat_quiz import (
     VARSAYILAN_ADET as _QUIZ_VARSAYILAN_ADET,
     MIN_METIN_KARAKTER as _QUIZ_MIN_METIN,
 )
+from pdfchat_oturum_veri import (
+    OTURUM_SEMA_SURUMU as _OTURUM_SEMA_SURUMU,
+    mesaj_kayitlarini_hazirla as _mesaj_kayitlarini_hazirla,
+    mesaj_kimligini_ata as _mesaj_kimligini_ata,
+    oturum_mesajlarini_birlestir as _oturum_mesajlarini_birlestir,
+    oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
+    oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
+    oturum_mezarlarini_yaz as _oturum_mezarlarini_yaz,
+)
 from pdfchat_yedek import (
     yedek_olustur as _yedek_olustur,
     yedek_bilgi as _yedek_bilgi,  # noqa: F401
@@ -11928,185 +11937,6 @@ def _session_key(session_id: str) -> str:
     """
     sid = session_id or ""
     return sid if sid.startswith("session_") else f"session_{sid}"
-
-
-_OTURUM_SEMA_SURUMU = 2
-_MESAJ_META_ANAHTARLARI = frozenset(("id", "rev"))
-
-
-def _mesaj_icerik_ozeti(mesaj: dict[str, Any]) -> str:
-    govde = {k: v for k, v in mesaj.items() if k not in _MESAJ_META_ANAHTARLARI}
-    try:
-        ham = json.dumps(govde, sort_keys=True, ensure_ascii=False, default=str)
-    except (TypeError, ValueError):
-        ham = repr(sorted(govde.items(), key=lambda kv: str(kv[0])))
-    return hashlib.sha256(ham.encode("utf-8")).hexdigest()
-
-
-def _eski_mesaj_kimligi(mesaj: dict[str, Any], index: int) -> str:
-    ozet = _mesaj_icerik_ozeti(mesaj)
-    return "msg-" + hashlib.sha256(
-        f"legacy|{index}|{ozet}".encode("utf-8")).hexdigest()[:24]
-
-
-def _gecerli_mesaj_revizyonu(deger: Any) -> int:
-    if isinstance(deger, bool):
-        return 1
-    if isinstance(deger, int) and deger >= 1:
-        return deger
-    return 1
-
-
-def _mesaj_kayitlarini_hazirla(messages: Any) -> list[dict[str, Any]]:
-    if not isinstance(messages, list):
-        return []
-    kayitlar: list[dict[str, Any]] = []
-    for index, mesaj in enumerate(messages):
-        if not isinstance(mesaj, dict):
-            continue
-        kayit = dict(mesaj)
-        kimlik = kayit.get("id")
-        if not isinstance(kimlik, str) or not kimlik.strip():
-            kimlik = _eski_mesaj_kimligi(kayit, index)
-        else:
-            kimlik = kimlik.strip()
-        kayit["id"] = kimlik
-        kayit["rev"] = _gecerli_mesaj_revizyonu(kayit.get("rev"))
-        kayitlar.append(kayit)
-    return kayitlar
-
-
-def _oturum_mezarlarini_oku(data: dict[str, Any], session_key: str) -> dict[str, int]:
-    ham = data.get("_tombstones")
-    if not isinstance(ham, dict):
-        return {}
-    oturum = ham.get(session_key)
-    if not isinstance(oturum, dict):
-        return {}
-    mezarlar: dict[str, int] = {}
-    for kimlik, rev in oturum.items():
-        if isinstance(kimlik, str) and kimlik:
-            mezarlar[kimlik] = _gecerli_mesaj_revizyonu(rev)
-    return mezarlar
-
-
-def _oturum_mezarlarini_yaz(data: dict[str, Any], session_key: str,
-                            mezarlar: dict[str, int]) -> None:
-    tumu = data.get("_tombstones")
-    if not isinstance(tumu, dict):
-        tumu = {}
-    if mezarlar:
-        tumu[session_key] = {str(k): int(v) for k, v in mezarlar.items()}
-    else:
-        tumu.pop(session_key, None)
-    if tumu:
-        data["_tombstones"] = tumu
-    else:
-        data.pop("_tombstones", None)
-
-
-def _oturum_mesajlarini_oku(data: dict[str, Any], session_key: str) -> list[dict[str, Any]]:
-    ham = data.get(session_key)
-    if not isinstance(ham, list):
-        return []
-    mezarlar = _oturum_mezarlarini_oku(data, session_key)
-    return [kayit for kayit in _mesaj_kayitlarini_hazirla(ham)
-            if kayit["id"] not in mezarlar]
-
-
-def _yeni_mesaj_kimligi() -> str:
-    return f"msg-{uuid.uuid4().hex}"
-
-
-def _mesaj_kimligini_ata(mesaj: Any) -> str | None:
-    if not isinstance(mesaj, dict):
-        return None
-    kimlik = mesaj.get("id")
-    if not isinstance(kimlik, str) or not kimlik.strip():
-        kimlik = _yeni_mesaj_kimligi()
-    else:
-        kimlik = kimlik.strip()
-    mesaj["id"] = kimlik
-    mesaj["rev"] = _gecerli_mesaj_revizyonu(mesaj.get("rev"))
-    return kimlik
-
-
-def _oturum_mesajlarini_birlestir(
-    disk_messages: Any,
-    gelen_messages: Any,
-    tombstones: dict[str, int],
-    deleted_ids: Any = None,
-) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    disk = _mesaj_kayitlarini_hazirla(disk_messages)
-    disk_by_id = {kayit["id"]: kayit for kayit in disk}
-    mezarlar = dict(tombstones)
-
-    silinen = {str(k).strip() for k in (deleted_ids or [])
-              if isinstance(k, str) and k.strip()}
-    for kimlik in silinen:
-        mevcut = disk_by_id.get(kimlik)
-        yeni_rev = (mevcut["rev"] if mevcut else 0) + 1
-        mezarlar[kimlik] = max(mezarlar.get(kimlik, 0), yeni_rev)
-
-    gelen: list[dict[str, Any]] = []
-    gorulen_kimlikler: set[str] = set()
-    for ham_mesaj in gelen_messages if isinstance(gelen_messages, list) else []:
-        if not isinstance(ham_mesaj, dict):
-            continue
-        kayit = {k: v for k, v in ham_mesaj.items()
-                 if k not in _MESAJ_META_ANAHTARLARI}
-        ham_kimlik = ham_mesaj.get("id")
-        kimlik = (ham_kimlik.strip()
-                  if isinstance(ham_kimlik, str) and ham_kimlik.strip()
-                  else None)
-        if kimlik and kimlik in gorulen_kimlikler:
-            kimlik = None
-        if kimlik and kimlik in mezarlar:
-            continue
-        if kimlik and kimlik in disk_by_id:
-            eski = disk_by_id[kimlik]
-            gelen_rev = _gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
-            if _mesaj_icerik_ozeti(eski) == _mesaj_icerik_ozeti(kayit):
-                rev = max(eski["rev"], gelen_rev)
-            elif gelen_rev < eski["rev"]:
-                kayit = {k: v for k, v in eski.items()
-                         if k not in _MESAJ_META_ANAHTARLARI}
-                ham_mesaj.clear()
-                ham_mesaj.update(kayit)
-                rev = eski["rev"]
-            else:
-                rev = max(eski["rev"] + 1, gelen_rev)
-            kayit["id"] = kimlik
-            kayit["rev"] = rev
-        elif kimlik:
-            kayit["id"] = kimlik
-            kayit["rev"] = _gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
-        else:
-            kayit["id"] = _yeni_mesaj_kimligi()
-            kayit["rev"] = 1
-        if kayit["id"] in gorulen_kimlikler:
-            continue
-        gorulen_kimlikler.add(kayit["id"])
-        ham_mesaj["id"] = kayit["id"]
-        ham_mesaj["rev"] = kayit["rev"]
-        gelen.append(kayit)
-
-    gelen_by_id = {kayit["id"]: kayit for kayit in gelen}
-    sonuc: list[dict[str, Any]] = []
-    for eski in disk:
-        kimlik = eski["id"]
-        if kimlik in mezarlar:
-            continue
-        if kimlik in gelen_by_id:
-            sonuc.append(gelen_by_id[kimlik])
-        else:
-            sonuc.append(eski)
-    disk_kimlikleri = set(disk_by_id)
-    for kayit in gelen:
-        if kayit["id"] not in disk_kimlikleri:
-            sonuc.append(kayit)
-
-    return _mesaj_kayitlarini_hazirla(sonuc), mezarlar
 
 
 def _url_host_guvenli_mi(url: str) -> bool:
