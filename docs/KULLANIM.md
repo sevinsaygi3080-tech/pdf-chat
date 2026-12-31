@@ -73,6 +73,8 @@ PDFCHAT_DOCUMENTS_MODE=rw ./pdf-chat.sh --run
 
 PDF sohbet geçmişi oturumlarla ilişkilendirilerek otomatik kaydedilir. `Geçmiş` düğmesi kayıtlı oturumları açar; `Ctrl+H` aynı pencereyi açar. Bir oturumu seçerek görüntüleyebilir veya yükleyebilirsiniz. `Temizle` yeni bir sohbet oturumu başlatır; kayıtlı geçmişi silmekle aynı işlem değildir. Geçmiş penceresindeki silme eylemleri kalıcıdır.
 
+Aynı mesaj iki ayrı örnekte farklı içerikle değiştirilirse çakışan sürümlerden biri kaybolmaz: önceki sürüm oturum dosyasındaki `_conflicts` kaydında kurtarılabilir biçimde saklanır ve durum çubuğunda uyarı gösterilir.
+
 Oturum dosyalarını şema ve tutarlılık açısından denetlemek için:
 
 ```bash

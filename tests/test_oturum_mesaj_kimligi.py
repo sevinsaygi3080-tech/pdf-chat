@@ -234,3 +234,32 @@ def test_eski_mesaj_kimligi_konumdan_bagimsizdir():
     ])
     assert {m['content']: m['id'] for m in a} == {
         m['content']: m['id'] for m in b}
+
+
+def test_cakisan_duzenleme_kurtarma_kaydina_alir(tmp_path):
+    pdf = _pdf(tmp_path / "cakisma.pdf")
+    sid = "20261231_107000_aaaa9999"
+    ilk = _sakla(pdf, sid, [{"role": "user", "content": "ilk"}])
+    kimlik = ilk[0]["id"]
+    duzenleme = [{"id": kimlik, "rev": 1, "role": "user",
+                  "content": "yerel düzenleme"}]
+    assert app.save_pdf_session(str(pdf), sid, duzenleme) == []
+    gelen = [{"id": kimlik, "rev": 1, "role": "user",
+              "content": "eski örnek"}]
+    cakismalar = app.save_pdf_session(str(pdf), sid, gelen)
+    assert len(cakismalar) == 1
+    assert cakismalar[0]["local"]["content"] == "yerel düzenleme"
+    assert cakismalar[0]["incoming"]["content"] == "eski örnek"
+    assert cakismalar[0]["winner"] == "yerel"
+
+    raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    kayit = raw["_conflicts"][app._session_key(sid)]
+    assert len(kayit) == 1 and kayit[0]["incoming"]["content"] == "eski örnek"
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert sonuc[0]["content"] == "yerel düzenleme"
+    assert sonuc[0]["rev"] == 2
+
+    assert app.delete_session_from_pdf(str(pdf), sid)
+    raw2 = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    assert app._session_key(sid) not in raw2.get("_conflicts", {})
+    assert app._session_key(sid) not in raw2

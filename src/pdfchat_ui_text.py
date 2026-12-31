@@ -449,6 +449,11 @@ METINLER: dict[str, dict[str, str]] = {
     "tasinabilir_veri": {"tr": "Taşınabilir veri kopyası (data/user)", "en": "Portable data copy (data/user)", "de": "Tragbare Datenkopie (data/user)"},
     "yedek_sec_kaydet": {"tr": "Yedek dosyası seç", "en": "Choose backup file", "de": "Sicherungsdatei wählen"},
     "yedek_sec_ac": {"tr": "Yedek dosyasını seç", "en": "Choose backup file", "de": "Sicherungsdatei wählen"},
+    "oturum_cakismasi": {
+        "tr": "⚠ {sayi} oturum çakışması bulundu; önceki sürüm kurtarma kaydında saklandı.",
+        "en": "⚠ {sayi} session conflict(s) found; the previous version was kept for recovery.",
+        "de": "⚠ {sayi} Sitzungskonflikt(e) gefunden; die vorherige Version wurde zur Wiederherstellung gespeichert.",
+    },
     "yedek_olustur": {"tr": "☁ Yedek Oluştur…", "en": "☁ Create Backup…", "de": "☁ Sicherung erstellen…"},
     "geri_yukle": {"tr": "⇱ Geri Yükle…", "en": "⇱ Restore…", "de": "⇱ Wiederherstellen…"},
     "yedek_ipucu": {

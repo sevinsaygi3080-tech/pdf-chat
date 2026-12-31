@@ -366,3 +366,38 @@ def test_oturum_geri_yukleme_mezar_tasi_oturumunu_tasir(tmp_path):
     kimlikler = {m['id'] for m in veri['session_s1']}
     assert kimlikler == {'msg-yeni'}
     assert veri['_tombstones']['session_s1']['msg-old'] >= 4
+
+
+def test_oturum_geri_yukleme_cakisma_kayitlarini_korur(tmp_path):
+    kaynak = tmp_path / 'kaynak'
+    hedef = tmp_path / 'hedef'
+    oturum_yolu = Path('pdf_sessions') / 'doc.toml'
+    meta = {'pdf_path': '/ortak/kitap.pdf', 'doc_id': 'pdf-abc'}
+    app._pdf_oturum_dosyasini_yaz(str(kaynak / oturum_yolu), {
+        '_meta': meta,
+        'session_s1': [
+            {'id': 'msg-1', 'rev': 1, 'role': 'user', 'content': 'kaynak'},
+        ],
+        '_conflicts': {'session_s1': [
+            {'id': 'msg-1', 'winner': 'gelen', 'local': {'content': 'eski'},
+             'incoming': {'content': 'kaynak'}},
+        ]},
+    })
+    app._pdf_oturum_dosyasini_yaz(str(hedef / oturum_yolu), {
+        '_meta': meta,
+        'session_s1': [
+            {'id': 'msg-1', 'rev': 1, 'role': 'user', 'content': 'yerel'},
+        ],
+        '_conflicts': {'session_s1': [
+            {'id': 'msg-2', 'winner': 'yerel', 'local': {'content': 'yerel'},
+             'incoming': {'content': 'başka'}},
+        ]},
+    })
+    arsiv = tmp_path / 'cakisma-kayit.zip'
+    ok, _yol, _sayi = ymod.yedek_olustur(kaynak, arsiv)
+    assert ok
+    ok2, ileti, _sayi = ymod.yedekten_geri_yukle(arsiv, hedef)
+    assert ok2, ileti
+    veri = app._pdf_oturum_verisini_oku(str(hedef / oturum_yolu))
+    kayitlar = veri['_conflicts']['session_s1']
+    assert {k['id'] for k in kayitlar} == {'msg-1', 'msg-2'}

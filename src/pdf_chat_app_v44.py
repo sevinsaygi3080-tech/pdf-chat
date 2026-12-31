@@ -237,6 +237,8 @@ from pdfchat_oturum_veri import (
     OTURUM_SEMA_SURUMU as _OTURUM_SEMA_SURUMU,
     mesaj_kayitlarini_hazirla as _mesaj_kayitlarini_hazirla,
     mesaj_kimligini_ata as _mesaj_kimligini_ata,
+    oturum_cakismalarini_ekle as _oturum_cakismalarini_ekle,
+    oturum_cakismalarini_sil as _oturum_cakismalarini_sil,
     oturum_mesajlarini_birlestir as _oturum_mesajlarini_birlestir,
     oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
     oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
@@ -12000,28 +12002,29 @@ def _url_indirme_hedefi(data_pdf_dir: str, url: str, content_type: str) -> tuple
 
 
 def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict],
-                     deleted_ids: Any = None) -> None:
-    """PDF'nin belirli oturumuna mesajları kaydet. Eski oturumları korur."""
+                     deleted_ids: Any = None) -> list[dict[str, Any]]:
+    """PDF'nin belirli oturumuna mesajları kaydet; çakışmaları döndürür."""
     if tomli_w is None:
         log.error("tomli_w yüklü değil - PDF oturumu kaydedilemiyor")
-        return
+        return []
     kilit_hedefi = _get_pdf_session_path(pdf_path)
     try:
         with _pdf_oturum_kilidi(kilit_hedefi):
             _migrate_legacy_pdf_session(pdf_path)
             if not Path(kilit_hedefi).exists():
                 _migrate_path_based_pdf_session(pdf_path)
-            _save_pdf_session_locked(
+            return _save_pdf_session_locked(
                 pdf_path, session_id, messages, kilit_hedefi,
                 deleted_ids=deleted_ids)
     except OSError as e:
         log.exception("PDF oturumu kaydedilemedi (kilit/disk hatası): %s — %s",
                       kilit_hedefi, e)
+        return []
 
 
 def _save_pdf_session_locked(pdf_path: str, session_id: str,
                              messages: list[dict], path: str,
-                             deleted_ids: Any = None) -> None:
+                             deleted_ids: Any = None) -> list[dict[str, Any]]:
 
     # Mevcut veriyi yükle
     data: dict[str, Any] = {}
@@ -12039,7 +12042,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             log.exception(
                 "PDF oturum dosyası okunamadı; mevcut dosya korunuyor: %s — %s",
                 path, e)
-            return
+            return []
         except Exception as e:
             log.exception(
                 "PDF oturum dosyası bozuk olabilir: %s — %s", path, e)
@@ -12050,7 +12053,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
                 log.exception(
                     "PDF oturum dosyası okunamadı; mevcut dosya korunuyor: %s — %s",
                     path, e2)
-                return
+                return []
             except Exception as e2:
                 log.exception(
                     "PDF oturum dosyası bozuk; kenara alınacak: %s — %s",
@@ -12069,6 +12072,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     _sk = _session_key(session_id)
     disk_mesajlari = data.get(_sk)
     tombstones = _oturum_mezarlarini_oku(data, _sk)
+    cakismalar: list[dict[str, Any]] = []
     if not messages and deleted_ids is None:
         for kayit in _mesaj_kayitlarini_hazirla(disk_mesajlari):
             tombstones[kayit["id"]] = max(
@@ -12077,7 +12081,8 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
         birlesik: list[dict[str, Any]] = []
     else:
         birlesik, tombstones = _oturum_mesajlarini_birlestir(
-            disk_mesajlari, messages, tombstones, deleted_ids)
+            disk_mesajlari, messages, tombstones, deleted_ids,
+            cakismalar=cakismalar)
         gecmis_siniri = CONFIG.SESSION_HISTORY_MAX
         if (isinstance(gecmis_siniri, int) and gecmis_siniri > 0
                 and len(birlesik) > gecmis_siniri):
@@ -12090,6 +12095,11 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
         else:
             data.pop(_sk, None)
     _oturum_mezarlarini_yaz(data, _sk, tombstones)
+    if cakismalar:
+        _oturum_cakismalarini_ekle(data, _sk, cakismalar)
+        log.warning(
+            "Oturum çakışması: %s [session=%s, %d kayıt kurtarmaya alındı]",
+            Path(path).name, session_id[:8], len(cakismalar))
 
     meta_mevcut = data.get("_meta")
     if not isinstance(meta_mevcut, dict):
@@ -12129,6 +12139,8 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     except (OSError, ValueError, TypeError) as e:
         # Dosya/IO veya tomli_w serileştirme hatası.
         log.exception("PDF oturumu kaydedilirken KRİTİK HATA: %s — %s", path, e)
+        return []
+    return cakismalar
 
 
 def load_pdf_session(pdf_path: str, session_id: str) -> list[dict] | None:
@@ -12183,6 +12195,7 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                     tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
             _oturum_mezarlarini_yaz(data, _sk, tombstones)
+            _oturum_cakismalarini_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):
                 revs = meta.get("session_revisions")
@@ -21441,15 +21454,24 @@ class App(ctk.CTk):
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
 
             # Her PDF'i kendi dosyasına kaydet
+            cakisma_sayisi = 0
             for pdf_path, messages in self.pdf_histories.items():
                 silinen = (deleted_ids_by_pdf or {}).get(pdf_path)
                 if (messages and len(messages) > 0) or silinen:
-                    save_pdf_session(
+                    cakismalar = save_pdf_session(
                         pdf_path, self.session_id, messages,
                         deleted_ids=silinen)
+                    cakisma_sayisi += len(cakismalar or [])
                     log.debug(
                         "Session autosaved: %s (%d msgs)", Path(pdf_path).name, len(messages)
                     )
+            self._oturum_cakisma_uyarisi(cakisma_sayisi)
+
+    def _oturum_cakisma_uyarisi(self, sayi: int) -> None:
+        if sayi:
+            iscten_after(self, 0, lambda n=sayi: self._set_status(
+                "warn",
+                _ui_metin(_ui_dili(), "oturum_cakismasi").format(sayi=n)))
 
     def _load_pdf_sessions(self, session_id: str) -> dict[str, list[dict]]:
         """Belirli oturum için tüm PDF'lerin geçmişlerini yükle."""
@@ -22501,6 +22523,7 @@ class App(ctk.CTk):
                 ]
                 for sid in sessions_to_remove:
                     del data[sid]
+                    _oturum_cakismalarini_sil(data, sid)
                 removed = len(sessions_to_remove)
                 if len([k for k in data if not k.startswith("_")]) == 0:
                     os.remove(pdf_session_path)
@@ -24597,7 +24620,9 @@ class App(ctk.CTk):
                     current_history = list(self.history)
                     if current_history and len(current_history) > 0:
                         # Mevcut oturumu diske yaz
-                        save_pdf_session(self.active_pdf_path, self.session_id, current_history)
+                        cakismalar = save_pdf_session(
+                            self.active_pdf_path, self.session_id, current_history)
+                        self._oturum_cakisma_uyarisi(len(cakismalar or []))
                         log.info(
                             "Temizle öncesi oturum kaydedildi: %s → %s (%d mesaj)",
                             Path(self.active_pdf_path).name,
