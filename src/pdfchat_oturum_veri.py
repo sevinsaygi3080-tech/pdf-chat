@@ -31,6 +31,7 @@ from pdfchat_version import APP_VERSION
 
 OTURUM_SEMA_SURUMU = 2
 MESAJ_META_ANAHTARLARI = frozenset(("id", "rev"))
+TOMBSTONE_SINIRI = 500
 
 
 def mesaj_icerik_ozeti(mesaj: dict[str, Any]) -> str:
@@ -106,6 +107,14 @@ def oturum_mezarlarini_yaz(data: dict[str, Any], session_key: str,
         data["_tombstones"] = tumu
     else:
         data.pop("_tombstones", None)
+
+
+def oturum_mezarlarini_sikistir(mezarlar: dict[str, int],
+                                sinir: int = TOMBSTONE_SINIRI) -> dict[str, int]:
+    """En yeni silme kayıtlarını koruyarak mezar taşı sayısını sınırlar."""
+    if len(mezarlar) <= sinir:
+        return mezarlar
+    return dict(list(mezarlar.items())[-sinir:])
 
 
 def oturum_mesajlarini_oku(data: dict[str, Any], session_key: str) -> list[dict[str, Any]]:
@@ -417,7 +426,8 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                     birlesik[anahtar] = mesajlar
                 else:
                     birlesik.pop(anahtar, None)
-                oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
+                oturum_mezarlarini_yaz(
+                    birlesik, anahtar, oturum_mezarlarini_sikistir(mezarlar))
                 oturum_cakismalarini_ekle(birlesik, anahtar, cakismalar)
 
             meta = dict(disk_meta or gelen_meta)

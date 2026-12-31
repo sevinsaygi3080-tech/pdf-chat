@@ -242,6 +242,7 @@ from pdfchat_oturum_veri import (
     oturum_mesajlarini_birlestir as _oturum_mesajlarini_birlestir,
     oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
     oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
+    oturum_mezarlarini_sikistir as _oturum_mezarlarini_sikistir,
     oturum_mezarlarini_yaz as _oturum_mezarlarini_yaz,
     pdf_oturum_kilidi as _pdf_oturum_kilidi,
 )
@@ -12194,7 +12195,8 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                 tombstones[kayit["id"]] = max(
                     tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
-            _oturum_mezarlarini_yaz(data, _sk, tombstones)
+            _oturum_mezarlarini_yaz(
+                data, _sk, _oturum_mezarlarini_sikistir(tombstones))
             _oturum_cakismalarini_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):

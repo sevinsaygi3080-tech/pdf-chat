@@ -263,3 +263,11 @@ def test_cakisan_duzenleme_kurtarma_kaydina_alir(tmp_path):
     raw2 = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
     assert app._session_key(sid) not in raw2.get("_conflicts", {})
     assert app._session_key(sid) not in raw2
+
+
+def test_mezar_taslari_en_yeni_kayitlari_koruyarak_sikistirilir():
+    from pdfchat_oturum_veri import oturum_mezarlarini_sikistir
+    mezarlar = {f"msg-{i}": i + 1 for i in range(10)}
+    sonuc = oturum_mezarlarini_sikistir(mezarlar, sinir=3)
+    assert list(sonuc) == ["msg-7", "msg-8", "msg-9"]
+    assert list(sonuc.values()) == [8, 9, 10]
