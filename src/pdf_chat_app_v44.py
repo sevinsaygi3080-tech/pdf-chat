@@ -1031,18 +1031,16 @@ class TurkishLemmatizer:
         """
         if not parses or isinstance(parses, (str, bytes, dict)):
             return []
-        sonuc: list[Any] = []
-
-        def _gez(node: Any) -> None:
-            if hasattr(node, "lemma"):
-                sonuc.append(node)
-                return
-            if isinstance(node, (list, tuple)):
-                for parca in node:
-                    _gez(parca)
-
-        _gez(parses)
-        return sonuc
+        if isinstance(parses, (list, tuple)):
+            duz = [p for p in parses if hasattr(p, "lemma")]
+            if duz:
+                return duz
+            for grup in parses:
+                if isinstance(grup, (list, tuple)):
+                    grup_parcalari = [p for p in grup if hasattr(p, "lemma")]
+                    if grup_parcalari:
+                        return grup_parcalari
+        return []
 
     def _ensure_loaded(self) -> bool:
         """

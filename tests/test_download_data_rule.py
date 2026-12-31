@@ -54,7 +54,9 @@ def test_zeyrek_sozlukleri_uygulama_agacindan():
     resources/ klasöründen okur (src/resources/tr — ZIP/imaj/AppImage ile
     gelir); dış zeyrek paketi de imaj içinde site-packages'tadır."""
     combined = _oku('zeyrek_combined.py')
-    assert "Path(__file__).resolve().parent / 'resources'" in combined
+    assert "def _zeyrek_resources_dir" in combined
+    assert "kok / 'resources'" in combined
+    assert "kok / 'zeyrek' / 'resources'" in combined
     kaynaklar = SRC / 'resources' / 'tr'
     for ad in ('master-dictionary.dict', 'non-tdk.dict', 'proper.dict',
                'proper-from-corpus.dict', 'abbreviations.dict', 'person-names.dict'):

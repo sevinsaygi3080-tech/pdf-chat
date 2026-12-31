@@ -187,7 +187,8 @@ def test_external_flat_parse_list_compatibility():
     lemmatizer._analyzer = ExternalFlat()
     lemmatizer._available = True
     assert lemmatizer.get_stem("kitabı") == "kitap"
-    assert "kitap" in lemmatizer.get_all_forms("kitapların")
+    assert lemmatizer._suffix_fallback("kitabı") != "kitap"
+    assert "kitap" in lemmatizer.get_all_forms("kitabı")
 
 
 def test_zeyrek_resources_dir_finds_packaged_fallback(tmp_path):
