@@ -24876,7 +24876,9 @@ def main() -> None:
         return
     if "--ilk-kurulum" in sys.argv[1:]:
         from pdfchat_ilk_kurulum import metin_raporu
-        print(metin_raporu(ilk_kurulum_raporu_olustur(load_settings())))
+        _ayarlar = load_settings()
+        print(metin_raporu(ilk_kurulum_raporu_olustur(
+            _ayarlar, provider=str(_ayarlar.get("provider", "groq") or "groq"))))
         return
     if any(a in sys.argv[1:] for a in ("--oturum-dogrula", "--oturum-onar")):
         from pdfchat_oturum_onarim import main as _oturum_onarim_main
