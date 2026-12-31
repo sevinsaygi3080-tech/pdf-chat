@@ -33,6 +33,8 @@ PDF Chat yöneticisi (Linux x86_64)
   ./pdf-chat.sh --nuitka      Yalnızca Linux çalıştırılabilir (Docker+Nuitka) derle
   ./pdf-chat.sh --mingw       Yalnızca C/C++ Windows araçları (Docker+mingw-w64) derle
   ./pdf-chat.sh --run         Uygulamayı Docker içinde masaüstünde aç
+  ./pdf-chat.sh --oturum-dogrula  Oturum dosyalarını denetle
+  ./pdf-chat.sh --oturum-onar     Oturum dosyalarını güvenli onar
   ./pdf-chat.sh --shell       Geliştirme kabuğu (src/ yazılabilir)
   ./pdf-chat.sh --help        Bu yardım
 
@@ -455,6 +457,13 @@ shell_dev() {
   "${DOCKER[@]}" run --rm -it --user "$(id -u):$(id -g)" \
     -v "$DATA_ROOT:/data" -v "$ROOT/src:/app/src" -v "$ROOT/tests:/app/tests" "$IMAGE" bash
 }
+oturum_arac() {
+  ensure_image
+  local eylem="$1"; shift
+  "${DOCKER[@]}" run --rm --user "$(id -u):$(id -g)" \
+    -v "$DATA_ROOT:/data" -v "$ROOT/src:/app/src:ro" "$IMAGE" \
+    python /app/src/pdf_chat_app_v44.py "$eylem" "$@"
+}
 run_all() { build; test_all; appimage; }
 
 case "${1:-}" in
@@ -462,6 +471,7 @@ case "${1:-}" in
   --build) prepare; build ;;
   --test) prepare; test_all ;;
   --dogrula) python3 "$ROOT/scripts/paket_dogrula.py" "$ROOT" ;;
+  --oturum-dogrula|--oturum-onar) prepare; oturum_arac "$@" ;;
   --models) prepare; models ;;
   --appimage) prepare; appimage ;;
   --exe) prepare; exe_derle ;;

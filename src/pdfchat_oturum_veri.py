@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import tempfile
 import time
 import uuid
 from contextlib import contextmanager
@@ -213,10 +214,49 @@ def oturum_mesajlarini_birlestir(
     return mesaj_kayitlarini_hazirla(sonuc), mezarlar
 
 
+def oturum_dosyasini_yaz(hedef: Path, veri: dict[str, Any]) -> bool:
+    """Oturum verisini atomik ve özel izinlerle TOML'a yazar."""
+    if tomli_w is None:
+        return False
+    hedef = Path(hedef)
+    gecici = None
+    fd = None
+    try:
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            mod = hedef.stat().st_mode & 0o777
+        except OSError:
+            mod = 0o600
+        fd, gecici = tempfile.mkstemp(
+            dir=str(hedef.parent), prefix=".tmp_", suffix=".toml")
+        with os.fdopen(fd, "wb") as f:
+            fd = None
+            tomli_w.dump(veri, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(gecici, mod)
+        os.replace(gecici, hedef)
+        gecici = None
+        return True
+    except OSError:
+        return False
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if gecici is not None:
+            try:
+                os.unlink(gecici)
+            except OSError:
+                pass
+
+
 @contextmanager
 def pdf_oturum_kilidi(path: str):
     """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
-    kilit_yolu = f"{path}.lock"
+    kilit_yolu = f"{Path(path).resolve()}.lock"
     Path(kilit_yolu).parent.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         import msvcrt
@@ -341,18 +381,7 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
             meta["app_version"] = APP_VERSION
             birlesik["_meta"] = meta
 
-            gecici = mevcut.with_name(mevcut.name + ".yedek.tmp")
-            try:
-                with open(gecici, "wb") as f:
-                    tomli_w.dump(birlesik, f)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(gecici, mevcut)
-            except OSError:
-                try:
-                    gecici.unlink()
-                except OSError:
-                    pass
+            if not oturum_dosyasini_yaz(mevcut, birlesik):
                 return False
     except (OSError, ValueError, TypeError, UnicodeDecodeError):
         return False
