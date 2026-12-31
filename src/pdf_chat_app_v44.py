@@ -11880,23 +11880,26 @@ def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
                 pass  # gerekçe: çakışan eski ayna taşınamazsa asıl kayıt yine yazıldı
         return
     if Path(eski_yol).exists():
+        # Sahiplik kanıtlanamayan eski dosyanın üzerine yazma: veriyi koru.
         try:
             eski_meta = _pdf_oturum_verisini_oku(eski_yol).get("_meta")
         except (OSError, ValueError, TypeError):
-            eski_meta = {}
-        if isinstance(eski_meta, dict):
-            eski_doc = eski_meta.get("doc_id")
-            yeni_doc = meta.get("doc_id")
-            eski_pdf = eski_meta.get("pdf_path")
-            if ((isinstance(eski_doc, str) and isinstance(yeni_doc, str)
-                 and eski_doc != yeni_doc)
-                    or (isinstance(eski_pdf, str) and eski_pdf
-                        and Path(eski_pdf).resolve() != Path(pdf_path).resolve())):
-                try:
-                    os.replace(eski_yol, f"{eski_yol}.migrated")
-                except OSError:
-                    pass  # gerekçe: çakışan eski ayna taşınamazsa asıl kayıt yine yazıldı
-                return
+            return
+        if not isinstance(eski_meta, dict):
+            return
+        eski_pdf = eski_meta.get("pdf_path")
+        if not isinstance(eski_pdf, str) or not eski_pdf:
+            return
+        eski_doc = eski_meta.get("doc_id")
+        yeni_doc = meta.get("doc_id")
+        if ((isinstance(eski_doc, str) and isinstance(yeni_doc, str)
+             and eski_doc != yeni_doc)
+                or Path(eski_pdf).resolve() != Path(pdf_path).resolve()):
+            try:
+                os.replace(eski_yol, f"{eski_yol}.migrated")
+            except OSError:
+                pass  # gerekçe: çakışan eski ayna taşınamazsa asıl kayıt yine yazıldı
+            return
     _pdf_oturum_toml_yaz(eski_yol, data)
 
 
@@ -12029,10 +12032,20 @@ def _legacy_mirror_sync(pdf_path: str) -> None:
     if not Path(hedef).is_file() or not eski.is_file():
         return
     try:
-        if Path(hedef).read_bytes() == eski.read_bytes():
+        eski_bayt = eski.read_bytes()
+        if Path(hedef).read_bytes() == eski_bayt:
             return
-        _oturum_dosyasini_birlestir(Path(hedef), eski.read_bytes())
-    except OSError as e:
+        # Yalnız bu PDF'ye ait olduğu kanıtlanan ayna birleştirilir
+        # (doc_id yoksa aynı adlı başka PDF'nin mesajları karışmasın).
+        eski_veri = tomllib.loads(eski_bayt.decode("utf-8"))
+        eski_meta = eski_veri.get("_meta")
+        eski_pdf = eski_meta.get("pdf_path") if isinstance(eski_meta, dict) else None
+        if (not isinstance(eski_pdf, str) or not eski_pdf
+                or Path(eski_pdf).resolve() != Path(pdf_path).resolve()):
+            log.warning("Eski oturum aynası bu PDF'ye ait değil; birleştirilmedi: %s", eski)
+            return
+        _oturum_dosyasini_birlestir(Path(hedef), eski_bayt)
+    except (OSError, ValueError, TypeError, RuntimeError) as e:
         log.warning("Eski oturum aynası birleştirilemedi: %s — %s", eski, e)
 
 
