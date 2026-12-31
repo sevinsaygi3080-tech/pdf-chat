@@ -223,6 +223,7 @@ def open_selected_history_match(self, secim, win):
         msg_idx = getattr(eslesme, "message_index", None)
         if msg_idx is not None and hasattr(self, "msg_area"):
             try:
+                self.msg_area._all_messages = list(self.history)
                 self.msg_area.reveal_message_index(msg_idx)
             except Exception:
                 pass

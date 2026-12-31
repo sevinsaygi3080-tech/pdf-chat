@@ -22475,7 +22475,6 @@ class App(ctk.CTk):
                 self.session_id = session_id
                 self._rebuild_chat_ui(self.history)
                 self._update_pdf_msg_badges()
-                self._autosave_async()
                 win.destroy()
                 self._set_status("ok", _ui_metin(_ui_dili(), "oturum_yuklendi").format(oid=session_id[:15]))
                 messagebox.showinfo(
