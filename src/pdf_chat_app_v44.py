@@ -22493,22 +22493,23 @@ class App(ctk.CTk):
         Dönen değer: silinen oturum sayısı.
         """
         try:
-            with open(pdf_session_path, "rb") as fh:
-                data = tomllib.load(fh)
-            sessions_to_remove = [
-                k for k in data if not k.startswith("_") and k != _session_key(current_session_base)
-            ]
-            for sid in sessions_to_remove:
-                del data[sid]
-            removed = len(sessions_to_remove)
-            if len([k for k in data if not k.startswith("_")]) == 0:
-                os.remove(pdf_session_path)
-            else:
-                _fd, _tmp = tempfile.mkstemp(dir=str(Path(pdf_session_path).parent), prefix=".tmp_", suffix=".toml")  # aday-53 (G2)
-                with os.fdopen(_fd, "wb") as fh:
-                    tomli_w.dump(data, fh)
-                os.replace(_tmp, pdf_session_path)
-            return removed
+            with _pdf_oturum_kilidi(pdf_session_path):
+                with open(pdf_session_path, "rb") as fh:
+                    data = tomllib.load(fh)
+                sessions_to_remove = [
+                    k for k in data if not k.startswith("_") and k != _session_key(current_session_base)
+                ]
+                for sid in sessions_to_remove:
+                    del data[sid]
+                removed = len(sessions_to_remove)
+                if len([k for k in data if not k.startswith("_")]) == 0:
+                    os.remove(pdf_session_path)
+                else:
+                    _fd, _tmp = tempfile.mkstemp(dir=str(Path(pdf_session_path).parent), prefix=".tmp_", suffix=".toml")  # aday-53 (G2)
+                    with os.fdopen(_fd, "wb") as fh:
+                        tomli_w.dump(data, fh)
+                    os.replace(_tmp, pdf_session_path)
+                return removed
         except (OSError, tomllib.TOMLDecodeError) as e:
             log.warning("PDF session güncelleme hatası: %s — %s", pdf_session_path, e)
             return 0

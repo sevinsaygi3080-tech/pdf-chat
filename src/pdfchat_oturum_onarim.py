@@ -2,11 +2,12 @@
 
 `--oturum-dogrula` yalnız raporlar; `--oturum-onar` güvenli düzeltmeleri
 uygular ve dosyaların yedeğini `.onarim-yedek` uzantısıyla saklar. Daha yeni
-şema sürümüne sahip dosyalara dokunulmaz.
+şema sürümüne veya bozuk mezar taşı verisine sahip dosyalara dokunulmaz.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -28,19 +29,26 @@ from pdfchat_oturum_veri import (
 )
 
 
-def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str]) -> list[dict[str, Any]]:
+def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str],
+                      yasak: dict[str, int] | None = None) -> list[dict[str, Any]]:
     if not isinstance(mesajlar, list):
         sorunlar.append("oturum mesaj listesi değil")
         return []
     sonuc: list[dict[str, Any]] = []
     gorulen: set[str] = set()
     sayaclar: dict[str, int] = {}
+    yasak = yasak or {}
     for sira, ham in enumerate(mesajlar):
         if not isinstance(ham, dict):
             sorunlar.append(f"mesaj #{sira} sözlük değil")
             continue
         mesaj = dict(ham)
-        kimlik = mesaj.get("id")
+        ham_kimlik = mesaj.get("id")
+        if isinstance(ham_kimlik, str) and ham_kimlik.strip() in yasak:
+            sorunlar.append(
+                f"mesaj #{sira} mezar taşıyla silinmiş: {ham_kimlik.strip()}")
+            continue
+        kimlik = ham_kimlik
         if not isinstance(kimlik, str) or not kimlik.strip():
             ozet = mesaj_icerik_ozeti(mesaj)
             eski_sira = sayaclar.get(ozet, 0)
@@ -50,7 +58,7 @@ def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str]) -> list[dict[str, Any]
         else:
             kimlik = kimlik.strip()
             if kimlik != mesaj.get("id"):
-                sorunlar.append(f"mesaj #{sira} kimliği baştaki/sondaki boşluk içeriyor")
+                sorunlar.append(f"mesaj #{sira} kimliği başında/sonunda boşluk içeriyor")
         if kimlik in gorulen:
             yeni = yeni_mesaj_kimligi()
             sorunlar.append(f"mesaj #{sira} kimliği yineleniyor: {kimlik}")
@@ -58,26 +66,29 @@ def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str]) -> list[dict[str, Any]
         gorulen.add(kimlik)
         mesaj["id"] = kimlik
         rev = mesaj.get("rev")
-        if (isinstance(rev, bool) or not isinstance(rev, int) or rev < 1):
+        if isinstance(rev, bool) or not isinstance(rev, int) or rev < 1:
             sorunlar.append(f"mesaj {kimlik} revizyonu geçersiz: {rev!r}")
         mesaj["rev"] = gecerli_mesaj_revizyonu(rev)
         sonuc.append(mesaj)
     return sonuc
 
 
-def _mezarlari_duzelt(ham: Any, sorunlar: list[str]) -> dict[str, dict[str, int]] | None:
+def _mezarlari_duzelt(ham: Any,
+                      sorunlar: list[str]) -> tuple[dict[str, dict[str, int]] | None, bool]:
     if ham is None:
-        return None
+        return None, True
     if not isinstance(ham, dict):
         sorunlar.append("_tombstones sözlük değil")
-        return None
+        return None, False
     sonuc: dict[str, dict[str, int]] = {}
+    guvenli = True
     for anahtar, oturum in ham.items():
         if not isinstance(anahtar, str) or not anahtar.startswith("session_"):
             sorunlar.append(f"geçersiz mezar taşı oturum anahtarı: {anahtar!r}")
             continue
         if not isinstance(oturum, dict):
             sorunlar.append(f"{anahtar} mezar taşı tablosu sözlük değil")
+            guvenli = False
             continue
         temiz: dict[str, int] = {}
         for kimlik, rev in oturum.items():
@@ -90,14 +101,14 @@ def _mezarlari_duzelt(ham: Any, sorunlar: list[str]) -> dict[str, dict[str, int]
             temiz[kimlik] = gecerli_mesaj_revizyonu(rev)
         if temiz:
             sonuc[anahtar] = temiz
-    return sonuc or None
+    return sonuc or None, guvenli
 
 
-def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str]) -> tuple[dict[str, Any], bool]:
+def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str],
+                    uyarilar: list[str]) -> tuple[dict[str, Any], bool]:
     """Dosya verisini normalize eder; ikinci değer onarılabilir mi?"""
     ham_meta = veri.get("_meta")
     meta = dict(ham_meta) if isinstance(ham_meta, dict) else {}
-    eski_revizyonlar = meta.get("session_revisions")
     if not isinstance(ham_meta, dict):
         sorunlar.append("_meta eksik veya sözlük değil")
     sema = meta.get("schema_version")
@@ -111,35 +122,45 @@ def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str]) -> tuple[dict[str
     if sema != OTURUM_SEMA_SURUMU:
         sorunlar.append(f"schema_version {sema!r} → {OTURUM_SEMA_SURUMU}")
 
+    oturum_anahtarlari = [k for k in veri if isinstance(k, str)
+                          and k.startswith("session_")]
+    mezarlar, mezarlar_guvenli = _mezarlari_duzelt(
+        veri.get("_tombstones"), sorunlar)
+    if not mezarlar_guvenli:
+        return veri, False
+
     oturumlar: dict[str, list[dict[str, Any]]] = {}
-    for anahtar in [k for k in veri if isinstance(k, str)
-                    and k.startswith("session_")]:
-        oturumlar[anahtar] = _mesajlari_duzelt(veri.get(anahtar), sorunlar)
+    for anahtar in oturum_anahtarlari:
+        oturumlar[anahtar] = _mesajlari_duzelt(
+            veri.get(anahtar), sorunlar,
+            yasak=mezarlar.get(anahtar, {}) if mezarlar else None)
+    for anahtar in sorted(set(mezarlar or {}) - set(oturum_anahtarlari)):
+        uyarilar.append(f"{anahtar} için etkin oturum yok; mezar taşı korundu")
 
-    mezarlar = _mezarlari_duzelt(veri.get("_tombstones"), sorunlar)
-    if mezarlar:
-        for anahtar in list(oturumlar):
-            gizli = mezarlar.get(anahtar, {})
-            if not gizli:
-                continue
-            temiz = [m for m in oturumlar[anahtar] if m["id"] not in gizli]
-            if len(temiz) != len(oturumlar[anahtar]):
-                sorunlar.append(
-                    f"{anahtar} mezar taşıyla gölgelenen mesajlar temizlendi")
-            oturumlar[anahtar] = temiz
-
+    eski_revizyonlar = meta.get("session_revisions")
     revizyonlar: dict[str, int] = {}
+    if eski_revizyonlar is not None and not isinstance(eski_revizyonlar, dict):
+        sorunlar.append("session_revisions sözlük değil")
+    elif isinstance(eski_revizyonlar, dict):
+        for anahtar, deger in eski_revizyonlar.items():
+            if (not isinstance(anahtar, str) or isinstance(deger, bool)
+                    or not isinstance(deger, int) or deger < 1):
+                sorunlar.append(
+                    f"session_revisions/{anahtar!r} geçersiz: {deger!r}")
+                continue
+            revizyonlar[anahtar] = deger
     for anahtar in set(oturumlar) | set(mezarlar or {}):
         revs = [m["rev"] for m in oturumlar.get(anahtar, [])]
         if mezarlar and anahtar in mezarlar:
             revs.extend(mezarlar[anahtar].values())
         if revs:
-            revizyonlar[anahtar] = max(revs)
-    meta["schema_version"] = OTURUM_SEMA_SURUMU
-    meta["session_revisions"] = revizyonlar
+            revizyonlar[anahtar] = max(
+                revizyonlar.get(anahtar, 0), max(revs))
     if eski_revizyonlar != revizyonlar:
         sorunlar.append("session_revisions eksik veya güncel değil")
 
+    meta["schema_version"] = OTURUM_SEMA_SURUMU
+    meta["session_revisions"] = revizyonlar
     temiz_veri = dict(veri)
     for anahtar in [k for k in temiz_veri if isinstance(k, str)
                     and k.startswith("session_")]:
@@ -155,28 +176,48 @@ def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str]) -> tuple[dict[str
     return temiz_veri, True
 
 
-def dosyayi_islem(yol: Path, *, onar: bool) -> tuple[bool, bool, list[str]]:
-    """Dosyayı doğrular/onarır → (okundu, değişti, sorunlar)."""
+def _yedekle(yol: Path) -> bool:
+    yedek = yol.with_name(yol.name + ".onarim-yedek")
+    if yedek.exists():
+        return True
+    gecici = yedek.with_name(yedek.name + ".tmp")
+    try:
+        shutil.copy2(yol, gecici)
+        os.replace(gecici, yedek)
+        return True
+    except OSError:
+        try:
+            gecici.unlink()
+        except OSError:
+            pass
+        return False
+
+
+def dosyayi_islem(yol: Path, *, onar: bool
+                  ) -> tuple[bool, bool, list[str], list[str]]:
+    """Dosyayı doğrular/onarır → (okundu, değişti, sorunlar, uyarılar)."""
     try:
         with pdf_oturum_kilidi(str(yol)):
             with open(yol, "rb") as f:
                 veri = tomllib.load(f)
             if not isinstance(veri, dict):
-                return False, False, [f"{yol}: TOML kökü sözlük değil"]
+                return False, False, [f"{yol}: TOML kökü sözlük değil"], []
             sorunlar: list[str] = []
-            temiz_veri, onarilabilir = _dosyayi_duzelt(veri, sorunlar)
+            uyarilar: list[str] = []
+            temiz_veri, onarilabilir = _dosyayi_duzelt(veri, sorunlar, uyarilar)
             if not sorunlar:
-                return True, False, []
+                return True, False, [], uyarilar
             if onar and onarilabilir:
-                yedek = yol.with_name(yol.name + ".onarim-yedek")
-                if not yedek.exists():
-                    shutil.copy2(yol, yedek)
+                if not _yedekle(yol):
+                    return False, False, sorunlar + [
+                        f"{yol}: onarım yedeği yazılamadı"], uyarilar
                 if not oturum_dosyasini_yaz(yol, temiz_veri):
-                    return False, False, sorunlar + [f"{yol}: onarım yazılamadı"]
-                return True, True, sorunlar
-            return True, False, sorunlar
+                    return False, False, sorunlar + [
+                        f"{yol}: onarım yazılamadı"], uyarilar
+                return True, True, sorunlar, uyarilar
+            return True, False, sorunlar, uyarilar
     except (OSError, ValueError, TypeError, UnicodeDecodeError) as exc:
-        return False, False, [f"{yol}: okunamadı: {exc}"]
+        return False, False, [f"{yol}: okunamadı: {exc}"], []
 
 
 def calistir(dizin: Path, *, onar: bool) -> int:
@@ -188,19 +229,20 @@ def calistir(dizin: Path, *, onar: bool) -> int:
     onarilan = 0
     kalan = 0
     for yol in dosyalar:
-        okundu, degisti, sorunlar = dosyayi_islem(yol, onar=onar)
-        if not sorunlar:
-            continue
-        sorunlu += 1
+        okundu, degisti, sorunlar, uyarilar = dosyayi_islem(yol, onar=onar)
+        if sorunlar:
+            sorunlu += 1
         if degisti:
             onarilan += 1
-        elif onar:
+        elif onar and sorunlar:
             kalan += 1
-        if not okundu:
-            kalan += 1
+        if not sorunlar and not uyarilar:
+            continue
         print(f"{yol}:")
         for satir in sorunlar:
             print(f"  - {satir}")
+        for satir in uyarilar:
+            print(f"  - UYARI: {satir}")
     print(
         f"Oturum doğrulama: {len(dosyalar)} dosya, {sorunlu} sorunlu, "
         f"{onarilan} onarıldı, {kalan} çözülemedi.")
