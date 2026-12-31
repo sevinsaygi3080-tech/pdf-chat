@@ -2188,7 +2188,7 @@ def _discover_gguf_models() -> list[tuple[str, int]]:
 
 
 def ilk_kurulum_raporu_olustur(settings: dict[str, Any], *, provider: str = "groq",
-                               dnd_denetleyici=None):
+                               dnd_denetleyici=None, dil: str = "tr"):
     """İlk kurulum/sağlık tanılaması raporunu diskten üretir (ağ yok)."""
     from pdfchat_ilk_kurulum import ilk_kurulum_raporu
 
@@ -2218,6 +2218,7 @@ def ilk_kurulum_raporu_olustur(settings: dict[str, Any], *, provider: str = "gro
         toplam_saglayici=len(PROVIDERS),
         yalniz_yerel=yalniz_yerel,
         yalniz_yerel_kaynak=kaynak,
+        dil=dil,
     )
 
 
@@ -15241,7 +15242,7 @@ class App(ctk.CTk):
     def _ilk_kurulum_raporu(self):
         return ilk_kurulum_raporu_olustur(
             self._settings, provider=self.provider,
-            dnd_denetleyici=self._surukle_birak_durumu)
+            dnd_denetleyici=self._surukle_birak_durumu, dil=_ui_dili())
 
     def _ilk_kurulum_penceresi(self):
         from pdfchat_ilk_kurulum_ui import ilk_kurulum_penceresi
@@ -24876,7 +24877,31 @@ def main() -> None:
         return
     if "--ilk-kurulum" in sys.argv[1:]:
         from pdfchat_ilk_kurulum import metin_raporu
-        print(metin_raporu(ilk_kurulum_raporu_olustur(load_settings())))
+        ayarlar = load_settings()
+        try:
+            rapor = ilk_kurulum_raporu_olustur(
+                ayarlar, provider=str(ayarlar.get("provider") or "groq"))
+            metin = metin_raporu(rapor)
+        except Exception as exc:
+            log.exception("İlk kurulum tanılaması oluşturulamadı")
+            metin = f"İlk kurulum tanılaması başarısız: {type(exc).__name__}: {exc}"
+            if getattr(sys, "stdout", None) is None:
+                try:
+                    import tkinter.messagebox as _mb
+                    _mb.showerror(_ui_metin(_ui_dili(), "ilk_kurulum_tanilama"), metin)
+                except Exception:
+                    pass
+            else:
+                print(metin, file=sys.stderr)
+            return
+        if getattr(sys, "stdout", None) is None:
+            try:
+                import tkinter.messagebox as _mb
+                _mb.showinfo(_ui_metin(_ui_dili(), "ilk_kurulum_tanilama"), metin)
+            except Exception:
+                log.info(metin)
+        else:
+            print(metin)
         return
     if any(a in sys.argv[1:] for a in ("--oturum-dogrula", "--oturum-onar")):
         from pdfchat_oturum_onarim import main as _oturum_onarim_main

@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -274,6 +275,8 @@ def _denetle_dnd(ctx: dict) -> SaglikSatiri:
                         "tkinterdnd2 kurulu (uygulama açılışında etkinleşir)")
 
 
+_RAPOR_KILIDI = threading.Lock()
+
 _SIRA = (
     _denetle_data, _denetle_pdf_motoru, _denetle_ceviri, _denetle_nltk,
     _denetle_spacy, _denetle_fastembed, _denetle_tiktoken, _denetle_gguf,
@@ -291,7 +294,8 @@ def saglik_raporu(data_dir=None, gguf_denetleyici=None, anahtar_denetleyici=None
         "anahtar_denetleyici": anahtar_denetleyici,
         "dnd_denetleyici": dnd_denetleyici,
     }
-    return [b(ctx) for b in _SIRA]
+    with _RAPOR_KILIDI:
+        return [b(ctx) for b in _SIRA]
 
 
 # ── Onarım kaydı (yalnız açık kullanıcı onayıyla çağrılır) ─────────────

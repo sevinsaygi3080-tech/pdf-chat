@@ -68,12 +68,13 @@ def ilk_kurulum_penceresi(self):
     durum_lbl.pack(fill="x", padx=12, pady=(0, 10))
     olaylar: queue.SimpleQueue = queue.SimpleQueue()
 
-    def _ozet_metni(durum: str) -> str:
+    def _ozet_metni(kod: str) -> str:
         return _ui_metin(_ui_dili(), {
             "ok": "ilk_kurulum_hazir",
-            "uyari": "ilk_kurulum_uyari",
+            "eksik": "ilk_kurulum_uyari",
+            "anahtar_yok": "ilk_kurulum_anahtar_yok",
             "hata": "ilk_kurulum_hata",
-        }.get(durum, "ilk_kurulum_uyari"))
+        }.get(kod, "ilk_kurulum_uyari"))
 
     def _neden_metni(rapor) -> str:
         satirlar = []
@@ -86,7 +87,7 @@ def ilk_kurulum_penceresi(self):
         return "\n".join(satirlar)
 
     def _satirlari_uygula(rapor) -> None:
-        ozet_lbl.configure(text=_ozet_metni(rapor.ozet_durum),
+        ozet_lbl.configure(text=_ozet_metni(rapor.ozet_kodu),
                            text_color={"ok": C["green"], "uyari": C["warn"],
                                        "hata": C["err"]}.get(rapor.ozet_durum, C["dim"]))
         neden_lbl.configure(text=_neden_metni(rapor))

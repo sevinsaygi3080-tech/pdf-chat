@@ -8,12 +8,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from pdfchat_saglik import DURUM_SIMGELERI, SaglikSatiri
+from pdfchat_ui_text import metin
 
 
 @dataclass(frozen=True)
 class IlkKurulumRaporu:
     satirlar: list[SaglikSatiri]
     ozet_durum: str
+    ozet_kodu: str
     neden_kodlari: list[str]
     yalniz_yerel_kaynak: str
 
@@ -34,34 +36,37 @@ def ilk_kurulum_raporu(
     toplam_saglayici: int,
     yalniz_yerel: bool,
     yalniz_yerel_kaynak: str,
+    dil: str = "tr",
 ) -> IlkKurulumRaporu:
     """Meclis sağlık satırlarını kurulum bağlamıyla birleştirir."""
     anahtar_durum = "ok" if anahtar_var else "uyari"
-    if anahtar_var:
-        anahtar_ayrinti = (
-            f"{saglayici_etiketi} · anahtar tanımlı "
-            f"({anahtarli_saglayici}/{toplam_saglayici} sağlayıcı hazır)")
-    else:
-        anahtar_ayrinti = (
-            f"{saglayici_etiketi} · anahtar tanımlı değil "
-            f"({anahtarli_saglayici}/{toplam_saglayici} sağlayıcı hazır)")
-    model_ayrinti = (
-        f"{model or 'seçili değil'} · "
-        + ("sağlayıcı anahtarı hazır" if anahtar_var
-           else "anahtar yok: yerel/çevrimdışı yanıta düşer"))
-    yalniz_ayrinti = (
-        f"etkin ({yalniz_yerel_kaynak}) · belge içeriği ağa gönderilmez"
-        if yalniz_yerel else "kapalı · sağlayıcı anahtarı varsa bulut kullanılabilir")
+    anahtar_ayrinti = metin(dil, "ilk_kurulum_saglayici_anahtarli" if anahtar_var
+                           else "ilk_kurulum_saglayici_anahtarsiz").format(
+        etiket=saglayici_etiketi, hazir=anahtarli_saglayici, toplam=toplam_saglayici)
+    model_ayrinti = metin(
+        dil, "ilk_kurulum_model_anahtarli" if anahtar_var
+        else "ilk_kurulum_model_anahtarsiz").format(model=model or metin(dil, "secili_degil"))
+    yalniz_ayrinti = metin(
+        dil, "ilk_kurulum_yalniz_acik" if yalniz_yerel
+        else "ilk_kurulum_yalniz_kapali").format(kaynak=yalniz_yerel_kaynak)
 
     saglik_satirlari = [s for s in saglik_satirlari if s.ad != "Groq API anahtarı"]
     satirlar = [
-        SaglikSatiri("Sağlayıcı anahtarı", anahtar_durum, anahtar_ayrinti),
-        SaglikSatiri("Model erişimi", anahtar_durum, model_ayrinti),
-        SaglikSatiri("Yalnız-yerel modu", "ok", yalniz_ayrinti),
+        SaglikSatiri(metin(dil, "ilk_kurulum_satir_saglayici"), anahtar_durum, anahtar_ayrinti),
+        SaglikSatiri(metin(dil, "ilk_kurulum_satir_model"), anahtar_durum, model_ayrinti),
+        SaglikSatiri(metin(dil, "ilk_kurulum_satir_yalniz"), "ok", yalniz_ayrinti),
         *saglik_satirlari,
     ]
     durumlar = {s.durum for s in satirlar}
     ozet_durum = "hata" if "hata" in durumlar else ("uyari" if "uyari" in durumlar else "ok")
+    if ozet_durum == "hata":
+        ozet_kodu = "hata"
+    elif not anahtar_var:
+        ozet_kodu = "anahtar_yok"
+    elif "uyari" in durumlar:
+        ozet_kodu = "eksik"
+    else:
+        ozet_kodu = "ok"
 
     neden_kodlari: list[str] = []
     if not anahtar_var:
@@ -71,9 +76,14 @@ def ilk_kurulum_raporu(
     return IlkKurulumRaporu(
         satirlar=satirlar,
         ozet_durum=ozet_durum,
+        ozet_kodu=ozet_kodu,
         neden_kodlari=neden_kodlari,
         yalniz_yerel_kaynak=yalniz_yerel_kaynak,
     )
+
+
+def _temizle(deger) -> str:
+    return "".join(ch if ch.isprintable() or ch in "\t" else " " for ch in str(deger))
 
 
 def metin_raporu(rapor: IlkKurulumRaporu) -> str:
@@ -82,9 +92,10 @@ def metin_raporu(rapor: IlkKurulumRaporu) -> str:
         "İlk kurulum tanılaması",
         {
             "ok": "Özet: Kurulum hazır.",
-            "uyari": "Özet: Kurulum hazır; isteğe bağlı bileşenlerden bazıları eksik.",
+            "eksik": "Özet: Kurulum hazır; isteğe bağlı bileşenlerden bazıları eksik.",
+            "anahtar_yok": "Özet: Bulut yanıtları için seçili sağlayıcı anahtarı gerekli.",
             "hata": "Özet: Kurulumda düzeltilmesi gereken sorunlar var.",
-        }.get(rapor.ozet_durum, "Özet: Durum bilinmiyor."),
+        }.get(rapor.ozet_kodu, "Özet: Durum bilinmiyor."),
     ]
     if rapor.neden_kodlari:
         satirlar.append("Çevrimdışı/yerel mod nedenleri:")
@@ -94,5 +105,5 @@ def metin_raporu(rapor: IlkKurulumRaporu) -> str:
     satirlar.append("Bileşenler:")
     for satir in rapor.satirlar:
         simge = DURUM_SIMGELERI.get(satir.durum, "?")
-        satirlar.append(f"{simge} {satir.ad}: {satir.ayrinti}")
+        satirlar.append(f"{simge} {_temizle(satir.ad)}: {_temizle(satir.ayrinti)}")
     return "\n".join(satirlar)
