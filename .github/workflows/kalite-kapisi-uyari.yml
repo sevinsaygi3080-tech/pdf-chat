@@ -94,3 +94,42 @@ jobs:
             basarisiz=1
           fi
           exit "$basarisiz"
+
+  kapat:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Başarılı ana dal koşusunda açık kalite kapısı issue'sunu kapat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          baslik="Kalite kapısı başarısız: $WORKFLOW"
+          mevcut_metin=""
+          for deneme in 1 2 3; do
+            if mevcut_metin=$(gh issue list --repo "$REPO" --state open --limit 1000 \
+              --search "$baslik in:title" --json number,title \
+              | jq -r --arg baslik "$baslik" '.[] | select(.title == $baslik) | .number'); then
+              break
+            fi
+            if [ "$deneme" -eq 3 ]; then
+              echo "HATA: issue listesi 3 denemede alınamadı." >&2
+              exit 1
+            fi
+            sleep $((deneme * 2))
+          done
+
+          basarisiz=0
+          while IFS= read -r numara; do
+            if [ -z "$numara" ]; then
+              continue
+            fi
+            if ! gh issue close "$numara" --repo "$REPO" --reason completed \
+              --comment "**İş akışı:** $WORKFLOW ana dalda yeniden yeşile döndü. **Koşu:** $RUN_URL"; then
+              basarisiz=1
+            fi
+          done <<< "$mevcut_metin"
+          exit "$basarisiz"

@@ -14,8 +14,8 @@ def _workflow():
     return yaml.safe_load(AKIS.read_text(encoding="utf-8"))
 
 
-def _betik():
-    return _workflow()["jobs"]["uyari"]["steps"][0]["run"]
+def _betik(job: str = "uyari"):
+    return _workflow()["jobs"][job]["steps"][0]["run"]
 
 
 def test_kalite_uyari_workflow_pinleri():
@@ -28,6 +28,9 @@ def test_kalite_uyari_workflow_pinleri():
         "github.event.workflow_run.conclusion == 'failure' || "
         "github.event.workflow_run.conclusion == 'timed_out'")
     assert veri["permissions"]["issues"] == "write"
+    assert veri["jobs"]["kapat"]["if"] == (
+        "github.event.workflow_run.conclusion == 'success' && "
+        "github.event.workflow_run.head_branch == github.event.repository.default_branch")
     assert veri["concurrency"]["group"] == (
         "kalite-kapisi-uyari-${{ github.event.workflow_run.name }}")
 
@@ -99,3 +102,32 @@ def test_kalite_uyari_issue_yoksa_olusturur(tmp_path):
     cagrilar = log.read_text(encoding="utf-8").splitlines()
     assert cagrilar[:3] == ["issue", "create", "--repo"]
     assert "Kalite kapısı başarısız: CI" in cagrilar
+
+
+def test_kalite_basarili_main_kosusu_acik_issueyu_kapatir(tmp_path):
+    gh = tmp_path / "gh"
+    gh.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1 $2" = "issue list" ]; then\n'
+        '  printf \'[{"number":58,"title":"Kalite kapısı başarısız: CI"}]\'\n'
+        "else\n"
+        '  printf \'%s\\n\' "$@" >> "$GH_LOG"\n'
+        "fi\n",
+        encoding="utf-8")
+    gh.chmod(0o755)
+    log = tmp_path / "cagrilar.log"
+    ortam = os.environ.copy()
+    ortam.update({
+        "PATH": f"{tmp_path}:{ortam['PATH']}",
+        "GH_LOG": str(log),
+        "REPO": "o/r",
+        "WORKFLOW": "CI",
+        "RUN_URL": "https://ornek/kosu",
+    })
+    betik = tmp_path / "betik.sh"
+    betik.write_text(_betik("kapat"), encoding="utf-8")
+    subprocess.run(["bash", str(betik)], env=ortam, check=True, timeout=30)
+    cagrilar = log.read_text(encoding="utf-8").splitlines()
+    assert cagrilar[:7] == [
+        "issue", "close", "58", "--repo", "o/r", "--reason", "completed"]
+    assert "ana dalda yeniden yeşile döndü" in " ".join(cagrilar)
