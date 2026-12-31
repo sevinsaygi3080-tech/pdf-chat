@@ -8,7 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -38,10 +40,10 @@ def mesaj_icerik_ozeti(mesaj: dict[str, Any]) -> str:
     return hashlib.sha256(ham.encode("utf-8")).hexdigest()
 
 
-def eski_mesaj_kimligi(mesaj: dict[str, Any], index: int) -> str:
+def eski_mesaj_kimligi(mesaj: dict[str, Any], sira: int) -> str:
     ozet = mesaj_icerik_ozeti(mesaj)
     return "msg-" + hashlib.sha256(
-        f"legacy|{index}|{ozet}".encode("utf-8")).hexdigest()[:24]
+        f"legacy|{ozet}|{sira}".encode("utf-8")).hexdigest()[:24]
 
 
 def gecerli_mesaj_revizyonu(deger: Any) -> int:
@@ -56,13 +58,17 @@ def mesaj_kayitlarini_hazirla(messages: Any) -> list[dict[str, Any]]:
     if not isinstance(messages, list):
         return []
     kayitlar: list[dict[str, Any]] = []
-    for index, mesaj in enumerate(messages):
+    sayaclar: dict[str, int] = {}
+    for mesaj in messages:
         if not isinstance(mesaj, dict):
             continue
         kayit = dict(mesaj)
         kimlik = kayit.get("id")
         if not isinstance(kimlik, str) or not kimlik.strip():
-            kimlik = eski_mesaj_kimligi(kayit, index)
+            ozet = mesaj_icerik_ozeti(kayit)
+            sira = sayaclar.get(ozet, 0)
+            sayaclar[ozet] = sira + 1
+            kimlik = eski_mesaj_kimligi(kayit, sira)
         else:
             kimlik = kimlik.strip()
         kayit["id"] = kimlik
@@ -131,6 +137,7 @@ def oturum_mesajlarini_birlestir(
     gelen_messages: Any,
     tombstones: dict[str, int],
     deleted_ids: Any = None,
+    esit_revizyon_yerel_korur: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     disk = mesaj_kayitlarini_hazirla(disk_messages)
     disk_by_id = {kayit["id"]: kayit for kayit in disk}
@@ -163,12 +170,14 @@ def oturum_mesajlarini_birlestir(
             gelen_rev = gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
             if mesaj_icerik_ozeti(eski) == mesaj_icerik_ozeti(kayit):
                 rev = max(eski["rev"], gelen_rev)
-            elif gelen_rev < eski["rev"]:
+            elif (gelen_rev < eski["rev"] or
+                  (esit_revizyon_yerel_korur and gelen_rev == eski["rev"])):
                 kayit = {k: v for k, v in eski.items()
                          if k not in MESAJ_META_ANAHTARLARI}
                 ham_mesaj.clear()
                 ham_mesaj.update(kayit)
-                rev = eski["rev"]
+                rev = max(eski["rev"] + (gelen_rev == eski["rev"]),
+                          gelen_rev)
             else:
                 rev = max(eski["rev"] + 1, gelen_rev)
             kayit["id"] = kimlik
@@ -204,93 +213,147 @@ def oturum_mesajlarini_birlestir(
     return mesaj_kayitlarini_hazirla(sonuc), mezarlar
 
 
+@contextmanager
+def pdf_oturum_kilidi(path: str):
+    """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
+    kilit_yolu = f"{path}.lock"
+    Path(kilit_yolu).parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import msvcrt
+        with open(kilit_yolu, "a+b") as f:
+            f.seek(0, os.SEEK_END)
+            if f.tell() == 0:
+                f.write(b"0")
+                f.flush()
+            f.seek(0)
+            for _ in range(300):
+                try:
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise OSError(f"Oturum kilidi alınamadı: {kilit_yolu}")
+            try:
+                yield
+            finally:
+                try:
+                    f.seek(0)
+                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass  # kilit dosya kapanınca da bırakılır
+    else:
+        import fcntl
+        with open(kilit_yolu, "a+b") as f:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
 def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
     """Yerel oturum TOML'u ile yedekteki TOML'u güvenli biçimde birleştirir.
 
     Mesajlar kimlik/revizyon kurallarıyla birleştirilir; silme mezar taşları
     iki taraftan da korunur. Yerel dosya bozuk/okunamazsa korunur ve
-    birleştirme başarısız sayılır.
+    birleştirme başarısız sayılır. Farklı doküman kimliklerine ait dosyalar
+    birleştirilmeden yerel hâliyle bırakılır.
     """
     mevcut = Path(mevcut)
-    try:
-        with open(mevcut, "rb") as f:
-            disk_veri = tomllib.load(f)
-        gelen_veri = tomllib.loads(gelen_bayt.decode("utf-8"))
-    except (OSError, ValueError, TypeError, UnicodeDecodeError):
-        return False
-    if not isinstance(disk_veri, dict) or not isinstance(gelen_veri, dict):
-        return False
-
-    birlesik = dict(disk_veri)
-    anahtarlar = {
-        k for k in (*disk_veri.keys(), *gelen_veri.keys())
-        if isinstance(k, str) and k.startswith("session_")
-    }
-    for anahtar in sorted(anahtarlar):
-        yerel_mesajlar = oturum_mesajlarini_oku(disk_veri, anahtar)
-        gelen_mesajlar = oturum_mesajlarini_oku(gelen_veri, anahtar)
-        yerel_mezarlar = oturum_mezarlarini_oku(disk_veri, anahtar)
-        gelen_mezarlar = oturum_mezarlarini_oku(gelen_veri, anahtar)
-        mezarlar = {
-            kimlik: max(yerel_mezarlar.get(kimlik, 0),
-                        gelen_mezarlar.get(kimlik, 0))
-            for kimlik in set(yerel_mezarlar) | set(gelen_mezarlar)
-        }
-        mesajlar, mezarlar = oturum_mesajlarini_birlestir(
-            yerel_mesajlar, gelen_mesajlar, mezarlar)
-        if mesajlar:
-            birlesik[anahtar] = mesajlar
-        else:
-            birlesik.pop(anahtar, None)
-        oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
-
-    yerel_meta = disk_veri.get("_meta")
-    if not isinstance(yerel_meta, dict):
-        yerel_meta = {}
-    gelen_meta = gelen_veri.get("_meta")
-    if not isinstance(gelen_meta, dict):
-        gelen_meta = {}
-    meta = dict(yerel_meta or gelen_meta)
-    for alan in ("pdf_path", "doc_id"):
-        if not meta.get(alan) and gelen_meta.get(alan):
-            meta[alan] = gelen_meta[alan]
-    revizyonlar = {}
-    for kaynak in (yerel_meta, gelen_meta):
-        ham = kaynak.get("session_revisions")
-        if not isinstance(ham, dict):
-            continue
-        for anahtar, deger in ham.items():
-            if (isinstance(anahtar, str) and isinstance(deger, int)
-                    and not isinstance(deger, bool)):
-                revizyonlar[anahtar] = max(revizyonlar.get(anahtar, 0), deger)
-    for anahtar in anahtarlar:
-        mesajlar = birlesik.get(anahtar)
-        if isinstance(mesajlar, list) and mesajlar:
-            en_yuksek = max(int(m.get("rev", 1)) for m in mesajlar
-                            if isinstance(m, dict))
-            revizyonlar[anahtar] = max(revizyonlar.get(anahtar, 0), en_yuksek)
-    meta["session_revisions"] = revizyonlar
-    try:
-        meta["schema_version"] = max(
-            int(meta.get("schema_version", 0) or 0), OTURUM_SEMA_SURUMU)
-    except (TypeError, ValueError):
-        meta["schema_version"] = OTURUM_SEMA_SURUMU
-    meta["app_version"] = APP_VERSION
-    birlesik["_meta"] = meta
-
     if tomli_w is None:
         return False
-    gecici = mevcut.with_name(mevcut.name + ".yedek.tmp")
     try:
-        with open(gecici, "wb") as f:
-            tomli_w.dump(birlesik, f)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(gecici, mevcut)
-    except OSError:
-        try:
-            gecici.unlink()
-        except OSError:
-            pass
+        with pdf_oturum_kilidi(str(mevcut)):
+            with open(mevcut, "rb") as f:
+                disk_veri = tomllib.load(f)
+            gelen_veri = tomllib.loads(gelen_bayt.decode("utf-8"))
+            if not isinstance(disk_veri, dict) or not isinstance(gelen_veri, dict):
+                return False
+            disk_meta = disk_veri.get("_meta")
+            gelen_meta = gelen_veri.get("_meta")
+            disk_meta = disk_meta if isinstance(disk_meta, dict) else {}
+            gelen_meta = gelen_meta if isinstance(gelen_meta, dict) else {}
+            disk_doc = disk_meta.get("doc_id")
+            gelen_doc = gelen_meta.get("doc_id")
+            if (isinstance(disk_doc, str) and disk_doc
+                    and isinstance(gelen_doc, str) and gelen_doc
+                    and disk_doc != gelen_doc):
+                return True
+
+            birlesik = dict(disk_veri)
+            anahtarlar = {
+                k for k in (*disk_veri.keys(), *gelen_veri.keys())
+                if isinstance(k, str) and k.startswith("session_")
+            }
+            for veri in (disk_veri, gelen_veri):
+                tombstones = veri.get("_tombstones")
+                if isinstance(tombstones, dict):
+                    anahtarlar.update(
+                        k for k in tombstones
+                        if isinstance(k, str) and k.startswith("session_"))
+            for anahtar in sorted(anahtarlar):
+                yerel_mesajlar = oturum_mesajlarini_oku(disk_veri, anahtar)
+                gelen_mesajlar = oturum_mesajlarini_oku(gelen_veri, anahtar)
+                yerel_mezarlar = oturum_mezarlarini_oku(disk_veri, anahtar)
+                gelen_mezarlar = oturum_mezarlarini_oku(gelen_veri, anahtar)
+                mezarlar = {
+                    kimlik: max(yerel_mezarlar.get(kimlik, 0),
+                                gelen_mezarlar.get(kimlik, 0))
+                    for kimlik in set(yerel_mezarlar) | set(gelen_mezarlar)
+                }
+                mesajlar, mezarlar = oturum_mesajlarini_birlestir(
+                    yerel_mesajlar, gelen_mesajlar, mezarlar,
+                    esit_revizyon_yerel_korur=True)
+                if mesajlar:
+                    birlesik[anahtar] = mesajlar
+                else:
+                    birlesik.pop(anahtar, None)
+                oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
+
+            meta = dict(disk_meta or gelen_meta)
+            for alan in ("pdf_path", "doc_id"):
+                if not meta.get(alan) and gelen_meta.get(alan):
+                    meta[alan] = gelen_meta[alan]
+            revizyonlar = {}
+            for kaynak in (disk_meta, gelen_meta):
+                ham = kaynak.get("session_revisions")
+                if not isinstance(ham, dict):
+                    continue
+                for anahtar, deger in ham.items():
+                    if (isinstance(anahtar, str) and isinstance(deger, int)
+                            and not isinstance(deger, bool)):
+                        revizyonlar[anahtar] = max(
+                            revizyonlar.get(anahtar, 0), deger)
+            for anahtar in anahtarlar:
+                mesajlar = birlesik.get(anahtar)
+                if isinstance(mesajlar, list) and mesajlar:
+                    en_yuksek = max(int(m.get("rev", 1)) for m in mesajlar
+                                    if isinstance(m, dict))
+                    revizyonlar[anahtar] = max(
+                        revizyonlar.get(anahtar, 0), en_yuksek)
+            meta["session_revisions"] = revizyonlar
+            try:
+                meta["schema_version"] = max(
+                    int(meta.get("schema_version", 0) or 0), OTURUM_SEMA_SURUMU)
+            except (TypeError, ValueError):
+                meta["schema_version"] = OTURUM_SEMA_SURUMU
+            meta["app_version"] = APP_VERSION
+            birlesik["_meta"] = meta
+
+            gecici = mevcut.with_name(mevcut.name + ".yedek.tmp")
+            try:
+                with open(gecici, "wb") as f:
+                    tomli_w.dump(birlesik, f)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(gecici, mevcut)
+            except OSError:
+                try:
+                    gecici.unlink()
+                except OSError:
+                    pass
+                return False
+    except (OSError, ValueError, TypeError, UnicodeDecodeError):
         return False
     return True

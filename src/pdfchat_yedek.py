@@ -145,6 +145,7 @@ def _oturum_toml_mu(arc: str) -> bool:
 # Aday 20 (#5): bozuk/kötü niyetli arşive karşı akıtma + üst sınırlar.
 _GERI_YUKLEME_UYE_UST_BAYT = 512 * 1024 * 1024
 _GERI_YUKLEME_TOPLAM_UST_BAYT = 2 * 1024 * 1024 * 1024
+_OTURUM_UYE_UST_BAYT = 64 * 1024 * 1024
 
 
 def yedekten_geri_yukle(zip_yolu, data_dir) -> tuple:
@@ -204,6 +205,9 @@ def yedekten_geri_yukle(zip_yolu, data_dir) -> tuple:
                     return (False, "Güvenli olmayan yedek: toplam boyut üst "
                             "sınırı aşıldı", sayi)
                 if _oturum_toml_mu(bilgi.filename) and hedef.exists():
+                    if bilgi.file_size > _OTURUM_UYE_UST_BAYT:
+                        return (False, "Oturum dosyası çok büyük: "
+                                f"{bilgi.filename[:60]}", sayi)
                     try:
                         if not oturum_dosyasini_birlestir(hedef, zf.read(bilgi)):
                             return (False, "Oturum dosyası birleştirilemedi: "

@@ -241,6 +241,7 @@ from pdfchat_oturum_veri import (
     oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
     oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
     oturum_mezarlarini_yaz as _oturum_mezarlarini_yaz,
+    pdf_oturum_kilidi as _pdf_oturum_kilidi,
 )
 from pdfchat_yedek import (
     yedek_olustur as _yedek_olustur,
@@ -11996,45 +11997,6 @@ def _url_indirme_hedefi(data_pdf_dir: str, url: str, content_type: str) -> tuple
         ad += ".pdf"
     ad = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", ad)
     return str(Path(data_pdf_dir) / ad), ad
-
-
-@contextmanager
-def _pdf_oturum_kilidi(path: str):
-    """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
-    kilit_yolu = f"{path}.lock"
-    Path(kilit_yolu).parent.mkdir(parents=True, exist_ok=True)
-    if os.name == "nt":
-        import msvcrt
-        with open(kilit_yolu, "a+b") as f:
-            f.seek(0, os.SEEK_END)
-            if f.tell() == 0:
-                f.write(b"0")
-                f.flush()
-            f.seek(0)
-            for _ in range(300):
-                try:
-                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    time.sleep(0.1)
-            else:
-                raise OSError(f"Oturum kilidi alınamadı: {kilit_yolu}")
-            try:
-                yield
-            finally:
-                try:
-                    f.seek(0)
-                    msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
-                except OSError:
-                    pass  # kilit dosya kapanınca da bırakılır
-    else:
-        import fcntl
-        with open(kilit_yolu, "a+b") as f:
-            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-            try:
-                yield
-            finally:
-                fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
 def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict],

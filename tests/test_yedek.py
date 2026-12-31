@@ -282,3 +282,87 @@ def test_oturum_geri_yukleme_kimlik_ve_mezar_tasiyla_birlesir(tmp_path):
     assert veri['_meta']['pdf_path'] == '/hedef/kitap.pdf'
     assert veri['_meta']['schema_version'] == 2
     assert veri['_meta']['session_revisions']['session_s1'] >= 2
+
+
+def test_oturum_geri_yukleme_esit_revizyonu_yerelde_tutar(tmp_path):
+    kaynak = tmp_path / 'kaynak'
+    hedef = tmp_path / 'hedef'
+    oturum_yolu = Path('pdf_sessions') / 'doc.toml'
+    ortak_meta = {'pdf_path': '/ortak/kitap.pdf', 'doc_id': 'pdf-abc',
+                  'schema_version': 2}
+    app._pdf_oturum_dosyasini_yaz(str(kaynak / oturum_yolu), {
+        '_meta': ortak_meta,
+        'session_s1': [
+            {'id': 'msg-esit', 'rev': 1, 'role': 'user',
+             'content': 'yedekteki düzenleme'},
+        ],
+    })
+    app._pdf_oturum_dosyasini_yaz(str(hedef / oturum_yolu), {
+        '_meta': ortak_meta,
+        'session_s1': [
+            {'id': 'msg-esit', 'rev': 1, 'role': 'user',
+             'content': 'yereldeki düzenleme'},
+        ],
+    })
+    arsiv = tmp_path / 'esit-rev.zip'
+    ok, _yol, _sayi = ymod.yedek_olustur(kaynak, arsiv)
+    assert ok
+    ok2, ileti, _sayi = ymod.yedekten_geri_yukle(arsiv, hedef)
+    assert ok2, ileti
+    veri = app._pdf_oturum_verisini_oku(str(hedef / oturum_yolu))
+    mesaj = veri['session_s1'][0]
+    assert mesaj['content'] == 'yereldeki düzenleme'
+    assert mesaj['rev'] == 2
+
+
+def test_oturum_geri_yukleme_farkli_dokumani_birlestirmez(tmp_path):
+    kaynak = tmp_path / 'kaynak'
+    hedef = tmp_path / 'hedef'
+    oturum_yolu = Path('pdf_sessions') / 'ayni-ad.pdf.toml'
+    app._pdf_oturum_dosyasini_yaz(str(kaynak / oturum_yolu), {
+        '_meta': {'pdf_path': '/kaynak/ayni-ad.pdf', 'doc_id': 'pdf-backup'},
+        'session_s1': [
+            {'id': 'msg-1', 'rev': 1, 'role': 'user', 'content': 'başka belge'},
+        ],
+    })
+    app._pdf_oturum_dosyasini_yaz(str(hedef / oturum_yolu), {
+        '_meta': {'pdf_path': '/hedef/ayni-ad.pdf', 'doc_id': 'pdf-local'},
+        'session_s1': [
+            {'id': 'msg-1', 'rev': 1, 'role': 'user', 'content': 'yerel belge'},
+        ],
+    })
+    arsiv = tmp_path / 'doc-uyusmaz.zip'
+    ok, _yol, _sayi = ymod.yedek_olustur(kaynak, arsiv)
+    assert ok
+    ok2, ileti, _sayi = ymod.yedekten_geri_yukle(arsiv, hedef)
+    assert ok2, ileti
+    veri = app._pdf_oturum_verisini_oku(str(hedef / oturum_yolu))
+    assert veri['_meta']['doc_id'] == 'pdf-local'
+    assert veri['session_s1'][0]['content'] == 'yerel belge'
+
+
+def test_oturum_geri_yukleme_mezar_tasi_oturumunu_tasir(tmp_path):
+    kaynak = tmp_path / 'kaynak'
+    hedef = tmp_path / 'hedef'
+    oturum_yolu = Path('pdf_sessions') / 'doc.toml'
+    meta = {'pdf_path': '/ortak/kitap.pdf', 'doc_id': 'pdf-abc'}
+    app._pdf_oturum_dosyasini_yaz(str(kaynak / oturum_yolu), {
+        '_meta': meta,
+        '_tombstones': {'session_s1': {'msg-old': 4}},
+    })
+    app._pdf_oturum_dosyasini_yaz(str(hedef / oturum_yolu), {
+        '_meta': meta,
+        'session_s1': [
+            {'id': 'msg-old', 'rev': 1, 'role': 'user', 'content': 'eski'},
+            {'id': 'msg-yeni', 'rev': 1, 'role': 'user', 'content': 'yeni'},
+        ],
+    })
+    arsiv = tmp_path / 'mezar-only.zip'
+    ok, _yol, _sayi = ymod.yedek_olustur(kaynak, arsiv)
+    assert ok
+    ok2, ileti, _sayi = ymod.yedekten_geri_yukle(arsiv, hedef)
+    assert ok2, ileti
+    veri = app._pdf_oturum_verisini_oku(str(hedef / oturum_yolu))
+    kimlikler = {m['id'] for m in veri['session_s1']}
+    assert kimlikler == {'msg-yeni'}
+    assert veri['_tombstones']['session_s1']['msg-old'] >= 4
