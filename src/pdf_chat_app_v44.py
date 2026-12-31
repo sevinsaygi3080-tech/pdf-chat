@@ -242,7 +242,8 @@ from pdfchat_oturum_veri import (
     oturum_mesajlarini_birlestir as _oturum_mesajlarini_birlestir,
     oturum_mesajlarini_oku as _oturum_mesajlarini_oku,
     oturum_mezarlarini_oku as _oturum_mezarlarini_oku,
-    oturum_mezarlarini_sikistir as _oturum_mezarlarini_sikistir,
+    oturum_mezarlarini_sikistir_ve_kaydet as _oturum_mezarlarini_sikistir_ve_kaydet,
+    oturum_tombstone_ozetlerini_oku as _oturum_tombstone_ozetlerini_oku,
     oturum_mezarlarini_yaz as _oturum_mezarlarini_yaz,
     pdf_oturum_kilidi as _pdf_oturum_kilidi,
 )
@@ -12073,6 +12074,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     _sk = _session_key(session_id)
     disk_mesajlari = data.get(_sk)
     tombstones = _oturum_mezarlarini_oku(data, _sk)
+    silinen_ozetler = _oturum_tombstone_ozetlerini_oku(data, _sk)
     cakismalar: list[dict[str, Any]] = []
     if not messages and deleted_ids is None:
         for kayit in _mesaj_kayitlarini_hazirla(disk_mesajlari):
@@ -12083,7 +12085,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     else:
         birlesik, tombstones = _oturum_mesajlarini_birlestir(
             disk_mesajlari, messages, tombstones, deleted_ids,
-            cakismalar=cakismalar)
+            cakismalar=cakismalar, silinen_ozetler=silinen_ozetler)
         gecmis_siniri = CONFIG.SESSION_HISTORY_MAX
         if (isinstance(gecmis_siniri, int) and gecmis_siniri > 0
                 and len(birlesik) > gecmis_siniri):
@@ -12095,7 +12097,9 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             data[_sk] = birlesik
         else:
             data.pop(_sk, None)
-    _oturum_mezarlarini_yaz(data, _sk, tombstones)
+    _oturum_mezarlarini_yaz(
+        data, _sk,
+        _oturum_mezarlarini_sikistir_ve_kaydet(data, _sk, tombstones))
     if cakismalar:
         _oturum_cakismalarini_ekle(data, _sk, cakismalar)
         log.warning(
@@ -12196,7 +12200,9 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                     tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
             _oturum_mezarlarini_yaz(
-                data, _sk, _oturum_mezarlarini_sikistir(tombstones))
+                data, _sk,
+                _oturum_mezarlarini_sikistir_ve_kaydet(
+                    data, _sk, tombstones))
             _oturum_cakismalarini_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):

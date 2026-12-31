@@ -271,3 +271,24 @@ def test_mezar_taslari_en_yeni_kayitlari_koruyarak_sikistirilir():
     sonuc = oturum_mezarlarini_sikistir(mezarlar, sinir=3)
     assert list(sonuc) == ["msg-7", "msg-8", "msg-9"]
     assert list(sonuc.values()) == [8, 9, 10]
+    assert oturum_mezarlarini_sikistir({'a': 1}, sinir=0) == {}
+
+
+def test_sikistirilan_mezar_taslari_ozet_kontroluyle_korunur():
+    from pdfchat_oturum_veri import (
+        oturum_mesajlarini_birlestir,
+        oturum_mezarlarini_sikistir_ve_kaydet,
+        tombstone_digest,
+    )
+    veri = {}
+    mezarlar = {f"msg-{i}": i + 1 for i in range(600)}
+    kalan = oturum_mezarlarini_sikistir_ve_kaydet(
+        veri, "session_s1", mezarlar)
+    assert len(kalan) == 500
+    assert "msg-0" not in kalan
+    ozetler = veri["_tombstone_digests"]["session_s1"]
+    assert tombstone_digest("msg-0") in ozetler
+    yeni = [{"id": "msg-0", "rev": 1, "role": "user", "content": "geri gelmemeli"}]
+    sonuc, _mezarlar = oturum_mesajlarini_birlestir(
+        [], yeni, {}, silinen_ozetler=set(ozetler))
+    assert sonuc == []

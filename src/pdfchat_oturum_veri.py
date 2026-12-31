@@ -109,12 +109,76 @@ def oturum_mezarlarini_yaz(data: dict[str, Any], session_key: str,
         data.pop("_tombstones", None)
 
 
+def tombstone_digest(kimlik: str) -> str:
+    return hashlib.sha256(kimlik.encode("utf-8")).hexdigest()[:16]
+
+
+def oturum_tombstone_ozetlerini_oku(data: dict[str, Any],
+                                     session_key: str) -> set[str]:
+    ham = data.get("_tombstone_digests")
+    if not isinstance(ham, dict):
+        return set()
+    kayitlar = ham.get(session_key)
+    if not isinstance(kayitlar, list):
+        return set()
+    return {k for k in kayitlar if isinstance(k, str) and k}
+
+
+def oturum_tombstone_ozetlerini_ekle(data: dict[str, Any], session_key: str,
+                                     kimlikler) -> None:
+    mevcut = oturum_tombstone_ozetlerini_oku(data, session_key)
+    yeni = {tombstone_digest(str(k)) for k in kimlikler if str(k)}
+    if not yeni - mevcut:
+        return
+    tumu = data.get("_tombstone_digests")
+    if not isinstance(tumu, dict):
+        tumu = {}
+    sira = tumu.get(session_key)
+    if not isinstance(sira, list):
+        sira = []
+    for ozet in sorted(yeni - mevcut):
+        sira.append(ozet)
+    tumu[session_key] = sira
+    data["_tombstone_digests"] = tumu
+
+
+def oturum_tombstone_ozetlerini_sil(data: dict[str, Any],
+                                    session_key: str) -> None:
+    tumu = data.get("_tombstone_digests")
+    if not isinstance(tumu, dict):
+        return
+    tumu.pop(session_key, None)
+    if tumu:
+        data["_tombstone_digests"] = tumu
+    else:
+        data.pop("_tombstone_digests", None)
+
+
 def oturum_mezarlarini_sikistir(mezarlar: dict[str, int],
                                 sinir: int = TOMBSTONE_SINIRI) -> dict[str, int]:
     """En yeni silme kayıtlarını koruyarak mezar taşı sayısını sınırlar."""
+    if sinir <= 0:
+        return {}
     if len(mezarlar) <= sinir:
         return mezarlar
-    return dict(list(mezarlar.items())[-sinir:])
+    secili: list[str] = []
+    for anahtar in reversed(mezarlar):
+        if len(secili) == sinir:
+            break
+        secili.append(anahtar)
+    secili.reverse()
+    return {anahtar: mezarlar[anahtar] for anahtar in secili}
+
+
+def oturum_mezarlarini_sikistir_ve_kaydet(
+        data: dict[str, Any], session_key: str,
+        mezarlar: dict[str, int],
+        sinir: int = TOMBSTONE_SINIRI) -> dict[str, int]:
+    korunan = oturum_mezarlarini_sikistir(mezarlar, sinir)
+    if len(korunan) < len(mezarlar):
+        kayip = [k for k in mezarlar if k not in korunan]
+        oturum_tombstone_ozetlerini_ekle(data, session_key, kayip)
+    return korunan
 
 
 def oturum_mesajlarini_oku(data: dict[str, Any], session_key: str) -> list[dict[str, Any]]:
@@ -122,8 +186,10 @@ def oturum_mesajlarini_oku(data: dict[str, Any], session_key: str) -> list[dict[
     if not isinstance(ham, list):
         return []
     mezarlar = oturum_mezarlarini_oku(data, session_key)
+    ozetler = oturum_tombstone_ozetlerini_oku(data, session_key)
     return [kayit for kayit in mesaj_kayitlarini_hazirla(ham)
-            if kayit["id"] not in mezarlar]
+            if kayit["id"] not in mezarlar
+            and tombstone_digest(kayit["id"]) not in ozetler]
 
 
 def yeni_mesaj_kimligi() -> str:
@@ -193,6 +259,7 @@ def oturum_mesajlarini_birlestir(
     deleted_ids: Any = None,
     esit_revizyon_yerel_korur: bool = False,
     cakismalar: list[dict[str, Any]] | None = None,
+    silinen_ozetler: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     disk = mesaj_kayitlarini_hazirla(disk_messages)
     disk_by_id = {kayit["id"]: kayit for kayit in disk}
@@ -218,7 +285,9 @@ def oturum_mesajlarini_birlestir(
                   else None)
         if kimlik and kimlik in gorulen_kimlikler:
             kimlik = None
-        if kimlik and kimlik in mezarlar:
+        if kimlik and (kimlik in mezarlar or (
+                silinen_ozetler
+                and tombstone_digest(kimlik) in silinen_ozetler)):
             continue
         if kimlik and kimlik in disk_by_id:
             eski = disk_by_id[kimlik]
@@ -263,7 +332,9 @@ def oturum_mesajlarini_birlestir(
     sonuc: list[dict[str, Any]] = []
     for eski in disk:
         kimlik = eski["id"]
-        if kimlik in mezarlar:
+        if kimlik in mezarlar or (
+                silinen_ozetler
+                and tombstone_digest(kimlik) in silinen_ozetler):
             continue
         if kimlik in gelen_by_id:
             sonuc.append(gelen_by_id[kimlik])
@@ -398,6 +469,20 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
             if cakisma_birlestir:
                 birlesik["_conflicts"] = {
                     k: v[-CAKISMA_SINIRI:] for k, v in cakisma_birlestir.items()}
+            ozet_birlestir: dict[str, list[str]] = {}
+            for kaynak_veri in (disk_veri, gelen_veri):
+                kaynak_ozet = kaynak_veri.get("_tombstone_digests")
+                if not isinstance(kaynak_ozet, dict):
+                    continue
+                for anahtar, kayitlar in kaynak_ozet.items():
+                    if not isinstance(anahtar, str) or not isinstance(kayitlar, list):
+                        continue
+                    hedef = ozet_birlestir.setdefault(anahtar, [])
+                    for ozet in kayitlar:
+                        if isinstance(ozet, str) and ozet and ozet not in hedef:
+                            hedef.append(ozet)
+            if ozet_birlestir:
+                birlesik["_tombstone_digests"] = ozet_birlestir
             anahtarlar = {
                 k for k in (*disk_veri.keys(), *gelen_veri.keys())
                 if isinstance(k, str) and k.startswith("session_")
@@ -413,21 +498,29 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                 gelen_mesajlar = oturum_mesajlarini_oku(gelen_veri, anahtar)
                 yerel_mezarlar = oturum_mezarlarini_oku(disk_veri, anahtar)
                 gelen_mezarlar = oturum_mezarlarini_oku(gelen_veri, anahtar)
-                mezarlar = {
-                    kimlik: max(yerel_mezarlar.get(kimlik, 0),
-                                gelen_mezarlar.get(kimlik, 0))
-                    for kimlik in set(yerel_mezarlar) | set(gelen_mezarlar)
-                }
+                mezarlar: dict[str, int] = {}
+                for kaynak in (yerel_mezarlar, gelen_mezarlar):
+                    for kimlik, rev in kaynak.items():
+                        yeni = max(mezarlar.get(kimlik, 0), rev)
+                        if kimlik in mezarlar and yeni != mezarlar[kimlik]:
+                            mezarlar.pop(kimlik)
+                        mezarlar[kimlik] = yeni
                 cakismalar: list[dict[str, Any]] = []
+                silinen_ozetler = (
+                    oturum_tombstone_ozetlerini_oku(disk_veri, anahtar)
+                    | oturum_tombstone_ozetlerini_oku(gelen_veri, anahtar))
                 mesajlar, mezarlar = oturum_mesajlarini_birlestir(
                     yerel_mesajlar, gelen_mesajlar, mezarlar,
-                    esit_revizyon_yerel_korur=True, cakismalar=cakismalar)
+                    esit_revizyon_yerel_korur=True, cakismalar=cakismalar,
+                    silinen_ozetler=silinen_ozetler)
                 if mesajlar:
                     birlesik[anahtar] = mesajlar
                 else:
                     birlesik.pop(anahtar, None)
                 oturum_mezarlarini_yaz(
-                    birlesik, anahtar, oturum_mezarlarini_sikistir(mezarlar))
+                    birlesik, anahtar,
+                    oturum_mezarlarini_sikistir_ve_kaydet(
+                        birlesik, anahtar, mezarlar))
                 oturum_cakismalarini_ekle(birlesik, anahtar, cakismalar)
 
             meta = dict(disk_meta or gelen_meta)
