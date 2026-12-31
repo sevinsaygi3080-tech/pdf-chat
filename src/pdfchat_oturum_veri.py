@@ -26,6 +26,7 @@ try:
 except ImportError:  # pragma: no cover - paketlenmiş ortamda bulunur
     tomli_w = None
 
+from pdfchat_oturum_meta import oturum_meta_birlestir
 from pdfchat_version import APP_VERSION
 
 
@@ -555,6 +556,21 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
             except (TypeError, ValueError):
                 meta["schema_version"] = OTURUM_SEMA_SURUMU
             meta["app_version"] = APP_VERSION
+            gecerli_oturumlar = {
+                k for k, v in birlesik.items()
+                if isinstance(k, str) and k.startswith("session_")
+                and isinstance(v, list) and v
+            }
+            basliklar, etiketler = oturum_meta_birlestir(
+                disk_meta, gelen_meta, gecerli_oturumlar)
+            if basliklar:
+                meta["session_titles"] = basliklar
+            else:
+                meta.pop("session_titles", None)
+            if etiketler:
+                meta["session_tags"] = etiketler
+            else:
+                meta.pop("session_tags", None)
             birlesik["_meta"] = meta
 
             if not oturum_dosyasini_yaz(mevcut, birlesik):

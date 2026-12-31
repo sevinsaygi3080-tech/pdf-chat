@@ -6,6 +6,12 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
+from pdfchat_oturum_meta import (
+    etiketleri_ayristir,
+    oturum_basligi_oku,
+    oturum_etiketleri_oku,
+)
+
 
 def open_session_browser(self):
     import pdf_chat_app_v44 as _uygulama
@@ -13,7 +19,6 @@ def open_session_browser(self):
     C = _uygulama.C
     CONFIG = _uygulama.CONFIG
     ExceptionManager = _uygulama.ExceptionManager
-    SESSION_BROWSER_VISIBLE_LIMIT = _uygulama.SESSION_BROWSER_VISIBLE_LIMIT
     _legacy_session_dosyalari = _uygulama._legacy_session_dosyalari
     _ui_dili = _uygulama._ui_dili
     _ui_metin = _uygulama._ui_metin
@@ -32,6 +37,46 @@ def open_session_browser(self):
         pdf_files = []
 
     legacy_files = _legacy_session_dosyalari()
+
+    def _meta_duzenle(pdf_path, session_id, baslik, etiketler):
+        dlg = ctk.CTkToplevel(win)
+        dlg.title(_ui_metin(_ui_dili(), "oturum_duzenle_baslik"))
+        dlg.geometry("460x220")
+        dlg.configure(fg_color=C["surface"])
+        ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "oturum_basligi"),
+                     anchor="w").pack(fill="x", padx=12, pady=(12, 2))
+        baslik_giris = ctk.CTkEntry(dlg, height=30)
+        baslik_giris.insert(0, baslik or "")
+        baslik_giris.pack(fill="x", padx=12)
+        ctk.CTkLabel(dlg, text=_ui_metin(_ui_dili(), "oturum_etiketleri"),
+                     anchor="w").pack(fill="x", padx=12, pady=(10, 2))
+        etiket_giris = ctk.CTkEntry(dlg, height=30)
+        etiket_giris.insert(0, ", ".join(etiketler or ()))
+        etiket_giris.pack(fill="x", padx=12)
+        hata_lbl = ctk.CTkLabel(dlg, text="", text_color=C["err"], anchor="w")
+        hata_lbl.pack(fill="x", padx=12, pady=(4, 0))
+
+        ilk_baslik = baslik or ""
+        ilk_etiketler = list(etiketler or ())
+
+        def _kaydet():
+            yeni_baslik = baslik_giris.get()
+            yeni_etiketler = etiket_giris.get()
+            kwargs = {}
+            if yeni_baslik != ilk_baslik:
+                kwargs["baslik"] = yeni_baslik
+            if etiketleri_ayristir(yeni_etiketler) != ilk_etiketler:
+                kwargs["etiketler"] = yeni_etiketler
+            if kwargs and not _uygulama.update_pdf_session_meta(
+                    pdf_path, session_id, **kwargs):
+                hata_lbl.configure(text=_ui_metin(_ui_dili(), "oturum_meta_kaydedilemedi"))
+                return
+            win.destroy()
+            self._open_session_browser()
+
+        ctk.CTkButton(dlg, text=_ui_metin(_ui_dili(), "kaydet"), width=90, height=30,
+                      fg_color=C["accent"], hover_color=C["accent_h"],
+                      command=_kaydet).pack(anchor="e", padx=12, pady=(10, 8))
 
     if not pdf_files and not legacy_files:
         messagebox.showinfo(_ui_metin(_ui_dili(), "gecmis_baslik"),
@@ -93,7 +138,8 @@ def open_session_browser(self):
         sessions = []
         for key, messages in data.items():
             if key.startswith("session_") and isinstance(messages, list) and messages:
-                session_id = key.replace("session_", "")
+                session_id = key[len("session_"):]
+                session_key = key
                 msg_count = len(messages)
                 user_count = sum(1 for m in messages if m.get("role") == "user")
                 last_msg = messages[-1].get("content", "")[:30] if messages else ""
@@ -104,6 +150,8 @@ def open_session_browser(self):
                         "user_count": user_count,
                         "last_msg": last_msg,
                         "messages": messages,
+                        "title": oturum_basligi_oku(data, session_key),
+                        "tags": oturum_etiketleri_oku(data, session_key),
                     }
                 )
 
@@ -140,7 +188,7 @@ def open_session_browser(self):
         ).grid(row=1, column=0, sticky="w")
 
         # Oturum listesi
-        for j, session in enumerate(sessions[:5]):  # Max 5 oturum göster
+        for j, session in enumerate(sessions):
             sess_frame = ctk.CTkFrame(pdf_frame, fg_color=C["surface3"], corner_radius=6)
             sess_frame.grid(row=j + 1, column=0, sticky="ew", padx=12, pady=2)
             sess_frame.grid_columnconfigure(0, weight=1)
@@ -151,6 +199,10 @@ def open_session_browser(self):
 
             info_text = _ui_metin(_ui_dili(), "oturum_satiri").format(
                 tarih=formatted_date, soru=session['user_count'], mesaj=session['msg_count'])
+            if session.get("title"):
+                info_text += f" · {session['title']}"
+            if session.get("tags"):
+                info_text += " · " + " ".join(f"#{e}" for e in session["tags"])
 
             ctk.CTkLabel(
                 sess_frame, text=info_text, font=ctk.CTkFont(size=9), text_color=C["text"]
@@ -159,6 +211,18 @@ def open_session_browser(self):
             # Buton frame
             btn_frame = ctk.CTkFrame(sess_frame, fg_color="transparent")
             btn_frame.pack(anchor="e", padx=8, pady=(0, 4))
+
+            ctk.CTkButton(
+                btn_frame,
+                text=_ui_metin(_ui_dili(), "duzenle"),
+                width=72,
+                height=24,
+                font=ctk.CTkFont(size=9),
+                fg_color=C["surface2"],
+                hover_color=C["surface3"],
+                command=lambda sid=session["id"], pdf=pdf_name, bas=session.get("title", ""),
+                et=session.get("tags", ()): _meta_duzenle(pdf, sid, bas, et),
+            ).pack(side="left", padx=(0, 4))
 
             def make_loader(sid=session["id"], pdf=pdf_name):
                 return lambda: self._load_pdf_session_by_id(pdf, sid, win)
@@ -188,15 +252,6 @@ def open_session_browser(self):
                 hover_color=C["surface3"],
                 command=make_shower(),
             ).pack(side="right", padx=(4, 0))
-
-        if len(sessions) > SESSION_BROWSER_VISIBLE_LIMIT:
-            ctk.CTkLabel(
-                pdf_frame,
-                text=_ui_metin(_ui_dili(), "daha_fazla_oturum").format(
-                    n=len(sessions) - SESSION_BROWSER_VISIBLE_LIMIT),
-                font=ctk.CTkFont(size=9),
-                text_color=C["dim"],
-            ).grid(row=6, column=0, padx=12, pady=(4, 8))
 
     # ── Eski oturum dosyaları (aday-62: özellik-geri-geldi) ──
     if legacy_files:

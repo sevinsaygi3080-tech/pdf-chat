@@ -247,6 +247,10 @@ from pdfchat_oturum_veri import (
     oturum_mezarlarini_yaz as _oturum_mezarlarini_yaz,
     pdf_oturum_kilidi as _pdf_oturum_kilidi,
 )
+from pdfchat_oturum_meta import (
+    oturum_meta_guncelle as _oturum_meta_guncelle,
+    oturum_meta_sil as _oturum_meta_sil,
+)
 from pdfchat_yedek import (
     yedek_olustur as _yedek_olustur,
     yedek_bilgi as _yedek_bilgi,  # noqa: F401
@@ -12155,7 +12159,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             onceki_rev + 1, max(kayit["rev"] for kayit in birlesik))
     else:
         session_revs.pop(_sk, None)
-    data["_meta"] = {
+    yeni_meta = {
         "pdf_path": pdf_path,
         "doc_id": _belge_kimligi(pdf_path),
         "updated_at": datetime.now().isoformat(),
@@ -12163,6 +12167,19 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
         "schema_version": _OTURUM_SEMA_SURUMU,
         "session_revisions": session_revs,
     }
+    gecerli_oturumlar = {
+        k for k, v in data.items()
+        if isinstance(k, str) and k.startswith("session_")
+        and isinstance(v, list) and v
+    }
+    for alan in ("session_titles", "session_tags"):
+        harita = meta_mevcut.get(alan)
+        if isinstance(harita, dict):
+            temiz = {k: v for k, v in harita.items()
+                     if k in gecerli_oturumlar}
+            if temiz:
+                yeni_meta[alan] = temiz
+    data["_meta"] = yeni_meta
 
     # Kaydet
     try:
@@ -12222,6 +12239,33 @@ def _load_pdf_session_locked(pdf_path: str,
 
 
 
+def update_pdf_session_meta(pdf_path: str, session_id: str, *,
+                            baslik: Any = None,
+                            etiketler: Any = None) -> bool:
+    """Bir PDF oturumunun başlık ve etiketlerini kilitle günceller."""
+    if tomli_w is None:
+        return False
+    kilit_hedefi = _get_pdf_session_path(pdf_path)
+    try:
+        with _pdf_oturum_kilidi(kilit_hedefi):
+            _migrate_legacy_pdf_session(pdf_path)
+            if not Path(kilit_hedefi).exists():
+                _migrate_path_based_pdf_session(pdf_path)
+            if not Path(kilit_hedefi).exists():
+                return False
+            data = _pdf_oturum_verisini_oku(kilit_hedefi)
+            sk = _session_key(session_id)
+            if sk not in data:
+                return False
+            _oturum_meta_guncelle(data, sk, baslik=baslik, etiketler=etiketler)
+            _pdf_oturum_dosyasini_yaz(kilit_hedefi, data)
+            return True
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        log.exception("Oturum başlığı/etiketleri kaydedilemedi: %s — %s",
+                      kilit_hedefi, e)
+        return False
+
+
 def _delete_session_from_session_file(path: str, session_id: str) -> bool:
     if tomli_w is None or not Path(path).exists():
         return False
@@ -12239,6 +12283,7 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                 _oturum_mezarlarini_sikistir_ve_kaydet(
                     data, _sk, tombstones))
             _oturum_cakismalarini_sil(data, _sk)
+            _oturum_meta_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):
                 revs = meta.get("session_revisions")
