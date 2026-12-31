@@ -30,7 +30,9 @@ def test_kalite_uyari_workflow_pinleri():
     assert veri["permissions"]["issues"] == "write"
     assert veri["jobs"]["kapat"]["if"] == (
         "github.event.workflow_run.conclusion == 'success' && "
-        "github.event.workflow_run.head_branch == github.event.repository.default_branch")
+        "github.event.workflow_run.event == 'push' && "
+        "github.event.workflow_run.head_branch == github.event.repository.default_branch && "
+        "github.event.workflow_run.head_repository.full_name == github.repository")
     assert veri["concurrency"]["group"] == (
         "kalite-kapisi-uyari-${{ github.event.workflow_run.name }}")
 
@@ -109,6 +111,7 @@ def test_kalite_basarili_main_kosusu_acik_issueyu_kapatir(tmp_path):
     gh.write_text(
         "#!/usr/bin/env bash\n"
         'if [ "$1 $2" = "issue list" ]; then\n'
+        '  printf \'%s\\n\' "$@" >> "$GH_LOG"\n'
         '  printf \'[{"number":58,"title":"Kalite kapısı başarısız: CI"}]\'\n'
         "else\n"
         '  printf \'%s\\n\' "$@" >> "$GH_LOG"\n'
@@ -128,6 +131,10 @@ def test_kalite_basarili_main_kosusu_acik_issueyu_kapatir(tmp_path):
     betik.write_text(_betik("kapat"), encoding="utf-8")
     subprocess.run(["bash", str(betik)], env=ortam, check=True, timeout=30)
     cagrilar = log.read_text(encoding="utf-8").splitlines()
-    assert cagrilar[:7] == [
-        "issue", "close", "58", "--repo", "o/r", "--reason", "completed"]
-    assert "ana dalda yeniden yeşile döndü" in " ".join(cagrilar)
+    assert "issue" in cagrilar and "--state" in cagrilar and "open" in cagrilar
+    close = cagrilar.index("close")
+    assert cagrilar[close - 1:close + 9] == [
+        "issue", "close", "58", "--repo", "o/r", "--reason", "completed",
+        "--comment",
+        "**İş akışı:** CI ana dalda yeniden yeşile döndü. "
+        "**Koşu:** https://ornek/kosu"]
