@@ -369,6 +369,35 @@ jobs:
           rm -rf release-dosyalari
           gh release download "$ETIKET" --dir release-dosyalari
 
+      - name: Sürüm göç duman kapısı (önceki → aday → eskiye dönüş)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          rm -rf goc-eski
+          mkdir -p goc-eski
+          onceki=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [[ -z "$onceki" || "$onceki" == "$ETIKET" ]]; then
+            echo "Önceki yayın yok; göç duman kapısı atlandı."
+            exit 0
+          fi
+          echo "Önceki sürüm: $onceki"
+          gh release download "$onceki" --pattern 'pdf-chat-*-x86_64.AppImage' --dir goc-eski
+          eski=$(find goc-eski -maxdepth 1 -name 'pdf-chat-*-x86_64.AppImage' -type f | head -n 1)
+          aday="release-dosyalari/pdf-chat-$SURUM-x86_64.AppImage"
+          if [[ -z "$eski" || ! -f "$eski" ]]; then
+            echo "HATA: önceki sürüm AppImage indirilemedi." >&2
+            exit 1
+          fi
+          if [[ ! -f "$aday" ]]; then
+            echo "HATA: aday AppImage bulunamadı: $aday" >&2
+            exit 1
+          fi
+          python3 scripts/surum_goc_dumani.py \
+            --eski-appimage "$eski" \
+            --yeni-appimage "$aday" \
+            --gui auto
+
       - name: Release belgelerini üret
         run: |
           set -euo pipefail
