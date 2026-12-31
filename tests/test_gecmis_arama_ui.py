@@ -27,7 +27,8 @@ def test_eslesme_hedefi_turleri():
     assert ui.eslesme_hedefi(_eslesme("main")) == (
         "main", "/tmp/session.toml", None)
     assert ui.eslesme_hedefi(_eslesme("current")) == ("current", None, None)
-    assert ui.eslesme_hedefi(_eslesme("pdf", pdf_path=None)) is None
+    assert ui.eslesme_hedefi(_eslesme("pdf", pdf_path=None)) == (
+        "pdf_file", "/tmp/session.toml", "11111111-aaaa")
     assert ui.eslesme_hedefi(None) is None
 
 
@@ -43,15 +44,15 @@ def test_secim_etiketi_ve_indeksi():
 
 def test_secili_sonuc_oturumu_agir():
     class Secim:
-        def __init__(self, deger):
+        def __init__(self, deger, eslesmeler):
             self.deger = deger
+            self._pdfchat_eslesmeler = eslesmeler
 
         def get(self):
             return self.deger
 
     class FakeApp:
         def __init__(self):
-            self._history_search_matches = [_eslesme("pdf")]
             self.cagri = None
 
         def _load_pdf_session_by_id(self, pdf_path, session_id, win):
@@ -61,11 +62,17 @@ def test_secili_sonuc_oturumu_agir():
             self.cagri = ("main", path, win)
 
     app = FakeApp()
-    ui.open_selected_history_match(app, Secim("1. tez.pdf — user"), "win")
-    assert app.cagri == ("pdf", "/docs/tez.pdf", "11111111-aaaa", "win")
+    eslesmeler = [_eslesme("pdf"), _eslesme(
+        "pdf", pdf_path="/docs/ikinci.pdf",
+        session_id="session_22222222-bbbb")]
+    ui.open_selected_history_match(
+        app, Secim("2. ikinci — user", eslesmeler), "win")
+    assert app.cagri == ("pdf", "/docs/ikinci.pdf", "22222222-bbbb", "win")
+    assert ui.eslesme_hedefi(eslesmeler[1]) == (
+        "pdf", "/docs/ikinci.pdf", "22222222-bbbb")
 
-    app._history_search_matches = [_eslesme("main")]
-    ui.open_selected_history_match(app, Secim("1. dosya — user"), "win")
+    ui.open_selected_history_match(
+        app, Secim("1. dosya — user", [_eslesme("main")]), "win")
     assert app.cagri == ("main", "/tmp/session.toml", "win")
 
 

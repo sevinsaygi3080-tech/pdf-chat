@@ -8,11 +8,14 @@ def eslesme_hedefi(eslesme):
     """Arama sonucunu yüklenecek oturum hedefiyle eşleştirir."""
     if eslesme is None:
         return None
-    if eslesme.source_kind == "pdf" and eslesme.pdf_path and eslesme.session_id:
+    if eslesme.source_kind == "pdf" and eslesme.session_id:
         sid = eslesme.session_id
         if sid.startswith("session_"):
             sid = sid[len("session_"):]
-        return ("pdf", eslesme.pdf_path, sid)
+        if eslesme.pdf_path:
+            return ("pdf", eslesme.pdf_path, sid)
+        if eslesme.file:
+            return ("pdf_file", eslesme.file, sid)
     if eslesme.source_kind == "main" and eslesme.file:
         return ("main", eslesme.file, None)
     if eslesme.source_kind == "current":
@@ -70,8 +73,8 @@ def open_history_search(self):
         command=lambda: self._open_selected_history_match(secim, win),
     )
     ac_btn.pack(side="left")
-    self._history_search_secim = secim
-    self._history_search_ac_btn = ac_btn
+    win._pdfchat_arama_secim = secim
+    win._pdfchat_arama_ac = ac_btn
     report = ctk.CTkTextbox(win, wrap="word", font=ctk.CTkFont(size=12))
     report.pack(fill="both", expand=True, padx=12, pady=(6, 4))
     copy_btn = ctk.CTkButton(
@@ -99,6 +102,11 @@ def run_history_search(self, entry, status, report, search_btn):
     log = _uygulama.log
     search_all_history = _uygulama.search_all_history
     thread_tracker = _uygulama.thread_tracker
+    try:
+        if str(search_btn.cget("state")) == "disabled":
+            return
+    except Exception:
+        pass
     keyword = entry.get().strip()
     if not keyword:
         return
@@ -135,9 +143,14 @@ def show_history_report(self, status, report, search_btn, result):
     report.delete("1.0", "end")
     report.insert("1.0", text)
     n = len(result.matches)
-    self._history_search_matches = list(result.matches)
-    secim = getattr(self, "_history_search_secim", None)
-    ac_btn = getattr(self, "_history_search_ac_btn", None)
+    try:
+        win = report.winfo_toplevel()
+    except Exception:
+        win = None
+    secim = getattr(win, "_pdfchat_arama_secim", None) if win else None
+    ac_btn = getattr(win, "_pdfchat_arama_ac", None) if win else None
+    if secim is not None:
+        secim._pdfchat_eslesmeler = list(result.matches)
     if secim is not None and ac_btn is not None:
         if result.matches:
             etiketler = [secim_etiketi(i + 1, m)
@@ -177,18 +190,40 @@ def open_selected_history_match(self, secim, win):
     import pdf_chat_app_v44 as _uygulama
     _ui_dili = _uygulama._ui_dili
     _ui_metin = _uygulama._ui_metin
-    matches = getattr(self, "_history_search_matches", [])
+    matches = getattr(secim, "_pdfchat_eslesmeler", [])
     idx = secim_indeksi(secim.get())
     if idx < 0 or idx >= len(matches):
         return
-    hedef = eslesme_hedefi(matches[idx])
+    eslesme = matches[idx]
+    hedef = eslesme_hedefi(eslesme)
     if hedef is None:
         return
     tur, dosya, sid = hedef
     if tur == "pdf":
         self._load_pdf_session_by_id(dosya, sid, win)
+    elif tur == "pdf_file":
+        pdf_yolu = None
+        for yuklu in getattr(self, "pdfs", {}):
+            try:
+                if Path(_uygulama._get_pdf_session_path(yuklu)).resolve() == Path(dosya).resolve():
+                    pdf_yolu = yuklu
+                    break
+            except Exception:
+                continue
+        if pdf_yolu is None:
+            _uygulama.messagebox.showwarning(
+                _ui_metin(_ui_dili(), "hata_baslik"),
+                _ui_metin(_ui_dili(), "oturum_verisi_yok"))
+            return
+        self._load_pdf_session_by_id(pdf_yolu, sid, win)
     elif tur == "main":
         self._load_session_file(dosya, win)
     else:
         win.destroy()
+        msg_idx = getattr(eslesme, "message_index", None)
+        if msg_idx is not None and hasattr(self, "msg_area"):
+            try:
+                self.msg_area.reveal_message_index(msg_idx)
+            except Exception:
+                pass
         self._set_status("ok", _ui_metin(_ui_dili(), "gecerli_sohbet_sonucu"))
