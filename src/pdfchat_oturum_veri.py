@@ -11,6 +11,7 @@ import os
 import tempfile
 import time
 import uuid
+from datetime import datetime
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -133,12 +134,45 @@ def mesaj_kimligini_ata(mesaj: Any) -> str | None:
     return kimlik
 
 
+CAKISMA_SINIRI = 20
+
+
+def _mesaj_icerigi(mesaj: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in mesaj.items() if k not in MESAJ_META_ANAHTARLARI}
+
+
+def oturum_cakismalarini_oku(data: dict[str, Any],
+                             session_key: str) -> list[dict[str, Any]]:
+    ham = data.get("_conflicts")
+    if not isinstance(ham, dict):
+        return []
+    kayitlar = ham.get(session_key)
+    if not isinstance(kayitlar, list):
+        return []
+    return [k for k in kayitlar if isinstance(k, dict)]
+
+
+def oturum_cakismalarini_ekle(data: dict[str, Any], session_key: str,
+                              cakismalar: list[dict[str, Any]]) -> None:
+    if not cakismalar:
+        return
+    tumu = data.get("_conflicts")
+    if not isinstance(tumu, dict):
+        tumu = {}
+    mevcut = [k for k in tumu.get(session_key, []) if isinstance(k, dict)] \
+        if isinstance(tumu.get(session_key), list) else []
+    mevcut.extend(cakismalar)
+    tumu[session_key] = mevcut[-CAKISMA_SINIRI:]
+    data["_conflicts"] = tumu
+
+
 def oturum_mesajlarini_birlestir(
     disk_messages: Any,
     gelen_messages: Any,
     tombstones: dict[str, int],
     deleted_ids: Any = None,
     esit_revizyon_yerel_korur: bool = False,
+    cakismalar: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     disk = mesaj_kayitlarini_hazirla(disk_messages)
     disk_by_id = {kayit["id"]: kayit for kayit in disk}
@@ -173,6 +207,15 @@ def oturum_mesajlarini_birlestir(
                 rev = max(eski["rev"], gelen_rev)
             elif (gelen_rev < eski["rev"] or
                   (esit_revizyon_yerel_korur and gelen_rev == eski["rev"])):
+                if cakismalar is not None:
+                    cakismalar.append({
+                        "id": kimlik,
+                        "winner": "yerel",
+                        "local": {"rev": eski["rev"],
+                                  **_mesaj_icerigi(eski)},
+                        "incoming": {"rev": gelen_rev, **_mesaj_icerigi(kayit)},
+                        "zaman": datetime.now().isoformat(timespec="seconds"),
+                    })
                 kayit = {k: v for k, v in eski.items()
                          if k not in MESAJ_META_ANAHTARLARI}
                 ham_mesaj.clear()
@@ -180,6 +223,15 @@ def oturum_mesajlarini_birlestir(
                 rev = max(eski["rev"] + (gelen_rev == eski["rev"]),
                           gelen_rev)
             else:
+                if cakismalar is not None:
+                    cakismalar.append({
+                        "id": kimlik,
+                        "winner": "gelen",
+                        "local": {"rev": eski["rev"],
+                                  **_mesaj_icerigi(eski)},
+                        "incoming": {"rev": gelen_rev, **_mesaj_icerigi(kayit)},
+                        "zaman": datetime.now().isoformat(timespec="seconds"),
+                    })
                 rev = max(eski["rev"] + 1, gelen_rev)
             kayit["id"] = kimlik
             kayit["rev"] = rev
@@ -342,14 +394,16 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                                 gelen_mezarlar.get(kimlik, 0))
                     for kimlik in set(yerel_mezarlar) | set(gelen_mezarlar)
                 }
+                cakismalar: list[dict[str, Any]] = []
                 mesajlar, mezarlar = oturum_mesajlarini_birlestir(
                     yerel_mesajlar, gelen_mesajlar, mezarlar,
-                    esit_revizyon_yerel_korur=True)
+                    esit_revizyon_yerel_korur=True, cakismalar=cakismalar)
                 if mesajlar:
                     birlesik[anahtar] = mesajlar
                 else:
                     birlesik.pop(anahtar, None)
                 oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
+                oturum_cakismalarini_ekle(birlesik, anahtar, cakismalar)
 
             meta = dict(disk_meta or gelen_meta)
             for alan in ("pdf_path", "doc_id"):

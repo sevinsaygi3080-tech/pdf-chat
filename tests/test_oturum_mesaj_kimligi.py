@@ -234,3 +234,24 @@ def test_eski_mesaj_kimligi_konumdan_bagimsizdir():
     ])
     assert {m['content']: m['id'] for m in a} == {
         m['content']: m['id'] for m in b}
+
+
+def test_cakisan_duzenleme_kurtarma_kaydina_alir(tmp_path):
+    pdf = _pdf(tmp_path / "cakisma.pdf")
+    sid = "20261231_107000_aaaa9999"
+    ilk = _sakla(pdf, sid, [{"role": "user", "content": "ilk"}])
+    kimlik = ilk[0]["id"]
+    gelen = [{"id": kimlik, "rev": 1, "role": "user",
+              "content": "düzenlendi"}]
+    cakismalar = app.save_pdf_session(str(pdf), sid, gelen)
+    assert len(cakismalar) == 1
+    assert cakismalar[0]["local"]["content"] == "ilk"
+    assert cakismalar[0]["incoming"]["content"] == "düzenlendi"
+    assert cakismalar[0]["winner"] == "gelen"
+
+    raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    kayit = raw["_conflicts"][app._session_key(sid)]
+    assert len(kayit) == 1 and kayit[0]["local"]["content"] == "ilk"
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert sonuc[0]["content"] == "düzenlendi"
+    assert sonuc[0]["rev"] == 2
