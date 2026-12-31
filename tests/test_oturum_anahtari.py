@@ -30,8 +30,13 @@ def test_oturum_kaydet_oku_yuvarlama_seferi(tmp_path):
     msgs = [{"role": "user", "content": "merhaba"},
             {"role": "assistant", "content": "selam"}]
     app.save_pdf_session(pdf, sid, msgs)
-    assert app.load_pdf_session(pdf, sid) == msgs
-    assert app.load_pdf_session(pdf, f"session_{sid}") == msgs
+    yuklu = app.load_pdf_session(pdf, sid)
+    assert [{k: v for k, v in m.items() if k not in ("id", "rev")}
+            for m in yuklu] == [
+        {k: v for k, v in m.items() if k not in ("id", "rev")}
+        for m in msgs]
+    yuklu2 = app.load_pdf_session(pdf, f"session_{sid}")
+    assert [m["id"] for m in yuklu2] == [m["id"] for m in yuklu]
 
 
 def test_load_all_tum_pdfler_ham_id_ile_bulunur(tmp_path):

@@ -12,6 +12,13 @@ from pathlib import Path
 import pdf_chat_app_v44 as app
 
 
+def _icerik(mesajlar):
+    if mesajlar is None:
+        return None
+    return [{k: v for k, v in m.items() if k not in ("id", "rev")}
+            for m in mesajlar]
+
+
 def _pdf(path: Path, icerik: bytes) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(icerik)
@@ -26,8 +33,8 @@ def test_ayni_adli_farkli_pdfler_ayri_gecmis_tutulur(tmp_path):
     app.save_pdf_session(str(b), sid, [{"role": "user", "content": "B"}])
 
     assert app._get_pdf_session_path(str(a)) != app._get_pdf_session_path(str(b))
-    assert app.load_pdf_session(str(a), sid) == [{"role": "user", "content": "A"}]
-    assert app.load_pdf_session(str(b), sid) == [{"role": "user", "content": "B"}]
+    assert _icerik(app.load_pdf_session(str(a), sid)) == [{"role": "user", "content": "A"}]
+    assert _icerik(app.load_pdf_session(str(b), sid)) == [{"role": "user", "content": "B"}]
     assert not (Path(app.CONFIG.PDF_SESSIONS_DIR) / "kitap.pdf.toml").exists()
 
 
@@ -41,7 +48,7 @@ def test_tasinan_pdfnin_gecmisi_icerikle_bulunur(tmp_path):
 
     shutil.move(str(eski), str(yeni))
 
-    assert app.load_pdf_session(str(yeni), sid) == mesaj
+    assert _icerik(app.load_pdf_session(str(yeni), sid)) == _icerik(mesaj)
 
 
 def test_eski_ad_bazli_oturum_icerik_kimligine_tasinir(tmp_path):
@@ -56,14 +63,14 @@ def test_eski_ad_bazli_oturum_icerik_kimligine_tasinir(tmp_path):
     app.tomli_w.dump(veri, eski.open("wb"))
     eski.with_name(eski.name + ".migrated").unlink(missing_ok=True)
 
-    assert app.load_pdf_session(str(pdf), sid) == [
+    assert _icerik(app.load_pdf_session(str(pdf), sid)) == [
         {"role": "user", "content": "eski mesaj"}
     ]
     yeni = Path(app._get_pdf_session_path(str(pdf)))
     assert yeni.exists()
     assert not eski.exists()
     assert eski.with_name(eski.name + ".migrated").exists()
-    assert app.load_pdf_session(str(pdf), sid) == [
+    assert _icerik(app.load_pdf_session(str(pdf), sid)) == [
         {"role": "user", "content": "eski mesaj"}
     ]
 
@@ -95,7 +102,7 @@ def test_bozuk_oturum_dosyasi_kenara_alinir(tmp_path):
 
     app.save_pdf_session(str(pdf), sid, mesaj)
 
-    assert app.load_pdf_session(str(pdf), sid) == mesaj
+    assert _icerik(app.load_pdf_session(str(pdf), sid)) == _icerik(mesaj)
     assert list(hedef.parent.glob("*.bozuk"))
     assert not list(hedef.parent.glob(f"{hedef.stem}.*.toml"))
 
@@ -105,7 +112,7 @@ def test_olmayan_pdf_yol_kimligiyle_calisir(tmp_path):
     sid = "20261230_104000_eeee5555"
     app.save_pdf_session(yok, sid, [{"role": "user", "content": "yol"}])
     assert Path(app._get_pdf_session_path(yok)).name.startswith("path-")
-    assert app.load_pdf_session(yok, sid) == [{"role": "user", "content": "yol"}]
+    assert _icerik(app.load_pdf_session(yok, sid)) == [{"role": "user", "content": "yol"}]
 
 
 def test_okunamayan_pdf_sonradan_okununca_oturum_tasinir(tmp_path):
@@ -116,9 +123,9 @@ def test_okunamayan_pdf_sonradan_okununca_oturum_tasinir(tmp_path):
     assert Path(app._get_pdf_session_path(str(pdf_yolu))).name.startswith("path-")
 
     _pdf(pdf_yolu, b"%PDF-1.4 sonradan okunur")
-    assert app.load_pdf_session(str(pdf_yolu), sid) == mesaj
+    assert _icerik(app.load_pdf_session(str(pdf_yolu), sid)) == _icerik(mesaj)
     assert Path(app._get_pdf_session_path(str(pdf_yolu))).name.startswith("pdf-")
-    assert app.load_pdf_session(str(pdf_yolu), sid) == mesaj
+    assert _icerik(app.load_pdf_session(str(pdf_yolu), sid)) == _icerik(mesaj)
 
 
 def test_okunamayan_pdf_okuma_sonrasi_eski_icerk_oturumu_bulunur(tmp_path):
@@ -128,7 +135,7 @@ def test_okunamayan_pdf_okuma_sonrasi_eski_icerk_oturumu_bulunur(tmp_path):
     app.save_pdf_session(str(pdf_yolu), sid, mesaj)
     pdf_yolu.unlink()
 
-    assert app.load_pdf_session(str(pdf_yolu), sid) == mesaj
+    assert _icerik(app.load_pdf_session(str(pdf_yolu), sid)) == _icerik(mesaj)
 
 
 def test_sahipsiz_eski_oturum_tasinmaz(tmp_path):
@@ -163,11 +170,11 @@ def test_ayni_icerikli_ikinci_eski_oturum_birlesir(tmp_path):
             app._session_key(sid): [{"role": "user", "content": metin}],
         }, eski.open("wb"))
 
-    assert app.load_pdf_session(str(p1), sid1) == [
+    assert _icerik(app.load_pdf_session(str(p1), sid1)) == [
         {"role": "user", "content": "birinci"}]
-    assert app.load_pdf_session(str(p2), sid2) == [
+    assert _icerik(app.load_pdf_session(str(p2), sid2)) == [
         {"role": "user", "content": "ikinci"}]
-    assert app.load_pdf_session(str(p1), sid1) == [
+    assert _icerik(app.load_pdf_session(str(p1), sid1)) == [
         {"role": "user", "content": "birinci"}]
 
 
@@ -189,10 +196,10 @@ def test_restore_tasinan_pdf_tek_kayit_ve_sayaclar(tmp_path):
     nesne.history = []
     nesne._restore_pdf_histories(veri, {str(yeni)}, str(yeni), sid)
 
-    assert nesne.pdf_histories == {str(yeni): mesajlar}
+    assert _icerik(nesne.pdf_histories[str(yeni)]) == _icerik(mesajlar)
     assert nesne._query_counter == 3
     assert nesne._response_counter == 3
-    assert nesne.history == mesajlar
+    assert _icerik(nesne.history) == _icerik(mesajlar)
 
 
 def test_silinen_son_cift_oturumu_diskten_siler(tmp_path):
@@ -206,7 +213,7 @@ def test_silinen_son_cift_oturumu_diskten_siler(tmp_path):
     nesne.history = list(cift)
     nesne.pdf_histories = {str(pdf): list(cift)}
     nesne.session_id = sid
-    nesne._save_pdf_sessions = lambda: None
+    nesne._save_pdf_sessions = lambda **kwargs: None
     nesne._load_history_to_ui = lambda h: None
     nesne._set_status = lambda k, t: None
 
