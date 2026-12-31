@@ -53,7 +53,7 @@ def _komut(cmd: list[str], *, env: dict[str, str] | None = None,
 
 def _gecici_kok(tercih: str | None = None) -> Path:
     if tercih:
-        kok = Path(tercih)
+        kok = Path(tercih).resolve()
         kok.mkdir(parents=True, exist_ok=True)
         return kok
     adaylar = [Path(tempfile.gettempdir()), _KOK]
@@ -95,8 +95,14 @@ def _appimage_cikar(appimage: Path, hedef: Path, *, timeout: int) -> Path:
     if not os.access(appimage, os.X_OK):
         appimage.chmod(appimage.stat().st_mode | 0o111)
     hedef.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ)
-    env.setdefault("TMPDIR", str(hedef))
+    env = {
+        "PATH": os.environ.get(
+            "PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"),
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+        "TZ": os.environ.get("TZ", "UTC"),
+        "HOME": str(hedef),
+        "TMPDIR": str(hedef),
+    }
     _komut([str(appimage), "--appimage-extract"], cwd=hedef, env=env,
            timeout=timeout, ad="AppImage aç")
     kok = hedef / "squashfs-root"
@@ -112,7 +118,18 @@ def _gomulu_calistir(kok: Path, betik: str, args: list[str], env: dict[str, str]
     betik_yolu = work / f"{ad.replace(' ', '_')}.py"
     betik_yolu.write_text(betik, encoding="utf-8")
     ortam = dict(env)
-    ortam["PYTHONPATH"] = str(kok / "usr" / "src")
+    usr = kok / "usr"
+    ortam["LD_LIBRARY_PATH"] = str(usr / "lib")
+    ortam["PYTHONHOME"] = str(usr)
+    ortam["PYTHONPATH"] = ":".join([
+        str(usr / "src"), str(usr / "lib" / "python3.12" / "site-packages")])
+    ortam["TIKTOKEN_CACHE_DIR"] = str(usr / "share" / "tiktoken")
+    ortam["PDFCHAT_BUNDLED_NLTK_DATA"] = str(usr / "share" / "pdfchat" / "nltk-data")
+    ortam["TCL_LIBRARY"] = str(usr / "share" / "tcltk" / "tcl8.6")
+    ortam["TK_LIBRARY"] = str(usr / "share" / "tcltk" / "tk8.6")
+    ortam["PATH"] = str(usr / "bin") + ":" + ortam.get("PATH", "")
+    if (usr / "bin" / "tesseract").is_file():
+        ortam["TESSDATA_PREFIX"] = str(usr / "share" / "tessdata")
     sonuc = _komut(
         [str(kok / "usr" / "bin" / "python3"), str(betik_yolu), *args],
         env=ortam, cwd=kok, timeout=timeout, ad=ad)
@@ -133,10 +150,11 @@ mesajlar = [
     {"role": "user", "content": "surum gocu eski soru"},
     {"role": "assistant", "content": "surum gocu eski yanit",
      "sources": [1], "confidence": "yuksek"},
+    {"role": "user", "content": "surum gocu silinecek"},
 ]
 app.save_pdf_session(pdf, sid, mesajlar)
 yuklenen = app.load_pdf_session(pdf, sid)
-assert yuklenen is not None and len(yuklenen) == 2, yuklenen
+assert yuklenen is not None and len(yuklenen) == 3, yuklenen
 assert yuklenen[0]["content"] == "surum gocu eski soru"
 print("GOC_ESKI_KAYIT_OK")
 """
@@ -148,15 +166,23 @@ import pdf_chat_app_v44 as app
 pdf, sid = sys.argv[1], sys.argv[2]
 msgs = app.load_pdf_session(pdf, sid)
 assert msgs is not None, "eski oturum yüklenemedi"
-assert len(msgs) == 2, msgs
+assert len(msgs) == 3, msgs
 assert msgs[0]["content"] == "surum gocu eski soru", msgs
 assert msgs[1]["content"] == "surum gocu eski yanit", msgs
+assert msgs[1].get("sources") == [1], msgs
+assert msgs[1].get("confidence") == "yuksek", msgs
 assert all(isinstance(m.get("id"), str) and m["id"] for m in msgs), msgs
+silinecek = next(m for m in msgs if m["content"] == "surum gocu silinecek")
+msgs = [m for m in msgs if m["content"] != "surum gocu silinecek"]
 msgs.append({"role": "user", "content": "surum gocu yeni mesaj"})
-app.save_pdf_session(pdf, sid, msgs)
+app.save_pdf_session(pdf, sid, msgs, deleted_ids=[silinecek["id"]])
 sonra = app.load_pdf_session(pdf, sid)
 assert sonra is not None and len(sonra) == 3, sonra
-assert sonra[-1]["content"] == "surum gocu yeni mesaj", sonra
+contents = [m.get("content") for m in sonra]
+assert "surum gocu silinecek" not in contents, contents
+assert "surum gocu yeni mesaj" in contents, contents
+yanit = next(m for m in sonra if m["content"] == "surum gocu eski yanit")
+assert yanit.get("sources") == [1] and yanit.get("confidence") == "yuksek", yanit
 raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(pdf))
 assert raw["_meta"].get("schema_version", 0) >= 2, raw.get("_meta")
 print("GOC_YUKSELTME_OK")
@@ -172,6 +198,10 @@ assert msgs is not None, "eski sürüm yeni oturumu okuyamadı"
 contents = [m.get("content") for m in msgs]
 assert "surum gocu eski soru" in contents, contents
 assert "surum gocu yeni mesaj" in contents, contents
+assert "surum gocu silinecek" not in contents, contents
+yanit = next(m for m in msgs if m["content"] == "surum gocu eski yanit")
+assert yanit.get("sources") == [1] and yanit.get("confidence") == "yuksek", yanit
+msgs.append({"role": "user", "content": "surum gocu eski ek"})
 app.save_pdf_session(pdf, sid, msgs)
 print("GOC_GERI_OK")
 """
@@ -185,24 +215,35 @@ msgs = app.load_pdf_session(pdf, sid)
 assert msgs is not None, "eski sürüm yazdıktan sonra aday oturumu okuyamadı"
 contents = [m.get("content") for m in msgs]
 assert "surum gocu eski soru" in contents, contents
+assert "surum gocu eski yanit" in contents, contents
 assert "surum gocu yeni mesaj" in contents, contents
+assert "surum gocu eski ek" in contents, contents
+assert "surum gocu silinecek" not in contents, contents
+yanit = next(m for m in msgs if m["content"] == "surum gocu eski yanit")
+assert yanit.get("sources") == [1] and yanit.get("confidence") == "yuksek", yanit
 assert all(isinstance(m.get("id"), str) and m["id"] for m in msgs), msgs
 print("GOC_SON_KONTROL_OK")
 """
 
-_V318_GOC = """
+_V318_GOC = r"""
+import json
 import os
 import sys
 import pdf_chat_app_v44 as app
 
 pdf, sid = sys.argv[1], sys.argv[2]
 eski_yol = app._legacy_pdf_session_path(pdf)
-app._pdf_oturum_dosyasini_yaz(eski_yol, {
-    "_meta": {"pdf_path": pdf, "app_version": "3.18.0"},
-    app._session_key(sid): [
-        {"role": "user", "content": "v318 eski soru"},
-    ],
-})
+os.makedirs(os.path.dirname(eski_yol), exist_ok=True)
+with open(eski_yol, "w", encoding="utf-8") as f:
+    f.write(
+        "session_" + sid + " = [\n"
+        '    { role = "user", content = "v318 eski soru" },\n'
+        "]\n\n"
+        "[_meta]\n"
+        "pdf_path = " + json.dumps(pdf) + "\n"
+        'app_version = "3.18.0"\n'
+    )
+assert not os.path.exists(app._get_pdf_session_path(pdf))
 msgs = app.load_pdf_session(pdf, sid)
 assert msgs is not None and msgs[0]["content"] == "v318 eski soru", msgs
 yeni_yol = app._get_pdf_session_path(pdf)

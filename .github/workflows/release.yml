@@ -376,8 +376,18 @@ jobs:
           set -euo pipefail
           rm -rf goc-eski
           mkdir -p goc-eski
-          onceki=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
-          if [[ -z "$onceki" || "$onceki" == "$ETIKET" ]]; then
+          mapfile -t surumler < <(
+            gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' \
+              | sed 's/^v//' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -Vu
+          )
+          onceki=""
+          for surum_etiketi in "${surumler[@]}"; do
+            if [[ "$surum_etiketi" == "${SURUM#v}" ]]; then
+              break
+            fi
+            onceki="v$surum_etiketi"
+          done
+          if [[ -z "$onceki" ]]; then
             echo "Önceki yayın yok; göç duman kapısı atlandı."
             exit 0
           fi
