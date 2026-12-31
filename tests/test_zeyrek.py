@@ -170,3 +170,29 @@ def test_repeated_verb_analysis_does_not_mutate_stems_or_cache():
         assert first and first[0] and first[0][0].lemma != 'Unk'
         assert all(analyzer.analyze_word(word)==first for _ in range(5))
         assert analyzer.analyze(word)==first
+
+def test_external_flat_parse_list_compatibility():
+    from collections import namedtuple
+
+    Parse = namedtuple("Parse", "word lemma pos morphemes formatted")
+
+    class ExternalFlat:
+        def analyze_word(self, word):
+            return [
+                Parse(word, "kitap", "Noun", ["Noun"], "[kitap:Noun] kitap:Noun+A3sg"),
+                Parse(word, "Kitap", "Noun", ["Noun"], "[Kitap:Noun,Prop] Kitap:Noun+A3sg"),
+            ]
+
+    lemmatizer = app.TurkishLemmatizer()
+    lemmatizer._analyzer = ExternalFlat()
+    lemmatizer._available = True
+    assert lemmatizer.get_stem("kitabı") == "kitap"
+    assert "kitap" in lemmatizer.get_all_forms("kitapların")
+
+
+def test_zeyrek_resources_dir_finds_packaged_fallback(tmp_path):
+    kaynak = tmp_path / "zeyrek" / "resources"
+    (kaynak / "tr").mkdir(parents=True)
+    (kaynak / "tr" / "master-dictionary.dict").write_text("x", encoding="utf-8")
+    assert z._zeyrek_resources_dir(tmp_path) == kaynak
+
