@@ -17,6 +17,15 @@ def test_release_akisi_tetik_ve_izin():
     assert "scripts/surum_etiketi_dogrula.py" in y
 
 
+def test_tam_test_release_ile_ayni_refi_kullanir():
+    tam = (KOK / ".github" / "workflows" / "tam-test.yml").read_text(encoding="utf-8")
+    rel = AKIS.read_text(encoding="utf-8")
+    assert "ref:" in tam
+    assert "ref: ${{ inputs.ref || github.ref }}" in tam
+    tam_blok = rel.split("\n  tam_test:\n", 1)[1].split("\n  hazirla:\n", 1)[0]
+    assert "ref: ${{ github.event.inputs.etiket || github.ref_name }}" in tam_blok
+
+
 def test_release_akisi_appimage_ve_exe_derler():
     y = AKIS.read_text(encoding="utf-8")
     assert y.count("PDFCHAT_META_GUNCELLE: '0'") == 2

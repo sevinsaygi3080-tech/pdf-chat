@@ -57,6 +57,7 @@ jobs:
     uses: ./.github/workflows/tam-test.yml
     with:
       isci: '4'
+      ref: ${{ github.event.inputs.etiket || github.ref_name }}
 
   hazirla:
     needs:

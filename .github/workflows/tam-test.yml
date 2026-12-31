@@ -10,12 +10,22 @@ on:
         required: false
         default: '4'
         type: string
+      ref:
+        description: 'Test edilecek git ref (boşsa mevcut ref)'
+        required: false
+        default: ''
+        type: string
   workflow_call:
     inputs:
       isci:
         description: 'Paralel xdist işçi sayısı (varsayılan 4)'
         required: false
         default: '4'
+        type: string
+      ref:
+        description: 'Test edilecek git ref'
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -37,6 +47,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Set up Python venv
         run: |
