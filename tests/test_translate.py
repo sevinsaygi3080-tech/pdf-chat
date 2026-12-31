@@ -271,6 +271,7 @@ def test_paket_indir_bozuk_eski_kurulusu_onarir(tmp_path, monkeypatch):
     assert kalanlar == ["en_tr"], kalanlar
 
 
+@pytest.mark.slow
 def test_paket_indir_sha_uyusmazligi_reddi(tmp_path, monkeypatch):
     monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path))
     bilgi = dict(tr.PAKETLER["it_en"])
@@ -413,6 +414,7 @@ def test_motor_eksik_pakette_anlasilir_hata(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(not os.environ.get("PDFCHAT_TRANSLATE_E2E"),
                     reason="gerçek paket indirmesi gerekir (PDFCHAT_TRANSLATE_E2E=1)")
+@pytest.mark.slow
 def test_gercek_paketle_uctan_uca(monkeypatch, tmp_path):
     """Uçtan uca: gerçek indirme + gerçek çeviri (yalnız açık koşumda)."""
     monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path))
@@ -428,6 +430,7 @@ def test_gercek_paketle_uctan_uca(monkeypatch, tmp_path):
         motor.kapat()
 
 
+@pytest.mark.slow
 def test_sayfa_metnini_dille_yaz_ceviri_istegi():
     """'sayfa N metnini ingilizce yaz' — çeviri fiili olmadan dil-hedefli yazım.
 

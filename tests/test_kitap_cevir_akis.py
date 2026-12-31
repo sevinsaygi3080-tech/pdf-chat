@@ -5,6 +5,8 @@ import json
 import threading
 import time
 
+import pytest
+
 import pdf_chat_app_v44 as app_mod
 from test_kutuphane import GUI, _kur
 
@@ -64,6 +66,7 @@ def _ceviri_fn(cagrilar):
 
 
 @GUI
+@pytest.mark.slow
 def test_kitap_cevir_baslat_tamamlanir_ve_devam_eder(monkeypatch, tmp_path):
     cagrilar = []
     app = _kurulum(monkeypatch, tmp_path, _ceviri_fn(cagrilar))
@@ -107,6 +110,7 @@ def test_kitap_cevir_baslat_tamamlanir_ve_devam_eder(monkeypatch, tmp_path):
 
 
 @GUI
+@pytest.mark.slow
 def test_kitap_cevir_duraklat_ve_iptal(monkeypatch, tmp_path):
     basladi = threading.Event()
     serbest = threading.Event()

@@ -18,7 +18,6 @@ import subprocess
 import sys
 
 import pytest
-
 from pypdf import PdfWriter
 
 KOK = pathlib.Path(__file__).resolve().parents[1]

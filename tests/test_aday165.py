@@ -12,9 +12,12 @@ import sys
 import textwrap
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
+@pytest.mark.slow
 def test_165_uygulama_sistem_dizinini_ortama_yazar(tmp_path):
     ortam = {k: v for k, v in os.environ.items()
              if k not in ("PDFCHAT_SYSTEM_DIR", "NLTK_DATA")}
