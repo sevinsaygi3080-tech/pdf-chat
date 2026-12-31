@@ -1,0 +1,150 @@
+"""Oturum mesaj kimliği/revizyonu ve çoklu-örnek birleştirme testleri."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pdf_chat_app_v44 as app
+
+
+def _pdf(path: Path, icerik: bytes = b"%PDF-1.4 test") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(icerik)
+    return path
+
+
+def _icerik(mesajlar):
+    return [{k: v for k, v in m.items() if k not in ("id", "rev")}
+            for m in mesajlar]
+
+
+def _sakla(pdf: Path, sid: str, mesajlar):
+    app.save_pdf_session(str(pdf), sid, mesajlar)
+    return app.load_pdf_session(str(pdf), sid)
+
+
+def test_kayit_kalici_mesaj_kimligi_ve_revizyon_tasir(tmp_path):
+    pdf = _pdf(tmp_path / "kimlik.pdf")
+    sid = "20261231_100000_aaaa1111"
+    ilk = _sakla(pdf, sid, [{"role": "user", "content": "soru"}])
+
+    assert ilk[0]["id"].startswith("msg-")
+    assert ilk[0]["rev"] == 1
+    tekrar = app.load_pdf_session(str(pdf), sid)
+    assert tekrar[0]["id"] == ilk[0]["id"]
+
+    raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    assert raw["_meta"]["schema_version"] == app._OTURUM_SEMA_SURUMU
+    assert raw["_meta"]["session_revisions"][app._session_key(sid)] >= 1
+    assert raw[app._session_key(sid)][0]["id"] == ilk[0]["id"]
+
+
+def test_eski_mesajlar_kararli_kimlik_alir(tmp_path):
+    pdf = _pdf(tmp_path / "eski.pdf")
+    sid = "20261231_101000_bbbb2222"
+    hedef = Path(app._get_pdf_session_path(str(pdf)))
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    app._pdf_oturum_dosyasini_yaz(str(hedef), {
+        "_meta": {"pdf_path": str(pdf)},
+        app._session_key(sid): [
+            {"role": "user", "content": "eski soru"},
+            {"role": "assistant", "content": "eski yanit"},
+        ],
+    })
+
+    ilk = app.load_pdf_session(str(pdf), sid)
+    ikinci = app.load_pdf_session(str(pdf), sid)
+    assert [m["id"] for m in ilk] == [m["id"] for m in ikinci]
+    assert all(m["rev"] == 1 for m in ilk)
+
+    app.save_pdf_session(str(pdf), sid, ilk)
+    raw = app._pdf_oturum_verisini_oku(str(hedef))
+    assert raw[app._session_key(sid)][0]["id"] == ilk[0]["id"]
+    assert raw["_meta"]["schema_version"] == app._OTURUM_SEMA_SURUMU
+
+
+def test_es_zamanli_eklemeler_kaybolmaz(tmp_path):
+    pdf = _pdf(tmp_path / "ekleme.pdf")
+    sid = "20261231_102000_cccc3333"
+    baslangic = _sakla(pdf, sid, [{"role": "user", "content": "kok"}])
+    a = app.load_pdf_session(str(pdf), sid)
+    b = app.load_pdf_session(str(pdf), sid)
+
+    a.append({"role": "assistant", "content": "A ekledi"})
+    app.save_pdf_session(str(pdf), sid, a)
+    b.append({"role": "assistant", "content": "B ekledi"})
+    app.save_pdf_session(str(pdf), sid, b)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert [m["content"] for m in sonuc] == [
+        "kok", "A ekledi", "B ekledi"]
+    assert sonuc[0]["id"] == baslangic[0]["id"]
+    assert len({m["id"] for m in sonuc}) == 3
+
+
+def test_ayni_icerikli_mesajlar_ayri_kimlik_korur(tmp_path):
+    pdf = _pdf(tmp_path / "tekrar.pdf")
+    sid = "20261231_103000_dddd4444"
+    mesajlar = _sakla(pdf, sid, [
+        {"role": "user", "content": "ayni"},
+        {"role": "user", "content": "ayni"},
+    ])
+    assert len(mesajlar) == 2
+    assert mesajlar[0]["id"] != mesajlar[1]["id"]
+
+    app.save_pdf_session(str(pdf), sid, mesajlar + [
+        {"role": "user", "content": "ayni"}])
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert len(sonuc) == 3
+    assert len({m["id"] for m in sonuc}) == 3
+
+
+def test_silme_eski_ornegi_diriltmez(tmp_path):
+    pdf = _pdf(tmp_path / "silme.pdf")
+    sid = "20261231_104000_eeee5555"
+    baslangic = _sakla(pdf, sid, [
+        {"role": "user", "content": "silinecek"},
+        {"role": "assistant", "content": "kalacak"},
+    ])
+    silinecek = baslangic[0]["id"]
+    a = app.load_pdf_session(str(pdf), sid)
+    b = app.load_pdf_session(str(pdf), sid)
+
+    a = [m for m in a if m["id"] != silinecek]
+    app.save_pdf_session(str(pdf), sid, a, deleted_ids=[silinecek])
+    b.append({"role": "assistant", "content": "B nin yeni mesaji"})
+    app.save_pdf_session(str(pdf), sid, b)
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert silinecek not in {m["id"] for m in sonuc}
+    assert [m["content"] for m in sonuc] == [
+        "kalacak", "B nin yeni mesaji"]
+
+    raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    assert silinecek in raw["_tombstones"][app._session_key(sid)]
+
+    app.save_pdf_session(str(pdf), sid, baslangic)
+    sonuc2 = app.load_pdf_session(str(pdf), sid)
+    assert silinecek not in {m["id"] for m in sonuc2}
+
+
+def test_duzenleme_revizyonu_artirir(tmp_path):
+    pdf = _pdf(tmp_path / "duzenleme.pdf")
+    sid = "20261231_105000_ffff6666"
+    ilk = _sakla(pdf, sid, [{"role": "user", "content": "ilk"}])
+    ilk[0]["content"] = "duzenlendi"
+    app.save_pdf_session(str(pdf), sid, ilk)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert sonuc[0]["content"] == "duzenlendi"
+    assert sonuc[0]["id"] == ilk[0]["id"]
+    assert sonuc[0]["rev"] == 2
+
+
+def test_oturum_silme_eski_kopyayi_diriltmez(tmp_path):
+    pdf = _pdf(tmp_path / "tumunu_sil.pdf")
+    sid = "20261231_106000_7777aaaa"
+    baslangic = _sakla(pdf, sid, [{"role": "user", "content": "eski"}])
+    assert app.delete_session_from_pdf(str(pdf), sid) is True
+    assert app.load_pdf_session(str(pdf), sid) is None
+
+    app.save_pdf_session(str(pdf), sid, baslangic)
+    assert app.load_pdf_session(str(pdf), sid) is None

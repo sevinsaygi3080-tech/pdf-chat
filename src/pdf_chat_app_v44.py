@@ -11907,6 +11907,174 @@ def _session_key(session_id: str) -> str:
     return sid if sid.startswith("session_") else f"session_{sid}"
 
 
+_OTURUM_SEMA_SURUMU = 2
+_MESAJ_META_ANAHTARLARI = frozenset(("id", "rev"))
+
+
+def _mesaj_icerik_ozeti(mesaj: dict[str, Any]) -> str:
+    govde = {k: v for k, v in mesaj.items() if k not in _MESAJ_META_ANAHTARLARI}
+    try:
+        ham = json.dumps(govde, sort_keys=True, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        ham = repr(sorted(govde.items(), key=lambda kv: str(kv[0])))
+    return hashlib.sha256(ham.encode("utf-8")).hexdigest()
+
+
+def _eski_mesaj_kimligi(mesaj: dict[str, Any], index: int) -> str:
+    ozet = _mesaj_icerik_ozeti(mesaj)
+    return "msg-" + hashlib.sha256(
+        f"legacy|{index}|{ozet}".encode("utf-8")).hexdigest()[:24]
+
+
+def _gecerli_mesaj_revizyonu(deger: Any) -> int:
+    if isinstance(deger, bool):
+        return 1
+    if isinstance(deger, int) and deger >= 1:
+        return deger
+    return 1
+
+
+def _mesaj_kayitlarini_hazirla(messages: Any) -> list[dict[str, Any]]:
+    if not isinstance(messages, list):
+        return []
+    kayitlar: list[dict[str, Any]] = []
+    for index, mesaj in enumerate(messages):
+        if not isinstance(mesaj, dict):
+            continue
+        kayit = dict(mesaj)
+        kimlik = kayit.get("id")
+        if not isinstance(kimlik, str) or not kimlik.strip():
+            kimlik = _eski_mesaj_kimligi(kayit, index)
+        else:
+            kimlik = kimlik.strip()
+        kayit["id"] = kimlik
+        kayit["rev"] = _gecerli_mesaj_revizyonu(kayit.get("rev"))
+        kayitlar.append(kayit)
+    return kayitlar
+
+
+def _oturum_mezarlarini_oku(data: dict[str, Any], session_key: str) -> dict[str, int]:
+    ham = data.get("_tombstones")
+    if not isinstance(ham, dict):
+        return {}
+    oturum = ham.get(session_key)
+    if not isinstance(oturum, dict):
+        return {}
+    mezarlar: dict[str, int] = {}
+    for kimlik, rev in oturum.items():
+        if isinstance(kimlik, str) and kimlik:
+            mezarlar[kimlik] = _gecerli_mesaj_revizyonu(rev)
+    return mezarlar
+
+
+def _oturum_mezarlarini_yaz(data: dict[str, Any], session_key: str,
+                            mezarlar: dict[str, int]) -> None:
+    tumu = data.get("_tombstones")
+    if not isinstance(tumu, dict):
+        tumu = {}
+    if mezarlar:
+        tumu[session_key] = {str(k): int(v) for k, v in mezarlar.items()}
+    else:
+        tumu.pop(session_key, None)
+    if tumu:
+        data["_tombstones"] = tumu
+    else:
+        data.pop("_tombstones", None)
+
+
+def _oturum_mesajlarini_oku(data: dict[str, Any], session_key: str) -> list[dict[str, Any]]:
+    ham = data.get(session_key)
+    if not isinstance(ham, list):
+        return []
+    mezarlar = _oturum_mezarlarini_oku(data, session_key)
+    return [kayit for kayit in _mesaj_kayitlarini_hazirla(ham)
+            if kayit["id"] not in mezarlar]
+
+
+def _yeni_mesaj_kimligi() -> str:
+    return f"msg-{uuid.uuid4().hex}"
+
+
+def _oturum_mesajlarini_birlestir(
+    disk_messages: Any,
+    gelen_messages: Any,
+    tombstones: dict[str, int],
+    deleted_ids: Any = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    disk = _mesaj_kayitlarini_hazirla(disk_messages)
+    disk_by_id = {kayit["id"]: kayit for kayit in disk}
+    mezarlar = dict(tombstones)
+
+    silinen = {str(k).strip() for k in (deleted_ids or [])
+              if isinstance(k, str) and k.strip()}
+    for kimlik in silinen:
+        mevcut = disk_by_id.get(kimlik)
+        yeni_rev = (mevcut["rev"] if mevcut else 0) + 1
+        mezarlar[kimlik] = max(mezarlar.get(kimlik, 0), yeni_rev)
+
+    gelen: list[dict[str, Any]] = []
+    gorulen_kimlikler: set[str] = set()
+    for ham_mesaj in gelen_messages if isinstance(gelen_messages, list) else []:
+        if not isinstance(ham_mesaj, dict):
+            continue
+        kayit = {k: v for k, v in ham_mesaj.items()
+                 if k not in _MESAJ_META_ANAHTARLARI}
+        ham_kimlik = ham_mesaj.get("id")
+        kimlik = (ham_kimlik.strip()
+                  if isinstance(ham_kimlik, str) and ham_kimlik.strip()
+                  else None)
+        if kimlik and kimlik in gorulen_kimlikler:
+            kimlik = None
+        if kimlik and kimlik in mezarlar:
+            continue
+        if kimlik and kimlik in disk_by_id:
+            eski = disk_by_id[kimlik]
+            rev = eski["rev"]
+            if _mesaj_icerik_ozeti(eski) != _mesaj_icerik_ozeti(kayit):
+                rev += 1
+            kayit["id"] = kimlik
+            kayit["rev"] = rev
+        elif kimlik:
+            kayit["id"] = kimlik
+            kayit["rev"] = _gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
+        else:
+            ozet = _mesaj_icerik_ozeti(kayit)
+            eslesme = next(
+                (aday for aday in disk
+                 if aday["id"] not in gorulen_kimlikler
+                 and aday["id"] not in mezarlar
+                 and _mesaj_icerik_ozeti(aday) == ozet),
+                None,
+            )
+            if eslesme is not None:
+                kayit["id"] = eslesme["id"]
+                kayit["rev"] = eslesme["rev"]
+            else:
+                kayit["id"] = _yeni_mesaj_kimligi()
+                kayit["rev"] = 1
+        if kayit["id"] in gorulen_kimlikler:
+            continue
+        gorulen_kimlikler.add(kayit["id"])
+        gelen.append(kayit)
+
+    gelen_by_id = {kayit["id"]: kayit for kayit in gelen}
+    sonuc: list[dict[str, Any]] = []
+    for eski in disk:
+        kimlik = eski["id"]
+        if kimlik in mezarlar:
+            continue
+        if kimlik in gelen_by_id:
+            sonuc.append(gelen_by_id[kimlik])
+        else:
+            sonuc.append(eski)
+    disk_kimlikleri = set(disk_by_id)
+    for kayit in gelen:
+        if kayit["id"] not in disk_kimlikleri:
+            sonuc.append(kayit)
+
+    return _mesaj_kayitlarini_hazirla(sonuc), mezarlar
+
+
 def _url_host_guvenli_mi(url: str) -> bool:
     """aday-54 (A9): indirme hedefi loopback/özel-ağ/link-local olamaz (SSRF)."""
     import ipaddress
@@ -12005,7 +12173,8 @@ def _pdf_oturum_kilidi(path: str):
                 fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
-def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> None:
+def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict],
+                     deleted_ids: Any = None) -> None:
     """PDF'nin belirli oturumuna mesajları kaydet. Eski oturumları korur."""
     if tomli_w is None:
         log.error("tomli_w yüklü değil - PDF oturumu kaydedilemiyor")
@@ -12017,14 +12186,16 @@ def save_pdf_session(pdf_path: str, session_id: str, messages: list[dict]) -> No
             if not Path(kilit_hedefi).exists():
                 _migrate_path_based_pdf_session(pdf_path)
             _save_pdf_session_locked(
-                pdf_path, session_id, messages, kilit_hedefi)
+                pdf_path, session_id, messages, kilit_hedefi,
+                deleted_ids=deleted_ids)
     except OSError as e:
         log.exception("PDF oturumu kaydedilemedi (kilit/disk hatası): %s — %s",
                       kilit_hedefi, e)
 
 
 def _save_pdf_session_locked(pdf_path: str, session_id: str,
-                             messages: list[dict], path: str) -> None:
+                             messages: list[dict], path: str,
+                             deleted_ids: Any = None) -> None:
 
     # Mevcut veriyi yükle
     data: dict[str, Any] = {}
@@ -12069,22 +12240,42 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
                         "Bozuk dosya kenara alınamadı; asıl yol kullanılacak: "
                         "%s — %s", path, tasima_hatasi)
 
-    # Bu oturum için mesajları GÜNCELLE
+    _sk = _session_key(session_id)
+    disk_mesajlari = data.get(_sk)
+    tombstones = _oturum_mezarlarini_oku(data, _sk)
     if not messages:
-        _sk = _session_key(session_id)
-        if _sk in data:
-            del data[_sk]
+        for kayit in _mesaj_kayitlarini_hazirla(disk_mesajlari):
+            tombstones[kayit["id"]] = max(
+                tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
+        data.pop(_sk, None)
+        birlesik: list[dict[str, Any]] = []
     else:
-        # Mesaj listesinin kopyasını al
-        data[_session_key(session_id)] = (
-            list(messages)
-        )
+        birlesik, tombstones = _oturum_mesajlarini_birlestir(
+            disk_mesajlari, messages, tombstones, deleted_ids)
+        data[_sk] = birlesik
+    _oturum_mezarlarini_yaz(data, _sk, tombstones)
 
+    meta_mevcut = data.get("_meta")
+    if not isinstance(meta_mevcut, dict):
+        meta_mevcut = {}
+    session_revs = meta_mevcut.get("session_revisions")
+    if not isinstance(session_revs, dict):
+        session_revs = {}
+    if birlesik:
+        onceki_rev = session_revs.get(_sk, 0)
+        if isinstance(onceki_rev, bool) or not isinstance(onceki_rev, int):
+            onceki_rev = 0
+        session_revs[_sk] = max(
+            onceki_rev + 1, max(kayit["rev"] for kayit in birlesik))
+    else:
+        session_revs.pop(_sk, None)
     data["_meta"] = {
         "pdf_path": pdf_path,
         "doc_id": _belge_kimligi(pdf_path),
         "updated_at": datetime.now().isoformat(),
         "app_version": APP_VERSION,
+        "schema_version": _OTURUM_SEMA_SURUMU,
+        "session_revisions": session_revs,
     }
 
     # Kaydet
@@ -12096,7 +12287,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
             "PDF oturumu kaydedildi: %s [session=%s, msgs=%d, total_sessions=%d]",
             Path(path).name,
             session_id[:8],
-            len(messages),
+            len(birlesik),
             len(final_sessions),
         )
     except (OSError, ValueError, TypeError) as e:
@@ -12125,7 +12316,7 @@ def _load_pdf_session_locked(pdf_path: str,
 
     try:
         data = _pdf_oturum_verisini_oku(path)
-        messages = data.get(_session_key(session_id))
+        messages = _oturum_mesajlarini_oku(data, _session_key(session_id))
         if messages:
             log.info(
                 "PDF oturumu yüklendi: %s [session=%s, msgs=%d]",
@@ -12133,7 +12324,7 @@ def _load_pdf_session_locked(pdf_path: str,
                 session_id[:8],
                 len(messages),
             )
-            return list(messages)
+            return messages
         return None
     except (OSError, ValueError, KeyError, TypeError) as e:
         # OSError: dosya; ValueError: TOML decode; KeyError/TypeError: format.
@@ -12150,7 +12341,17 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
         data = _pdf_oturum_verisini_oku(path)
         _sk = _session_key(session_id)
         if _sk in data:
+            tombstones = _oturum_mezarlarini_oku(data, _sk)
+            for kayit in _mesaj_kayitlarini_hazirla(data.get(_sk)):
+                tombstones[kayit["id"]] = max(
+                    tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
+            _oturum_mezarlarini_yaz(data, _sk, tombstones)
+            meta = data.get("_meta")
+            if isinstance(meta, dict):
+                revs = meta.get("session_revisions")
+                if isinstance(revs, dict):
+                    revs.pop(_sk, None)
             _pdf_oturum_dosyasini_yaz(path, data)
             log.info("PDF oturumu silindi: %s [session=%s]", path, session_id[:8])
             return True
@@ -12566,19 +12767,20 @@ def load_all_pdf_histories_for_session(session_id: str) -> dict[str, list[dict]]
 
         path = str(Path(CONFIG.PDF_SESSIONS_DIR) / fname)
         try:
-            with open(path, "rb") as f:
-                data = tomllib.load(f)
+            data = _pdf_oturum_verisini_oku(path)
 
             # Bu oturum için kayıt var mı?
             _sk = _session_key(session_id)
-            if _sk in data and isinstance(data[_sk], list):
+            mesajlar = _oturum_mesajlarini_oku(data, _sk)
+            if mesajlar:
                 # PDF path'i meta'dan veya filename'den bul
-                pdf_path = data.get("_meta", {}).get("pdf_path", "")
+                meta = data.get("_meta")
+                pdf_path = meta.get("pdf_path", "") if isinstance(meta, dict) else ""
                 if not pdf_path:
                     # Filename'den tahmin et
                     base = fname.replace(".toml", "").replace("_", " ")
                     pdf_path = base  # Fallback
-                histories[pdf_path] = list(data[_sk])
+                histories[pdf_path] = mesajlar
         except (OSError, KeyError, ValueError, TypeError) as e:
             # OSError: dosya/izin; KeyError/TypeError: oturum formatı bozuk;
             # ValueError: TOML decode error.
@@ -14116,10 +14318,16 @@ class App(ctk.CTk):
                 self._set_status("warn", _ui_metin(_ui_dili(), "mesaj_silinemez"))
                 return
             q, a = pair
+            silinen = {
+                m.get("id") for m in self.history[q : a + 1]
+                if isinstance(m, dict) and isinstance(m.get("id"), str)
+            }
             del self.history[q : a + 1]
             if self.active_pdf_path:
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
-        self._save_pdf_sessions()
+        silinecekler = ({self.active_pdf_path: silinen}
+                        if self.active_pdf_path and silinen else None)
+        self._save_pdf_sessions(deleted_ids_by_pdf=silinecekler)
         if (not self.history and self.active_pdf_path
                 and getattr(self, "session_id", None)):
             delete_session_from_pdf(self.active_pdf_path, self.session_id)
@@ -14143,10 +14351,16 @@ class App(ctk.CTk):
                 self._set_status("warn", _ui_metin(_ui_dili(), "yalniz_son_yanit"))
                 return
             question = self.history[index - 1].get("content", "")
+            silinen = {
+                m.get("id") for m in self.history[index - 1 :]
+                if isinstance(m, dict) and isinstance(m.get("id"), str)
+            }
             del self.history[index - 1 :]
             if self.active_pdf_path:
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
-        self._save_pdf_sessions()
+        silinecekler = ({self.active_pdf_path: silinen}
+                        if self.active_pdf_path and silinen else None)
+        self._save_pdf_sessions(deleted_ids_by_pdf=silinecekler)
         self._load_history_to_ui(self.history)
         # Soruyu giriş kutusuna koyup normal gönderim hattını kullan:
         # kullanıcı mesajı yeniden kaydedilir, worker/kilit akışı değişmez.
@@ -21380,7 +21594,9 @@ class App(ctk.CTk):
             except (OSError, ValueError, TypeError) as e2:
                 log.exception("Fallback kayıt da başarısız: %s", e2)
 
-    def _save_pdf_sessions(self) -> None:
+    def _save_pdf_sessions(
+        self, deleted_ids_by_pdf: dict[str, set[str]] | None = None
+    ) -> None:
         """Her PDF için ayrı oturum dosyasına kaydet (session-per-PDF)."""
         with lock_mgr.acquire("pdf", "history"):
             # Aktif PDF'nin history'sini sync et
@@ -21390,8 +21606,11 @@ class App(ctk.CTk):
 
             # Her PDF'i kendi dosyasına kaydet
             for pdf_path, messages in self.pdf_histories.items():
-                if messages and len(messages) > 0:  # Boş olmayan geçmişleri kaydet
-                    save_pdf_session(pdf_path, self.session_id, messages)
+                silinen = (deleted_ids_by_pdf or {}).get(pdf_path)
+                if (messages and len(messages) > 0) or silinen:
+                    save_pdf_session(
+                        pdf_path, self.session_id, messages,
+                        deleted_ids=silinen)
                     log.debug(
                         "Session autosaved: %s (%d msgs)", Path(pdf_path).name, len(messages)
                     )
