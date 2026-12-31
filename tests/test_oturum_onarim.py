@@ -132,3 +132,78 @@ def test_oturum_onarim_bozuk_ve_yinelenen_silinmis_kayitlari_korur(tmp_path):
     assert okundu and degisti and sorunlar
     veri = tomllib.loads(yinelenen.read_text(encoding='utf-8'))
     assert [m['id'] for m in veri['session_s1']] == ['msg-b']
+
+
+def test_oturum_onarim_mezar_ozetiyle_silinmis_mesaji_temizler(tmp_path):
+    import tomllib
+    from pdfchat_oturum_veri import tombstone_digest
+
+    yol = tmp_path / 'ozetli.toml'
+    veri = {
+        '_meta': {'schema_version': 2,
+                  'session_revisions': {'session_s1': 1}},
+        'session_s1': [
+            {'id': 'msg-gizli', 'rev': 1, 'role': 'user', 'content': 'silinmis'},
+            {'id': 'msg-kalan', 'rev': 1, 'role': 'assistant', 'content': 'kalan'},
+        ],
+        '_tombstone_digests': {
+            'session_s1': [tombstone_digest('msg-gizli')],
+        },
+    }
+    veri['session_s1'][0]['rev'] = 7
+    import tomli_w
+    with open(yol, 'wb') as f:
+        tomli_w.dump(veri, f)
+    onceki_bayt = yol.read_bytes()
+
+    okundu, degisti, sorunlar, _uyarilar = onarim.dosyayi_islem(
+        yol, onar=True)
+    assert okundu and degisti
+    assert any('mezar taşı özetiyle silinmiş' in s for s in sorunlar)
+    with open(yol, 'rb') as f:
+        temiz = tomllib.load(f)
+    assert [m['id'] for m in temiz['session_s1']] == ['msg-kalan']
+    assert 'msg-gizli' not in {
+        m['id'] for m in temiz.get('session_s1', [])}
+    assert temiz['_meta']['session_revisions']['session_s1'] >= 7
+    yedek = yol.with_name(yol.name + '.onarim-yedek')
+    assert yedek.exists() and yedek.read_bytes() == onceki_bayt
+
+
+def test_oturum_onarim_gecersiz_mezar_ozetini_guvensiz_bulur(tmp_path):
+    import tomli_w
+
+    yol = tmp_path / 'bozuk_ozet.toml'
+    with open(yol, 'wb') as f:
+        tomli_w.dump({
+            '_meta': {'schema_version': 2},
+            'session_s1': [],
+            '_tombstone_digests': {'session_s1': 'liste-degil'},
+        }, f)
+    onceki = yol.read_bytes()
+    okundu, degisti, sorunlar, _uyarilar = onarim.dosyayi_islem(
+        yol, onar=True)
+    assert okundu and not degisti
+    assert any('özetleri liste değil' in s for s in sorunlar)
+    assert yol.read_bytes() == onceki
+
+
+def test_oturum_onarim_eski_kimligi_mezar_ozetiyle_eslesen_mesaji_atlar(
+        tmp_path):
+    import tomli_w
+    from pdfchat_oturum_veri import eski_mesaj_kimligi, tombstone_digest
+
+    ham = {'role': 'user', 'content': 'silinmis eski kayit'}
+    eski = eski_mesaj_kimligi(ham, 0)
+    yol = tmp_path / 'eksik_kimlik.toml'
+    with open(yol, 'wb') as f:
+        tomli_w.dump({
+            '_meta': {'schema_version': 2},
+            'session_s1': [ham],
+            '_tombstone_digests': {
+                'session_s1': [tombstone_digest(eski)]},
+        }, f)
+    okundu, degisti, sorunlar, _uyarilar = onarim.dosyayi_islem(
+        yol, onar=True)
+    assert okundu and degisti
+    assert any('mezar taşı özetiyle silinmiş' in s for s in sorunlar)

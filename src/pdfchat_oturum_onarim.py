@@ -25,12 +25,14 @@ from pdfchat_oturum_veri import (
     mesaj_icerik_ozeti,
     oturum_dosyasini_yaz,
     pdf_oturum_kilidi,
+    tombstone_digest,
     yeni_mesaj_kimligi,
 )
 
 
 def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str],
-                      yasak: dict[str, int] | None = None) -> list[dict[str, Any]]:
+                      yasak: dict[str, int] | None = None,
+                      yasak_ozetler: set[str] | None = None) -> list[dict[str, Any]]:
     if not isinstance(mesajlar, list):
         sorunlar.append("oturum mesaj listesi değil")
         return []
@@ -38,27 +40,32 @@ def _mesajlari_duzelt(mesajlar: Any, sorunlar: list[str],
     gorulen: set[str] = set()
     sayaclar: dict[str, int] = {}
     yasak = yasak or {}
+    yasak_ozetler = yasak_ozetler or set()
     for sira, ham in enumerate(mesajlar):
         if not isinstance(ham, dict):
             sorunlar.append(f"mesaj #{sira} sözlük değil")
             continue
         mesaj = dict(ham)
         ham_kimlik = mesaj.get("id")
-        if isinstance(ham_kimlik, str) and ham_kimlik.strip() in yasak:
-            sorunlar.append(
-                f"mesaj #{sira} mezar taşıyla silinmiş: {ham_kimlik.strip()}")
-            continue
-        kimlik = ham_kimlik
-        if not isinstance(kimlik, str) or not kimlik.strip():
+        kimlik = ham_kimlik.strip() if isinstance(ham_kimlik, str) else None
+        if kimlik:
+            if kimlik != ham_kimlik:
+                sorunlar.append(
+                    f"mesaj #{sira} kimliği başında/sonunda boşluk içeriyor")
+        else:
             ozet = mesaj_icerik_ozeti(mesaj)
             eski_sira = sayaclar.get(ozet, 0)
             sayaclar[ozet] = eski_sira + 1
             kimlik = eski_mesaj_kimligi(mesaj, eski_sira)
             sorunlar.append(f"mesaj #{sira} kimliği eksik")
-        else:
-            kimlik = kimlik.strip()
-            if kimlik != mesaj.get("id"):
-                sorunlar.append(f"mesaj #{sira} kimliği başında/sonunda boşluk içeriyor")
+        if kimlik in yasak:
+            sorunlar.append(
+                f"mesaj #{sira} mezar taşıyla silinmiş: {kimlik}")
+            continue
+        if tombstone_digest(kimlik) in yasak_ozetler:
+            sorunlar.append(
+                f"mesaj #{sira} mezar taşı özetiyle silinmiş: {kimlik}")
+            continue
         if kimlik in gorulen:
             yeni = yeni_mesaj_kimligi()
             sorunlar.append(f"mesaj #{sira} kimliği yineleniyor: {kimlik}")
@@ -104,6 +111,35 @@ def _mezarlari_duzelt(ham: Any,
     return sonuc or None, guvenli
 
 
+def _ozetleri_duzelt(ham: Any, sorunlar: list[str]
+                     ) -> tuple[dict[str, set[str]] | None, bool]:
+    if ham is None:
+        return None, True
+    if not isinstance(ham, dict):
+        sorunlar.append("_tombstone_digests sözlük değil")
+        return None, False
+    sonuc: dict[str, set[str]] = {}
+    guvenli = True
+    for anahtar, kayitlar in ham.items():
+        if not isinstance(anahtar, str) or not anahtar.startswith("session_"):
+            sorunlar.append(f"geçersiz mezar taşı özeti anahtarı: {anahtar!r}")
+            continue
+        if not isinstance(kayitlar, list):
+            sorunlar.append(f"{anahtar} mezar taşı özetleri liste değil")
+            guvenli = False
+            continue
+        temiz: set[str] = set()
+        for ozet in kayitlar:
+            if not isinstance(ozet, str) or not ozet:
+                sorunlar.append(
+                    f"{anahtar} geçersiz mezar taşı özeti: {ozet!r}")
+                continue
+            temiz.add(ozet)
+        if temiz:
+            sonuc[anahtar] = temiz
+    return sonuc or None, guvenli
+
+
 def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str],
                     uyarilar: list[str]) -> tuple[dict[str, Any], bool]:
     """Dosya verisini normalize eder; ikinci değer onarılabilir mi?"""
@@ -126,14 +162,17 @@ def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str],
                           and k.startswith("session_")]
     mezarlar, mezarlar_guvenli = _mezarlari_duzelt(
         veri.get("_tombstones"), sorunlar)
-    if not mezarlar_guvenli:
+    ozetler, ozetler_guvenli = _ozetleri_duzelt(
+        veri.get("_tombstone_digests"), sorunlar)
+    if not mezarlar_guvenli or not ozetler_guvenli:
         return veri, False
 
     oturumlar: dict[str, list[dict[str, Any]]] = {}
     for anahtar in oturum_anahtarlari:
         oturumlar[anahtar] = _mesajlari_duzelt(
             veri.get(anahtar), sorunlar,
-            yasak=mezarlar.get(anahtar, {}) if mezarlar else None)
+            yasak=mezarlar.get(anahtar, {}) if mezarlar else None,
+            yasak_ozetler=ozetler.get(anahtar) if ozetler else None)
     for anahtar in sorted(set(mezarlar or {}) - set(oturum_anahtarlari)):
         uyarilar.append(f"{anahtar} için etkin oturum yok; mezar taşı korundu")
     ham_cakismalar = veri.get("_conflicts")
@@ -159,6 +198,11 @@ def _dosyayi_duzelt(veri: dict[str, Any], sorunlar: list[str],
             revizyonlar[anahtar] = deger
     for anahtar in set(oturumlar) | set(mezarlar or {}):
         revs = [m["rev"] for m in oturumlar.get(anahtar, [])]
+        ham_mesajlar = veri.get(anahtar)
+        if isinstance(ham_mesajlar, list):
+            revs.extend(
+                gecerli_mesaj_revizyonu(m.get("rev"))
+                for m in ham_mesajlar if isinstance(m, dict))
         if mezarlar and anahtar in mezarlar:
             revs.extend(mezarlar[anahtar].values())
         if revs:
