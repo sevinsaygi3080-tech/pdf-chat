@@ -221,3 +221,16 @@ def test_gecmis_sinirini_asan_kayitlar_temizlenir(tmp_path, monkeypatch):
     mezar = raw["_tombstones"][app._session_key(sid)]
     assert len(mezar) == 2
 
+
+
+def test_eski_mesaj_kimligi_konumdan_bagimsizdir():
+    a = app._mesaj_kayitlarini_hazirla([
+        {'role': 'user', 'content': 'birinci'},
+        {'role': 'assistant', 'content': 'ikinci'},
+    ])
+    b = app._mesaj_kayitlarini_hazirla([
+        {'role': 'assistant', 'content': 'ikinci'},
+        {'role': 'user', 'content': 'birinci'},
+    ])
+    assert {m['content']: m['id'] for m in a} == {
+        m['content']: m['id'] for m in b}

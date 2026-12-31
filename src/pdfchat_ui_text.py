@@ -452,9 +452,9 @@ METINLER: dict[str, dict[str, str]] = {
     "yedek_olustur": {"tr": "☁ Yedek Oluştur…", "en": "☁ Create Backup…", "de": "☁ Sicherung erstellen…"},
     "geri_yukle": {"tr": "⇱ Geri Yükle…", "en": "⇱ Restore…", "de": "⇱ Wiederherstellen…"},
     "yedek_ipucu": {
-        "tr": "İpucu: Yedek ZIP'i başka bilgisayara taşındığında aynı konuma (pdf-chat/data) açılarak veya bu pencereden geri yüklenerek veriler olduğu gibi devam eder. Modeller ve çeviri paketleri yedek kapsamı dışındadır.",
-        "en": "Tip: If the backup ZIP is moved to another computer, data continues as is by unpacking it to the same location (pdf-chat/data) or restoring from this window. Models and translation packs are outside the backup.",
-        "de": "Tipp: Wird das Sicherungs-ZIP auf einen anderen Rechner gebracht, laufen die Daten unverändert weiter, indem es am gleichen Ort (pdf-chat/data) entpackt oder aus diesem Fenster wiederhergestellt wird. Modelle und Übersetzungspakete sind nicht Teil der Sicherung.",
+        "tr": "İpucu: Yedek ZIP'i başka bilgisayara taşındığında bu pencereden geri yüklenebilir. Sohbet oturumları mevcut oturumlarla mesaj kimliği ve silme kurallarına göre birleştirilir; diğer dosyalar aynı adla üzerine yazılır. Modeller ve çeviri paketleri yedek kapsamı dışındadır.",
+        "en": "Tip: If the backup ZIP is moved to another computer, restore it from this window. Chat sessions are merged with existing sessions by message identity and deletion rules; other files are overwritten by name. Models and translation packs are outside the backup.",
+        "de": "Tipp: Wird das Sicherungs-ZIP auf einen anderen Rechner gebracht, kann es aus diesem Fenster wiederhergestellt werden. Chat-Sitzungen werden anhand von Nachrichtenidentität und Löschregeln mit vorhandenen Sitzungen zusammengeführt; andere Dateien werden gleichnamig überschrieben. Modelle und Übersetzungspakete sind nicht Teil der Sicherung.",
     },
     "tumunu_sec": {"tr": "Tümünü seç", "en": "Select all", "de": "Alle auswählen"},
     "tumunu_sec_b": {"tr": "Tümünü Seç", "en": "Select All", "de": "Alle auswählen"},
@@ -742,9 +742,9 @@ METINLER: dict[str, dict[str, str]] = {
     },
     "yedek_zaman_bilinmiyor": {"tr": "bilinmiyor", "en": "unknown", "de": "unbekannt"},
     "yedek_geri_yukle_onay": {
-        "tr": "{sayi} dosya geri yüklenecek (yedek zamanı: {zaman}).\nMevcut aynı adlı dosyaların ÜZERİNE yazılır.\n\nKaynak: {kaynak}\n\nDevam edilsin mi?",
-        "en": "{sayi} files will be restored (backup time: {zaman}).\nExisting files with the same name are OVERWRITTEN.\n\nSource: {kaynak}\n\nContinue?",
-        "de": "{sayi} Dateien werden wiederhergestellt (Sicherungszeit: {zaman}).\nVorhandene Dateien mit gleichem Namen werden ÜBERSCHRIEBEN.\n\nQuelle: {kaynak}\n\nFortfahren?",
+        "tr": "{sayi} dosya geri yüklenecek (yedek zamanı: {zaman}).\nSohbet oturumları mevcut oturumlarla birleştirilir; diğer aynı adlı dosyaların ÜZERİNE yazılır.\n\nKaynak: {kaynak}\n\nDevam edilsin mi?",
+        "en": "{sayi} files will be restored (backup time: {zaman}).\nChat sessions are merged with existing sessions; other files with the same name are OVERWRITTEN.\n\nSource: {kaynak}\n\nContinue?",
+        "de": "{sayi} Dateien werden wiederhergestellt (Sicherungszeit: {zaman}).\nChat-Sitzungen werden mit vorhandenen Sitzungen zusammengeführt; andere gleichnamige Dateien werden ÜBERSCHRIEBEN.\n\nQuelle: {kaynak}\n\nFortfahren?",
     },
     "yedek_onaylanmadi": {
         "tr": "Geri yükleme onaylanmadı; verilere dokunulmadı.",
@@ -752,14 +752,14 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Wiederherstellung nicht bestätigt; Daten wurden nicht verändert.",
     },
     "yedek_geri_yukle_tamam": {
-        "tr": "✓ Geri yükleme tamamlandı: {sayi} dosya. Sohbet oturumları uygulamayı yeniden başlattığınızda tam görünür.",
-        "en": "✓ Restore complete: {sayi} files. Chat sessions become fully visible when you restart the app.",
-        "de": "✓ Wiederherstellung abgeschlossen: {sayi} Dateien. Chat-Sitzungen werden nach einem Neustart der App vollständig sichtbar.",
+        "tr": "✓ Geri yükleme tamamlandı: {sayi} dosya. Sohbet oturumları birleştirildi; uygulamayı yeniden başlattığınızda tam görünür.",
+        "en": "✓ Restore complete: {sayi} files. Chat sessions were merged; restart the app to see all of them.",
+        "de": "✓ Wiederherstellung abgeschlossen: {sayi} Dateien. Chat-Sitzungen wurden zusammengeführt; starten Sie die App neu, um alle zu sehen.",
     },
     "yedek_geri_yukle_bilgi": {
-        "tr": "{sayi} dosya geri yüklendi.\nOturumlar için uygulamayı yeniden başlatmanız önerilir.",
-        "en": "{sayi} files restored.\nRestarting the app is recommended for sessions.",
-        "de": "{sayi} Dateien wiederhergestellt.\nFür Sitzungen wird ein Neustart der App empfohlen.",
+        "tr": "{sayi} dosya geri yüklendi; sohbet oturumları birleştirildi.\nOturumlar için uygulamayı yeniden başlatmanız önerilir.",
+        "en": "{sayi} files restored; chat sessions were merged.\nRestarting the app is recommended for sessions.",
+        "de": "{sayi} Dateien wiederhergestellt; Chat-Sitzungen wurden zusammengeführt.\nFür Sitzungen wird ein Neustart der App empfohlen.",
     },
     # Quiz, mesaj metni, oturum tarayicisi, sistem promptu, PDF arama, metin goruntuleyici (aday-179)
     "quiz_baslik": {"tr": "Çevrimdışı Quiz — {ad}", "en": "Offline Quiz — {ad}", "de": "Offline-Quiz — {ad}"},
