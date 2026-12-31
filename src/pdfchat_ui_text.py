@@ -662,7 +662,7 @@ METINLER: dict[str, dict[str, str]] = {
     "ara": {"tr": "Ara", "en": "Search", "de": "Suchen"},
     "raporu_kopyala": {"tr": "Raporu kopyala", "en": "Copy report", "de": "Bericht kopieren"},
     "araniyor": {"tr": "\"{kelime}\" aranıyor…", "en": "Searching for \"{kelime}\"…", "de": "Suche nach \"{kelime}\"…"},
-    "mesaj_bulundu": {"tr": "{n} mesaj bulundu", "en": "{n} messages found", "de": "{n} Nachrichten gefunden"},
+    "mesaj_bulundu": {"tr": "{n} sonuç bulundu", "en": "{n} results found", "de": "{n} Ergebnisse gefunden"},
     "dosya_okunamadi_eki": {"tr": " · {n} dosya okunamadı", "en": " · {n} files could not be read", "de": " · {n} Dateien konnten nicht gelesen werden"},
     "onceki_mesaj_yukle": {"tr": "▲ {count} önceki mesajı yükle", "en": "▲ Load {count} earlier messages", "de": "▲ {count} frühere Nachrichten laden"},
     "sonraki_mesaj_yukle": {"tr": "▼ {count} sonraki mesajı yükle", "en": "▼ Load {count} later messages", "de": "▼ {count} spätere Nachrichten laden"},

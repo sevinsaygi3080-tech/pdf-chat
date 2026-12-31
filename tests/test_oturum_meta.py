@@ -42,12 +42,34 @@ def test_meta_guncelle_oku_temizle_sil():
 
     meta.oturum_meta_guncelle(veri, anahtar, baslik="")
     assert meta.oturum_basligi_oku(veri, anahtar) == ""
-    assert "session_titles" not in veri["_meta"]
+    assert veri["_meta"]["session_titles"][anahtar] == ""
     assert meta.oturum_etiketleri_oku(veri, anahtar) == ["Tarih", "deniz"]
 
     meta.oturum_meta_sil(veri, anahtar)
     assert meta.oturum_etiketleri_oku(veri, anahtar) == []
     assert veri["_meta"] == {}
+
+
+def test_birlestir_temizlenen_degerleri_geri_getirmez():
+    disk = {"session_titles": {"session_1": ""},
+            "session_tags": {"session_1": []}}
+    gelen = {"session_titles": {"session_1": "Eski başlık"},
+             "session_tags": {"session_1": ["eski", "etiket"]}}
+    basliklar, etiketler = meta.oturum_meta_birlestir(disk, gelen)
+    assert basliklar == {"session_1": ""}
+    assert etiketler == {"session_1": []}
+
+
+def test_birlestir_etiket_sinirini_uygular_ve_gecersizi_atar():
+    disk = {"session_tags": {"session_1": [f"d{i}" for i in range(10)]}}
+    gelen = {"session_tags": {"session_1": [f"g{i}" for i in range(10)],
+                             "session_2": ["silinmis"]},
+             "session_titles": {"session_2": "Yok"}}
+    basliklar, etiketler = meta.oturum_meta_birlestir(
+        disk, gelen, {"session_1"})
+    assert "session_2" not in basliklar
+    assert "session_2" not in etiketler
+    assert len(etiketler["session_1"]) == meta.ETIKET_SINIRI
 
 
 def test_meta_birlestir_baslik_disk_etiket_birlesim():

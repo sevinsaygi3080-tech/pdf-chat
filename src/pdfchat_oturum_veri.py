@@ -556,7 +556,13 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
             except (TypeError, ValueError):
                 meta["schema_version"] = OTURUM_SEMA_SURUMU
             meta["app_version"] = APP_VERSION
-            basliklar, etiketler = oturum_meta_birlestir(disk_meta, gelen_meta)
+            gecerli_oturumlar = {
+                k for k, v in birlesik.items()
+                if isinstance(k, str) and k.startswith("session_")
+                and isinstance(v, list) and v
+            }
+            basliklar, etiketler = oturum_meta_birlestir(
+                disk_meta, gelen_meta, gecerli_oturumlar)
             if basliklar:
                 meta["session_titles"] = basliklar
             else:

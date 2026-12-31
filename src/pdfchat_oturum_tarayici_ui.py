@@ -6,7 +6,11 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-from pdfchat_oturum_meta import oturum_basligi_oku, oturum_etiketleri_oku
+from pdfchat_oturum_meta import (
+    etiketleri_ayristir,
+    oturum_basligi_oku,
+    oturum_etiketleri_oku,
+)
 
 
 def open_session_browser(self):
@@ -15,7 +19,6 @@ def open_session_browser(self):
     C = _uygulama.C
     CONFIG = _uygulama.CONFIG
     ExceptionManager = _uygulama.ExceptionManager
-    SESSION_BROWSER_VISIBLE_LIMIT = _uygulama.SESSION_BROWSER_VISIBLE_LIMIT
     _legacy_session_dosyalari = _uygulama._legacy_session_dosyalari
     _ui_dili = _uygulama._ui_dili
     _ui_metin = _uygulama._ui_metin
@@ -53,11 +56,19 @@ def open_session_browser(self):
         hata_lbl = ctk.CTkLabel(dlg, text="", text_color=C["err"], anchor="w")
         hata_lbl.pack(fill="x", padx=12, pady=(4, 0))
 
+        ilk_baslik = baslik or ""
+        ilk_etiketler = list(etiketler or ())
+
         def _kaydet():
-            ok = _uygulama.update_pdf_session_meta(
-                pdf_path, session_id, baslik=baslik_giris.get(),
-                etiketler=etiket_giris.get())
-            if not ok:
+            yeni_baslik = baslik_giris.get()
+            yeni_etiketler = etiket_giris.get()
+            kwargs = {}
+            if yeni_baslik != ilk_baslik:
+                kwargs["baslik"] = yeni_baslik
+            if etiketleri_ayristir(yeni_etiketler) != ilk_etiketler:
+                kwargs["etiketler"] = yeni_etiketler
+            if kwargs and not _uygulama.update_pdf_session_meta(
+                    pdf_path, session_id, **kwargs):
                 hata_lbl.configure(text=_ui_metin(_ui_dili(), "oturum_meta_kaydedilemedi"))
                 return
             win.destroy()
@@ -127,11 +138,11 @@ def open_session_browser(self):
         sessions = []
         for key, messages in data.items():
             if key.startswith("session_") and isinstance(messages, list) and messages:
-                session_id = key.replace("session_", "")
+                session_id = key[len("session_"):]
+                session_key = key
                 msg_count = len(messages)
                 user_count = sum(1 for m in messages if m.get("role") == "user")
                 last_msg = messages[-1].get("content", "")[:30] if messages else ""
-                session_key = f"session_{session_id}"
                 sessions.append(
                     {
                         "id": session_id,
@@ -177,7 +188,7 @@ def open_session_browser(self):
         ).grid(row=1, column=0, sticky="w")
 
         # Oturum listesi
-        for j, session in enumerate(sessions[:5]):  # Max 5 oturum göster
+        for j, session in enumerate(sessions):
             sess_frame = ctk.CTkFrame(pdf_frame, fg_color=C["surface3"], corner_radius=6)
             sess_frame.grid(row=j + 1, column=0, sticky="ew", padx=12, pady=2)
             sess_frame.grid_columnconfigure(0, weight=1)
@@ -241,15 +252,6 @@ def open_session_browser(self):
                 hover_color=C["surface3"],
                 command=make_shower(),
             ).pack(side="right", padx=(4, 0))
-
-        if len(sessions) > SESSION_BROWSER_VISIBLE_LIMIT:
-            ctk.CTkLabel(
-                pdf_frame,
-                text=_ui_metin(_ui_dili(), "daha_fazla_oturum").format(
-                    n=len(sessions) - SESSION_BROWSER_VISIBLE_LIMIT),
-                font=ctk.CTkFont(size=9),
-                text_color=C["dim"],
-            ).grid(row=6, column=0, padx=12, pady=(4, 8))
 
     # ── Eski oturum dosyaları (aday-62: özellik-geri-geldi) ──
     if legacy_files:

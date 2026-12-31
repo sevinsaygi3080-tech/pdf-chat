@@ -420,7 +420,7 @@ def format_history_report(result: HistorySearchResult) -> str:
         return "\n".join(lines)
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    head = (f'"{kw}" için {len(result.matches)} mesajda {result.total_match_count} eşleşme '
+    head = (f'"{kw}" için {len(result.matches)} sonuçta {result.total_match_count} eşleşme '
             f"({result.scanned_files} dosya, {now})")
     if result.truncated:
         head += " — ilk {} sonuç gösteriliyor".format(len(result.matches))

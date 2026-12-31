@@ -248,7 +248,6 @@ from pdfchat_oturum_veri import (
     pdf_oturum_kilidi as _pdf_oturum_kilidi,
 )
 from pdfchat_oturum_meta import (
-    oturum_basligi_oku as _oturum_basligi_oku,
     oturum_meta_guncelle as _oturum_meta_guncelle,
     oturum_meta_sil as _oturum_meta_sil,
 )
@@ -12168,9 +12167,18 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
         "schema_version": _OTURUM_SEMA_SURUMU,
         "session_revisions": session_revs,
     }
+    gecerli_oturumlar = {
+        k for k, v in data.items()
+        if isinstance(k, str) and k.startswith("session_")
+        and isinstance(v, list) and v
+    }
     for alan in ("session_titles", "session_tags"):
-        if isinstance(meta_mevcut.get(alan), dict):
-            yeni_meta[alan] = meta_mevcut[alan]
+        harita = meta_mevcut.get(alan)
+        if isinstance(harita, dict):
+            temiz = {k: v for k, v in harita.items()
+                     if k in gecerli_oturumlar}
+            if temiz:
+                yeni_meta[alan] = temiz
     data["_meta"] = yeni_meta
 
     # Kaydet
@@ -12240,13 +12248,17 @@ def update_pdf_session_meta(pdf_path: str, session_id: str, *,
     kilit_hedefi = _get_pdf_session_path(pdf_path)
     try:
         with _pdf_oturum_kilidi(kilit_hedefi):
-            path = _hazirla_pdf_session_path(pdf_path)
-            data = _pdf_oturum_verisini_oku(path)
+            _migrate_legacy_pdf_session(pdf_path)
+            if not Path(kilit_hedefi).exists():
+                _migrate_path_based_pdf_session(pdf_path)
+            if not Path(kilit_hedefi).exists():
+                return False
+            data = _pdf_oturum_verisini_oku(kilit_hedefi)
             sk = _session_key(session_id)
             if sk not in data:
                 return False
             _oturum_meta_guncelle(data, sk, baslik=baslik, etiketler=etiketler)
-            _pdf_oturum_dosyasini_yaz(path, data)
+            _pdf_oturum_dosyasini_yaz(kilit_hedefi, data)
             return True
     except (OSError, ValueError, KeyError, TypeError) as e:
         log.exception("Oturum başlığı/etiketleri kaydedilemedi: %s — %s",

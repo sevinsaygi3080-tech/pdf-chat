@@ -86,28 +86,14 @@ def oturum_meta_guncelle(data: dict[str, Any], session_key: str, *,
         basliklar = meta.get("session_titles")
         if not isinstance(basliklar, dict):
             basliklar = {}
-        baslik_degeri = baslik_normalize(baslik)
-        if baslik_degeri:
-            basliklar[session_key] = baslik_degeri
-        else:
-            basliklar.pop(session_key, None)
-        if basliklar:
-            meta["session_titles"] = basliklar
-        else:
-            meta.pop("session_titles", None)
+        basliklar[session_key] = baslik_normalize(baslik)
+        meta["session_titles"] = basliklar
     if etiketler is not None:
         etiketler_haritasi = meta.get("session_tags")
         if not isinstance(etiketler_haritasi, dict):
             etiketler_haritasi = {}
-        etiket_degeri = etiketleri_ayristir(etiketler)
-        if etiket_degeri:
-            etiketler_haritasi[session_key] = etiket_degeri
-        else:
-            etiketler_haritasi.pop(session_key, None)
-        if etiketler_haritasi:
-            meta["session_tags"] = etiketler_haritasi
-        else:
-            meta.pop("session_tags", None)
+        etiketler_haritasi[session_key] = etiketleri_ayristir(etiketler)
+        meta["session_tags"] = etiketler_haritasi
 
 
 def oturum_meta_sil(data: dict[str, Any], session_key: str) -> None:
@@ -122,29 +108,41 @@ def oturum_meta_sil(data: dict[str, Any], session_key: str) -> None:
                 meta.pop(alan, None)
 
 
-def oturum_meta_birlestir(disk_meta: Any,
-                          gelen_meta: Any) -> tuple[dict[str, str], dict[str, list[str]]]:
-    disk = disk_meta if isinstance(disk_meta, dict) else {}
-    gelen = gelen_meta if isinstance(gelen_meta, dict) else {}
+def _meta_haritasi(meta: Any, alan: str) -> dict[str, Any]:
+    ham = meta.get(alan) if isinstance(meta, dict) else None
+    if not isinstance(ham, dict):
+        return {}
+    return {k: v for k, v in ham.items() if isinstance(k, str)}
+
+
+def oturum_meta_birlestir(
+    disk_meta: Any, gelen_meta: Any,
+    gecerli_anahtarlar: set[str] | None = None,
+) -> tuple[dict[str, str], dict[str, list[str]]]:
+    disk_bas = _meta_haritasi(disk_meta, "session_titles")
+    gelen_bas = _meta_haritasi(gelen_meta, "session_titles")
+    disk_tag = _meta_haritasi(disk_meta, "session_tags")
+    gelen_tag = _meta_haritasi(gelen_meta, "session_tags")
     basliklar: dict[str, str] = {}
-    for kaynak in (gelen, disk):
-        ham = kaynak.get("session_titles")
-        if isinstance(ham, dict):
-            for anahtar, deger in ham.items():
-                if isinstance(anahtar, str):
-                    baslik = baslik_normalize(deger)
-                    if baslik:
-                        basliklar[anahtar] = baslik
+    for anahtar in disk_bas.keys() | gelen_bas.keys():
+        if gecerli_anahtarlar is not None and anahtar not in gecerli_anahtarlar:
+            continue
+        deger = disk_bas[anahtar] if anahtar in disk_bas else gelen_bas[anahtar]
+        if isinstance(deger, str):
+            basliklar[anahtar] = baslik_normalize(deger)
     etiketler: dict[str, list[str]] = {}
-    for kaynak in (disk, gelen):
-        ham = kaynak.get("session_tags")
-        if isinstance(ham, dict):
-            for anahtar, deger in ham.items():
-                if not isinstance(anahtar, str):
-                    continue
-                mevcut = etiketler.setdefault(anahtar, [])
-                for etiket in etiketleri_ayristir(deger):
-                    if tr_lower(etiket) not in {tr_lower(e) for e in mevcut}:
+    for anahtar in disk_tag.keys() | gelen_tag.keys():
+        if gecerli_anahtarlar is not None and anahtar not in gecerli_anahtarlar:
+            continue
+        if anahtar in disk_tag:
+            mevcut = etiketleri_ayristir(disk_tag[anahtar])
+            # Boş liste açıkça temizlendi demektir; yedekten geri doldurulmaz.
+            if mevcut:
+                for etiket in etiketleri_ayristir(gelen_tag.get(anahtar)):
+                    if (tr_lower(etiket)
+                            not in {tr_lower(e) for e in mevcut}):
                         mevcut.append(etiket)
-    return ({k: v for k, v in basliklar.items() if v},
-            {k: v for k, v in etiketler.items() if v})
+        else:
+            mevcut = etiketleri_ayristir(gelen_tag[anahtar])
+        etiketler[anahtar] = mevcut[:ETIKET_SINIRI]
+    return basliklar, etiketler
