@@ -22444,36 +22444,52 @@ class App(ctk.CTk):
     def _load_pdf_session_by_id(self, pdf_path: str, session_id: str, win: Any) -> None:
         """Belirli bir PDF'nin belirli bir oturumunu yükle."""
         try:
-            # PDF'yi aktif et (yüklenmişse)
+            # Hedef PDF: yüklüyse cache'teki anahtar, değilse diskteki yol
             normalized_pdf = str(Path(pdf_path).resolve())
-            found = False
+            hedef = None
             for loaded_pdf in self.pdfs:
                 if str(Path(loaded_pdf).resolve()) == normalized_pdf:
-                    self._set_active_pdf(loaded_pdf)
-                    found = True
+                    hedef = loaded_pdf
                     break
+            if hedef is None:
+                if not Path(pdf_path).exists():
+                    messagebox.showwarning(
+                        "PDF Bulunamadı",
+                        f"Bu oturumun PDF'i bulunamadı: '{Path(pdf_path).name}'",
+                    )
+                    return
+                hedef = pdf_path
 
-            if not found:
-                # PDF yüklenmemiş, kullanıcıya bildir
-                messagebox.showwarning(
-                    "PDF Yüklenmemiş",
-                    f"Bu oturum '{Path(pdf_path).name}' PDF'sine ait.\n\n"
-                    "Önce PDF'i yüklemeniz gerekir.",
-                )
+            # Gönderim sürerken oturum değiştirilmez (_set_active_pdf de reddeder).
+            # Kilit non-reentrant olduğu için burada alıp hemen bırakıyoruz.
+            if not lock_mgr.try_acquire("send"):
+                self._set_status("err", _ui_metin(_ui_dili(), "istek_devam_pdf_degismez"))
+                return
+            lock_mgr.release("send")
+
+            # PDF'yi aktif et (yüklü değilse _set_active_pdf diskten yükler)
+            self._set_active_pdf(hedef)
+            if self.active_pdf_path != hedef:
+                # Aktivasyon reddedildi/başarısız: oturum durumuna dokunma
                 return
 
             # Oturum mesajlarını yükle
             histories = load_all_pdf_histories_for_session(session_id)
+            msgs = histories.get(pdf_path) or histories.get(hedef)
 
-            if pdf_path in histories and histories[pdf_path]:
-                self.pdf_histories[pdf_path] = histories[pdf_path]
-                self.session_id = session_id
-                self._rebuild_chat_ui(histories[pdf_path])
+            if msgs:
+                with lock_mgr.acquire("pdf", "history"):
+                    # Önceki oturumun diğer PDF geçmişleri taşınmasın
+                    self.pdf_histories = {k: list(v) for k, v in histories.items() if v}
+                    self.pdf_histories[hedef] = list(msgs)
+                    self.history = list(msgs)
+                    self.session_id = session_id
+                self._rebuild_chat_ui(list(msgs))
                 self._update_pdf_msg_badges()
                 win.destroy()
                 self._set_status("ok", _ui_metin(_ui_dili(), "oturum_yuklendi").format(oid=session_id[:15]))
                 messagebox.showinfo(
-                    "Yüklendi", f"Oturum başarıyla yüklendi!\n{len(histories[pdf_path])} mesaj"
+                    "Yüklendi", f"Oturum başarıyla yüklendi!\n{len(msgs)} mesaj"
                 )
             else:
                 messagebox.showerror(_ui_metin(_ui_dili(), "hata_baslik"), _ui_metin(_ui_dili(), "oturum_verisi_yok"))
