@@ -213,6 +213,28 @@ def oturum_mesajlarini_birlestir(
     return mesaj_kayitlarini_hazirla(sonuc), mezarlar
 
 
+def oturum_dosyasini_yaz(hedef: Path, veri: dict[str, Any]) -> bool:
+    """Oturum verisini atomik olarak TOML'a yazar."""
+    if tomli_w is None:
+        return False
+    hedef = Path(hedef)
+    gecici = hedef.with_name(hedef.name + ".oturum.tmp")
+    try:
+        hedef.parent.mkdir(parents=True, exist_ok=True)
+        with open(gecici, "wb") as f:
+            tomli_w.dump(veri, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(gecici, hedef)
+    except OSError:
+        try:
+            gecici.unlink()
+        except OSError:
+            pass
+        return False
+    return True
+
+
 @contextmanager
 def pdf_oturum_kilidi(path: str):
     """Aynı oturum dosyasını okuyup yazan süreçleri sıraya sokar."""
@@ -341,18 +363,7 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
             meta["app_version"] = APP_VERSION
             birlesik["_meta"] = meta
 
-            gecici = mevcut.with_name(mevcut.name + ".yedek.tmp")
-            try:
-                with open(gecici, "wb") as f:
-                    tomli_w.dump(birlesik, f)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(gecici, mevcut)
-            except OSError:
-                try:
-                    gecici.unlink()
-                except OSError:
-                    pass
+            if not oturum_dosyasini_yaz(mevcut, birlesik):
                 return False
     except (OSError, ValueError, TypeError, UnicodeDecodeError):
         return False

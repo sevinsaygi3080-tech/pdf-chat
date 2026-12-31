@@ -24791,6 +24791,10 @@ def main() -> None:
     if "--version" in sys.argv[1:]:
         print(f"PDF Chat {surum_metni()}")
         return
+    if any(a in sys.argv[1:] for a in ("--oturum-dogrula", "--oturum-onar")):
+        from pdfchat_oturum_onarim import main as _oturum_onarim_main
+        raise SystemExit(_oturum_onarim_main(
+            sys.argv[1:], varsayilan_dizin=CONFIG.PDF_SESSIONS_DIR))
     log.info("=" * 60)
     log.info("PDF Chat v%s başlatılıyor...", APP_VERSION)
     log.info("Python: %s", sys.version.split()[0])
