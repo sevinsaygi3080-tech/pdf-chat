@@ -16,18 +16,15 @@ permissions:
   issues: write
 
 concurrency:
-  group: kalite-kapisi-uyari
+  group: kalite-kapisi-uyari-${{ github.event.workflow_run.name }}
   cancel-in-progress: false
 
 jobs:
   uyari:
-    if: >-
-      github.event.workflow_run.conclusion == 'success' ||
-      github.event.workflow_run.conclusion == 'failure' ||
-      github.event.workflow_run.conclusion == 'timed_out'
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out'
     runs-on: ubuntu-latest
     steps:
-      - name: Başarılı koşuda issue kapat; başarısız koşuda issue aç veya güncelle
+      - name: Başarısız koşu için issue aç veya güncelle
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -58,7 +55,7 @@ jobs:
 
           mevcut_metin=""
           for deneme in 1 2 3; do
-            if mevcut_metin=$(gh issue list --repo "$REPO" --state open --limit 100 \
+            if mevcut_metin=$(gh issue list --repo "$REPO" --state open --limit 1000 \
               --search "$baslik in:title" --json number,title \
               | jq -r --arg baslik "$baslik" '.[] | select(.title == $baslik) | .number'); then
               break
@@ -77,24 +74,23 @@ jobs:
             fi
           done <<< "$mevcut_metin"
 
-          if [ "$SONUC" = "success" ]; then
-            for numara in "${acik_sayilar[@]}"; do
-              retry_kos gh issue close "$numara" --repo "$REPO" --reason completed --comment "$govde"
-            done
-            exit 0
-          fi
-
           if [ "${#acik_sayilar[@]}" -eq 0 ]; then
             retry_kos gh issue create --repo "$REPO" --title "$baslik" --body "$govde"
             exit 0
           fi
 
           kanonik=$(printf '%s\n' "${acik_sayilar[@]}" | sort -n | head -n1)
+          basarisiz=0
           for numara in "${acik_sayilar[@]}"; do
             if [ "$numara" = "$kanonik" ]; then
               continue
             fi
-            retry_kos gh issue close "$numara" --repo "$REPO" --reason not_planned \
-              --comment "Bu iş akışı için kanonik kalite kapısı issue'su #$kanonik; tekrar olan bu kayıt kapatıldı."
+            if ! retry_kos gh issue close "$numara" --repo "$REPO" --reason "not planned" \
+              --comment "Bu iş akışı için kanonik kalite kapısı issue'su #$kanonik; tekrar olan bu kayıt kapatıldı."; then
+              basarisiz=1
+            fi
           done
-          retry_kos gh issue comment "$kanonik" --repo "$REPO" --body "$govde"
+          if ! retry_kos gh issue comment "$kanonik" --repo "$REPO" --body "$govde"; then
+            basarisiz=1
+          fi
+          exit "$basarisiz"
