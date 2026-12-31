@@ -8,6 +8,7 @@ açar; panel dosya seçim diyaloglarıyla çalışır (testlerde monkeypatch).
 import json
 import time
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -222,3 +223,62 @@ def test_yedek_sohbet_komutu_dugme_gecersiz_dosya(monkeypatch, tmp_path):
         win.destroy()
     finally:
         w.destroy()
+
+
+def test_oturum_geri_yukleme_kimlik_ve_mezar_tasiyla_birlesir(tmp_path):
+    kaynak = tmp_path / 'kaynak'
+    hedef = tmp_path / 'hedef'
+    oturum_yolu = Path('pdf_sessions') / 'doc.toml'
+    app._pdf_oturum_dosyasini_yaz(str(kaynak / oturum_yolu), {
+        '_meta': {
+            'pdf_path': '/kaynak/kitap.pdf',
+            'doc_id': 'pdf-abc',
+            'schema_version': 2,
+            'session_revisions': {'session_s1': 2},
+        },
+        'session_s1': [
+            {'id': 'msg-ortak', 'rev': 2, 'role': 'user',
+             'content': 'kaynak güncel'},
+            {'id': 'msg-yeni', 'rev': 1, 'role': 'assistant',
+             'content': 'kaynak yeni'},
+            {'id': 'msg-silinen', 'rev': 1, 'role': 'user',
+             'content': 'kaynakta silindi'},
+            {'id': 'msg-yerel-silinen', 'rev': 1, 'role': 'user',
+             'content': 'yerelde silinmiş eski kayıt'},
+        ],
+        '_tombstones': {'session_s1': {'msg-silinen': 2}},
+    })
+    app._pdf_oturum_dosyasini_yaz(str(hedef / oturum_yolu), {
+        '_meta': {
+            'pdf_path': '/hedef/kitap.pdf',
+            'doc_id': 'pdf-abc',
+            'schema_version': 2,
+            'session_revisions': {'session_s1': 1},
+        },
+        'session_s1': [
+            {'id': 'msg-ortak', 'rev': 1, 'role': 'user',
+             'content': 'hedef eski'},
+            {'id': 'msg-yerel', 'rev': 1, 'role': 'assistant',
+             'content': 'hedefte kalan'},
+        ],
+        '_tombstones': {'session_s1': {'msg-yerel-silinen': 3}},
+    })
+    arsiv = tmp_path / 'oturum-yedek.zip'
+    ok, _yol, _sayi = ymod.yedek_olustur(kaynak, arsiv)
+    assert ok
+
+    ok2, ileti, sayi = ymod.yedekten_geri_yukle(arsiv, hedef)
+    assert ok2, ileti
+    assert sayi == 1
+
+    veri = app._pdf_oturum_verisini_oku(str(hedef / oturum_yolu))
+    mesajlar = veri['session_s1']
+    kimlikler = {m['id'] for m in mesajlar}
+    assert kimlikler == {'msg-ortak', 'msg-yeni', 'msg-yerel'}
+    ortak = next(m for m in mesajlar if m['id'] == 'msg-ortak')
+    assert ortak['content'] == 'kaynak güncel' and ortak['rev'] == 2
+    oluler = veri['_tombstones']['session_s1']
+    assert oluler['msg-silinen'] >= 2 and oluler['msg-yerel-silinen'] >= 3
+    assert veri['_meta']['pdf_path'] == '/hedef/kitap.pdf'
+    assert veri['_meta']['schema_version'] == 2
+    assert veri['_meta']['session_revisions']['session_s1'] >= 2
