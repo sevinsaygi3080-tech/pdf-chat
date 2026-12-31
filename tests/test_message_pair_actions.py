@@ -9,16 +9,22 @@ from __future__ import annotations
 import pdf_chat_app_v44 as app
 
 
-def U(t: str) -> dict:
-    return {"role": "user", "content": t}
+def U(t: str, mid: str | None = None) -> dict:
+    msg = {"role": "user", "content": t}
+    if mid:
+        msg["id"] = mid
+    return msg
 
 
-def A(t: str) -> dict:
-    return {"role": "assistant", "content": t}
+def A(t: str, mid: str | None = None) -> dict:
+    msg = {"role": "assistant", "content": t}
+    if mid:
+        msg["id"] = mid
+    return msg
 
 
 def _fake_app(history: list[dict], path: str = "/tmp/kitap.pdf") -> tuple:
-    calls = {"save": 0, "load": 0, "send": 0, "status": [], "box": []}
+    calls = {"save": 0, "save_kwargs": [], "load": 0, "send": 0, "status": [], "box": []}
 
     class Box:
         def delete(self, *a):
@@ -32,7 +38,11 @@ def _fake_app(history: list[dict], path: str = "/tmp/kitap.pdf") -> tuple:
     inst.active_pdf_path = path
     inst.pdf_histories = {path: list(history)}
     inst.chat_box = Box()
-    inst._save_pdf_sessions = lambda **kwargs: calls.__setitem__("save", calls["save"] + 1)
+    def _save(**kwargs):
+        calls["save"] += 1
+        calls["save_kwargs"].append(kwargs)
+
+    inst._save_pdf_sessions = _save
     inst._load_history_to_ui = lambda h: calls.__setitem__("load", calls["load"] + 1)
     inst._send = lambda: calls.__setitem__("send", calls["send"] + 1)
     inst._set_status = lambda kind, text: calls["status"].append((kind, text))
@@ -69,20 +79,24 @@ def test_last_regenerable_answer():
 
 
 def test_delete_message_pair_removes_question_and_answer():
-    u1, a1, u2, a2 = U("s1"), A("c1"), U("s2"), A("c2")
+    u1, a1, u2, a2 = U("s1", "id-u1"), A("c1", "id-a1"), U("s2"), A("c2")
     inst, calls = _fake_app([u1, a1, u2, a2])
     inst._delete_message_pair(u1)
     assert inst.history == [u2, a2]
     assert inst.pdf_histories[inst.active_pdf_path] == [u2, a2]
     assert calls["save"] == 1 and calls["load"] == 1
+    assert calls["save_kwargs"][0]["deleted_ids_by_pdf"] == {
+        inst.active_pdf_path: {"id-u1", "id-a1"}}
     assert calls["status"] and calls["status"][0][0] == "ok"
 
 
 def test_delete_message_pair_from_assistant_side():
-    u1, a1, u2, a2 = U("s1"), A("c1"), U("s2"), A("c2")
+    u1, a1, u2, a2 = U("s1", "id-u1"), A("c1", "id-a1"), U("s2"), A("c2")
     inst, calls = _fake_app([u1, a1, u2, a2])
     inst._delete_message_pair(a1)  # yanıttan tıklanınca sorusuyla silinmeli
     assert inst.history == [u2, a2]
+    assert calls["save_kwargs"][0]["deleted_ids_by_pdf"] == {
+        inst.active_pdf_path: {"id-u1", "id-a1"}}
     assert calls["send"] == 0
 
 
@@ -95,12 +109,14 @@ def test_delete_message_pair_malformed_is_refused():
 
 
 def test_regenerate_last_answer_resends_question_via_send():
-    u, a = U("soru bu"), A("eski yanıt")
+    u, a = U("soru bu", "id-u"), A("eski yanıt", "id-a")
     inst, calls = _fake_app([u, a])
     inst._regenerate_answer(a)
     assert inst.history == []  # çift düşürüldü
     assert inst.pdf_histories[inst.active_pdf_path] == []
     assert ("insert", "1.0", "soru bu") in calls["box"]
+    assert calls["save_kwargs"][0]["deleted_ids_by_pdf"] == {
+        inst.active_pdf_path: {"id-u", "id-a"}}
     assert calls["send"] == 1
     assert calls["save"] == 1 and calls["load"] == 1
 

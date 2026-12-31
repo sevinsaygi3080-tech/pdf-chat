@@ -98,6 +98,19 @@ def test_ayni_icerikli_mesajlar_ayri_kimlik_korur(tmp_path):
     assert len({m["id"] for m in sonuc}) == 3
 
 
+def test_es_zamanli_ayni_icerikli_ilk_kayitlar_kaybolmaz(tmp_path):
+    pdf = _pdf(tmp_path / "ayni_ekleme.pdf")
+    sid = "20261231_103500_aaaa5555"
+    a = [{"role": "user", "content": "ayni soru"}]
+    b = [{"role": "user", "content": "ayni soru"}]
+    app.save_pdf_session(str(pdf), sid, a)
+    app.save_pdf_session(str(pdf), sid, b)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert [m["content"] for m in sonuc] == ["ayni soru", "ayni soru"]
+    assert sonuc[0]["id"] != sonuc[1]["id"]
+
+
 def test_silme_eski_ornegi_diriltmez(tmp_path):
     pdf = _pdf(tmp_path / "silme.pdf")
     sid = "20261231_104000_eeee5555"
@@ -148,3 +161,63 @@ def test_oturum_silme_eski_kopyayi_diriltmez(tmp_path):
 
     app.save_pdf_session(str(pdf), sid, baslangic)
     assert app.load_pdf_session(str(pdf), sid) is None
+
+
+def test_es_zamanli_ekleme_bos_silmede_korunur(tmp_path):
+    pdf = _pdf(tmp_path / "bos_sil.pdf")
+    sid = "20261231_107000_bbbb6666"
+    baslangic = _sakla(pdf, sid, [
+        {"role": "user", "content": "s1"},
+        {"role": "assistant", "content": "c1"},
+    ])
+    a = app.load_pdf_session(str(pdf), sid)
+    b = app.load_pdf_session(str(pdf), sid)
+    b.append({"role": "assistant", "content": "B ekledi"})
+    app.save_pdf_session(str(pdf), sid, b)
+
+    silinen = [m["id"] for m in a]
+    app.save_pdf_session(str(pdf), sid, [], deleted_ids=silinen)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert [m["content"] for m in sonuc] == ["B ekledi"]
+    assert sonuc[0]["id"] not in silinen
+
+
+def test_eski_revizyonlu_duzenleme_yeni_icerigi_ezmez(tmp_path):
+    pdf = _pdf(tmp_path / "rev_cakisma.pdf")
+    sid = "20261231_108000_cccc7777"
+    ilk = _sakla(pdf, sid, [{"role": "user", "content": "ilk"}])
+    a = app.load_pdf_session(str(pdf), sid)
+    b = app.load_pdf_session(str(pdf), sid)
+    a[0]["content"] = "yeni"
+    app.save_pdf_session(str(pdf), sid, a)
+    b[0]["content"] = "eski kopyadan"
+    app.save_pdf_session(str(pdf), sid, b)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert sonuc[0]["id"] == ilk[0]["id"]
+    assert sonuc[0]["content"] == "yeni"
+    assert sonuc[0]["rev"] == 2
+
+    app.save_pdf_session(str(pdf), sid, b)
+    sonuc2 = app.load_pdf_session(str(pdf), sid)
+    assert sonuc2[0]["content"] == "yeni"
+    assert sonuc2[0]["rev"] == 2
+
+def test_gecmis_sinirini_asan_kayitlar_temizlenir(tmp_path, monkeypatch):
+    import dataclasses
+
+    pdf = _pdf(tmp_path / "sinir.pdf")
+    sid = "20261231_109000_dddd8888"
+    monkeypatch.setattr(
+        app, "CONFIG",
+        dataclasses.replace(app.CONFIG, SESSION_HISTORY_MAX=3))
+    mesajlar = [{"role": "user", "content": f"m{i}"} for i in range(5)]
+    app.save_pdf_session(str(pdf), sid, mesajlar)
+
+    sonuc = app.load_pdf_session(str(pdf), sid)
+    assert [m["content"] for m in sonuc] == ["m2", "m3", "m4"]
+    raw = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
+    mezar = raw["_tombstones"][app._session_key(sid)]
+    assert len(mezar) == 2
+

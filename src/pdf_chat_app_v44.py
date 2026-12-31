@@ -11995,6 +11995,19 @@ def _yeni_mesaj_kimligi() -> str:
     return f"msg-{uuid.uuid4().hex}"
 
 
+def _mesaj_kimligini_ata(mesaj: Any) -> str | None:
+    if not isinstance(mesaj, dict):
+        return None
+    kimlik = mesaj.get("id")
+    if not isinstance(kimlik, str) or not kimlik.strip():
+        kimlik = _yeni_mesaj_kimligi()
+    else:
+        kimlik = kimlik.strip()
+    mesaj["id"] = kimlik
+    mesaj["rev"] = _gecerli_mesaj_revizyonu(mesaj.get("rev"))
+    return kimlik
+
+
 def _oturum_mesajlarini_birlestir(
     disk_messages: Any,
     gelen_messages: Any,
@@ -12029,32 +12042,30 @@ def _oturum_mesajlarini_birlestir(
             continue
         if kimlik and kimlik in disk_by_id:
             eski = disk_by_id[kimlik]
-            rev = eski["rev"]
-            if _mesaj_icerik_ozeti(eski) != _mesaj_icerik_ozeti(kayit):
-                rev += 1
+            gelen_rev = _gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
+            if _mesaj_icerik_ozeti(eski) == _mesaj_icerik_ozeti(kayit):
+                rev = max(eski["rev"], gelen_rev)
+            elif gelen_rev < eski["rev"]:
+                kayit = {k: v for k, v in eski.items()
+                         if k not in _MESAJ_META_ANAHTARLARI}
+                ham_mesaj.clear()
+                ham_mesaj.update(kayit)
+                rev = eski["rev"]
+            else:
+                rev = max(eski["rev"] + 1, gelen_rev)
             kayit["id"] = kimlik
             kayit["rev"] = rev
         elif kimlik:
             kayit["id"] = kimlik
             kayit["rev"] = _gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
         else:
-            ozet = _mesaj_icerik_ozeti(kayit)
-            eslesme = next(
-                (aday for aday in disk
-                 if aday["id"] not in gorulen_kimlikler
-                 and aday["id"] not in mezarlar
-                 and _mesaj_icerik_ozeti(aday) == ozet),
-                None,
-            )
-            if eslesme is not None:
-                kayit["id"] = eslesme["id"]
-                kayit["rev"] = eslesme["rev"]
-            else:
-                kayit["id"] = _yeni_mesaj_kimligi()
-                kayit["rev"] = 1
+            kayit["id"] = _yeni_mesaj_kimligi()
+            kayit["rev"] = 1
         if kayit["id"] in gorulen_kimlikler:
             continue
         gorulen_kimlikler.add(kayit["id"])
+        ham_mesaj["id"] = kayit["id"]
+        ham_mesaj["rev"] = kayit["rev"]
         gelen.append(kayit)
 
     gelen_by_id = {kayit["id"]: kayit for kayit in gelen}
@@ -12243,7 +12254,7 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     _sk = _session_key(session_id)
     disk_mesajlari = data.get(_sk)
     tombstones = _oturum_mezarlarini_oku(data, _sk)
-    if not messages:
+    if not messages and deleted_ids is None:
         for kayit in _mesaj_kayitlarini_hazirla(disk_mesajlari):
             tombstones[kayit["id"]] = max(
                 tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
@@ -12252,7 +12263,17 @@ def _save_pdf_session_locked(pdf_path: str, session_id: str,
     else:
         birlesik, tombstones = _oturum_mesajlarini_birlestir(
             disk_mesajlari, messages, tombstones, deleted_ids)
-        data[_sk] = birlesik
+        gecmis_siniri = CONFIG.SESSION_HISTORY_MAX
+        if (isinstance(gecmis_siniri, int) and gecmis_siniri > 0
+                and len(birlesik) > gecmis_siniri):
+            for kayit in birlesik[:-gecmis_siniri]:
+                tombstones[kayit["id"]] = max(
+                    tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
+            birlesik = birlesik[-gecmis_siniri:]
+        if birlesik:
+            data[_sk] = birlesik
+        else:
+            data.pop(_sk, None)
     _oturum_mezarlarini_yaz(data, _sk, tombstones)
 
     meta_mevcut = data.get("_meta")
@@ -14319,9 +14340,9 @@ class App(ctk.CTk):
                 return
             q, a = pair
             silinen = {
-                m.get("id") for m in self.history[q : a + 1]
-                if isinstance(m, dict) and isinstance(m.get("id"), str)
+                _mesaj_kimligini_ata(m) for m in self.history[q : a + 1]
             }
+            silinen.discard(None)
             del self.history[q : a + 1]
             if self.active_pdf_path:
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
@@ -14352,9 +14373,9 @@ class App(ctk.CTk):
                 return
             question = self.history[index - 1].get("content", "")
             silinen = {
-                m.get("id") for m in self.history[index - 1 :]
-                if isinstance(m, dict) and isinstance(m.get("id"), str)
+                _mesaj_kimligini_ata(m) for m in self.history[index - 1 :]
             }
+            silinen.discard(None)
             del self.history[index - 1 :]
             if self.active_pdf_path:
                 self.pdf_histories[self.active_pdf_path] = list(self.history)
@@ -22616,13 +22637,13 @@ class App(ctk.CTk):
                         continue
                     pdf_session_path = str(Path(CONFIG.PDF_SESSIONS_DIR) / fname)
                     try:
-                        with open(pdf_session_path, "rb") as f:
-                            data = tomllib.load(f)
-                        if (session_id in data
-                                or _session_key(session_id) in data):
-                            _delete_session_from_session_file(
-                                pdf_session_path, session_id
-                            )
+                        with _pdf_oturum_kilidi(pdf_session_path):
+                            data = _pdf_oturum_verisini_oku(pdf_session_path)
+                            if (session_id in data
+                                    or _session_key(session_id) in data):
+                                _delete_session_from_session_file(
+                                    pdf_session_path, session_id
+                                )
                     except (OSError, ValueError, KeyError, TypeError) as e:
                         ExceptionManager.handle(e, "Oturum dosyas\u0131 okuma")
 
