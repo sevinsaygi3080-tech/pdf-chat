@@ -426,8 +426,7 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                     birlesik[anahtar] = mesajlar
                 else:
                     birlesik.pop(anahtar, None)
-                oturum_mezarlarini_yaz(
-                    birlesik, anahtar, oturum_mezarlarini_sikistir(mezarlar))
+                oturum_mezarlarini_yaz(birlesik, anahtar, mezarlar)
                 oturum_cakismalarini_ekle(birlesik, anahtar, cakismalar)
 
             meta = dict(disk_meta or gelen_meta)

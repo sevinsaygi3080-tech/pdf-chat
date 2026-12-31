@@ -12195,8 +12195,7 @@ def _delete_session_from_session_file(path: str, session_id: str) -> bool:
                 tombstones[kayit["id"]] = max(
                     tombstones.get(kayit["id"], 0), kayit["rev"] + 1)
             del data[_sk]
-            _oturum_mezarlarini_yaz(
-                data, _sk, _oturum_mezarlarini_sikistir(tombstones))
+            _oturum_mezarlarini_yaz(data, _sk, tombstones)
             _oturum_cakismalarini_sil(data, _sk)
             meta = data.get("_meta")
             if isinstance(meta, dict):
