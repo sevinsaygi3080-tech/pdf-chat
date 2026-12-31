@@ -18,12 +18,21 @@ def test_release_akisi_tetik_ve_izin():
 
 
 def test_tam_test_release_ile_ayni_refi_kullanir():
-    tam = (KOK / ".github" / "workflows" / "tam-test.yml").read_text(encoding="utf-8")
-    rel = AKIS.read_text(encoding="utf-8")
-    assert "ref:" in tam
-    assert "ref: ${{ inputs.ref || github.ref }}" in tam
-    tam_blok = rel.split("\n  tam_test:\n", 1)[1].split("\n  hazirla:\n", 1)[0]
-    assert "ref: ${{ github.event.inputs.etiket || github.ref_name }}" in tam_blok
+    yaml = pytest.importorskip("yaml")
+    tam = yaml.safe_load(
+        (KOK / ".github" / "workflows" / "tam-test.yml").read_text(encoding="utf-8"))
+    rel = yaml.safe_load(AKIS.read_text(encoding="utf-8"))
+    tam_on = tam.get(True) or tam.get("on")
+    assert tam_on["workflow_call"]["inputs"]["ref"]["default"] == ""
+    tam_job = tam["jobs"]["tam-test"]
+    checkout = next(
+        s for s in tam_job["steps"]
+        if str(s.get("uses", "")).startswith("actions/checkout"))
+    assert checkout["with"]["ref"] == "${{ inputs.ref || github.sha }}"
+    assert tam["concurrency"]["group"] == (
+        "tam-test-${{ github.workflow }}-${{ inputs.ref || github.sha }}")
+    assert rel["jobs"]["tam_test"]["with"]["ref"] == (
+        "${{ github.event.inputs.etiket || github.ref_name }}")
 
 
 def test_release_akisi_appimage_ve_exe_derler():
