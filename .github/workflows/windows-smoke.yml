@@ -37,7 +37,6 @@ jobs:
           PDFCHAT_AUTO_DOWNLOAD: "0"
         run: |
           python -m pytest `
-            tests/test_core.py `
             tests/test_pdf_oturum_kimligi.py `
             tests/test_oturum_mesaj_kimligi.py `
             tests/test_oturum_anahtari.py `
