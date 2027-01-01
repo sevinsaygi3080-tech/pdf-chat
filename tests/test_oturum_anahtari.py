@@ -7,6 +7,7 @@ testleri kullanıcı etkisini birebir pinler (tarayıcı-Yükle ham id ile arar)
 from __future__ import annotations
 
 import time
+import weakref
 from pathlib import Path
 
 import merged_auxiliary_modules as aux
@@ -74,16 +75,29 @@ def test_sayfa_regex_ve_baglaci_ayri_sayfa_olarak_cozulur():
 
 # ── #13: join_all tek son-tarihi ────────────────────────
 
-def test_join_all_tek_son_tarihi():
+def test_join_all_tek_son_tarihi(monkeypatch):
+    class SahteThread:
+        def __init__(self):
+            self.zaman_asimlari = []
+
+        def is_alive(self):
+            return True
+
+        def join(self, timeout=None):
+            self.zaman_asimlari.append(timeout)
+
     tr = app.ThreadTracker()
-    for _ in range(2):
-        tr.start(target=lambda: time.sleep(1.0), args=())
-    bas = time.monotonic()
-    joined = tr.join_all(timeout=0.5)
-    gecen = time.monotonic() - bas
+    sahteler = [SahteThread(), SahteThread()]
+    tr._threads = [weakref.ref(t) for t in sahteler]
+    zamanlar = iter([100.0, 103.0, 104.0])
+    monkeypatch.setattr(app.time, "monotonic", lambda: next(zamanlar))
+
+    joined = tr.join_all(timeout=10.0)
+
     assert joined == 0
-    # eskiden 2 thread × 0.5 sn = ≥1.0 sn beklerdi; tek son-tarihiyle ~0.5 sn
-    assert gecen < 0.9
+    # ikinci thread de tam 10 sn değil, ortak son-tariheye kalan süreyi alır
+    assert [t.zaman_asimlari for t in sahteler] == [[7.0], [6.0]]
+    monkeypatch.undo()
 
     tr2 = app.ThreadTracker()
     tr2.start(target=lambda: time.sleep(0.05), args=())
