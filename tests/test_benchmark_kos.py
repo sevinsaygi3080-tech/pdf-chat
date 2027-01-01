@@ -45,3 +45,11 @@ def test_tum_kapilar_atlandiysa_basarisiz(tmp_path, monkeypatch):
     assert kosucu.main() == 1
     kapilar = json.loads((tmp_path / "sonuc.json").read_text())["kapilar"]
     assert kapilar["a"]["durum"] == "atlandi"
+
+
+def test_gecen_logdaki_aciklama_atlandi_sayilmaz():
+    assert not kosucu._atlandi_mi(
+        "Çapalar doğrulandı. USB'deki kitaplar takılı değilse ATLANDI."
+    )
+    assert kosucu._atlandi_mi("ATLANDI (gate-onbellek-ister): önbellek soğuk")
+    assert kosucu._atlandi_mi("FUSION KAPISI ATLANDI — vektör önbelleği soğuk")

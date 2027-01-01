@@ -50,6 +50,14 @@ def _calistir(komut_arg: list[str], env: dict, gunluk: Path, sinir: float) -> st
     return "gecti" if kod == 0 else "kaldi"
 
 
+def _atlandi_mi(metin: str) -> bool:
+    for satir in metin.splitlines():
+        satir = satir.strip()
+        if satir.startswith("ATLANDI") or "KAPISI ATLANDI" in satir:
+            return True
+    return False
+
+
 def kos(ad: str, sinir: float, gunluk: Path) -> dict:
     env = dict(os.environ)
     if ad in ONBELLEK_ISTEYEN:
@@ -57,7 +65,7 @@ def kos(ad: str, sinir: float, gunluk: Path) -> dict:
     bas = time.monotonic()
     durum = _calistir(komut(ad), env, gunluk, sinir)
     metin = gunluk.read_text(encoding="utf-8", errors="replace")
-    if durum == "gecti" and "ATLANDI" in metin:
+    if durum == "gecti" and _atlandi_mi(metin):
         durum = "atlandi"
     return {"durum": durum, "saniye": round(time.monotonic() - bas, 1)}
 
