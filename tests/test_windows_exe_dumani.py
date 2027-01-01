@@ -55,6 +55,32 @@ def test_eksik_izli_exe_basarisiz(tmp_path):
     assert modul.duman_kos(exe, tmp_path / "cikti", 2) == 1
 
 
+def test_onceki_calismanin_logu_eski_basarili_saymaz(tmp_path):
+    modul = _yukle()
+    cikti = tmp_path / "cikti"
+    (cikti / "user" / "logs").mkdir(parents=True)
+    (cikti / "user" / "logs" / "pdfchat.log").write_text(
+        "Zeyrek hazır\nSistem veri preloader tamamlandı\n", encoding="utf-8")
+    exe = _sahte_exe(tmp_path, "import time\ntime.sleep(60)\n")
+    assert modul.duman_kos(exe, cikti, 2) == 1
+
+
+def test_markerdan_sonra_hata_kodu_basarisiz(tmp_path):
+    modul = _yukle()
+    exe = _sahte_exe(
+        tmp_path,
+        "import os, sys, time\n"
+        "from pathlib import Path\n"
+        "veri = Path(os.environ['PDFCHAT_DATA_DIR'])\n"
+        "(veri / 'logs').mkdir(parents=True, exist_ok=True)\n"
+        "(veri / 'logs' / 'pdfchat.log').write_text(\n"
+        "    'Zeyrek hazır\\nSistem veri preloader tamamlandı\\n', encoding='utf-8')\n"
+        "time.sleep(0.2)\n"
+        "sys.exit(3)\n",
+    )
+    assert modul.duman_kos(exe, tmp_path / "cikti", 5) == 1
+
+
 def test_is_akisi_paketlenmis_exeyi_indirip_kosar():
     akis = (KOK / ".github" / "workflows" / "windows-smoke.yml").read_text(encoding="utf-8")
     assert "windows-exe-smoke:" in akis
