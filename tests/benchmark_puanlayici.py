@@ -25,12 +25,16 @@ gerçek-derlem ölçümüyle aynı kurulum. Puanlayıcı toggling in-process
 ``pdfchat_yerel_anlam._PUANLAYICI`` üzerinden yapılır.
 
 Model dosyası yoksa iki koşum özdeş olur → ATLANDI raporlanır.
+Puanlayıcı ölçümü semantik sinyal, vektör kanalı ve e5 rerank
+kapılarından izole edilir; bu kanalların ayrı benchmark'ları vardır.
 Ortam-notu: referans ortam ``.venv`` — CI ile aynı.
 """
 from __future__ import annotations
 
 from pathlib import Path
+import functools
 import json
+import os
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -71,6 +75,24 @@ def _metrikler(siralar: list[int | None]) -> dict:
     return {"count": adet, "hit1": hit1 / adet, "hit2": hit2 / adet, "mrr": mrr}
 
 
+def _semantik_kanallari_kapat(fn):
+    @functools.wraps(fn)
+    def sarmal(*args, **kwargs):
+        adlar = ("PDFCHAT_ANLAM_SEMANTIK", "PDFCHAT_HAVUZ_VEKTOR", "PDFCHAT_HAVUZ_RERANK")
+        eski = {ad: os.environ.get(ad) for ad in adlar}
+        os.environ.update({ad: "0" for ad in adlar})
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            for ad, deger in eski.items():
+                if deger is None:
+                    os.environ.pop(ad, None)
+                else:
+                    os.environ[ad] = deger
+    return sarmal
+
+
+@_semantik_kanallari_kapat
 def run_benchmark(kitap_suzgeci: set[str] | None = None) -> dict:
     import tomllib
     toml = tomllib.loads(bg.CIFT_DOSYASI.read_text(encoding="utf-8"))
