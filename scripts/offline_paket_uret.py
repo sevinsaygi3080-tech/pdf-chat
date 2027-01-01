@@ -36,7 +36,30 @@ def _fastembed_hazirla(hedef: Path, kaynak: Path | None) -> None:
     subprocess.run([sys.executable, str(kurulum), "--dir", str(hedef)], check=True)
 
 
-def _ceviri_hazirla(sistem: Path, ciftler: list[str]) -> None:
+def _ceviri_paketi_yuklu(dizin: Path) -> bool:
+    model = dizin / "model" / "model.bin"
+    sentencepiece = dizin / "sentencepiece.model"
+    return (model.is_file() and model.stat().st_size > 0
+            and sentencepiece.is_file() and sentencepiece.stat().st_size > 0)
+
+
+def _ceviri_onbellege_yaz(kaynak: Path, hedef: Path) -> None:
+    if _ceviri_paketi_yuklu(hedef):
+        return
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    gecici = hedef.with_name(f".{hedef.name}.{os.getpid()}.tmp")
+    shutil.rmtree(gecici, ignore_errors=True)
+    try:
+        shutil.copytree(kaynak, gecici)
+        if hedef.exists():
+            shutil.rmtree(hedef, ignore_errors=True)
+        os.replace(gecici, hedef)
+    finally:
+        shutil.rmtree(gecici, ignore_errors=True)
+
+
+def _ceviri_hazirla(sistem: Path, ciftler: list[str],
+                    onbellek: Path | None = None) -> None:
     os.environ["PDFCHAT_SYSTEM_DIR"] = str(sistem)
     from pdfchat_translate import PAKETLER, paket_durumu, paket_indir
 
@@ -44,12 +67,19 @@ def _ceviri_hazirla(sistem: Path, ciftler: list[str]) -> None:
     if bilinmeyen:
         raise SystemExit(f"Bilinmeyen çeviri paketi: {', '.join(bilinmeyen)}")
     for cift in ciftler:
+        kaynak = onbellek / cift if onbellek is not None else None
+        hedef = sistem / "translate" / cift
+        if kaynak is not None and paket_durumu(cift) != "yüklü" and _ceviri_paketi_yuklu(kaynak):
+            shutil.copytree(kaynak, hedef, dirs_exist_ok=True)
+    for cift in ciftler:
         if paket_durumu(cift) == "yüklü":
             print(f"{cift}: yüklü (atlandı)", flush=True)
-            continue
-        print(f"{cift}: indiriliyor...", flush=True)
-        paket_indir(cift, progress=_ilerleme)
-        print(f"\n{cift}: hazır", flush=True)
+        else:
+            print(f"{cift}: indiriliyor...", flush=True)
+            paket_indir(cift, progress=_ilerleme)
+            print(f"\n{cift}: hazır", flush=True)
+        if onbellek is not None:
+            _ceviri_onbellege_yaz(sistem / "translate" / cift, onbellek / cift)
 
 
 def _readme_olustur(surum: str, ciftler: list[str]) -> str:
@@ -92,6 +122,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Virgülle tar.xz ve/veya zip (varsayılan: ikisi)")
     parser.add_argument("--fastembed-kaynak", default=os.environ.get("PDFCHAT_MODEL_CACHE", ""),
                         help="Mevcut FastEmbed model dizini (indirmeyi hızlandırır)")
+    parser.add_argument("--ceviri-kaynak",
+                        default=os.environ.get("PDFCHAT_TRANSLATE_CACHE", ""),
+                        help="Mevcut çeviri paketleri dizini (yeniden indirmeyi önler)")
     parser.add_argument("--ceviri-paketleri", default="tum",
                         help="'tum' veya tr_en,en_tr gibi virgülle çift listesi")
     args = parser.parse_args(argv)
@@ -114,7 +147,9 @@ def main(argv: list[str] | None = None) -> int:
         sistem.mkdir(parents=True, exist_ok=True)
         fastembed = sistem / "models" / "fastembed-pinned"
         _fastembed_hazirla(fastembed, Path(args.fastembed_kaynak) if args.fastembed_kaynak else None)
-        _ceviri_hazirla(sistem, ciftler)
+        ceviri_kaynak = (Path(args.ceviri_kaynak).expanduser().resolve()
+                         if args.ceviri_kaynak else None)
+        _ceviri_hazirla(sistem, ciftler, ceviri_kaynak)
         (kok / "README.txt").write_text(_readme_olustur(args.surum, ciftler), encoding="utf-8")
         os.environ["PDFCHAT_SYSTEM_DIR"] = str(sistem)
         uretilen = arsiv_olustur(kok, cikti, args.surum, bicimler)

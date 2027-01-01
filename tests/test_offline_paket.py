@@ -111,7 +111,8 @@ def test_uretim_betigi_arsiv_uretir(tmp_path, monkeypatch):
         hedef.mkdir(parents=True, exist_ok=True)
         (hedef / "config.json").write_text("{}", encoding="utf-8")
 
-    def sahte_ceviri(sistem: Path, ciftler: list[str]) -> None:
+    def sahte_ceviri(sistem: Path, ciftler: list[str],
+                     onbellek: Path | None = None) -> None:
         dizin = sistem / "translate" / "tr_en" / "model"
         dizin.mkdir(parents=True, exist_ok=True)
         (dizin / "model.bin").write_bytes(b"model")
@@ -129,6 +130,30 @@ def test_uretim_betigi_arsiv_uretir(tmp_path, monkeypatch):
     assert (hedef / "translate" / "tr_en" / "model" / "model.bin").is_file()
 
 
+def test_ceviri_paketi_yerel_onbellekten_kullanilir(tmp_path, monkeypatch):
+    betik = KOK / "scripts" / "offline_paket_uret.py"
+    spec = importlib.util.spec_from_file_location("offline_paket_uret_onbellek", betik)
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    import pdfchat_translate
+
+    onbellek = tmp_path / "onbellek"
+    paket = onbellek / "tr_en"
+    (paket / "model").mkdir(parents=True)
+    (paket / "model" / "model.bin").write_bytes(b"model")
+    (paket / "sentencepiece.model").write_bytes(b"spm")
+    sistem = tmp_path / "sistem"
+    sistem.mkdir()
+
+    def indirme_yasak(*args, **kwargs):
+        raise AssertionError("önbellekteki paket için indirme çağrılmamalı")
+
+    monkeypatch.setattr(pdfchat_translate, "paket_indir", indirme_yasak)
+    modul._ceviri_hazirla(sistem, ["tr_en"], onbellek)
+    assert (sistem / "translate" / "tr_en" / "model" / "model.bin").is_file()
+    assert (sistem / "translate" / "tr_en" / "sentencepiece.model").is_file()
+
+
 def test_appimage_betikleri_cevrimdisi_komutlari_tasir():
     betik = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
     assert "--offline-data-yukle" in betik
@@ -141,5 +166,6 @@ def test_release_akisi_cevrimdisi_paketi_uretir_ve_yukler():
     akış = (KOK / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "offline_pack:" in akış
     assert "scripts/offline_paket_uret.py" in akış
+    assert "--ceviri-kaynak" in akış
     assert "--bicim tar.xz,zip" in akış
     assert "offline_paket" in akış
