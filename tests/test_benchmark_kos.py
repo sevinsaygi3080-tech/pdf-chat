@@ -13,7 +13,7 @@ spec.loader.exec_module(kosucu)
 
 
 def test_sure_siniri_surdurme_ve_atlanan(tmp_path, monkeypatch):
-    kodlar = {"a": "print('ok')", "b": "print('ATLANDI')",
+    kodlar = {"a": "print('GATE OK')", "b": "print('ATLANDI')",
               "c": "import time; time.sleep(30)"}
     kosulan = []
 
@@ -30,7 +30,7 @@ def test_sure_siniri_surdurme_ve_atlanan(tmp_path, monkeypatch):
     assert [kapilar[k]["durum"] for k in "abc"] == ["gecti", "atlandi", "sure_doldu"]
 
     kosulan.clear()
-    kodlar["b"] = kodlar["c"] = "print('ok')"
+    kodlar["b"] = kodlar["c"] = "print('GATE OK')"
     assert kosucu.main() == 0
     assert kosulan == ["b", "c"]
 
@@ -53,3 +53,18 @@ def test_gecen_logdaki_aciklama_atlandi_sayilmaz():
     )
     assert kosucu._atlandi_mi("ATLANDI (gate-onbellek-ister): önbellek soğuk")
     assert kosucu._atlandi_mi("FUSION KAPISI ATLANDI — vektör önbelleği soğuk")
+
+
+def test_gate_ok_varsa_kismi_atlandi_kapiyi_dusurmez(tmp_path, monkeypatch):
+    gunluk = tmp_path / "a.log"
+    monkeypatch.setattr(kosucu, "komut", lambda ad: ["x"])
+
+    def sahte_calistir(_komut, _env, yol, _sinir):
+        yol.write_text(
+            "ATLANDI: kitap1 — PDF bulunamadı\nGATE OK — tüm eşikler sağlanıyor.",
+            encoding="utf-8",
+        )
+        return "gecti"
+
+    monkeypatch.setattr(kosucu, "_calistir", sahte_calistir)
+    assert kosucu.kos("a", 5, gunluk)["durum"] == "gecti"
