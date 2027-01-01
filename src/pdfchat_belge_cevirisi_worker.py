@@ -178,7 +178,7 @@ def start_belge_ceviri_worker(self, kaynak, hedef, hedef_adi, sayfa_metinleri,
                         "indirilecek": list(indirilecek or []),
                     }
                     olaylar.put(("bitir", ("iptal",
-                        f"\u23f9 Belge çevirisi iptal edildi: "
+                        f"■ Belge çevirisi iptal edildi: "
                         f"{yazici.satir_sayisi}/{toplam} sayfa çevrilmişti."
                         + (f"\nKısmi çıktı: {html_yolu}" if html_yolu
                            else "\nKısmi çıktı yazılamadı.")
