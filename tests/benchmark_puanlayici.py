@@ -34,7 +34,6 @@ from __future__ import annotations
 from pathlib import Path
 import functools
 import json
-import os
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -78,17 +77,16 @@ def _metrikler(siralar: list[int | None]) -> dict:
 def _semantik_kanallari_kapat(fn):
     @functools.wraps(fn)
     def sarmal(*args, **kwargs):
-        adlar = ("PDFCHAT_ANLAM_SEMANTIK", "PDFCHAT_HAVUZ_VEKTOR", "PDFCHAT_HAVUZ_RERANK")
-        eski = {ad: os.environ.get(ad) for ad in adlar}
-        os.environ.update({ad: "0" for ad in adlar})
+        adlar = ("_semantik_olcer", "_havuz_vektor_istek", "_havuz_rerank_istek")
+        eski = {ad: getattr(ya, ad) for ad in adlar}
+        ya._semantik_olcer = lambda: None
+        ya._havuz_vektor_istek = lambda: False
+        ya._havuz_rerank_istek = lambda: False
         try:
             return fn(*args, **kwargs)
         finally:
             for ad, deger in eski.items():
-                if deger is None:
-                    os.environ.pop(ad, None)
-                else:
-                    os.environ[ad] = deger
+                setattr(ya, ad, deger)
     return sarmal
 
 
