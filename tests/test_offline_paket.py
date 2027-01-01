@@ -130,28 +130,74 @@ def test_uretim_betigi_arsiv_uretir(tmp_path, monkeypatch):
     assert (hedef / "translate" / "tr_en" / "model" / "model.bin").is_file()
 
 
-def test_ceviri_paketi_yerel_onbellekten_kullanilir(tmp_path, monkeypatch):
+def _sahte_arsiv_ve_pin(monkeypatch, tmp_path):
+    import hashlib
+    import pdfchat_translate
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("translate-tr_en-1_5/model/model.bin", b"model")
+        zf.writestr("translate-tr_en-1_5/sentencepiece.model", b"spm")
+    veri = buf.getvalue()
+    monkeypatch.setitem(pdfchat_translate.PAKETLER, "tr_en", {
+        "url": "https://example.invalid/tr_en.argosmodel", "ayna": None,
+        "boyut": len(veri), "sha256": hashlib.sha256(veri).hexdigest(),
+        "kaynak": "tr", "hedef": "en",
+    })
+    return veri
+
+
+def test_ceviri_paketi_dogrulanmis_onbellek_arsivinden_kullanilir(tmp_path, monkeypatch):
     betik = KOK / "scripts" / "offline_paket_uret.py"
     spec = importlib.util.spec_from_file_location("offline_paket_uret_onbellek", betik)
     modul = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modul)
-    import pdfchat_translate
+    import requests
 
+    veri = _sahte_arsiv_ve_pin(monkeypatch, tmp_path)
     onbellek = tmp_path / "onbellek"
-    paket = onbellek / "tr_en"
-    (paket / "model").mkdir(parents=True)
-    (paket / "model" / "model.bin").write_bytes(b"model")
-    (paket / "sentencepiece.model").write_bytes(b"spm")
+    onbellek.mkdir()
+    (onbellek / "tr_en.argosmodel").write_bytes(veri)
     sistem = tmp_path / "sistem"
     sistem.mkdir()
 
-    def indirme_yasak(*args, **kwargs):
-        raise AssertionError("önbellekteki paket için indirme çağrılmamalı")
+    def ag_yasak(*args, **kwargs):
+        raise AssertionError("doğrulanmış önbellek arşivi için ağ çağrılmamalı")
 
-    monkeypatch.setattr(pdfchat_translate, "paket_indir", indirme_yasak)
+    monkeypatch.setattr(requests, "get", ag_yasak)
     modul._ceviri_hazirla(sistem, ["tr_en"], onbellek)
-    assert (sistem / "translate" / "tr_en" / "model" / "model.bin").is_file()
+    assert (sistem / "translate" / "tr_en" / "model" / "model.bin").read_bytes() == b"model"
     assert (sistem / "translate" / "tr_en" / "sentencepiece.model").is_file()
+
+
+def test_bozuk_onbellek_arsivi_kabul_edilmez(tmp_path, monkeypatch):
+    betik = KOK / "scripts" / "offline_paket_uret.py"
+    spec = importlib.util.spec_from_file_location("offline_paket_uret_bozuk", betik)
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    import requests
+
+    _sahte_arsiv_ve_pin(monkeypatch, tmp_path)
+    onbellek = tmp_path / "onbellek"
+    onbellek.mkdir()
+    (onbellek / "tr_en.argosmodel").write_bytes(b"kesik veri")
+    sistem = tmp_path / "sistem"
+    sistem.mkdir()
+
+    cagrildi = []
+
+    class Ag(RuntimeError):
+        pass
+
+    def ag_hata(*args, **kwargs):
+        cagrildi.append(args)
+        raise Ag("ağ kapalı")
+
+    monkeypatch.setattr(requests, "get", ag_hata)
+    with pytest.raises(Exception):
+        modul._ceviri_hazirla(sistem, ["tr_en"], onbellek)
+    assert cagrildi, "bozuk önbellek girdisi yeniden indirme yoluna düşmeli"
+    assert not (sistem / "translate" / "tr_en" / "model" / "model.bin").exists()
 
 
 def test_appimage_betikleri_cevrimdisi_komutlari_tasir():

@@ -194,7 +194,8 @@ def paket_indir(cift: str, progress=None) -> str:
     # İndirme parçası staging DIŞINDA tutulur: staging kurulumla
     # yeniden adlandırıldığında ham paket kurulu dizine sızmasın
     # (çift başına ~120 MB disk israfı — 2026-11-09 denetim bulgusu).
-    parca = kok / f".{cift}.indirme-{os.getpid()}.argosmodel"
+    parca = (arsiv_onbellek if arsiv_onbellek is not None
+             else kok / f".{cift}.indirme-{os.getpid()}.argosmodel")
     try:
         log.info("Çeviri paketi indiriliyor: %s (%.0f MB)", cift, bilgi["boyut"] / (1024 * 1024))
         # Birincil kaynak (argos-net) + Drive aynası; ikisi de aynı SHA-256
@@ -439,6 +440,10 @@ class YerelCeviri:
             for cift in adimlar:
                 mevcut = self._cevir_yon(cift, mevcut)
             cikti_paragraflar.append(" ".join(mevcut))
+            yapilan += 1
+            _ilerle(yapilan)
+        return "\n\n".join(cikti_paragraflar), yol
+(mevcut))
             yapilan += 1
             _ilerle(yapilan)
         return "\n\n".join(cikti_paragraflar), yol

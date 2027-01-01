@@ -36,28 +36,6 @@ def _fastembed_hazirla(hedef: Path, kaynak: Path | None) -> None:
     subprocess.run([sys.executable, str(kurulum), "--dir", str(hedef)], check=True)
 
 
-def _ceviri_paketi_yuklu(dizin: Path) -> bool:
-    model = dizin / "model" / "model.bin"
-    sentencepiece = dizin / "sentencepiece.model"
-    return (model.is_file() and model.stat().st_size > 0
-            and sentencepiece.is_file() and sentencepiece.stat().st_size > 0)
-
-
-def _ceviri_onbellege_yaz(kaynak: Path, hedef: Path) -> None:
-    if _ceviri_paketi_yuklu(hedef):
-        return
-    hedef.parent.mkdir(parents=True, exist_ok=True)
-    gecici = hedef.with_name(f".{hedef.name}.{os.getpid()}.tmp")
-    shutil.rmtree(gecici, ignore_errors=True)
-    try:
-        shutil.copytree(kaynak, gecici)
-        if hedef.exists():
-            shutil.rmtree(hedef, ignore_errors=True)
-        os.replace(gecici, hedef)
-    finally:
-        shutil.rmtree(gecici, ignore_errors=True)
-
-
 def _ceviri_hazirla(sistem: Path, ciftler: list[str],
                     onbellek: Path | None = None) -> None:
     os.environ["PDFCHAT_SYSTEM_DIR"] = str(sistem)
@@ -67,19 +45,16 @@ def _ceviri_hazirla(sistem: Path, ciftler: list[str],
     if bilinmeyen:
         raise SystemExit(f"Bilinmeyen çeviri paketi: {', '.join(bilinmeyen)}")
     for cift in ciftler:
-        kaynak = onbellek / cift if onbellek is not None else None
-        hedef = sistem / "translate" / cift
-        if kaynak is not None and paket_durumu(cift) != "yüklü" and _ceviri_paketi_yuklu(kaynak):
-            shutil.copytree(kaynak, hedef, dirs_exist_ok=True)
-    for cift in ciftler:
         if paket_durumu(cift) == "yüklü":
             print(f"{cift}: yüklü (atlandı)", flush=True)
         else:
+            # Önbellek yalnızca pinli .argosmodel arşivini tutar; paket_indir
+            # her kullanımda boyut + SHA-256 doğrulaması yapar, geçersiz/eski
+            # girdi yeniden indirilir.
+            arsiv = onbellek / f"{cift}.argosmodel" if onbellek is not None else None
             print(f"{cift}: indiriliyor...", flush=True)
-            paket_indir(cift, progress=_ilerleme)
+            paket_indir(cift, progress=_ilerleme, arsiv_onbellek=arsiv)
             print(f"\n{cift}: hazır", flush=True)
-        if onbellek is not None:
-            _ceviri_onbellege_yaz(sistem / "translate" / cift, onbellek / cift)
 
 
 def _readme_olustur(surum: str, ciftler: list[str]) -> str:
