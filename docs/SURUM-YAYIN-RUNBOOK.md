@@ -28,7 +28,7 @@ doğrulanması için tek kaynaktır. Sürümleri ekip üyeleri tek başına
 - `.github/workflows/runner_kurtarma.yml`: runner bağlantısı kopan başarısız koşuları bir kez yeniden dener.
 - CircleCI: `.circleci/config.yml` içindeki `checks` işi hızlı PR kontrollerini yapar; uzun derleme ve tam test self-hosted runner'da kalır.
 
-`main` için zorunlu kontroller: `Secret scan`, `Manifest check`, `Release dry-run`, `validate` ve `ci/circleci: checks`. Güncel sürüm `v3.19.0`'dir; `v3.16.0` ve `v3.17.0` release kayıtları sahip onayıyla kaldırılmış, Git etiketleri korunmuştur.
+`main` için zorunlu kontroller: `Secret scan`, `Manifest check`, `Release dry-run`, `validate` ve `ci/circleci: checks`. Güncel sürüm `v3.20.0`'dir; `v3.16.0` ve `v3.17.0` release kayıtları sahip onayıyla kaldırılmış, Git etiketleri korunmuştur.
 
 ## Yayın akışı özeti
 
@@ -72,7 +72,7 @@ derlemelerde varsayılan kök `~/.cache/pdfchat` altındadır.
 
 ### Eski kısmi yayın kayıtlarının temizliği (2026-12-29)
 
-Güncel ve eksiksiz sürüm `v3.19.0`'dir; AppImage, Windows EXE, iki `.sha256`,
+Güncel ve eksiksiz sürüm `v3.20.0`'dir; AppImage, Windows EXE, iki `.sha256`,
 `SHA256SUMS`, SBOM ve provenance asset'lerinin tamamı yüklenmiştir. Yayın
 için `onarim=true` akışı, gerçek asset indirme kontrolü ve AppImage
 `--self-test` doğrulaması geçmiştir.
@@ -84,7 +84,7 @@ bu etiketlerin artık bir release kaydı yoktur.
 
 Bu iki etiketi eski araçlarla yeniden yayımlamayın; `v3.16.0` dönemindeki
 betikler Windows EXE paketlemesini içermediği için eksik release üretir.
-Bunun yerine güncel ve eksiksiz `v3.19.0` veya sonraki sürümü kullanın;
+Bunun yerine güncel ve eksiksiz `v3.20.0` veya sonraki sürümü kullanın;
 bakım gerekirse yeni bir yama sürümü çıkarın.
 
 ## Adım adım yayın kontrol listesi
