@@ -259,3 +259,34 @@ def test_eski_surum_ayna_dosyasi_okunur_ve_geri_birlesir(tmp_path):
     ham = app._pdf_oturum_verisini_oku(app._get_pdf_session_path(str(pdf)))
     assert [m["content"] for m in ham[app._session_key(sid)]] == [
         "yeni surum mesaji", "eski surum eki"]
+
+
+def test_baska_pdfnin_doc_idsiz_aynasini_birlestirmez(tmp_path):
+    pdf = _pdf(tmp_path / "ortak_ad.pdf", b"%PDF-1.4 bu belge")
+    baska = _pdf(tmp_path / "diger" / "ortak_ad.pdf", b"%PDF-1.4 diger belge")
+    sid = "20261231_140000_abab3434"
+    app.save_pdf_session(str(pdf), sid, [{"role": "user", "content": "bu belge"}])
+    eski = Path(app._legacy_pdf_session_path(str(pdf)))
+    veri = {
+        "_meta": {"pdf_path": str(baska)},
+        app._session_key(sid): [{"role": "user", "content": "diger belge"}],
+    }
+    app.tomli_w.dump(veri, eski.open("wb"))
+
+    assert [m["content"] for m in app.load_pdf_session(str(pdf), sid)] == [
+        "bu belge"]
+
+
+def test_sahipsiz_eski_ayna_korunur(tmp_path):
+    pdf = _pdf(tmp_path / "sahipsiz.pdf", b"%PDF-1.4 sahipsiz")
+    sid = "20261231_141000_cdcd5656"
+    eski = Path(app._legacy_pdf_session_path(str(pdf)))
+    eski.parent.mkdir(parents=True, exist_ok=True)
+    app.tomli_w.dump(
+        {app._session_key(sid): [{"role": "user", "content": "eski"}]},
+        eski.open("wb"))
+    paket = eski.read_bytes()
+
+    app.save_pdf_session(str(pdf), sid, [{"role": "user", "content": "yeni"}])
+
+    assert eski.read_bytes() == paket

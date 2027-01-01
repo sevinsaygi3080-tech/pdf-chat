@@ -261,6 +261,7 @@ def oturum_mesajlarini_birlestir(
     esit_revizyon_yerel_korur: bool = False,
     cakismalar: list[dict[str, Any]] | None = None,
     silinen_ozetler: set[str] | None = None,
+    idless_eslestir: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     disk = mesaj_kayitlarini_hazirla(disk_messages)
     disk_by_id = {kayit["id"]: kayit for kayit in disk}
@@ -320,8 +321,20 @@ def oturum_mesajlarini_birlestir(
             kayit["id"] = kimlik
             kayit["rev"] = gecerli_mesaj_revizyonu(ham_mesaj.get("rev"))
         else:
-            kayit["id"] = yeni_mesaj_kimligi()
-            kayit["rev"] = 1
+            eslesen = None
+            if idless_eslestir:
+                icerik = mesaj_icerik_ozeti(kayit)
+                eslesen = next(
+                    (eski for eski in disk
+                     if eski["id"] not in gorulen_kimlikler
+                     and mesaj_icerik_ozeti(eski) == icerik),
+                    None)
+            if eslesen is not None:
+                kayit["id"] = eslesen["id"]
+                kayit["rev"] = max(eslesen["rev"], 1)
+            else:
+                kayit["id"] = yeni_mesaj_kimligi()
+                kayit["rev"] = 1
         if kayit["id"] in gorulen_kimlikler:
             continue
         gorulen_kimlikler.add(kayit["id"])
@@ -517,7 +530,8 @@ def oturum_dosyasini_birlestir(mevcut: Path, gelen_bayt: bytes) -> bool:
                 mesajlar, mezarlar = oturum_mesajlarini_birlestir(
                     yerel_mesajlar, gelen_mesajlar, mezarlar,
                     esit_revizyon_yerel_korur=True, cakismalar=cakismalar,
-                    silinen_ozetler=silinen_ozetler)
+                    silinen_ozetler=silinen_ozetler,
+                    idless_eslestir=True)
                 if mesajlar:
                     birlesik[anahtar] = mesajlar
                 else:

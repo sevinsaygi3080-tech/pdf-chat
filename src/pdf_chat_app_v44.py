@@ -11838,13 +11838,93 @@ def _pdf_oturum_toml_yaz(hedef: str, data: dict) -> None:
                 pass  # geçici dosya temizliği; asıl hata yukarı taşınır
 
 
+def _oturum_arsiv_yolu(path: str) -> str:
+    taban = f"{path}.migrated"
+    if not Path(taban).exists():
+        return taban
+    for i in range(1, 1000):
+        aday = f"{taban}.{i}"
+        if not Path(aday).exists():
+            return aday
+    return f"{taban}.{uuid.uuid4().hex}"
+
+
+def _legacy_arsivle(eski: Path, *, kopyala: bool) -> str | None:
+    hedef = _oturum_arsiv_yolu(str(eski))
+    try:
+        if kopyala:
+            shutil.copy2(eski, hedef)
+        else:
+            os.replace(eski, hedef)
+        return hedef
+    except OSError:
+        return None
+
+
+def _ayna_sahibi_mi(eski_meta: Any, pdf_path: str, yeni_doc: Any) -> bool:
+    if not isinstance(eski_meta, dict):
+        return False
+    eski_doc = eski_meta.get("doc_id")
+    if (isinstance(eski_doc, str) and eski_doc
+            and isinstance(yeni_doc, str) and yeni_doc
+            and eski_doc != yeni_doc):
+        return False
+    eski_pdf = eski_meta.get("pdf_path")
+    if isinstance(eski_pdf, str) and eski_pdf:
+        try:
+            return Path(eski_pdf).resolve() == Path(pdf_path).resolve()
+        except (OSError, RuntimeError, TypeError):
+            return False
+    return bool(isinstance(eski_doc, str) and eski_doc
+                and isinstance(yeni_doc, str) and yeni_doc)
+
+
+def _ayna_sahip_oturum_yolu(eski_meta: Any) -> Path | None:
+    if not isinstance(eski_meta, dict):
+        return None
+    sahip_pdf = eski_meta.get("pdf_path")
+    if not isinstance(sahip_pdf, str) or not sahip_pdf:
+        return None
+    sahip_doc = eski_meta.get("doc_id")
+    if isinstance(sahip_doc, str) and sahip_doc.startswith(("pdf-", "path-")):
+        return Path(CONFIG.PDF_SESSIONS_DIR) / f"{sahip_doc}.toml"
+    return Path(_get_pdf_session_path(sahip_pdf))
+
+
+def _ayna_sahibine_birlestir(eski: Path, eski_meta: Any) -> bool:
+    sahip_pdf = eski_meta.get("pdf_path") if isinstance(eski_meta, dict) else None
+    hedef = _ayna_sahip_oturum_yolu(eski_meta)
+    if hedef is None or not isinstance(sahip_pdf, str) or not sahip_pdf:
+        return False
+    try:
+        gelen = eski.read_bytes()
+        if hedef.exists():
+            return _oturum_dosyasini_birlestir(hedef, gelen)
+        veri = _pdf_oturum_verisini_oku(str(eski))
+    except (OSError, ValueError, TypeError):
+        return False
+    meta = veri.get("_meta")
+    if not isinstance(meta, dict):
+        meta = {}
+        veri["_meta"] = meta
+    meta["pdf_path"] = sahip_pdf
+    meta["doc_id"] = _belge_kimligi(sahip_pdf)
+    try:
+        _pdf_oturum_toml_yaz(str(hedef), veri)
+    except (OSError, ValueError, TypeError):
+        return False
+    return True
+
+
 def _ayni_adli_baska_pdf_var_mi(hedef: str, pdf_path: str) -> bool:
     ad = Path(pdf_path).name
     if not ad:
         return False
     hedef_yol = Path(hedef).resolve()
     pdf_yol = Path(pdf_path).resolve()
-    for yol in Path(hedef).parent.glob("pdf-*.toml"):
+    for yol in Path(hedef).parent.glob("*.toml"):
+        if not (yol.name.startswith("pdf-") or yol.name.startswith("path-")):
+            continue
         try:
             if yol.resolve() == hedef_yol:
                 continue
@@ -11861,6 +11941,22 @@ def _ayni_adli_baska_pdf_var_mi(hedef: str, pdf_path: str) -> bool:
     return False
 
 
+def _cakisan_aynayi_kaldir(eski_yol: str, kendi_hedef: str) -> None:
+    eski = Path(eski_yol)
+    if not eski.exists():
+        return
+    try:
+        eski_meta = _pdf_oturum_verisini_oku(str(eski)).get("_meta")
+    except (OSError, ValueError, TypeError):
+        return
+    sahip = _ayna_sahip_oturum_yolu(eski_meta)
+    if sahip is not None and sahip.resolve() == Path(kendi_hedef).resolve():
+        _legacy_arsivle(eski, kopyala=False)
+        return
+    if _ayna_sahibine_birlestir(eski, eski_meta):
+        _legacy_arsivle(eski, kopyala=False)
+
+
 def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
     _pdf_oturum_toml_yaz(hedef, data)
     meta = data.get("_meta")
@@ -11872,32 +11968,27 @@ def _pdf_oturum_dosyasini_yaz(hedef: str, data: dict) -> None:
     eski_yol = _legacy_pdf_session_path(pdf_path)
     if Path(eski_yol).resolve() == Path(hedef).resolve():
         return
-    if _ayni_adli_baska_pdf_var_mi(hedef, pdf_path):
+    with _pdf_oturum_kilidi(eski_yol):
+        if _ayni_adli_baska_pdf_var_mi(hedef, pdf_path):
+            _cakisan_aynayi_kaldir(eski_yol, hedef)
+            return
         if Path(eski_yol).exists():
             try:
-                os.replace(eski_yol, f"{eski_yol}.migrated")
-            except OSError:
-                pass  # gerekçe: çakışan eski ayna taşınamazsa asıl kayıt yine yazıldı
-        return
-    if Path(eski_yol).exists():
-        try:
-            eski_meta = _pdf_oturum_verisini_oku(eski_yol).get("_meta")
-        except (OSError, ValueError, TypeError):
-            eski_meta = {}
-        if isinstance(eski_meta, dict):
-            eski_doc = eski_meta.get("doc_id")
-            yeni_doc = meta.get("doc_id")
-            eski_pdf = eski_meta.get("pdf_path")
-            if ((isinstance(eski_doc, str) and isinstance(yeni_doc, str)
-                 and eski_doc != yeni_doc)
-                    or (isinstance(eski_pdf, str) and eski_pdf
-                        and Path(eski_pdf).resolve() != Path(pdf_path).resolve())):
-                try:
-                    os.replace(eski_yol, f"{eski_yol}.migrated")
-                except OSError:
-                    pass  # gerekçe: çakışan eski ayna taşınamazsa asıl kayıt yine yazıldı
+                eski_meta = _pdf_oturum_verisini_oku(eski_yol).get("_meta")
+            except (OSError, ValueError, TypeError):
+                eski_meta = None
+            if not isinstance(eski_meta, dict):
                 return
-    _pdf_oturum_toml_yaz(eski_yol, data)
+            if not _ayna_sahibi_mi(eski_meta, pdf_path, meta.get("doc_id")):
+                sahip = _ayna_sahip_oturum_yolu(eski_meta)
+                if (sahip is not None
+                        and sahip.resolve() == Path(hedef).resolve()):
+                    _legacy_arsivle(Path(eski_yol), kopyala=False)
+                    return
+                if _ayna_sahibine_birlestir(Path(eski_yol), eski_meta):
+                    _legacy_arsivle(Path(eski_yol), kopyala=False)
+                return
+        _pdf_oturum_toml_yaz(eski_yol, data)
 
 
 def _migrate_legacy_pdf_session(pdf_path: str) -> str:
@@ -11964,9 +12055,7 @@ def _migrate_legacy_pdf_session(pdf_path: str) -> str:
         except (OSError, ValueError, TypeError) as e:
             log.warning("Eski PDF oturumu taşınamadı: %s — %s", eski, e)
             return hedef
-    try:
-        shutil.copy2(eski, eski.with_name(eski.name + ".migrated"))
-    except OSError:
+    if _legacy_arsivle(eski, kopyala=True) is None:
         log.warning("Eski oturum dosyası arşivlenemedi: %s", eski)
     log.info("Eski PDF oturumu içerik kimliğine taşındı: %s", Path(hedef).name)
     return hedef
@@ -12024,15 +12113,28 @@ def _meta_ile_oturum_dosyasi_bul(pdf_path: str) -> str | None:
 
 def _legacy_mirror_sync(pdf_path: str) -> None:
     """Eski sürümün ad-bazlı oturum dosyasındaki değişiklikleri birleştirir."""
-    hedef = _get_pdf_session_path(pdf_path)
+    hedef = Path(_get_pdf_session_path(pdf_path))
     eski = Path(_legacy_pdf_session_path(pdf_path))
-    if not Path(hedef).is_file() or not eski.is_file():
+    if not hedef.is_file() or not eski.is_file():
         return
     try:
-        if Path(hedef).read_bytes() == eski.read_bytes():
+        hedef_bayt = hedef.read_bytes()
+        eski_bayt = eski.read_bytes()
+        if hedef_bayt == eski_bayt:
             return
-        _oturum_dosyasini_birlestir(Path(hedef), eski.read_bytes())
-    except OSError as e:
+        eski_veri = _pdf_oturum_verisini_oku(str(eski))
+        hedef_veri = _pdf_oturum_verisini_oku(str(hedef))
+        eski_meta = eski_veri.get("_meta")
+        hedef_meta = hedef_veri.get("_meta")
+        yeni_doc = hedef_meta.get("doc_id") if isinstance(hedef_meta, dict) else None
+        if not _ayna_sahibi_mi(eski_meta, pdf_path, yeni_doc):
+            return
+        if not _oturum_dosyasini_birlestir(hedef, eski_bayt):
+            return
+        with _pdf_oturum_kilidi(str(eski)):
+            yeni_veri = _pdf_oturum_verisini_oku(str(hedef))
+            _pdf_oturum_toml_yaz(str(eski), yeni_veri)
+    except (OSError, ValueError, TypeError) as e:
         log.warning("Eski oturum aynası birleştirilemedi: %s — %s", eski, e)
 
 
@@ -12783,12 +12885,18 @@ def load_all_pdf_histories_for_session(session_id: str) -> dict[str, list[dict]]
         return histories
 
     for fname in os.listdir(CONFIG.PDF_SESSIONS_DIR):
-        if not fname.endswith(".toml"):
+        if not fname.endswith(".toml") or fname.endswith(".migrated.toml"):
             continue
 
         path = str(Path(CONFIG.PDF_SESSIONS_DIR) / fname)
         try:
             data = _pdf_oturum_verisini_oku(path)
+            ilk_meta = data.get("_meta")
+            if isinstance(ilk_meta, dict):
+                pdf_yolu = ilk_meta.get("pdf_path")
+                if isinstance(pdf_yolu, str) and pdf_yolu:
+                    _legacy_mirror_sync(pdf_yolu)
+                    data = _pdf_oturum_verisini_oku(path)
 
             # Bu oturum için kayıt var mı?
             _sk = _session_key(session_id)
