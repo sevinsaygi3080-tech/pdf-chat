@@ -24,6 +24,7 @@ Pivot ile it→tr ve tr→it de bu dört paketle karşılanır.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import re
@@ -169,12 +170,46 @@ def _zip_kok_bul(names: list[str]) -> str:
     )
 
 
-def paket_indir(cift: str, progress=None) -> str:
+def _onbellek_arsivi_gecerli(yol: Path, sha256: str, boyut: int) -> bool:
+    if yol.is_symlink() or not yol.is_file():
+        return False
+    try:
+        if yol.stat().st_size != boyut:
+            return False
+        ozet = hashlib.sha256()
+        with yol.open("rb") as fh:
+            for parca in iter(lambda: fh.read(1024 * 1024), b""):
+                ozet.update(parca)
+        return ozet.hexdigest() == sha256
+    except OSError:
+        return False
+
+
+def _arsivi_onbellege_yaz(parca: Path, hedef: Path) -> None:
+    hedef.parent.mkdir(parents=True, exist_ok=True)
+    gecici = hedef.with_name(f".{hedef.name}.{os.getpid()}.tmp")
+    try:
+        shutil.copyfile(parca, gecici)
+        if hedef.is_dir() and not hedef.is_symlink():
+            shutil.rmtree(hedef)
+        os.replace(gecici, hedef)
+    finally:
+        try:
+            if gecici.exists() or gecici.is_symlink():
+                gecici.unlink()
+        except OSError:
+            pass
+
+
+def paket_indir(cift: str, progress=None, *,
+                onbellek: str | Path | None = None) -> str:
     """Pinli paketi indirir (birincil kaynak + Drive aynası) ve data altına kurar.
 
     progress: opsiyonel ``callback(yslenen_bayt, toplam_bayt)``; yalnız
     bilgi amaçlıdır, kurulumu etkilemez. Dönüş: 'indirildi'.
-    Zaten kuruluysa ağa hiç çıkmadan 'yüklü' döner.
+    Zaten kuruluysa ağa hiç çıkmadan 'yüklü' döner. ``onbellek`` verilirse
+    SHA-256 doğrulamalı ham paket arşivi oraya yazılır ve sonraki çağrılarda
+    ağa çıkmadan oradan kullanılır.
     """
     if cift not in PAKETLER:
         raise CeviriPaketiHata(f"Bilinmeyen çeviri paketi: {cift}")
@@ -185,6 +220,8 @@ def paket_indir(cift: str, progress=None) -> str:
     kok = translate_kok()
     kok.mkdir(parents=True, exist_ok=True)
 
+    onbellek_yolu = (Path(onbellek).expanduser() / f"{cift}.argosmodel"
+                     if onbellek else None)
     hedef_dir = kok / cift
     staging = kok / f".{cift}.kuruluyor-{os.getpid()}"
     if staging.exists():
@@ -196,15 +233,26 @@ def paket_indir(cift: str, progress=None) -> str:
     # (çift başına ~120 MB disk israfı — 2026-11-09 denetim bulgusu).
     parca = kok / f".{cift}.indirme-{os.getpid()}.argosmodel"
     try:
-        log.info("Çeviri paketi indiriliyor: %s (%.0f MB)", cift, bilgi["boyut"] / (1024 * 1024))
-        # Birincil kaynak (argos-net) + Drive aynası; ikisi de aynı SHA-256
-        # piniyle doğrulanır — kaynak değişimi içerik değişimi olamaz.
-        try:
-            _ayna_pinli_indir(
-                parca, bilgi["sha256"], bilgi["boyut"],
-                [bilgi["url"], bilgi.get("ayna")], progress=progress)
-        except _AynaHata as exc:
-            raise CeviriPaketiHata(str(exc)) from exc
+        if (onbellek_yolu is not None and _onbellek_arsivi_gecerli(
+                onbellek_yolu, bilgi["sha256"], bilgi["boyut"])):
+            log.info("Çeviri paketi yerel önbellekten kullanılıyor: %s", cift)
+            shutil.copyfile(onbellek_yolu, parca)
+        else:
+            log.info("Çeviri paketi indiriliyor: %s (%.0f MB)", cift, bilgi["boyut"] / (1024 * 1024))
+            # Birincil kaynak (argos-net) + Drive aynası; ikisi de aynı SHA-256
+            # piniyle doğrulanır — kaynak değişimi içerik değişimi olamaz.
+            try:
+                _ayna_pinli_indir(
+                    parca, bilgi["sha256"], bilgi["boyut"],
+                    [bilgi["url"], bilgi.get("ayna")], progress=progress)
+            except _AynaHata as exc:
+                raise CeviriPaketiHata(str(exc)) from exc
+            if onbellek_yolu is not None:
+                try:
+                    _arsivi_onbellege_yaz(parca, onbellek_yolu)
+                except OSError as exc:
+                    log.warning("Çeviri paketi önbelleğe yazılamadı (%s): %s",
+                                cift, exc)
         _paketi_ac(parca, staging, hedef_dir)
         log.info("Çeviri paketi kuruldu: %s → %s", cift, hedef_dir)
         return "indirildi"

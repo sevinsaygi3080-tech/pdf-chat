@@ -211,6 +211,89 @@ def test_paket_indir_sahte_stream_ile_tam_zincir(tmp_path, monkeypatch):
     assert cagri_sayisi["n"] == 1
 
 
+def test_paket_indir_dogrulanmis_onbellek_arsivini_kullanir(tmp_path, monkeypatch):
+    monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path / "sistem"))
+    model_bin = b"M" * 2048
+    spm = b"S" * 64
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("translate-en_tr-1_5/model/model.bin", model_bin)
+        zf.writestr("translate-en_tr-1_5/model/shared_vocabulary.txt", "a b")
+        zf.writestr("translate-en_tr-1_5/sentencepiece.model", spm)
+    icerik = buf.getvalue()
+    onbellek = tmp_path / "onbellek"
+    onbellek.mkdir()
+    (onbellek / "en_tr.argosmodel").write_bytes(icerik)
+    bilgi = dict(tr.PAKETLER["en_tr"])
+    bilgi.update(url="https://orn/en_tr.argosmodel", boyut=len(icerik),
+                 sha256=hashlib.sha256(icerik).hexdigest())
+    monkeypatch.setitem(tr.PAKETLER, "en_tr", bilgi)
+
+    def yasak(*args, **kwargs):
+        raise AssertionError("doğrulanmış önbellek varken ağa çıkılmamalı")
+
+    monkeypatch.setattr(ayna_mod, "requests", SimpleNamespace(get=yasak))
+    assert tr.paket_indir("en_tr", onbellek=onbellek) == "indirildi"
+    kurulu = tr.translate_kok() / "en_tr"
+    assert (kurulu / "model" / "model.bin").read_bytes() == model_bin
+    assert (kurulu / "sentencepiece.model").read_bytes() == spm
+
+
+def test_paket_indir_bozuk_onbellek_arsivini_yeniler(tmp_path, monkeypatch):
+    monkeypatch.setenv("PDFCHAT_SYSTEM_DIR", str(tmp_path / "sistem"))
+    model_bin = b"M" * 2048
+    spm = b"S" * 64
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("translate-en_tr-1_5/model/model.bin", model_bin)
+        zf.writestr("translate-en_tr-1_5/sentencepiece.model", spm)
+    icerik = buf.getvalue()
+    onbellek = tmp_path / "onbellek"
+    onbellek.mkdir()
+    (onbellek / "en_tr.argosmodel").write_bytes(b"bozuk")
+    bilgi = dict(tr.PAKETLER["en_tr"])
+    bilgi.update(url="https://orn/en_tr.argosmodel", boyut=len(icerik),
+                 sha256=hashlib.sha256(icerik).hexdigest())
+    monkeypatch.setitem(tr.PAKETLER, "en_tr", bilgi)
+
+    class SahteRaw(io.BytesIO):
+        def read(self, *a, **k):
+            k.pop("decode_content", None)
+            return super().read(*a, **k)
+
+    class SahteYanit:
+        status_code = 200
+        headers = {}
+
+        def __init__(self):
+            self.raw = SahteRaw(icerik)
+
+        def raise_for_status(self):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(ayna_mod, "requests",
+                        SimpleNamespace(get=lambda *a, **k: SahteYanit()))
+    assert tr.paket_indir("en_tr", onbellek=onbellek) == "indirildi"
+    assert (onbellek / "en_tr.argosmodel").read_bytes() == icerik
+    assert (tr.translate_kok() / "en_tr" / "model" / "model.bin").read_bytes() == model_bin
+
+
+def test_onbellek_symlink_arsivi_reddedilir(tmp_path):
+    icerik = b"veri"
+    gercek = tmp_path / "gercek.argosmodel"
+    gercek.write_bytes(icerik)
+    baglanti = tmp_path / "en_tr.argosmodel"
+    baglanti.symlink_to(gercek)
+    assert not tr._onbellek_arsivi_gecerli(
+        baglanti, hashlib.sha256(icerik).hexdigest(), len(icerik))
+
+
 def test_paket_indir_bozuk_eski_kurulusu_onarir(tmp_path, monkeypatch):
     """Hedefteki bozuk eski kuruluş sağlam yeni paketi reddettirmemeli.
 
