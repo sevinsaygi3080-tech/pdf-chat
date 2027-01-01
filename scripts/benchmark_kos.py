@@ -9,6 +9,8 @@ yalnız geçen kapılar atlanır; ATLANDI diyenler yeniden denenir.
 from __future__ import annotations
 
 import argparse
+import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -96,6 +98,31 @@ def _yaz_atomik(yol: Path, veri: dict) -> None:
             gecici.unlink()
 
 
+def _kilit_al(kok: Path):
+    dosya = (kok / ".kilit").open("w", encoding="utf-8")
+    try:
+        fcntl.flock(dosya, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        dosya.close()
+        return None
+    return dosya
+
+
+def _surum_ozeti() -> str:
+    git = shutil.which("git") or "git"
+    bas = subprocess.run(
+        [git, "rev-parse", "HEAD"], cwd=KOK, text=True, capture_output=True, check=True
+    ).stdout.strip()
+    durum = subprocess.run(
+        [git, "status", "--porcelain"], cwd=KOK, text=True, capture_output=True
+    ).stdout
+    fark = subprocess.run(
+        [git, "diff", "HEAD"], cwd=KOK, text=True, capture_output=True
+    ).stdout
+    ozet = hashlib.sha256((durum + "\0" + fark).encode("utf-8")).hexdigest()[:16]
+    return f"{bas}:{ozet}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cikti", type=Path, default=Path("benchmark-sonuc"))
@@ -104,10 +131,11 @@ def main() -> int:
     ap.add_argument("--onceki", type=Path, help="karşılaştırılacak sonuc.json")
     a = ap.parse_args()
     a.cikti.mkdir(parents=True, exist_ok=True)
-    surum = subprocess.run(
-        [shutil.which("git") or "git", "rev-parse", "HEAD"], cwd=KOK, text=True,
-        capture_output=True, check=True,
-    ).stdout.strip()
+    kilit = _kilit_al(a.cikti)
+    if kilit is None:
+        print("Aynı çıktı dizininde başka bir koşucu çalışıyor.")
+        return 2
+    surum = _surum_ozeti()
     dosya = a.cikti / "sonuc.json"
     kayit = _oku(dosya)
     if kayit.get("surum") != surum:
