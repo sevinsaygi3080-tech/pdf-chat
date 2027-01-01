@@ -36,7 +36,8 @@ def _fastembed_hazirla(hedef: Path, kaynak: Path | None) -> None:
     subprocess.run([sys.executable, str(kurulum), "--dir", str(hedef)], check=True)
 
 
-def _ceviri_hazirla(sistem: Path, ciftler: list[str]) -> None:
+def _ceviri_hazirla(sistem: Path, ciftler: list[str],
+                    onbellek: Path | None = None) -> None:
     os.environ["PDFCHAT_SYSTEM_DIR"] = str(sistem)
     from pdfchat_translate import PAKETLER, paket_durumu, paket_indir
 
@@ -48,7 +49,7 @@ def _ceviri_hazirla(sistem: Path, ciftler: list[str]) -> None:
             print(f"{cift}: yüklü (atlandı)", flush=True)
             continue
         print(f"{cift}: indiriliyor...", flush=True)
-        paket_indir(cift, progress=_ilerleme)
+        paket_indir(cift, progress=_ilerleme, onbellek=onbellek)
         print(f"\n{cift}: hazır", flush=True)
 
 
@@ -92,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="Virgülle tar.xz ve/veya zip (varsayılan: ikisi)")
     parser.add_argument("--fastembed-kaynak", default=os.environ.get("PDFCHAT_MODEL_CACHE", ""),
                         help="Mevcut FastEmbed model dizini (indirmeyi hızlandırır)")
+    parser.add_argument("--ceviri-kaynak",
+                        default=os.environ.get("PDFCHAT_TRANSLATE_CACHE", ""),
+                        help="Mevcut çeviri paketleri dizini (yeniden indirmeyi önler)")
     parser.add_argument("--ceviri-paketleri", default="tum",
                         help="'tum' veya tr_en,en_tr gibi virgülle çift listesi")
     args = parser.parse_args(argv)
@@ -114,7 +118,9 @@ def main(argv: list[str] | None = None) -> int:
         sistem.mkdir(parents=True, exist_ok=True)
         fastembed = sistem / "models" / "fastembed-pinned"
         _fastembed_hazirla(fastembed, Path(args.fastembed_kaynak) if args.fastembed_kaynak else None)
-        _ceviri_hazirla(sistem, ciftler)
+        ceviri_kaynak = (Path(args.ceviri_kaynak).expanduser().resolve()
+                         if args.ceviri_kaynak else None)
+        _ceviri_hazirla(sistem, ciftler, ceviri_kaynak)
         (kok / "README.txt").write_text(_readme_olustur(args.surum, ciftler), encoding="utf-8")
         os.environ["PDFCHAT_SYSTEM_DIR"] = str(sistem)
         uretilen = arsiv_olustur(kok, cikti, args.surum, bicimler)

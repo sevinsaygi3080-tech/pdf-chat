@@ -5,6 +5,7 @@ import importlib.util
 import io
 import sys
 import tarfile
+import types
 import zipfile
 from pathlib import Path
 
@@ -111,7 +112,8 @@ def test_uretim_betigi_arsiv_uretir(tmp_path, monkeypatch):
         hedef.mkdir(parents=True, exist_ok=True)
         (hedef / "config.json").write_text("{}", encoding="utf-8")
 
-    def sahte_ceviri(sistem: Path, ciftler: list[str]) -> None:
+    def sahte_ceviri(sistem: Path, ciftler: list[str],
+                     onbellek: Path | None = None) -> None:
         dizin = sistem / "translate" / "tr_en" / "model"
         dizin.mkdir(parents=True, exist_ok=True)
         (dizin / "model.bin").write_bytes(b"model")
@@ -129,6 +131,35 @@ def test_uretim_betigi_arsiv_uretir(tmp_path, monkeypatch):
     assert (hedef / "translate" / "tr_en" / "model" / "model.bin").is_file()
 
 
+def test_ceviri_paketi_onbellek_yolu_paket_indir_e_aktarilir(tmp_path, monkeypatch):
+    betik = KOK / "scripts" / "offline_paket_uret.py"
+    spec = importlib.util.spec_from_file_location("offline_paket_uret_onbellek", betik)
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+
+    onbellek = tmp_path / "onbellek"
+    sistem = tmp_path / "sistem"
+    sistem.mkdir()
+    cagri = {}
+
+    def sahte_indir(cift, progress=None, onbellek=None):
+        cagri.update(cift=cift, onbellek=onbellek)
+        dizin = sistem / "translate" / cift / "model"
+        dizin.mkdir(parents=True, exist_ok=True)
+        (dizin / "model.bin").write_bytes(b"model")
+        (sistem / "translate" / cift / "sentencepiece.model").write_bytes(b"spm")
+        return "indirildi"
+
+    sahte = types.ModuleType("pdfchat_translate")
+    sahte.PAKETLER = {"tr_en": {}}
+    sahte.paket_durumu = lambda cift: "yok"
+    sahte.paket_indir = sahte_indir
+    monkeypatch.setitem(sys.modules, "pdfchat_translate", sahte)
+    modul._ceviri_hazirla(sistem, ["tr_en"], onbellek)
+    assert cagri == {"cift": "tr_en", "onbellek": onbellek}
+    assert (sistem / "translate" / "tr_en" / "model" / "model.bin").is_file()
+
+
 def test_appimage_betikleri_cevrimdisi_komutlari_tasir():
     betik = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
     assert "--offline-data-yukle" in betik
@@ -141,5 +172,6 @@ def test_release_akisi_cevrimdisi_paketi_uretir_ve_yukler():
     akış = (KOK / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "offline_pack:" in akış
     assert "scripts/offline_paket_uret.py" in akış
+    assert "--ceviri-kaynak" in akış
     assert "--bicim tar.xz,zip" in akış
     assert "offline_paket" in akış

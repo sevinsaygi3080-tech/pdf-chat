@@ -31,6 +31,7 @@ env:
   # etkilenmeyen kalıcı önbellek kökü.
   PDFCHAT_CACHE_DIR: ${{ github.workspace }}/../.pdfchat-cache
   PDFCHAT_MODEL_CACHE: ${{ github.workspace }}/../.pdfchat-cache/models/fastembed-pinned
+  PDFCHAT_TRANSLATE_CACHE: ${{ github.workspace }}/../.pdfchat-cache/translate
 
 concurrency:
   group: surum-${{ github.event.inputs.etiket || github.ref_name }}
@@ -314,6 +315,7 @@ jobs:
             --cikti-dizini offline-paket \
             --surum "$SURUM" \
             --fastembed-kaynak "$PDFCHAT_MODEL_CACHE" \
+            --ceviri-kaynak "$PDFCHAT_TRANSLATE_CACHE" \
             --bicim tar.xz,zip
 
       - name: Çevrimdışı veri paketini yükle

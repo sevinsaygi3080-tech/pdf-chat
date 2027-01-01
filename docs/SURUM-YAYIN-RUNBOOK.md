@@ -197,8 +197,10 @@ ve API doğrulamasını yapar.
 - [ ] Çevrimdışı veri paketi eksikse üret ve yükle:
 
 ```bash
+export PDFCHAT_TRANSLATE_CACHE="${PDFCHAT_TRANSLATE_CACHE:-../.pdfchat-cache/translate}"
 python3 scripts/offline_paket_uret.py --cikti-dizini dist/offline \
-  --fastembed-kaynak "$PDFCHAT_MODEL_CACHE"
+  --fastembed-kaynak "$PDFCHAT_MODEL_CACHE" \
+  --ceviri-kaynak "$PDFCHAT_TRANSLATE_CACHE"
 GH_TOKEN=... python3 scripts/release_yukle.py vX.Y.Z dist/offline/*
 ```
 
