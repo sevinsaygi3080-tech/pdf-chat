@@ -7,6 +7,7 @@ __pycache__/
 *.pyc
 .tmp-pytest-*/
 ci-sonuclari/
+benchmark-sonuc/
 
 # Proje-içi pip önbelleği (hızlı taze kurulum; ci/test_yerel kullanır)
 .pip-cache/
