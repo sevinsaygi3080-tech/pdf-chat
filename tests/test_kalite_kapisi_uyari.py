@@ -22,7 +22,8 @@ def test_kalite_uyari_workflow_pinleri():
     veri = _workflow()
     olay = (veri.get("on") or veri.get(True))["workflow_run"]
     assert set(olay["workflows"]) == {
-        "CI", "Sürüm Paketleri", "Tam Test Seti", "Sürüm Bütünlüğü"}
+        "CI", "Sürüm Paketleri", "Tam Test Seti", "Sürüm Bütünlüğü",
+        "Benchmark kapıları"}
     assert "completed" in olay["types"]
     assert veri["jobs"]["uyari"]["if"] == (
         "github.event.workflow_run.conclusion == 'failure' || "

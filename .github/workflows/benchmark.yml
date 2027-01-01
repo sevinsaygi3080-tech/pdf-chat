@@ -1,0 +1,55 @@
+name: Benchmark kapıları
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: [self-hosted, Linux, X64, pdfchat]
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python venv
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -r requirements-dev.txt
+
+      - name: Restore vector caches
+        id: vector-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            tests/.anlam_vektor_cache
+            tests/.fusion_vektor_cache
+          key: pdfchat-vector-${{ runner.os }}-${{ hashFiles('tests/gercek_altin_set.toml', 'tests/benchmark_anlam_semantik.py', 'tests/benchmark_havuz_vektor.py', 'tests/benchmark_fusion.py', 'src/pdfchat_models.py', 'src/pdfchat_yerel_anlam.py') }}
+
+      - name: Run benchmark gates
+        run: .venv/bin/python scripts/benchmark_kos.py --butce 6600
+
+      - name: Save vector caches
+        if: always() && steps.vector-cache.outputs.cache-hit != 'true' && hashFiles('tests/.anlam_vektor_cache/vektorler.npz') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          key: pdfchat-vector-${{ runner.os }}-${{ hashFiles('tests/gercek_altin_set.toml', 'tests/benchmark_anlam_semantik.py', 'tests/benchmark_havuz_vektor.py', 'tests/benchmark_fusion.py', 'src/pdfchat_models.py', 'src/pdfchat_yerel_anlam.py') }}
+          path: |
+            tests/.anlam_vektor_cache
+            tests/.fusion_vektor_cache
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: benchmark-sonuc
+          path: benchmark-sonuc/
