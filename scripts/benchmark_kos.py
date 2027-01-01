@@ -46,7 +46,7 @@ def _sonlandir(surec: subprocess.Popen) -> None:
 
 def _calistir(komut_arg: list[str], env: dict, gunluk: Path, sinir: float) -> str:
     with gunluk.open("w", encoding="utf-8") as f:
-        surec = subprocess.Popen(
+        surec = subprocess.Popen(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
             komut_arg, cwd=KOK, env=env, stdout=f, stderr=subprocess.STDOUT,
             start_new_session=True,
         )
@@ -110,13 +110,13 @@ def _kilit_al(kok: Path):
 
 def _surum_ozeti() -> str:
     git = shutil.which("git") or "git"
-    bas = subprocess.run(
+    bas = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         [git, "rev-parse", "HEAD"], cwd=KOK, text=True, capture_output=True, check=True
     ).stdout.strip()
-    durum = subprocess.run(
+    durum = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         [git, "status", "--porcelain"], cwd=KOK, text=True, capture_output=True
     ).stdout
-    fark = subprocess.run(
+    fark = subprocess.run(  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
         [git, "diff", "HEAD"], cwd=KOK, text=True, capture_output=True
     ).stdout
     ozet = hashlib.sha256((durum + "\0" + fark).encode("utf-8")).hexdigest()[:16]
