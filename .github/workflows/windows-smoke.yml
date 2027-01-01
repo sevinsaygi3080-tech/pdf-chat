@@ -41,3 +41,65 @@ jobs:
             tests/test_oturum_mesaj_kimligi.py `
             tests/test_oturum_anahtari.py `
             -q -p no:cacheprovider
+
+  windows-exe-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+
+      - name: Determine latest published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = gh release list --exclude-drafts --limit 20 --json tagName --jq '.[].tagName' | Select-Object -First 1
+          if (-not $tag) { throw 'Yayımlanmış sürüm bulunamadı.' }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Download Windows EXE package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force win-exe | Out-Null
+          gh release download "${{ steps.release.outputs.tag }}" `
+            --pattern 'pdf-chat-*-windows-x86_64.zip' `
+            --pattern 'pdf-chat-*-windows-x86_64.zip.sha256' `
+            --dir win-exe
+
+      - name: Verify SHA-256 and extract package
+        id: package
+        shell: pwsh
+        run: |
+          $zip = Get-ChildItem win-exe -Filter 'pdf-chat-*-windows-x86_64.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'Windows EXE ZIP bulunamadı.' }
+          $expected = ((Get-Content "$($zip.FullName).sha256" -Raw).Trim() -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "SHA-256 uyuşmuyor: $actual != $expected" }
+          Expand-Archive -Path $zip.FullName -DestinationPath win-exe/acik -Force
+          $exe = Get-ChildItem win-exe/acik -Filter 'pdf-chat.exe' -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'ZIP içinde pdf-chat.exe bulunamadı.' }
+          "exe=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Run packaged EXE smoke
+        run: |
+          python scripts/windows_exe_duman.py `
+            --exe "${{ steps.package.outputs.exe }}" `
+            --cikti-dizini exe-dumani `
+            --timeout 180
+
+      - name: Upload EXE smoke logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-exe-dumani
+          path: exe-dumani/
+          if-no-files-found: ignore
