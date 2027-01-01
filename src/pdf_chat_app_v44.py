@@ -14324,7 +14324,7 @@ class App(ctk.CTk):
             self._set_status("warn", _ui_metin(_ui_dili(), "yalniz_yerel_kapali_metni"))
 
     def _yalniz_yerel_rozet_guncelle(self) -> None:
-        """aday-130: başlık rozeti — 🛡 yalnız-yerel / ☁ {sağlayıcı}."""
+        """aday-130: başlık rozeti — ● yalnız-yerel / ☁ {sağlayıcı}."""
         lbl = getattr(self, "tb_yalniz_rozet", None)
         if lbl is None:
             return

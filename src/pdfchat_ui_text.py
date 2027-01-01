@@ -27,7 +27,7 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "Local-only mode (document content is not sent to the network)",
         "de": "Nur-lokal-Modus (Dokumentinhalt wird nicht ins Netz gesendet)",
     },
-    "rozet_local": {"tr": "🛡 yalnız-yerel", "en": "🛡 local-only", "de": "🛡 nur-lokal"},
+    "rozet_local": {"tr": "● yalnız-yerel", "en": "● local-only", "de": "● nur-lokal"},
     "sıralama_göster": {
         "tr": "Sağlayıcı sırasını göster",
         "en": "Show provider order",
@@ -159,9 +159,9 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "⚠ Nur-lokal-Einstellung konnte nicht gespeichert werden; der bisherige Wert wurde wiederhergestellt.",
     },
     "yalniz_yerel_aktif_metni": {
-        "tr": "🛡 Yalnız-yerel modu aktif — belge-içerik ağa-gönderilmez",
-        "en": "🛡 Local-only mode is on — document content is not sent to the network",
-        "de": "🛡 Nur-lokal-Modus ist aktiv — Dokumentinhalt wird nicht ins Netz gesendet",
+        "tr": "● Yalnız-yerel modu aktif — belge-içerik ağa-gönderilmez",
+        "en": "● Local-only mode is on — document content is not sent to the network",
+        "de": "● Nur-lokal-Modus ist aktiv — Dokumentinhalt wird nicht ins Netz gesendet",
     },
     "yalniz_yerel_kapali_metni": {
         "tr": "☁ Yalnız-yerel kapalı — belge-içerik sağlayıcıya gidebilir",
@@ -311,7 +311,7 @@ METINLER: dict[str, dict[str, str]] = {
     "serbest_ceviri_basarisiz": {"tr": "Serbest çeviri başarısız; ayrıntıyı sohbette kontrol edin", "en": "Free translation failed; check the details in the chat", "de": "Freie Übersetzung fehlgeschlagen; Details im Chat prüfen"},
     "belge_ceviriliyor": {"tr": "Belge çeviriliyor: 0/{toplam} sayfa...", "en": "Translating document: 0/{toplam} pages...", "de": "Dokument wird übersetzt: 0/{toplam} Seiten..."},
     "belge_ceviri_tamam": {"tr": "✓ Belge çevirisi tamamlandı", "en": "✓ Document translation complete", "de": "✓ Dokumentübersetzung abgeschlossen"},
-    "belge_ceviri_iptal": {"tr": "⏹ Belge çevirisi iptal edildi", "en": "⏹ Document translation cancelled", "de": "⏹ Dokumentübersetzung abgebrochen"},
+    "belge_ceviri_iptal": {"tr": "■ Belge çevirisi iptal edildi", "en": "■ Document translation cancelled", "de": "■ Dokumentübersetzung abgebrochen"},
     "belge_ceviri_basarisiz": {"tr": "Belge çevirisi başarısız; ayrıntıyı sohbette kontrol edin", "en": "Document translation failed; check the details in the chat", "de": "Dokumentübersetzung fehlgeschlagen; Details im Chat prüfen"},
     "notlar_ceviriliyor": {"tr": "Notlar çeviriliyor: 0/{toplam}…", "en": "Translating notes: 0/{toplam}…", "de": "Notizen werden übersetzt: 0/{toplam}…"},
     "not_ceviri_tamam": {"tr": "✓ Not çevirisi tamamlandı", "en": "✓ Note translation complete", "de": "✓ Notizübersetzung abgeschlossen"},
@@ -1331,9 +1331,9 @@ METINLER: dict[str, dict[str, str]] = {
         "de": "Notizübersetzung läuft bereits; bitte warten.",
     },
     "not_ceviri_iptal": {
-        "tr": "⏹ Not çevirisi iptal edildi",
-        "en": "⏹ Note translation cancelled",
-        "de": "⏹ Notizübersetzung abgebrochen",
+        "tr": "■ Not çevirisi iptal edildi",
+        "en": "■ Note translation cancelled",
+        "de": "■ Notizübersetzung abgebrochen",
     },
     "not_ceviri_iptal_ediliyor": {
         "tr": "Not çevirisi iptal ediliyor; sürmekte olan not bitince duracak.",

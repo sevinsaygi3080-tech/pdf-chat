@@ -134,7 +134,7 @@ def test_130_rozet_mantigi(monkeypatch, kilit_durumu):
 
     s = _Sahte()
     v44.App._yalniz_yerel_rozet_guncelle(s)
-    assert "🛡 yalnız-yerel" in s.tb_yalniz_rozet.kwargs.get("text", "")
+    assert "● yalnız-yerel" in s.tb_yalniz_rozet.kwargs.get("text", "")
     kilit_durumu["gizlilik.yalniz_yerel"] = False
     v44.App._yalniz_yerel_rozet_guncelle(s)
     assert s.tb_yalniz_rozet.kwargs.get("text", "").startswith("☁ Groq")
