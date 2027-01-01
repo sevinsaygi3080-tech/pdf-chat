@@ -91,6 +91,9 @@ def duman_kos(exe: Path, cikti: Path, timeout: float) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for akis in (sys.stdout, sys.stderr):
+        if hasattr(akis, "reconfigure"):
+            akis.reconfigure(encoding="utf-8", errors="replace")
     ayar = argparse.ArgumentParser(description=__doc__)
     ayar.add_argument("--exe", required=True, type=Path)
     ayar.add_argument("--cikti-dizini", required=True, type=Path)
