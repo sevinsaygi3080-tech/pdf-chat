@@ -36,7 +36,7 @@ def test_149_tek_dugme_ayni_degeri_gosterir(unwrap, monkeypatch):
     unwrap._on_yalniz_yerel_toggle()
 
     assert unwrap.yalniz_yerel_var.get() is True
-    assert unwrap.tb_yalniz_rozet.cget("text") == "🛡 yalnız-yerel"
+    assert unwrap.tb_yalniz_rozet.cget("text") == "● yalnız-yerel"
     assert unwrap.btn_yalniz_yerel.cget("state") == "normal"
 
 

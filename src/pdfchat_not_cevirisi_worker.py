@@ -144,7 +144,7 @@ def start_not_ceviri_worker(self, doc_adi, kaynak, hedef, satirlar, *, indirilec
                         "indirilecek": list(indirilecek or []),
                     }
                     olaylar.put(("bitir", ("iptal",
-                        f"⏹ Not çevirisi iptal edildi: "
+                        f"■ Not çevirisi iptal edildi: "
                         f"{len(cevrilenler)}/{toplam} not çevrilmişti."
                         + (f"\nKısmi çıktı: {html_yolu}" if html_yolu else "")
                         + "\nDevam için: çeviriye devam et",

@@ -305,7 +305,7 @@ def test_belge_ceviri_ilerleme_ve_iptal_dugmesi(monkeypatch, tmp_path):
         assert 'iptal ediliyor' in w.status_lbl.cget('text')
         motor.devam.set()
         assert _bekle(w, lambda: len(w.history) == 2)
-        assert 'Belge çevirisi iptal edildi' in w.history[-1]['content']
+        assert w.history[-1]['content'].startswith('■ Belge çevirisi iptal edildi')
         assert w._belge_ceviri_calisiyor is False
         w.update()
         assert not w.prog_frame.winfo_ismapped()

@@ -161,13 +161,13 @@ def test_provider_privacy_status_shows_local_and_cloud(gui,monkeypatch):
     assert w.tb_yalniz_rozet.cget('text')=='☁ Groq'
     assert w.btn_yalniz_yerel.cget('state')=='normal'
 
-    # yerel acik: rozet her saglayicida 🛡 yalnız-yerel
+    # yerel acik: rozet her saglayicida ● yalnız-yerel
     cfg.set('gizlilik.yalniz_yerel',True)
     w.yalniz_yerel_var.set(True)
     w._switch('groq')
-    assert w.tb_yalniz_rozet.cget('text')=='🛡 yalnız-yerel'
+    assert w.tb_yalniz_rozet.cget('text')=='● yalnız-yerel'
     w._switch('ollama')
-    assert w.tb_yalniz_rozet.cget('text')=='🛡 yalnız-yerel'
+    assert w.tb_yalniz_rozet.cget('text')=='● yalnız-yerel'
 
     # yerel kapali + yerel ollama: rozet yine ☁ Ollama Cloud (rozet yalniz ayari gosterir)
     cfg.set('gizlilik.yalniz_yerel',False)

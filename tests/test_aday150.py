@@ -27,7 +27,7 @@ def test_150_rozet_acilista_bos_degil(unwrap):
     metin = unwrap.tb_yalniz_rozet.cget("text")
     assert metin.strip() != ""
     if v44._yalniz_yerel_aktif():
-        assert metin == "🛡 yalnız-yerel"
+        assert metin == "● yalnız-yerel"
     else:
         assert metin.startswith("☁ ")
 
