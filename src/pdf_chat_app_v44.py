@@ -17715,7 +17715,7 @@ class App(ctk.CTk):
         if (isinstance(pasif_aktif, tuple) and pasif_aktif[0] == path
                 and not pasif_aktif[1].is_set()):
             self._pasif_aktivasyon_istegi = path
-            self._set_status("info", "PDF hazırlanıyor…")
+            self._set_status("info", _ui_metin(_ui_dili(), "pdf_hazirlaniyor"))
             return True
         if getattr(self, "__dict__", {}).get("_pasif_aktivasyon_istegi") not in (None, path):
             self._pasif_aktivasyon_istegi = None
