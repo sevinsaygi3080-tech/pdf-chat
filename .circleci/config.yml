@@ -38,6 +38,11 @@ jobs:
           name: Install check tools
           command: python -m pip install --quiet --requirement requirements-ci.txt
       - run:
+          name: Dependency vulnerability audit
+          command: |
+            python3 scripts/bagimlilik_guvenlik_taramasi.py \
+              --gereksinim requirements-optional.txt
+      - run:
           name: Lint
           command: ruff check .
       - run:
