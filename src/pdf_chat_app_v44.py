@@ -22582,11 +22582,16 @@ class App(ctk.CTk):
             log.info("Geri yüklenen PDF: OCR metni kullanılacak: %s", Path(path).name)
         self._start_document_indexes(path, text)
 
-    def _cache_active_pdf(self, target: str) -> None:
+    def _cache_active_pdf(self, target: str, bildir: bool = True) -> None:
         """Hedef PDF'i diskten okuyup self.pdfs'e ekler (yoksa).
 
         Hata durumunda log basar; istisna fırlatmaz (UI akışı kesilmemeli).
         """
+        with lock_mgr.acquire("pdf"):
+            kayitlar = getattr(self, "__dict__", {}).get("pdfs")
+            mevcut = kayitlar.get(target) if isinstance(kayitlar, dict) else None
+            if mevcut and str(mevcut.get("text") or "").strip():
+                return
         try:
             text, pages = read_pdf_cached(target)
             if text.strip():
@@ -22599,17 +22604,37 @@ class App(ctk.CTk):
                         "name": Path(target).name,
                     }
                 self._start_restored_indexes(target, text, pages)
-            else:
+                tazele = getattr(self, "__dict__", {}).get("_kutuphane_tazele")
+                if callable(tazele):
+                    iscten_after(self, 0, tazele)
+            elif bildir:
                 self._baslangic_uyarisi_bildir(
                     "error",
                     _ui_metin(_ui_dili(), "pdf_bos"),
                 )
         except Exception as e:
             log.exception("Aktif PDF yükleme hatası: %s — %s", target, e)
-            self._baslangic_uyarisi_bildir(
-                "error",
-                _ui_metin(_ui_dili(), "pdf_yuklenemedi"),
-            )
+            if bildir:
+                self._baslangic_uyarisi_bildir(
+                    "error",
+                    _ui_metin(_ui_dili(), "pdf_yuklenemedi"),
+                )
+
+    def _pasif_pdfleri_on_yukle(self, paths: list[str]) -> None:
+        """Geri yüklenen pasif PDF'leri arka planda hazırla; aktif belgeyi değiştirme."""
+        for path in paths:
+            if getattr(self, "_shutting_down", False) or getattr(self, "_loading_cancelled", False):
+                return
+            try:
+                self._cache_active_pdf(path, bildir=False)
+            except Exception as exc:
+                log.warning(
+                    "Pasif PDF ön yükleme hatası: %s — %s",
+                    Path(path).name,
+                    exc,
+                )
+        if not getattr(self, "_shutting_down", False):
+            log.info("Pasif PDF ön yüklemesi tamamlandı: %d belge", len(paths))
 
     def _apply_restored_pdfs(
         self,
@@ -22647,6 +22672,14 @@ class App(ctk.CTk):
                 # PDF cache'e yüklenemese bile widget'lar mevcut, ilk mevcut PDF'i aktif yap
                 self._set_active_pdf(paths[0], skip_ui_rebuild=True)
             self._restore_history(pdf_histories_data, session_id, legacy_history)
+            pasif_pdfler = [path for path in paths if path != target]
+            if pasif_pdfler and not getattr(self, "_shutting_down", False):
+                log.info("Pasif PDF'ler arka planda ön yükleniyor: %d belge", len(pasif_pdfler))
+                thread_tracker.start(
+                    target=self._pasif_pdfleri_on_yukle,
+                    args=(pasif_pdfler,),
+                    name="passive_pdf_preloader",
+                )
 
         if check_session:
             self._check_last_session()
