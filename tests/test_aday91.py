@@ -854,25 +854,46 @@ def test_91_f6_shim_paket_bagimsizlik():
                   "atlandı (fitz zaten yüklü; uyarı verilmiş olabilir)"), d2
 
 
-# ════════════════ F7: lisans-katmanı — EULA + THIRD_PARTY + EbookLib ════════════════
+# ════════════════ F7: lisans-katmanı — MIT + THIRD_PARTY + EbookLib ════════════════
 
 def test_91_f7_lisans_katmani():
-    """aday-91 F7 (kullanıcı-kararları 2026-11-17: özel-ticari-EULA +
-    EbookLib-isteğe-bağlıya-taşıma): LICENSE-(EULA-taslağı)-+THIRD_PARTY_
-    NOTICES-dosyaları-var; ZORUNLU-bağımlılık-tablosu-AGPL-sız (EbookLib
-    AGPLv3+ bulgusu — kurulu-kopya LICENSE.txt kanıtı — isteğe-bağlıya
-    taşındı); v44-missing-listesi-yumuşattı; yer-tutucu-çapaları-doldurulmak
-    üzere-pinned."""
+    """Lisans-katmanı: LICENSE-(MIT)+THIRD_PARTY_NOTICES-dosyaları-var;
+    ZORUNLU-bağımlılık-tablosu-AGPL-sız (EbookLib AGPLv3+ bulgusu — kurulu-
+    kopya LICENSE.txt kanıtı — isteğe-bağlıya taşındı); v44-missing-listesi
+    yumuşattı."""
     lic = (KOK / "LICENSE").read_text(encoding="utf-8")
-    assert "ÖZEL YAZILIM LİSANS SÖZLEŞMESİ" in lic
-    assert "OLDUĞU GİBİ" in lic                       # garanti-red-kalibrasyonu
-    assert "THIRD_PARTY_NOTICES" in lic               # üçüncü-taraf-atfı
-    assert "VEDAT ŞAHBAZ" in lic                       # hak-sahibi-dolduruldu
-    assert "VSAHBAZ@gmail.com" in lic                   # iletişim-dolduruldu
-    assert "Türkiye Cumhuriyeti hukukuna" in lic        # hukuk-dolduruldu
-    assert "İzmir iş mahkemeleri" in lic                # yargı-yeri-dolduruldu
-    assert "[HAK SAHİBİ" not in lic                      # yer-tutucu-kalmadı
-    assert "yasal-danışmanlık" in lic                 # taslak-uyarısı
+    beklenen = """MIT License
+
+Copyright (c) 2026-2027 VEDAT ŞAHBAZ
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE."""
+    assert lic.strip() == beklenen
+    readme = (KOK / "README.md").read_text(encoding="utf-8")
+    assert "Yazılım [`MIT Lisansı`](LICENSE) ile lisanslanmıştır." in readme
+    appdir = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
+    assert "<project_license>MIT</project_license>" in appdir
+    assert "/app/LICENSE" in appdir and "/app/THIRD_PARTY_NOTICES.md" in appdir
+    spec = (KOK / "scripts" / "pdfchat_exe.spec").read_text(encoding="utf-8")
+    assert 'os.path.join(kok, "LICENSE")' in spec
+    assert 'os.path.join(kok, "THIRD_PARTY_NOTICES.md")' in spec
+    dockerfile = (KOK / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY LICENSE THIRD_PARTY_NOTICES.md /app/" in dockerfile
     tp = (KOK / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     zorunlu_tablo = tp.split("## İsteğe bağlı")[0]
     assert "AGPL" not in zorunlu_tablo, "zorunlu-tablo-AGPL-sız-olmalı"

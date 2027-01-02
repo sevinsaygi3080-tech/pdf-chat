@@ -86,3 +86,15 @@ def test_97_requirements_build_nuitka():
     assert "nuitka>=" in s
     dev = (KOK / "requirements-dev.txt").read_text(encoding="utf-8")
     assert "nuitka>=" not in dev
+
+
+def test_nuitka_lisans_bildirimleri():
+    for rel in (
+        "Dockerfile.nuitka",
+        "scripts/nuitka_derle.sh",
+        "scripts/nuitka_derle_windows.ps1",
+        ".github/workflows/nuitka-windows-exe.yml",
+    ):
+        metin = (KOK / rel).read_text(encoding="utf-8")
+        assert "LICENSE=LICENSE" in metin, rel
+        assert "THIRD_PARTY_NOTICES.md=THIRD_PARTY_NOTICES.md" in metin, rel

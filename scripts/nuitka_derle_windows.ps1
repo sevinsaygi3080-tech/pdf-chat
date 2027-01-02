@@ -20,6 +20,8 @@ python -m nuitka `
   --include-package=mistune `
   --include-package=pygments `
   --include-package=huggingface_hub `
+  --include-data-files="$Kok\LICENSE=LICENSE" `
+  --include-data-files="$Kok\THIRD_PARTY_NOTICES.md=THIRD_PARTY_NOTICES.md" `
   --windows-console-mode=disable `
   --output-dir="$Cikti" `
   --output-filename=pdf-chat.exe `
