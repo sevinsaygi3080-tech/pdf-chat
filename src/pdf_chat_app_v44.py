@@ -22053,6 +22053,14 @@ class App(ctk.CTk):
           False → bu oturum atlandı (boş, geçersiz), bir sonraki dosyaya geç.
         """
         data = load_session_compressed(fpath)
+        if data is None:
+            # Loader bozuk/okunamayan dosyada None döner (exception fırlatmaz);
+            # kullanıcıyı uyarmak için burada bildir, sonraki adaya geç.
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+            )
+            return False
         if not data:
             return False
 
