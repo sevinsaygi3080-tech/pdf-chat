@@ -8542,6 +8542,92 @@ def _validate_context_sources(sources: list[int] | None, context: str, pages: in
     return valid or None, notice
 
 
+_ALINTI_RE = re.compile(r'(?:“|"|«)([^”"»\n]{12,500})(?:”|"|»)', re.UNICODE)
+_ALINTI_EN_COK = 5
+
+
+def _cevap_alintilarini_cikar(metin: str) -> list[str]:
+    if not isinstance(metin, str) or not metin:
+        return []
+    temiz = re.sub(r"```.*?```", " ", metin, flags=re.DOTALL)
+    temiz = re.sub(r"`[^`\n]+`", " ", temiz)
+    alintilar: list[str] = []
+    for eslesme in _ALINTI_RE.finditer(temiz):
+        alinti = re.sub(r"\s+", " ", eslesme.group(1)).strip()
+        if len(alinti) < 12 or not any(ch.isalnum() for ch in alinti):
+            continue
+        if alinti not in alintilar:
+            alintilar.append(alinti)
+        if len(alintilar) >= _ALINTI_EN_COK:
+            break
+    return alintilar
+
+
+def _alinti_dogrulama_notu(
+    cevap: str,
+    sources: list[int] | None,
+    source_text: str | None,
+    pages: int,
+) -> str:
+    """Yanıttaki tırnaklı alıntıları yalnız belirtilen sayfalarda yerelde ara."""
+    if not sources or not source_text or not isinstance(pages, int) or pages <= 0:
+        return ""
+    alintilar = _cevap_alintilarini_cikar(cevap)
+    if not alintilar:
+        return ""
+    try:
+        physical = _summary_physical_pages(source_text, pages)
+    except (ValueError, TypeError):
+        return ""
+    hedefler = [
+        sayfa for sayfa in dict.fromkeys(sources)
+        if isinstance(sayfa, int) and 1 <= sayfa <= len(physical)
+    ]
+    if not hedefler:
+        return ""
+
+    from pdfchat_ocr_quote_audit import _search
+
+    dogrulanan = 0
+    esnek = 0
+    sayfalar: set[int] = set()
+    kalan: list[str] = []
+    for alinti in alintilar:
+        bulundu = False
+        for sayfa in hedefler:
+            sonuc = _search(physical[sayfa - 1], alinti)
+            if sonuc.exact_count or sonuc.flexible_count:
+                bulundu = True
+                sayfalar.add(sayfa)
+                if sonuc.flexible_count and not sonuc.exact_count:
+                    esnek += 1
+                break
+        if bulundu:
+            dogrulanan += 1
+        else:
+            kalan.append(alinti)
+
+    not_metni = (
+        f"**Yerel alıntı doğrulaması:** {dogrulanan}/{len(alintilar)} alıntı "
+        "belirtilen sayfalarda PDF metninde bulundu"
+    )
+    if sayfalar:
+        not_metni += f" (sayfa: {', '.join(str(s) for s in sorted(sayfalar))})"
+    not_metni += "."
+    if esnek:
+        not_metni += " Bazı eşleşmeler yalnız boşluk esnek."
+    if kalan:
+        gosterim = " | ".join(
+            f"“{alinti[:70]}{'…' if len(alinti) > 70 else ''}”" for alinti in kalan
+        )
+        not_metni += f" Doğrulanamayan alıntı: {gosterim}"
+    not_metni += (
+        " Bu kontrol iddiaların doğruluğunu veya bağlamını kanıtlamaz; "
+        "PDF görselinden kontrol edin."
+    )
+    return not_metni
+
+
 def _qa_index_notice(bm25: Any, semantic: Any, used_selection: bool) -> str:
     if not used_selection:
         return ""
@@ -10475,12 +10561,18 @@ Kurallar:
         sources, confidence, clean = self.parse_metadata(reply)
         sources, citation_notice = _validate_context_sources(
             sources, checked_context, pages, source_text=source_pdf_text if source_pdf_text is not None else pdf_txt)
+        quote_notice = _alinti_dogrulama_notu(
+            clean,
+            sources,
+            source_pdf_text if source_pdf_text is not None else pdf_txt,
+            pages,
+        )
         notice = _scope_notice(pdf_txt, pages, partial_context)
         index_notice = _qa_index_notice(bm25_index, semantic_index, partial_context and (not targeted or reference.include_document) and prebuilt_context is None)
         page_notice = _target_page_scope_notice(ctx) if targeted or prebuilt_context is not None else ""
         if audit.shortened and requested_pages and not page_notice:
             page_notice = "**Sayfa kapsamı uyarısı:** Groq için bağlam kısaltıldı; istenen sayfa metni eksik olabilir."
-        notices = [n for n in (citation_notice, notice, page_notice, index_notice) if n]
+        notices = [n for n in (citation_notice, quote_notice, notice, page_notice, index_notice) if n]
         if notices:
             clean = clean.rstrip() + "\n\n" + "\n\n".join(notices)
         return clean, sources, confidence
@@ -20089,12 +20181,18 @@ class App(ctk.CTk):
                 stream_sources, stream_confidence, stream_clean = engine.parse_metadata(full_reply)
                 stream_sources, citation_notice = _validate_context_sources(
                     stream_sources, checked_context, ctx.pages, source_text=ctx.pdf_txt)
+                quote_notice = _alinti_dogrulama_notu(
+                    stream_clean,
+                    stream_sources,
+                    ctx.librarian_fetched_text or ctx.pdf_txt,
+                    ctx.pages,
+                )
                 notice = _scope_notice(ctx.pdf_txt, ctx.pages, final_partial)
                 index_notice = _qa_index_notice(bm25_index, semantic_index, final_partial and (not targeted or reference.include_document) and not ctx.librarian_fetched_text)
                 page_notice = _target_page_scope_notice(context) if targeted or ctx.librarian_fetched_text else ""
                 if audit.shortened and requested_pages and not page_notice:
                     page_notice = "**Sayfa kapsamı uyarısı:** Groq için bağlam kısaltıldı; istenen sayfa metni eksik olabilir."
-                notices = [n for n in (citation_notice, notice, page_notice, index_notice, identity_notice) if n]
+                notices = [n for n in (citation_notice, quote_notice, notice, page_notice, index_notice, identity_notice) if n]
                 if notices:
                     stream_clean = stream_clean.rstrip() + "\n\n" + "\n\n".join(notices)
                 _stream_tbl_buf.finalize()  # kalan buffer'ı flush et
