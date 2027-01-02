@@ -28,7 +28,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | mistune | BSD-3-Clause |
 | nltk | Apache License, Version 2.0 |
 | numpy | BSD License |
-| odfpy | GNU Library or Lesser General Public License (LGPL) |
+| odfpy | Apache Software License, GNU General Public License (GPL), GNU Library or Lesser General Public License (LGPL) |
 | pillow | MIT-CMU |
 | pypdf | BSD-3-Clause |
 | pypdfium2 | BSD-3-Clause, Apache-2.0, dependency licenses |
@@ -176,6 +176,7 @@ varsayılan derlemede bulunmaz.
 
 | Paket | Lisans |
 |---|---|
+| fonttools | MIT |
 | pymupdf | AGPL-3.0 (veya Artifex ticari lisansı) |
 | pymupdf-layout | AGPL-3.0 (PyMuPDF bileşeni) |
 

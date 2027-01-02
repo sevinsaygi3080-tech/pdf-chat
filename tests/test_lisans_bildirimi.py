@@ -67,6 +67,7 @@ def test_icerik_gecisli_bagimliligi_ve_windows_bagimliligi_icerir(tmp_path):
     assert "| opsiyonel | Apache-2.0 |" in istege
     assert "| opsiyonel-alt | ISC |" in istege
     assert "| fpdf2 | LGPL-3.0-only |" in istege
+    assert "| fonttools | MIT |" in istege
     assert "AGPL NOTU" in istege and "pymupdf4llm" in istege
 
 
@@ -102,3 +103,25 @@ def test_kontrol_bayat_dosyayi_reddeder(tmp_path):
         mod.icerik_uret(tmp_path, dist_fn), encoding="utf-8")
     uygun, fark = mod.kontrol(tmp_path, dist_fn)
     assert uygun and fark == ""
+
+
+def test_siniflandirici_geri_donusu_tum_etiketleri_korur(tmp_path):
+    (tmp_path / "requirements.txt").write_text("coklu>=1\n", encoding="utf-8")
+    (tmp_path / "requirements-optional.txt").write_text("", encoding="utf-8")
+    dag = {
+        "coklu": _Dist("coklu", "1.0", siniflar=[
+            "License :: OSI Approved :: Apache Software License",
+            "License :: OSI Approved :: GNU General Public License (GPL)",
+            "License :: OSI Approved :: GNU Library or Lesser General Public License (LGPL)",
+        ]),
+    }
+
+    def dist_fn(ad):
+        try:
+            return dag[ad]
+        except KeyError as hata:
+            raise metadata.PackageNotFoundError(ad) from hata
+
+    metin = mod.icerik_uret(tmp_path, dist_fn)
+    assert ("| coklu | Apache Software License, GNU General Public License (GPL), "
+            "GNU Library or Lesser General Public License (LGPL) |") in metin

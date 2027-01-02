@@ -40,6 +40,7 @@ _YEDEK_LISANS = {
 }
 
 _ISTEGE_GECISLI = {
+    "fonttools": "MIT",
     "pymupdf": "AGPL-3.0 (veya Artifex ticari lisansı)",
     "pymupdf-layout": "AGPL-3.0 (PyMuPDF bileşeni)",
 }
@@ -133,7 +134,12 @@ def _lisans_sec(ad: str, ifade: str, metin: str,
             and not metin.startswith("Copyright") and len(metin) <= 80):
         return _kisalt(metin), False
     if siniflar:
-        return siniflar[-1].split(" :: ")[-1], False
+        etiketler: list[str] = []
+        for sinif in siniflar:
+            etiket = sinif.split(" :: ")[-1].strip()
+            if etiket and etiket not in etiketler:
+                etiketler.append(etiket)
+        return ", ".join(etiketler), False
     if metin and not metin.startswith("Copyright"):
         return _kisalt(metin), False
     return _YEDEK_LISANS.get(_norm(ad), "(meta-verisi-boş)"), False
