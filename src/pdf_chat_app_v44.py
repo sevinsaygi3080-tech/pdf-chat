@@ -13278,6 +13278,26 @@ except Exception:
     pass  # monkeypatch başarısızsa eski tk davranışı kalır
 
 
+def _pasif_yukleme_iptal_mi(
+    nesne: object,
+    iptal: threading.Event | None,
+    path: str | None = None,
+) -> bool:
+    veri = getattr(nesne, "__dict__", {})
+    if veri.get("_shutting_down"):
+        return True
+    if iptal is not None:
+        if iptal.is_set():
+            return True
+        if veri.get("_pasif_yukleme_iptali") is not iptal:
+            return True
+    if path is not None:
+        bekleyen = veri.get("_pasif_bekleyen_yollar")
+        if isinstance(bekleyen, set) and path not in bekleyen:
+            return True
+    return False
+
+
 class App(ctk.CTk):
     def _schedule_tk_destructor_flush(self) -> None:
         """Kuyruğa alınmış Tk yıkıcılarını ana evrede uygular."""
@@ -17691,8 +17711,18 @@ class App(ctk.CTk):
                     self._set_status("err", _ui_metin(_ui_dili(), "dosya_donusturulemedi").format(ext=ext.upper()))
                     return False
 
+        pasif_aktif = getattr(self, "__dict__", {}).get("_pasif_aktif_yukleme")
+        if (isinstance(pasif_aktif, tuple) and pasif_aktif[0] == path
+                and not pasif_aktif[1].is_set()):
+            self._pasif_aktivasyon_istegi = path
+            self._set_status("info", "PDF hazırlanıyor…")
+            return True
+        if getattr(self, "__dict__", {}).get("_pasif_aktivasyon_istegi") not in (None, path):
+            self._pasif_aktivasyon_istegi = None
+
         # Lazy loading: PDF cache'te yoksa yükle
         newly_loaded = False
+        pasif_hazirlik = False
         with lock_mgr.acquire("pdf"):
             if path not in self.pdfs:
                 try:
@@ -17712,12 +17742,14 @@ class App(ctk.CTk):
                     log.exception("PDF yükleme hatası: %s — %s", path, e)
                     self._set_status("err", _ui_metin(_ui_dili(), "pdf_yuklenemedi"))
                     return False
+            elif self.pdfs[path].pop("_pasif_on_yukleme", False):
+                pasif_hazirlik = True
 
             old_active = self.active_pdf_path
             self.active_pdf_path = path
             info = self.pdfs[path].copy()
 
-        if newly_loaded:
+        if newly_loaded or pasif_hazirlik:
             self._start_restored_indexes(path, info["text"], info["pages"])
         if old_active == path:
             return True
@@ -17729,7 +17761,7 @@ class App(ctk.CTk):
         # build sürmüyor) → standart boru hattı: disk-HIT ~0.6 s; miss→
         # görünür-loglu arka-plan rebuild. Yeni-yüklenen kayıt hariç —
         # onun indeksleri _start_restored_indexes ile zaten kuruldu.
-        if not newly_loaded:
+        if not newly_loaded and not pasif_hazirlik:
             with lock_mgr.acquire("pdf"):
                 geri_rec = self.pdfs.get(path)
                 geri_text = geri_rec.get("text") if geri_rec else None
@@ -17844,6 +17876,11 @@ class App(ctk.CTk):
             w["name_lbl"].configure(text_color=C["text"])
 
     def _remove_pdf(self, path: str) -> None:
+        bekleyen = getattr(self, "__dict__", {}).get("_pasif_bekleyen_yollar")
+        if isinstance(bekleyen, set):
+            bekleyen.discard(path)
+        if getattr(self, "__dict__", {}).get("_pasif_aktivasyon_istegi") == path:
+            self._pasif_aktivasyon_istegi = None
         # FIX: Send lock'ı burada kaldır - _set_active_pdf kendi lock'ını yönetir
         # Invalidate the record first. A staged worker commit uses this same
         # lock, so it either finishes before removal (then clear removes it),
@@ -22582,28 +22619,51 @@ class App(ctk.CTk):
             log.info("Geri yüklenen PDF: OCR metni kullanılacak: %s", Path(path).name)
         self._start_document_indexes(path, text)
 
-    def _cache_active_pdf(self, target: str, bildir: bool = True) -> None:
+    def _cache_active_pdf(
+        self,
+        target: str,
+        bildir: bool = True,
+        indeksle: bool = True,
+        pasif_iptal: threading.Event | None = None,
+    ) -> None:
         """Hedef PDF'i diskten okuyup self.pdfs'e ekler (yoksa).
 
         Hata durumunda log basar; istisna fırlatmaz (UI akışı kesilmemeli).
         """
-        with lock_mgr.acquire("pdf"):
-            kayitlar = getattr(self, "__dict__", {}).get("pdfs")
-            mevcut = kayitlar.get(target) if isinstance(kayitlar, dict) else None
-            if mevcut and str(mevcut.get("text") or "").strip():
-                return
+        if _pasif_yukleme_iptal_mi(self, pasif_iptal, target):
+            return
         try:
+            with lock_mgr.acquire("pdf"):
+                kayitlar = getattr(self, "__dict__", {}).get("pdfs")
+                mevcut = kayitlar.get(target) if isinstance(kayitlar, dict) else None
+                if mevcut and str(mevcut.get("text") or "").strip():
+                    return
             text, pages = read_pdf_cached(target)
+            if _pasif_yukleme_iptal_mi(self, pasif_iptal, target):
+                return
             if text.strip():
                 with lock_mgr.acquire("pdf"):
-                    self.pdfs[target] = {
+                    if _pasif_yukleme_iptal_mi(self, pasif_iptal, target):
+                        return
+                    kayitlar = getattr(self, "__dict__", {}).get("pdfs")
+                    mevcut = kayitlar.get(target) if isinstance(kayitlar, dict) else None
+                    if mevcut and str(mevcut.get("text") or "").strip():
+                        return
+                    kayit = {
                         "text": text,
                         "pages": pages,
                         "words": len(text.split()),
                         "chars": len(text),
                         "name": Path(target).name,
                     }
-                self._start_restored_indexes(target, text, pages)
+                    if not indeksle:
+                        kayit["_pasif_on_yukleme"] = True
+                    if isinstance(kayitlar, dict):
+                        kayitlar[target] = kayit
+                    else:
+                        self.pdfs[target] = kayit
+                if indeksle:
+                    self._start_restored_indexes(target, text, pages)
                 tazele = getattr(self, "__dict__", {}).get("_kutuphane_tazele")
                 if callable(tazele):
                     iscten_after(self, 0, tazele)
@@ -22620,20 +22680,46 @@ class App(ctk.CTk):
                     _ui_metin(_ui_dili(), "pdf_yuklenemedi"),
                 )
 
-    def _pasif_pdfleri_on_yukle(self, paths: list[str]) -> None:
+    def _pasif_pdfleri_on_yukle(
+        self,
+        paths: list[str],
+        iptal: threading.Event | None = None,
+    ) -> None:
         """Geri yüklenen pasif PDF'leri arka planda hazırla; aktif belgeyi değiştirme."""
         for path in paths:
-            if getattr(self, "_shutting_down", False) or getattr(self, "_loading_cancelled", False):
-                return
+            if _pasif_yukleme_iptal_mi(self, iptal, path):
+                continue
+            hazir = threading.Event()
+            self._pasif_aktif_yukleme = (path, hazir)
             try:
-                self._cache_active_pdf(path, bildir=False)
+                self._cache_active_pdf(
+                    path,
+                    bildir=False,
+                    indeksle=False,
+                    pasif_iptal=iptal,
+                )
             except Exception as exc:
                 log.warning(
                     "Pasif PDF ön yükleme hatası: %s — %s",
                     Path(path).name,
                     exc,
                 )
-        if not getattr(self, "_shutting_down", False):
+            finally:
+                hazir.set()
+                aktif = getattr(self, "__dict__", {}).get("_pasif_aktif_yukleme")
+                if isinstance(aktif, tuple) and aktif[0] == path and aktif[1] is hazir:
+                    self._pasif_aktif_yukleme = None
+            if (getattr(self, "__dict__", {}).get("_pasif_yukleme_iptali") is iptal
+                    and getattr(self, "__dict__", {}).get("_pasif_aktivasyon_istegi") == path):
+                self._pasif_aktivasyon_istegi = None
+                if iptal is None or not iptal.is_set():
+                    iscten_after(self, 0, self._set_active_pdf, path)
+                    return
+            if getattr(self, "__dict__", {}).get("_pasif_yukleme_iptali") is iptal:
+                bekleyen = getattr(self, "__dict__", {}).get("_pasif_bekleyen_yollar")
+                if isinstance(bekleyen, set):
+                    bekleyen.discard(path)
+        if not _pasif_yukleme_iptal_mi(self, iptal):
             log.info("Pasif PDF ön yüklemesi tamamlandı: %d belge", len(paths))
 
     def _apply_restored_pdfs(
@@ -22672,12 +22758,19 @@ class App(ctk.CTk):
                 # PDF cache'e yüklenemese bile widget'lar mevcut, ilk mevcut PDF'i aktif yap
                 self._set_active_pdf(paths[0], skip_ui_rebuild=True)
             self._restore_history(pdf_histories_data, session_id, legacy_history)
+            eski_iptal = getattr(self, "__dict__", {}).get("_pasif_yukleme_iptali")
+            if eski_iptal is not None:
+                eski_iptal.set()
+            self._pasif_aktivasyon_istegi = None
             pasif_pdfler = [path for path in paths if path != target]
+            yeni_iptal = threading.Event()
+            self._pasif_yukleme_iptali = yeni_iptal
+            self._pasif_bekleyen_yollar = set(pasif_pdfler)
             if pasif_pdfler and not getattr(self, "_shutting_down", False):
                 log.info("Pasif PDF'ler arka planda ön yükleniyor: %d belge", len(pasif_pdfler))
                 thread_tracker.start(
                     target=self._pasif_pdfleri_on_yukle,
-                    args=(pasif_pdfler,),
+                    args=(pasif_pdfler, yeni_iptal),
                     name="passive_pdf_preloader",
                 )
 
