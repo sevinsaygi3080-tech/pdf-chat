@@ -20,11 +20,18 @@ import pdf_chat_app_v44 as app
 
 pdf, sid, who, adet, kapi = (
     sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]), Path(sys.argv[6]))
+diger = "B" if who == "A" else "A"
 (kapi / f"{who}.hazir").write_text("ok", encoding="utf-8")
 while not (kapi / "git").exists():
     time.sleep(0.005)
 for i in range(adet):
     mesajlar = app.load_pdf_session(pdf, sid) or []
+    (kapi / f"{who}-{i}.hazir").write_text("ok", encoding="utf-8")
+    son = time.monotonic() + 120
+    while not (kapi / f"{diger}-{i}.hazir").exists():
+        if time.monotonic() >= son:
+            raise TimeoutError(f"{who}: {i}. tur bariyeri zaman aşımı")
+        time.sleep(0.002)
     mesajlar.append({"role": "assistant", "content": f"{who}-{i}"})
     app.save_pdf_session(pdf, sid, mesajlar)
 '''
@@ -50,14 +57,17 @@ def test_iki_surec_ayni_oturuma_kirkar_mesaj_yazar(tmp_path):
     yazici.write_text(_YAZICI, encoding="utf-8")
     kapi = tmp_path / "kapi"
     kapi.mkdir()
-    surecler = [
-        subprocess.Popen(
-            [sys.executable, str(yazici), str(KOK / "src"), str(pdf),
-             sid, who, "40", str(kapi)],
-            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-        )
-        for who in ("A", "B")
-    ]
+    surecler = {}
+    gunlukler = {}
+    for who in ("A", "B"):
+        gunluk = tmp_path / f"{who}.log"
+        with gunluk.open("w", encoding="utf-8") as akis:
+            surecler[who] = subprocess.Popen(
+                [sys.executable, str(yazici), str(KOK / "src"), str(pdf),
+                 sid, who, "40", str(kapi)],
+                env=env, stdout=akis, stderr=subprocess.STDOUT, text=True,
+            )
+        gunlukler[who] = gunluk
     try:
         for who in ("A", "B"):
             son = time.monotonic() + 60
@@ -65,11 +75,13 @@ def test_iki_surec_ayni_oturuma_kirkar_mesaj_yazar(tmp_path):
                 assert time.monotonic() < son, f"{who} süreci hazır olamadı"
                 time.sleep(0.01)
         (kapi / "git").write_text("git", encoding="utf-8")
-        for surec in surecler:
-            _, hata = surec.communicate(timeout=180)
-            assert surec.returncode == 0, f"alt süreç düştü: {hata[-2000:]}"
+        for who, surec in surecler.items():
+            surec.wait(timeout=180)
+            if surec.returncode != 0:
+                hata = gunlukler[who].read_text(encoding="utf-8", errors="replace")
+                raise AssertionError(f"{who} alt süreci düştü: {hata[-2000:]}")
     finally:
-        for surec in surecler:
+        for surec in surecler.values():
             if surec.poll() is None:
                 surec.kill()
                 surec.wait(timeout=10)
