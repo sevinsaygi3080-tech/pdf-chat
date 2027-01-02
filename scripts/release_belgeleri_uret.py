@@ -10,15 +10,14 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
-from importlib import metadata
 from pathlib import Path
 
+from lisans_bildirimi_uret import sbom_paketleri, yerel_bilesenler
+
 KOK = Path(__file__).resolve().parents[1]
-_ISTEK = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)([<>=!~].*)?$")
 
 
 def _sha256(yol: Path) -> str:
@@ -36,29 +35,26 @@ def _git_commit(kok: Path) -> str:
     return r.stdout.strip() if r.returncode == 0 else os.environ.get("GITHUB_SHA", "")
 
 
-def _paketler() -> list[tuple[str, str]]:
-    paketler: dict[str, str] = {}
-    for ad in ("requirements.txt", "requirements-optional.txt"):
-        yol = KOK / ad
-        if not yol.is_file():
-            continue
-        for satir in yol.read_text(encoding="utf-8").splitlines():
-            satir = satir.split("#", 1)[0].strip()
-            if not satir or satir.startswith("-"):
-                continue
-            eslesme = _ISTEK.match(satir)
-            if not eslesme:
-                continue
-            ad_paket, belirtec = eslesme.groups()
-            try:
-                surum = metadata.version(ad_paket)
-            except metadata.PackageNotFoundError:
-                surum = (belirtec or "unspecified").lstrip("<>=!~")
-            paketler.setdefault(ad_paket, surum)
-    return sorted(paketler.items())
-
-
 def _sbom(surum: str, commit: str) -> dict:
+    bilesenler: list[dict] = []
+    for paket in sbom_paketleri():
+        bilesen: dict = {
+            "type": "library",
+            "name": paket["ad"],
+            "version": paket["surum"],
+        }
+        if paket["surum"] != "bilinmiyor":
+            bilesen["purl"] = f"pkg:pypi/{paket['ad']}@{paket['surum']}"
+        if paket["lisans"] and not paket["lisans"].startswith("("):
+            bilesen["licenses"] = [{"license": {"name": paket["lisans"]}}]
+        bilesenler.append(bilesen)
+    for yerel in yerel_bilesenler():
+        bilesenler.append({
+            "type": "framework",
+            "name": yerel["ad"],
+            "version": "system",
+            "licenses": [{"license": {"name": yerel["lisans"]}}],
+        })
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
@@ -73,15 +69,7 @@ def _sbom(surum: str, commit: str) -> dict:
                 {"name": "source.commit", "value": commit},
             ],
         },
-        "components": [
-            {
-                "type": "library",
-                "name": ad,
-                "version": paket_surumu,
-                "purl": f"pkg:pypi/{ad}@{paket_surumu}",
-            }
-            for ad, paket_surumu in _paketler()
-        ],
+        "components": bilesenler,
     }
 
 

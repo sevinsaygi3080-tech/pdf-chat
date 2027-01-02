@@ -41,3 +41,23 @@ def test_release_belgeleri_uretilir(tmp_path):
     r = subprocess.run(["sha256sum", "-c", "SHA256SUMS"], cwd=dizin,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_sbom_gecisli_ve_yerel_bilesenleri_icerir(tmp_path, monkeypatch):
+    monkeypatch.setattr(mod, "sbom_paketleri", lambda: [
+        {"ad": "kok", "surum": "1.0", "lisans": "MIT"},
+        {"ad": "ara", "surum": "2.0", "lisans": "BSD-3-Clause"},
+    ])
+    monkeypatch.setattr(mod, "yerel_bilesenler", lambda: [
+        {"ad": "python", "lisans": "PSF-2.0", "not": "Çalışma zamanı"},
+    ])
+    dizin = tmp_path / "release"
+    dizin.mkdir()
+    (dizin / "paket.bin").write_bytes(b"icerik")
+    mod.uret("3.20.0", "v3.20.0", dizin)
+    sbom = json.loads(
+        (dizin / "pdf-chat-3.20.0-sbom.cdx.json").read_text(encoding="utf-8"))
+    adlar = {c["name"] for c in sbom["components"]}
+    assert {"kok", "ara", "python"} <= adlar
+    assert any(c["name"] == "python" and c["type"] == "framework"
+               for c in sbom["components"])
