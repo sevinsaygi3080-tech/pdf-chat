@@ -382,6 +382,26 @@ METINLER: dict[str, dict[str, str]] = {
     "disa_aktarildi": {"tr": "Dışa aktarıldı: {adi}", "en": "Exported: {adi}", "de": "Exportiert: {adi}"},
     "panoya_kopyalandi": {"tr": "● Panoya kopyalandı", "en": "● Copied to the clipboard", "de": "● In die Zwischenablage kopiert"},
     "baslangic_uyari": {"tr": "Başlangıç sağlık-kontrolü: {n} uyarı — log'a bakın", "en": "Startup health check: {n} warnings — see the log", "de": "Start-Gesundheitscheck: {n} Warnungen — siehe Protokoll"},
+    "baslangic_oturum_yukleme_hatasi": {
+        "tr": "Başlangıç oturumu yüklenemedi — boş geçmişle devam ediliyor; ayrıntılar log'da.",
+        "en": "The startup session could not be loaded — continuing with empty history; see the log for details.",
+        "de": "Die Startsitzung konnte nicht geladen werden — es wird mit leerem Verlauf fortgefahren; Details im Protokoll.",
+    },
+    "baslangic_veri_uyarisi": {
+        "tr": "Başlangıç veri kontrolü: {n} paket hazırlanamadı — ayrıntılar log'da.",
+        "en": "Startup data check: {n} packages could not be prepared — see the log for details.",
+        "de": "Start-Datenprüfung: {n} Pakete konnten nicht vorbereitet werden — Details im Protokoll.",
+    },
+    "baslangic_veri_denetimi_hatasi": {
+        "tr": "Başlangıç veri kontrolü tamamlanamadı — ayrıntılar log'da.",
+        "en": "The startup data check could not be completed — see the log for details.",
+        "de": "Die Start-Datenprüfung konnte nicht abgeschlossen werden — Details im Protokoll.",
+    },
+    "baslangic_uyarilari": {
+        "tr": "Başlangıç uyarıları: {n} sorun oluştu — ayrıntılar log'da.",
+        "en": "Startup warnings: {n} issues occurred — see the log for details.",
+        "de": "Startwarnungen: {n} Probleme aufgetreten — Details im Protokoll.",
+    },
     "oturum_yuklendi": {"tr": "Oturum yüklendi: {oid}...", "en": "Session loaded: {oid}...", "de": "Sitzung geladen: {oid}..."},
     "yuklendi_ozet": {"tr": "Yüklendi — {n} PDF, {t} mesaj", "en": "Loaded — {n} PDFs, {t} messages", "de": "Geladen — {n} PDFs, {t} Nachrichten"},
     "yerel_token_etiket": {"tr": "≡ Yerel işlem — token tahmini güncellenmedi", "en": "≡ Local job — token estimate not updated", "de": "≡ Lokaler Lauf — Token-Schätzung nicht aktualisiert"},
