@@ -12,8 +12,10 @@ import argparse
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
+KOK = Path(__file__).resolve().parents[1]
 VARSAYILAN_MAX_MB = 256
 ZORUNLU_YOLLAR = (
     "AppRun",
@@ -55,17 +57,21 @@ def icerik_denetle(kok: Path) -> None:
     eksik = [yol for yol in ZORUNLU_YOLLAR if not (kok / yol).exists()]
     if eksik:
         raise DenetimHatasi("AppImage zorunlu dosyaları eksik: " + ", ".join(eksik))
-    lisans = (kok / "usr/share/doc/pdf-chat/LICENSE").read_text(
-        encoding="utf-8", errors="replace")
-    if "MIT License" not in lisans or "Copyright (c) 2026-2027 VEDAT ŞAHBAZ" not in lisans:
-        raise DenetimHatasi("AppImage LICENSE dosyası MIT metnini içermiyor")
-    bildirim = (kok / "usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md").read_text(
-        encoding="utf-8", errors="replace")
-    if "THIRD PARTY NOTICES" not in bildirim:
-        raise DenetimHatasi("AppImage THIRD_PARTY_NOTICES.md geçerli değil")
-    metainfo = (kok / "usr/share/metainfo/pdf-chat.appdata.xml").read_text(
-        encoding="utf-8", errors="replace")
-    if "<project_license>MIT</project_license>" not in metainfo:
+    for yol, kaynak in (
+        ("usr/share/doc/pdf-chat/LICENSE", "LICENSE"),
+        ("usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+    ):
+        icerik = (kok / yol).read_text(encoding="utf-8", errors="replace")
+        beklenen = (KOK / kaynak).read_text(encoding="utf-8", errors="replace")
+        if icerik != beklenen:
+            raise DenetimHatasi(
+                f"AppImage {Path(yol).name} kaynak {kaynak} ile eşleşmiyor")
+    try:
+        agac = ET.parse(kok / "usr/share/metainfo/pdf-chat.appdata.xml")
+    except ET.ParseError as exc:
+        raise DenetimHatasi("AppImage AppStream meta verisi geçersiz XML") from exc
+    lisans_elemani = agac.getroot().find("project_license")
+    if lisans_elemani is None or (lisans_elemani.text or "").strip() != "MIT":
         raise DenetimHatasi("AppImage AppStream lisansı MIT değil")
     pycache = sorted(
         str(yol.relative_to(kok)) for yol in kok.rglob("__pycache__")

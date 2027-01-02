@@ -16,9 +16,9 @@ def _tam_agac(tmp_path: Path) -> Path:
         hedef.parent.mkdir(parents=True, exist_ok=True)
         icerik = "x"
         if yol.endswith("LICENSE"):
-            icerik = "MIT License\n\nCopyright (c) 2026-2027 VEDAT ŞAHBAZ\n"
+            icerik = (ROOT / "LICENSE").read_text(encoding="utf-8")
         elif yol.endswith("THIRD_PARTY_NOTICES.md"):
-            icerik = "# ÜÇÜNCÜ TARAF BİLDİRİMLERİ (THIRD PARTY NOTICES)\n"
+            icerik = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
         elif yol.endswith("pdf-chat.appdata.xml"):
             icerik = "<component><project_license>MIT</project_license></component>"
         hedef.write_text(icerik, encoding="utf-8")
@@ -56,18 +56,27 @@ def test_boyut_siniri_reddedilir():
     mod.boyut_denetle(191 * 1024 * 1024, 256 * 1024 * 1024)
 
 
-def test_lisans_metni_yanlissa_reddedilir(tmp_path):
+def test_eksik_lisans_metni_reddedilir(tmp_path):
     kok = _tam_agac(tmp_path)
     (kok / "usr" / "share" / "doc" / "pdf-chat" / "LICENSE").write_text(
-        "LicenseRef-Proprietary", encoding="utf-8")
-    with pytest.raises(mod.DenetimHatasi, match="MIT metnini"):
+        "MIT License\n", encoding="utf-8")
+    with pytest.raises(mod.DenetimHatasi, match="LICENSE kaynak LICENSE ile eşleşmiyor"):
+        mod.icerik_denetle(kok)
+
+
+def test_eksik_bildirim_reddedilir(tmp_path):
+    kok = _tam_agac(tmp_path)
+    (kok / "usr" / "share" / "doc" / "pdf-chat" / "THIRD_PARTY_NOTICES.md").write_text(
+        "# THIRD PARTY NOTICES\n", encoding="utf-8")
+    with pytest.raises(mod.DenetimHatasi, match="THIRD_PARTY_NOTICES.md kaynak"):
         mod.icerik_denetle(kok)
 
 
 def test_appstream_lisansi_yanlissa_reddedilir(tmp_path):
     kok = _tam_agac(tmp_path)
     (kok / "usr" / "share" / "metainfo" / "pdf-chat.appdata.xml").write_text(
-        "<component><project_license>LicenseRef-Proprietary</project_license></component>",
+        "<component><!-- <project_license>MIT</project_license> -->"
+        "<project_license>LicenseRef-Proprietary</project_license></component>",
         encoding="utf-8")
     with pytest.raises(mod.DenetimHatasi, match="AppStream lisansı MIT değil"):
         mod.icerik_denetle(kok)
