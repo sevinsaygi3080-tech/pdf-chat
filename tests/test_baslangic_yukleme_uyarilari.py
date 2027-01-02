@@ -1,0 +1,117 @@
+"""Açılışta oturum/veri yükleme hataları sessiz kalmamalı."""
+from __future__ import annotations
+
+import pytest
+
+import pdfchat_ui_text as ui_metin
+
+app = pytest.importorskip("pdf_chat_app_v44")
+
+
+def _uyari_toplayici():
+    kayit = []
+    pencere = object.__new__(app.App)
+    pencere._baslangic_uyarisi_bildir = lambda tur, mesaj: kayit.append((tur, mesaj))
+    return pencere, kayit
+
+
+def _patlat(_yol):
+    raise RuntimeError("yükleme patlaması")
+
+
+def _os_hatasi(_yol):
+    raise OSError("disk hatası")
+
+
+def _bos_oturum(_yol):
+    return None
+
+
+def test_baslangic_yukleme_metinleri_uc_dilde():
+    for anahtar in (
+        "baslangic_oturum_yukleme_hatasi",
+        "baslangic_veri_uyarisi",
+        "baslangic_veri_denetimi_hatasi",
+    ):
+        for dil in ("tr", "en", "de"):
+            assert ui_metin.metin(dil, anahtar)
+
+
+@pytest.mark.parametrize("yukleyici", [_patlat, _os_hatasi, _bos_oturum])
+def test_startup_oturum_hatasi_kullaniciya_bildirilir(monkeypatch, yukleyici):
+    pencere, kayit = _uyari_toplayici()
+    monkeypatch.setattr(
+        app.App, "_list_session_files_by_mtime",
+        staticmethod(lambda: ["oturum.toml"]),
+    )
+    monkeypatch.setattr(app, "load_session_compressed", yukleyici)
+
+    hist, sid = app.App._load_startup_pdf_histories(pencere, [])
+
+    assert hist is None and sid is None
+    assert kayit == [(
+        "error",
+        ui_metin.metin(app._ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+    )]
+
+
+def test_son_oturum_yukleme_hatasi_kullaniciya_bildirilir(monkeypatch):
+    pencere, kayit = _uyari_toplayici()
+    pencere._settings = {}
+    pencere._try_restore_session = lambda *_a, **_k: (_ for _ in ()).throw(
+        RuntimeError("son oturum bozuk")
+    )
+    monkeypatch.setattr(app.os, "listdir", lambda _dizin: ["oturum.toml"])
+
+    app.App._check_last_session(pencere)
+
+    assert kayit == [(
+        "error",
+        ui_metin.metin(app._ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+    )]
+
+
+def test_sistem_preloader_basarisiz_paketleri_bildirir():
+    pencere, kayit = _uyari_toplayici()
+    results = {
+        "NLTK punkt_tab": "yüklü",
+        "FastEmbed ONNX": "başarısız (disk dolu)",
+        "SpaCy xx_sent_ud_sm": "başarısız (izin yok)",
+    }
+
+    app.App._sistem_preloader_sonuc_isle(pencere, results)
+
+    assert kayit == [(
+        "warn",
+        ui_metin.metin(app._ui_dili(), "baslangic_veri_uyarisi").format(n=2),
+    )]
+
+
+def test_sistem_preloader_temizken_uyari_vermez():
+    pencere, kayit = _uyari_toplayici()
+
+    app.App._sistem_preloader_sonuc_isle(pencere, {"NLTK punkt_tab": "yüklü"})
+
+    assert kayit == []
+
+
+def test_baslangic_uyarisi_durum_satirina_yazilir(monkeypatch):
+    durumlar = []
+
+    class _Pencere:
+        _shutting_down = False
+
+        def _set_status(self, tur, mesaj, toast=False):
+            durumlar.append((tur, mesaj, toast))
+
+        def _baslangic_uyarisi_goster(self, tur, mesaj):
+            app.App._baslangic_uyarisi_goster(self, tur, mesaj)
+
+    monkeypatch.setattr(
+        app, "iscten_after",
+        lambda _pencere, _ms, fn, *args: fn(*args),
+    )
+
+    app.App._baslangic_uyarisi_bildir(_Pencere(), "error", "deneme")
+
+    assert durumlar == [("error", "deneme", False)]

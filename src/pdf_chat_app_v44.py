@@ -13433,8 +13433,13 @@ class App(ctk.CTk):
                 log.info("Sistem veri preloader arka planda başlatıldı...")
                 results = run_system_preloader()
                 log.info("Sistem veri preloader tamamlandı: %s", results)
+                self._sistem_preloader_sonuc_isle(results)
             except Exception as e:
                 log.warning("Sistem veri preloader hatası (kritik değil, fallback aktif): %s", e, exc_info=True)  # aday-66: traceback-koru
+                self._baslangic_uyarisi_bildir(
+                    "warn",
+                    _ui_metin(_ui_dili(), "baslangic_veri_denetimi_hatasi"),
+                )
 
         thread_tracker.start(target=_do_preload, name="system_preloader")
 
@@ -21838,6 +21843,10 @@ class App(ctk.CTk):
             fpath = str(Path(CONFIG.SESSION_DIR) / files[0])
             data = load_session_compressed(fpath)
             if not data:
+                self._baslangic_uyarisi_bildir(
+                    "error",
+                    _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+                )
                 return None, None
 
             # FIX: Session ID'yi geri yükle - persistence için kritik
@@ -21853,6 +21862,10 @@ class App(ctk.CTk):
                 self._extend_existing_with_session_pdfs(existing, pdf_histories_data)
         except (OSError, requests.RequestException, ConnectionError, TimeoutError) as e:
             log.exception("Startup session load failed: %s", e)
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+            )
         except Exception:
             # aday-90j: beklenmeyen hata eskiden buradan FIRLAYIP tüm açılış-
             # geri-yüklemesini sessizce iptal ediyordu (after-callback'de
@@ -21861,6 +21874,10 @@ class App(ctk.CTk):
             log.exception(
                 "aday-90j: startup-geçmiş-yüklemesi beklenmeyen hata — "
                 "settings pdf_list'iyle devam ediliyor",
+            )
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
             )
             pdf_histories_data = None
             saved_session_id = None
@@ -21998,7 +22015,12 @@ class App(ctk.CTk):
                 ],  # FIX G: .corrupt dosyaları atla
                 reverse=True,
             )
-        except OSError:
+        except OSError as e:
+            log.exception("Başlangıç oturum listesi okunamadı: %s", e)
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+            )
             return
 
         if not files:
@@ -22016,6 +22038,10 @@ class App(ctk.CTk):
                     return
             except Exception as e:
                 log.exception("Oturum yükleme hatası: %s — %s", fname, e)
+                self._baslangic_uyarisi_bildir(
+                    "error",
+                    _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+                )
                 continue
 
     def _try_restore_session(self, fpath: str, base_name: str) -> bool:
@@ -22348,6 +22374,10 @@ class App(ctk.CTk):
                 self._start_restored_indexes(target, text, pages)
         except Exception as e:
             log.exception("Aktif PDF yükleme hatası: %s — %s", target, e)
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "pdf_yuklenemedi"),
+            )
 
     def _apply_restored_pdfs(
         self,
@@ -24980,6 +25010,30 @@ class App(ctk.CTk):
                     toast=False)
         except Exception as e:
             log.debug("Startup-guard uyarısı gösterilemedi: %s", e)
+
+    def _baslangic_uyarisi_goster(self, tur: str, mesaj: str) -> None:
+        try:
+            if not getattr(self, "_shutting_down", False):
+                self._set_status(tur, mesaj, toast=False)
+        except Exception as e:
+            log.debug("Başlangıç uyarısı gösterilemedi: %s", e)
+
+    def _baslangic_uyarisi_bildir(self, tur: str, mesaj: str) -> None:
+        try:
+            iscten_after(self, 0, self._baslangic_uyarisi_goster, tur, mesaj)
+        except Exception as e:
+            log.debug("Başlangıç uyarısı sıraya alınamadı: %s", e)
+
+    def _sistem_preloader_sonuc_isle(self, results: dict[str, str]) -> None:
+        hatalar = [
+            ad for ad, durum in results.items()
+            if str(durum).startswith("başarısız")
+        ]
+        if hatalar:
+            self._baslangic_uyarisi_bildir(
+                "warn",
+                _ui_metin(_ui_dili(), "baslangic_veri_uyarisi").format(n=len(hatalar)),
+            )
 
     def _set_status(self, kind: str, msg: str, toast: bool = False) -> None:
         if self._shutting_down:
