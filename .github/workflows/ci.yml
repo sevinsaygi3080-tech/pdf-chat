@@ -102,5 +102,10 @@ jobs:
           PDFCHAT_CI_BENCHMARK: "0"
         run: bash scripts/ci_yerel.sh duman
 
+      - name: Run dependency vulnerability audit
+        run: |
+          .venv/bin/python scripts/bagimlilik_guvenlik_taramasi.py
+          .venv/bin/python scripts/bagimlilik_guvenlik_taramasi.py --gereksinim requirements-optional.txt
+
       - name: Verify third-party notices
         run: .venv/bin/python scripts/lisans_bildirimi_uret.py --kontrol

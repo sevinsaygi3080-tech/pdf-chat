@@ -54,6 +54,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/release_preflight.py
 
+      - name: Bağımlılık güvenlik taraması
+        run: |
+          python3 -m venv .venv-guvenlik
+          .venv-guvenlik/bin/python -m pip install --quiet --upgrade pip
+          .venv-guvenlik/bin/python -m pip install --quiet --requirement requirements-ci.txt
+          .venv-guvenlik/bin/python scripts/bagimlilik_guvenlik_taramasi.py --gereksinim requirements-optional.txt
+
   tam_test:
     uses: ./.github/workflows/tam-test.yml
     with:
