@@ -65,6 +65,7 @@ COPY src/ /app/src/
 COPY tests/ /app/tests/
 COPY scripts/ /app/scripts/
 COPY pdf-chat.sh Dockerfile /app/
+COPY LICENSE THIRD_PARTY_NOTICES.md /app/
 ENV PYTHONPATH=/app/src
 RUN useradd --no-create-home --uid 1000 appuser
 USER appuser

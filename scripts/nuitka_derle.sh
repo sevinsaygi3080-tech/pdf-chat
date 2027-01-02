@@ -30,6 +30,8 @@ python3 -m nuitka \
   --include-package=mistune \
   --include-package=pygments \
   --include-package=huggingface_hub \
+  --include-data-files="$KOK/LICENSE=LICENSE" \
+  --include-data-files="$KOK/THIRD_PARTY_NOTICES.md=THIRD_PARTY_NOTICES.md" \
   --output-dir="$CIKTI" \
   --output-filename=pdf-chat-nuitka \
   --jobs="$(nproc)" \

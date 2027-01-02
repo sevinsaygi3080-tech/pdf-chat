@@ -15,6 +15,8 @@ kaynak = [
     "Dockerfile",
     "requirements.txt",
     "requirements-optional.txt",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
 ]
 
 [exe]
@@ -25,4 +27,6 @@ kaynak = [
     "requirements.txt",
     "requirements-exe.txt",
     "Dockerfile.exe",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
 ]

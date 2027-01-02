@@ -31,6 +31,8 @@ jobs:
           --include-package=mistune
           --include-package=pygments
           --include-package=huggingface_hub
+          --include-data-files=LICENSE=LICENSE
+          --include-data-files=THIRD_PARTY_NOTICES.md=THIRD_PARTY_NOTICES.md
           --windows-console-mode=disable
           --output-dir=dist/nuitka
           --output-filename=pdf-chat.exe

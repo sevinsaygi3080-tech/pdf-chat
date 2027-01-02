@@ -862,12 +862,38 @@ def test_91_f7_lisans_katmani():
     kopya LICENSE.txt kanıtı — isteğe-bağlıya taşındı); v44-missing-listesi
     yumuşattı."""
     lic = (KOK / "LICENSE").read_text(encoding="utf-8")
-    assert "MIT License" in lic
-    assert "Copyright (c) 2026-2027 VEDAT ŞAHBAZ" in lic
-    assert "Permission is hereby granted, free of charge" in lic
-    assert 'THE SOFTWARE IS PROVIDED "AS IS"' in lic
+    beklenen = """MIT License
+
+Copyright (c) 2026-2027 VEDAT ŞAHBAZ
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE."""
+    assert lic.strip() == beklenen
     readme = (KOK / "README.md").read_text(encoding="utf-8")
-    assert "MIT Lisansı" in readme
+    assert "Yazılım [`MIT Lisansı`](LICENSE) ile lisanslanmıştır." in readme
+    appdir = (KOK / "scripts" / "appdir_builder.sh").read_text(encoding="utf-8")
+    assert "<project_license>MIT</project_license>" in appdir
+    assert "/app/LICENSE" in appdir and "/app/THIRD_PARTY_NOTICES.md" in appdir
+    spec = (KOK / "scripts" / "pdfchat_exe.spec").read_text(encoding="utf-8")
+    assert 'os.path.join(kok, "LICENSE")' in spec
+    assert 'os.path.join(kok, "THIRD_PARTY_NOTICES.md")' in spec
+    dockerfile = (KOK / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY LICENSE THIRD_PARTY_NOTICES.md /app/" in dockerfile
     tp = (KOK / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     zorunlu_tablo = tp.split("## İsteğe bağlı")[0]
     assert "AGPL" not in zorunlu_tablo, "zorunlu-tablo-AGPL-sız-olmalı"

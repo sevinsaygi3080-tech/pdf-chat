@@ -16,6 +16,7 @@ datas += collect_data_files("customtkinter")      # font/tema-varlıkları
 datas += collect_data_files("tkinterweb")         # HTML-izleyici-kaynakları
 datas += collect_data_files("zeyrek")             # tr/phonetics kaynak-txt'leri
 datas += [(os.path.join(kok, "src", "resources"), "resources")]  # zeyrek_combined sözlükleri
+datas += [(os.path.join(kok, "LICENSE"), "."), (os.path.join(kok, "THIRD_PARTY_NOTICES.md"), ".")]
 # Gömülü commit damgası: AppImage'daki usr/src/BUILD-COMMIT gibi, EXE de
 # _internal/BUILD-COMMIT taşır; _build_commit() __file__ yanından okur.
 _bc = os.environ.get("PDFCHAT_BUILD_COMMIT", "").strip().lower()

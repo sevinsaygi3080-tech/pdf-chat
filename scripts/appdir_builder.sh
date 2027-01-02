@@ -56,6 +56,9 @@ cp -a /usr/local/share/pdfchat/nltk-data/. "$app/usr/share/pdfchat/nltk-data/"
 # AppImage ilk açılışında eski veri düzenini data/ altına taşıyan betik.
 mkdir -p "$app/usr/share/pdfchat"
 install -m 0755 /app/scripts/migrate-data-dirs.sh "$app/usr/share/pdfchat/migrate-data-dirs"
+# Lisans ve üçüncü taraf bildirimlerini AppImage içinde de taşı.
+mkdir -p "$app/usr/share/doc/pdf-chat"
+install -m 0644 /app/LICENSE /app/THIRD_PARTY_NOTICES.md "$app/usr/share/doc/pdf-chat/"
 cp -a /usr/share/tcltk "$app/usr/share/"
 cp -a /usr/share/fonts "$app/usr/share/"
 # İsteğe bağlı OCR kuruluysa araçlar ve dil verileri de taşınır.
@@ -167,7 +170,7 @@ cat > "$app/usr/share/metainfo/pdf-chat.appdata.xml" <<'APPDATA'
 <component type="desktop-application">
   <id>pdf-chat</id>
   <metadata_license>FSFAP</metadata_license>
-  <project_license>LicenseRef-Proprietary</project_license>
+  <project_license>MIT</project_license>
   <name>PDF Chat</name>
   <summary>PDF ve belge sohbet uygulaması</summary>
   <description>
