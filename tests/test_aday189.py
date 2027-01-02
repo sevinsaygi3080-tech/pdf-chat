@@ -72,3 +72,34 @@ def test_gate_tek_bacakli_gerileme_goreli_yakalar():
     assert any("gerilemesi" in b for b in broken)
     # kapalı tabanın üstünde → mutlak ihlal yok
     assert not any("mutlak taban" in b for b in broken)
+
+
+def test_basarili_kosum_kapsama_markerini_yazar(monkeypatch, tmp_path):
+    toml_yolu = tmp_path / "altin.toml"
+    toml_yolu.write_text(
+        '[[cift]]\nkitap = "k"\nsoru = "s"\n', encoding="utf-8"
+    )
+    pdf_yolu = tmp_path / "k.pdf"
+    pdf_yolu.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(bh.bg, "CIFT_DOSYASI", toml_yolu)
+    monkeypatch.setattr(bh.bg, "_kitap_yollari", lambda _k: {"k": pdf_yolu})
+    monkeypatch.setattr(bh.bq.app, "read_pdf_cached", lambda _p: ("metin", 1))
+    monkeypatch.setattr(bh.bq, "_DeterministicLemmatizer", lambda: object())
+    monkeypatch.setattr(bh.bg, "_indeks_kur", lambda _m: object())
+    monkeypatch.setattr(bh, "_tek_kosum", lambda *a, **k: {})
+    monkeypatch.setattr(bh, "VEKTOR_OZBELLEK", tmp_path / "vektor")
+
+    class _Kasa:
+        def kaydet(self):
+            pass
+
+        def bosalt(self):
+            pass
+
+    monkeypatch.setattr(bh, "_BellekKasa", _Kasa)
+    rapor = bh.run_benchmark()
+    kapsam = bh._kapsam_ozeti({"k": "metin"}, [{"kitap": "k", "soru": "s"}])
+    assert not rapor.get("atlandi_onbellek")
+    assert bh._kapsama_yolu().is_file()
+    assert bh._kapsama_gecerli(1, kapsam)
+    assert not bh._kapsama_gecerli(1, "baska-kapsam")
