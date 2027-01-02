@@ -2,7 +2,7 @@
 
 Bu paket, aşağıdaki üçüncü-taraf açık-kaynak bileşenlerini içerir/kullanır.
 Bu bileşenler KENDİ lisanslarına tabidir; paketin ana lisansı (LICENSE —
-özel-ticari EULA) bu lisansları etkilemez. Liste 2026-11-17 tarihinde kurulu
+MIT) bu lisansları etkilemez. Liste 2026-11-17 tarihinde kurulu
 paketlerin paket-meta-verilerinden otomatik üretilmiştir (kanıt-yöntemi;
 tahmin-yok — sürüm-bağımlı olabilir).
 

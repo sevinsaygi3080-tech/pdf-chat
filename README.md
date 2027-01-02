@@ -99,7 +99,7 @@ Betik etiketi doğrular, AppImage ve Windows EXE paketlerini gerekirse paralel o
 
 ## Lisans ve üçüncü taraf bildirimleri
 
-Yazılımın lisans koşulları [`LICENSE`](LICENSE) dosyasındadır; lütfen kullanmadan önce okuyun. Üçüncü taraf bileşenler kendi lisanslarına tabidir; paket ve lisans ayrıntıları [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) dosyasında yer alır. Bu bildirimler ve lisans dosyaları yazılımla birlikte korunmalıdır.
+Yazılım [`MIT Lisansı`](LICENSE) ile lisanslanmıştır. Üçüncü taraf bileşenler kendi lisanslarına tabidir; paket ve lisans ayrıntıları [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) dosyasında yer alır. Bu bildirimler ve lisans dosyaları yazılımla birlikte korunmalıdır.
 
 ## Proje
 

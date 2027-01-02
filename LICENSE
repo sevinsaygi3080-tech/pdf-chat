@@ -1,73 +1,21 @@
-PDF-CHAT ÖZEL YAZILIM LİSANS SÖZLEŞMESİ (EULA)
+MIT License
 
-Sürüm: 1.0 — 17 Kasım 2026
-Hak sahibi: VEDAT ŞAHBAZ
-İletişim: VSAHBAZ@gmail.com
+Copyright (c) 2026-2027 VEDAT ŞAHBAZ
 
-ÖNEMLİ — LÜTFEN OKUYUN: Bu yazılımı kurarak, kopyalayarak veya kullanarak
-("Kullanıcı") aşağıdaki şartları kabul etmiş sayılırsınız. Şartları kabul
-etmiyorsanız yazılımı kurmayın, kopyalamayın ve kullanmayın.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-1. TANIMLAR
-   1.1. "Yazılım": PDF-CHAT programı, kaynak/ikili formları, dokümantasyonu
-        ve ilişkili dosyalarıdır.
-   1.2. "Üçüncü Taraf Bileşenler": THIRD_PARTY_NOTICES.md dosyasında
-        listelenen açık-kaynak paketlerdir.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-2. LİSANS VERME
-   2.1. Hak sahibi, Kullanıcıya; bu sözleşme şartlarına bağlı, münhasır
-        olmayan, devredilemez, roylanti-siz ve sınırlı bir lisans verir:
-        Yazılımı kurmak ve dahili-işletme amaçlı kullanmak.
-   2.2. Bu bir satış değildir; Yazılım ve tüm kopyaları üzerindeki tüm
-        haklar (telif, ticari-marka ve diğer fikri-mülkiyet hakları) Hak
-        Sahibinde kalır.
-
-3. KISITLAR
-   3.1. Kopyalama/dağıtım: Yazılımı; Yedekleme dışında çoğaltmak; Kiralamak,
-        satmak, alt-lisans vermek, kiraya vermek veya Kamuya-açmak YASAKTIR.
-   3.2. Kaynak-kod: Kaynak-kod teslimi bu lisansın kapsamı DEĞİLDİR.
-   3.3. Tersine-mühendislik: Yazılımı tersine-mühendislik, dekompilasyon
-        veya ayrıştırma YASAKTIR; yalnızca uygulanabilir-yasanın zorunlu-
-        kıldığı ölçüde istisnadır.
-   3.4. Bildirimlerin-kaldırılması: Lisans/uyarı/telif bildirimleri
-        kaldırılamaz veya değiştirilemez.
-
-4. ÜÇÜNCÜ TARAF BİLEŞENLER
-   4.1. Üçüncü Taraf Bileşenler KENDİ lisanslarına tabidir; bu sözleşme
-        onların lisans şartlarını değiştirmez. THIRD_PARTY_NOTICES.md
-        bağlayıcı-ayrıntıdır ve paketten-sökülemez.
-   4.2. AGPL-licensed bileşenler (bkz. THIRD_PARTY_NOTICES.md "AGPL NOTU")
-        yalnız Kullanıcının kendi-bilinçli-seçimiyle (isteğe-bağlı kurulum)
-        ortama girer; dağıtılan-zorunlu-ağaç AGPL-bileşen-içermez.
-
-5. FİİLİ GARANTİ YOK; SORUMLULUK SINIRLAMASI
-   5.1. Yazılım "OLDUĞU GİBİ" ve "MEVCUT HALİYLE" sağlanır; Hak Sahibi,
-        uygulanabilir-yasanın-izin-verdiği-azami-ölçüde TÜM garantileri
-        (satilabilirlik, belirli-amaca-uygunluk, ihlal-etmeme dâhil)
-        AÇIKÇA-REDDEDER.
-   5.2. Hiçbir-durumda Hak Sahibi; Yazılımın-kullanımından-veya-
-        kullanılamamasından-doğan; Veri-kaybı, kâr-kaybı, işlerlik-kaybı
-        veya dolaylı/arka-sıra zararlarından SORUMLU-DEĞİLDİR.
-
-6. SONLANMA
-   6.1. Bu lisans; şartların-ihlali-halinde-otomatik-sona-erer. Sonlanma-
-        halinde Yazılım ve kopyaları silinir/yok edilir. Madde 4-5-8
-        sonlanmadan-etkilenmez.
-
-7. GÜNCELLEME-VE-EK-KOŞULLAR
-   7.1. Hak Sahibi; güncellenmiş-sürümleri-farklı-şartlarla-sunabilir;
-        güncelleme-kabulü-kullanıcının-tercihidir.
-
-8. UYGULANACAK HUKUK VE UYUŞMAZLIK
-   8.1. Bu sözleşme Türkiye Cumhuriyeti hukukuna tabidir; uyuşmazlıklarda
-        İzmir iş mahkemeleri yetkilidir.
-
-9. GENEL HÜKÜMLER
-   9.1. Bu sözleşmenin-hükümlerinden-birinin-uygulanamaz-olması diğer-
-        hükümleri-etkilemez; uygulanamaz-hüküm yasanın-en-yakın-geçerli-
-        hükmüyle-tamamlanır.
-   9.2. Bu metin; Yazılımla-beraber-teslim edilen LICENSE-dosyasındaki-
-        hâliyle-bağlayıcıdır.
-
-UYARI: Bu metin bir taslaktır ve yasal-danışmanlık değildir; imza/dağıtım
-öncesi bağımsız-hukuki-danışman-onayı önerilir (aday-91 F7 teslim-notu).
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

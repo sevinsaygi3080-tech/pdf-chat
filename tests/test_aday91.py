@@ -854,25 +854,20 @@ def test_91_f6_shim_paket_bagimsizlik():
                   "atlandı (fitz zaten yüklü; uyarı verilmiş olabilir)"), d2
 
 
-# ════════════════ F7: lisans-katmanı — EULA + THIRD_PARTY + EbookLib ════════════════
+# ════════════════ F7: lisans-katmanı — MIT + THIRD_PARTY + EbookLib ════════════════
 
 def test_91_f7_lisans_katmani():
-    """aday-91 F7 (kullanıcı-kararları 2026-11-17: özel-ticari-EULA +
-    EbookLib-isteğe-bağlıya-taşıma): LICENSE-(EULA-taslağı)-+THIRD_PARTY_
-    NOTICES-dosyaları-var; ZORUNLU-bağımlılık-tablosu-AGPL-sız (EbookLib
-    AGPLv3+ bulgusu — kurulu-kopya LICENSE.txt kanıtı — isteğe-bağlıya
-    taşındı); v44-missing-listesi-yumuşattı; yer-tutucu-çapaları-doldurulmak
-    üzere-pinned."""
+    """Lisans-katmanı: LICENSE-(MIT)+THIRD_PARTY_NOTICES-dosyaları-var;
+    ZORUNLU-bağımlılık-tablosu-AGPL-sız (EbookLib AGPLv3+ bulgusu — kurulu-
+    kopya LICENSE.txt kanıtı — isteğe-bağlıya taşındı); v44-missing-listesi
+    yumuşattı."""
     lic = (KOK / "LICENSE").read_text(encoding="utf-8")
-    assert "ÖZEL YAZILIM LİSANS SÖZLEŞMESİ" in lic
-    assert "OLDUĞU GİBİ" in lic                       # garanti-red-kalibrasyonu
-    assert "THIRD_PARTY_NOTICES" in lic               # üçüncü-taraf-atfı
-    assert "VEDAT ŞAHBAZ" in lic                       # hak-sahibi-dolduruldu
-    assert "VSAHBAZ@gmail.com" in lic                   # iletişim-dolduruldu
-    assert "Türkiye Cumhuriyeti hukukuna" in lic        # hukuk-dolduruldu
-    assert "İzmir iş mahkemeleri" in lic                # yargı-yeri-dolduruldu
-    assert "[HAK SAHİBİ" not in lic                      # yer-tutucu-kalmadı
-    assert "yasal-danışmanlık" in lic                 # taslak-uyarısı
+    assert "MIT License" in lic
+    assert "Copyright (c) 2026-2027 VEDAT ŞAHBAZ" in lic
+    assert "Permission is hereby granted, free of charge" in lic
+    assert 'THE SOFTWARE IS PROVIDED "AS IS"' in lic
+    readme = (KOK / "README.md").read_text(encoding="utf-8")
+    assert "MIT Lisansı" in readme
     tp = (KOK / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     zorunlu_tablo = tp.split("## İsteğe bağlı")[0]
     assert "AGPL" not in zorunlu_tablo, "zorunlu-tablo-AGPL-sız-olmalı"
