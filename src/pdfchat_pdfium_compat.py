@@ -26,6 +26,7 @@ paritesi (_Belge→ValueError 'document closed'; _Sayfa→AssertionError
 """
 from __future__ import annotations
 
+import ctypes
 import functools
 import io
 import os
@@ -33,6 +34,63 @@ import pathlib
 import threading
 
 import pypdfium2 as pdfium
+
+_STANDART_FONT_ADLARI = {
+    "helv": "Helvetica",
+    "hebo": "Helvetica-Bold",
+    "heit": "Helvetica-Oblique",
+    "hebi": "Helvetica-BoldOblique",
+    "tiro": "Times-Roman",
+    "tibo": "Times-Bold",
+    "tiit": "Times-Italic",
+    "tibi": "Times-BoldItalic",
+    "cour": "Courier",
+    "cobo": "Courier-Bold",
+    "coit": "Courier-Oblique",
+    "cobi": "Courier-BoldOblique",
+}
+
+_FONT_DOSYALARI = {
+    "Helvetica": ("DejaVuSans.ttf", "arial.ttf"),
+    "Helvetica-Bold": ("DejaVuSans-Bold.ttf", "arialbd.ttf"),
+    "Helvetica-Oblique": ("DejaVuSans-Oblique.ttf", "ariali.ttf"),
+    "Helvetica-BoldOblique": ("DejaVuSans-BoldOblique.ttf", "arialbi.ttf"),
+    "Times-Roman": ("DejaVuSerif.ttf", "times.ttf"),
+    "Times-Bold": ("DejaVuSerif-Bold.ttf", "timesbd.ttf"),
+    "Times-Italic": ("DejaVuSerif-Italic.ttf", "timesi.ttf"),
+    "Times-BoldItalic": ("DejaVuSerif-BoldItalic.ttf", "timesbi.ttf"),
+    "Courier": ("DejaVuSansMono.ttf", "cour.ttf"),
+    "Courier-Bold": ("DejaVuSansMono-Bold.ttf", "courbd.ttf"),
+    "Courier-Oblique": ("DejaVuSansMono-Oblique.ttf", "couri.ttf"),
+    "Courier-BoldOblique": ("DejaVuSansMono-BoldOblique.ttf", "courbi.ttf"),
+}
+
+_FONT_KOKLERI = (
+    "/usr/share/fonts/truetype/dejavu",
+    "/usr/share/fonts/TTF",
+    r"C:\Windows\Fonts",
+    "/System/Library/Fonts/Supplemental",
+    "/Library/Fonts",
+)
+
+
+def _unicode_font_adaylari(ad: str) -> list[pathlib.Path]:
+    dosyalar = _FONT_DOSYALARI.get(ad, ())
+    if not dosyalar:
+        return []
+    kokler: list[pathlib.Path] = []
+    appdir = os.environ.get("APPDIR")
+    if appdir:
+        kokler.append(pathlib.Path(appdir) / "usr/share/fonts/truetype/dejavu")
+        kokler.append(pathlib.Path(appdir) / "usr/share/fonts/TTF")
+    kokler.extend(pathlib.Path(kok) for kok in _FONT_KOKLERI)
+    adaylar: list[pathlib.Path] = []
+    for kok in kokler:
+        for dosya in dosyalar:
+            aday = kok / dosya
+            if aday not in adaylar:
+                adaylar.append(aday)
+    return adaylar
 
 # aday-91 F3: shim-render/text kilidi (aday-82 deseni: PDFium global-de
 # thread-güvenli DEĞİL). v44'ün _PDFIUM_REND_KILIDI'si AYRI bir Lock'tur
@@ -572,6 +630,47 @@ class _Sayfa:
         with REND_KILIDI:
             return int(self._sayfa.get_rotation())
 
+    @_kilitli
+    def insert_text(self, point: tuple[float, float], text: str, *,
+                    fontsize: float = 11.0, fontname: str = "helv",
+                    **kwargs: object) -> None:
+        """fitz-parite: yeni sayfaya tek metin nesnesi ekle."""
+        if kwargs:
+            raise TypeError(
+                f"insert_text: desteklenmeyen seçenek(ler): {', '.join(kwargs)}"
+            )
+        self._kapandi()
+        if self._belge is None:
+            raise ValueError("sayfa belgesi yok")
+        raw = pdfium.raw
+        font = self._belge._metin_fontu(fontname)
+        if not font:
+            raise RuntimeError("yazı tipi yüklenemedi")
+        nesne = raw.FPDFPageObj_CreateTextObj(
+            self._belge._ic.raw, font, float(fontsize)
+        )
+        if not nesne:
+            raise RuntimeError("metin nesnesi oluşturulamadı")
+        eklendi = False
+        try:
+            veri = (str(text) + "\0").encode("utf-16-le")
+            tampon = (ctypes.c_ushort * (len(veri) // 2)).from_buffer_copy(veri)
+            ayarla = raw.FPDFText_SetText(nesne, tampon)
+            if ayarla is not None and not ayarla:
+                raise RuntimeError("metin nesnesi ayarlanamadı")
+            x, y = float(point[0]), float(point[1])
+            raw.FPDFPageObj_Transform(nesne, 1, 0, 0, 1, x, self.rect.height - y)
+            ekle = raw.FPDFPage_InsertObject(self._sayfa.raw, nesne)
+            if ekle is not None and not ekle:
+                raise RuntimeError("metin nesnesi sayfaya eklenemedi")
+            eklendi = True
+        finally:
+            if not eklendi:
+                raw.FPDFPageObj_Destroy(nesne)
+        uret = raw.FPDFPage_GenerateContent(self._sayfa.raw)
+        if uret is not None and not uret:
+            raise RuntimeError("sayfa içeriği oluşturulamadı")
+
     # ── aday-91 F3: render ──
     def get_pixmap(self, matrix: "Matrix | None" = None, alpha: bool = False,
                    colorspace: "Colorspace | None" = None,
@@ -623,6 +722,7 @@ class _Belge:
     def __init__(self, ic: object) -> None:
         self._ic = ic
         self.is_closed = False
+        self._fontlar: dict[str, tuple[object, object]] = {}
 
     # pymupdf-parite: açık-parolalı-yok → şifreli-DEĞİL
     is_encrypted = False
@@ -667,11 +767,68 @@ class _Belge:
         return self[i]
 
     @_kilitli
+    def new_page(self, pno: int = -1, width: float = 595.0,
+                 height: float = 842.0, **kwargs: object) -> _Sayfa:
+        if kwargs:
+            raise TypeError(
+                f"new_page: desteklenmeyen seçenek(ler): {', '.join(kwargs)}"
+            )
+        if self.is_closed:
+            raise ValueError("document closed")
+        if pno == -1:
+            index = None
+        else:
+            index = int(pno)
+            if index < 0 or index > len(self._ic):
+                raise RuntimeError("bad page number(s)")
+        sayfa = self._ic.new_page(float(width), float(height), index=index)
+        return _Sayfa(sayfa, len(self._ic) - 1 if index is None else index,
+                      belge=self)
+
+    def _metin_fontu(self, fontname: str) -> object:
+        ad = _STANDART_FONT_ADLARI.get(str(fontname).lower(), "Helvetica")
+        if ad in self._fontlar:
+            return self._fontlar[ad][1]
+        raw = pdfium.raw
+        for yol in _unicode_font_adaylari(ad):
+            try:
+                veri = yol.read_bytes()
+            except OSError:
+                continue
+            tampon = ctypes.create_string_buffer(veri)
+            font = raw.FPDFText_LoadFont(
+                self._ic.raw,
+                ctypes.cast(tampon, ctypes.POINTER(ctypes.c_ubyte)),
+                len(veri),
+                getattr(raw, "FPDF_FONT_TRUETYPE", 2),
+                1,
+            )
+            if font:
+                self._fontlar[ad] = (tampon, font)
+                return font
+        font = raw.FPDFText_LoadStandardFont(self._ic.raw, ad.encode("ascii"))
+        if not font:
+            raise RuntimeError(f"yazı tipi yüklenemedi: {ad}")
+        self._fontlar[ad] = (None, font)
+        return font
+
+    @_kilitli
+    def save(self, filename: str, **kwargs: object) -> None:
+        if kwargs:
+            raise TypeError(
+                f"save: desteklenmeyen seçenek(ler): {', '.join(kwargs)}"
+            )
+        if self.is_closed:
+            raise ValueError("document closed")
+        self._ic.save(str(filename))
+
+    @_kilitli
     def close(self) -> None:
         if self.is_closed:
             return
         with REND_KILIDI:
             self._ic.close()
+        self._fontlar.clear()
         self.is_closed = True
 
     def __enter__(self) -> "_Belge":
@@ -690,6 +847,8 @@ def open(*args: object, **kwargs: object) -> "_Belge | _Kilitli":  # noqa: A001
     açma-farkı: içerik-EAGER-okunur (F1-parite basitliği; F5-parite-süitinde
     gözden-geçirilir).
     """
+    if not args and not kwargs:
+        return _Belge(pdfium.PdfDocument.new())
     if len(args) == 1 and not kwargs:
         kaynak = args[0]
     elif "filename" in kwargs:
