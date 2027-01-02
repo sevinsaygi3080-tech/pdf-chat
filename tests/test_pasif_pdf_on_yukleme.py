@@ -192,3 +192,124 @@ def test_pasif_cache_ham_kayit_olusturur_index_baslatmaz(monkeypatch):
     assert w.pdfs["/a.pdf"]["_pasif_on_yukleme"] is True
     assert w.pdfs["/a.pdf"]["text"].endswith("metin")
     assert w.indeksler == []
+
+
+def test_pasif_on_yukleme_aktivasyon_isteginden_sonra_devam_eder(monkeypatch):
+    cagrilar: list[str] = []
+    zamanlanan: list[tuple] = []
+
+    class Window:
+        def __init__(self):
+            self._shutting_down = False
+            self._pasif_yukleme_iptali = None
+            self._pasif_bekleyen_yollar = {"/a.pdf", "/b.pdf"}
+
+        def _cache_active_pdf(self, path, bildir=True, indeksle=True, pasif_iptal=None):
+            cagrilar.append(path)
+            if path == "/a.pdf":
+                self._pasif_aktivasyon_istegi = (path, 7)
+
+        def _pasif_aktivasyonu_uygula(self, path, versiyon):
+            zamanlanan.append(("uygula", path, versiyon))
+
+    monkeypatch.setattr(app, "iscten_after", lambda *args, **kwargs: zamanlanan.append(args))
+    w = Window()
+    app.App._pasif_pdfleri_on_yukle(w, ["/a.pdf", "/b.pdf"])
+
+    assert cagrilar == ["/a.pdf", "/b.pdf"]
+    assert zamanlanan and zamanlanan[0][3] == "/a.pdf"
+    assert zamanlanan[0][4] == 7
+
+
+def test_pasif_aktivasyon_eski_secimi_ezmez():
+    cagrilar: list[str] = []
+
+    class Window:
+        def __init__(self):
+            self._pdf_secim_versiyonu = 2
+            self._bekleyen_oturum_yukleme = None
+
+        def _set_active_pdf(self, path):
+            cagrilar.append(path)
+            return True
+
+        def _pdf_oturumunu_yukle(self, *args):
+            cagrilar.append("oturum")
+
+    w = Window()
+    app.App._pasif_aktivasyonu_uygula(w, "/a.pdf", 1)
+
+    assert cagrilar == []
+
+
+def test_ertelenen_oturum_aktivasyonda_yuklenir():
+    cagrilar: list[tuple] = []
+
+    class Window:
+        def __init__(self):
+            self._pdf_secim_versiyonu = 1
+            self._bekleyen_oturum_yukleme = (
+                "/a.pdf",
+                "/a.pdf",
+                "s1",
+                object(),
+            )
+
+        def _set_active_pdf(self, path):
+            cagrilar.append(("aktif", path))
+            return True
+
+        def _pdf_oturumunu_yukle(self, pdf_path, session_id, win):
+            cagrilar.append(("oturum", pdf_path, session_id))
+
+    w = Window()
+    app.App._pasif_aktivasyonu_uygula(w, "/a.pdf", 1)
+
+    assert cagrilar == [("aktif", "/a.pdf"), ("oturum", "/a.pdf", "s1")]
+
+
+def test_oturum_yukleme_gecis_beklerken_uygulanmaz(tmp_path):
+    p = tmp_path / "b.pdf"
+    p.write_bytes(b"%PDF-1.4\n")
+    path = str(p.resolve())
+
+    class Window:
+        def __init__(self):
+            self.pdfs = {path: {"text": "a"}}
+            self.pdf_histories = {path: ["eski"]}
+            self.history = ["A sohbeti"]
+            self.session_id = "s0"
+
+        def _set_active_pdf(self, loaded_pdf):
+            return "bekliyor"
+
+    class Win:
+        pass
+
+    w = Window()
+    win = Win()
+    app.App._load_pdf_session_by_id(w, path, "s1", win)
+
+    assert w.pdf_histories[path] == ["eski"]
+    assert w.history == ["A sohbeti"]
+    assert w.session_id == "s0"
+    assert w._bekleyen_oturum_yukleme == (path, path, "s1", win)
+
+
+def test_ondeki_okuma_bos_bekleyen_kumeden_etkilenmez(monkeypatch):
+    monkeypatch.setattr(app, "read_pdf_cached", lambda _p: ("metin", 1))
+
+    class Window:
+        def __init__(self):
+            self.pdfs = {}
+            self._shutting_down = False
+            self._pasif_bekleyen_yollar = set()
+            self.indeksler = []
+
+        def _start_restored_indexes(self, *args):
+            self.indeksler.append(args)
+
+    w = Window()
+    app.App._cache_active_pdf(w, "/a.pdf")
+
+    assert "/a.pdf" in w.pdfs
