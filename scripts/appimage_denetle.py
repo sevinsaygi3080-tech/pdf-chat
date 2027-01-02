@@ -9,6 +9,7 @@ Kullanım: python3 scripts/appimage_denetle.py <AppImage> [--max-mb 256]
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -85,22 +86,31 @@ def icerik_denetle(kok: Path) -> None:
         raise DenetimHatasi("AppImage içinde .pyc dosyası var: " + ", ".join(pyc[:5]))
 
 
+def _appimage_cikar(yol: Path, gecici: Path) -> Path:
+    arac = shutil.which("unsquashfs")
+    if not arac:
+        raise DenetimHatasi(
+            "unsquashfs bulunamadı; AppImage doğrulaması için squashfs-tools kurun")
+    kok = gecici / "squashfs-root"
+    r = subprocess.run(
+        [arac, "-no-progress", "-d", str(kok), str(yol)],
+        capture_output=True, text=True, timeout=300,
+    )
+    if r.returncode != 0:
+        raise DenetimHatasi(
+            "AppImage açılamadı: " + (r.stderr or r.stdout).strip()[:300])
+    if not kok.is_dir():
+        raise DenetimHatasi("AppImage açılımı squashfs-root üretmedi")
+    return kok
+
+
 def appimage_denetle(yol: Path, max_mb: int = VARSAYILAN_MAX_MB) -> None:
     yol = Path(yol).resolve()
     if not yol.is_file():
         raise DenetimHatasi(f"AppImage dosyası yok: {yol}")
     boyut_denetle(yol.stat().st_size, int(max_mb) * 1024 * 1024)
     with tempfile.TemporaryDirectory(prefix="pdfchat-appimage-denetim-") as gecici:
-        r = subprocess.run(
-            [str(yol), "--appimage-extract"], cwd=gecici,
-            capture_output=True, text=True, timeout=300,
-        )
-        if r.returncode != 0:
-            raise DenetimHatasi(
-                "AppImage açılamadı: " + (r.stderr or r.stdout).strip()[:300])
-        kok = Path(gecici) / "squashfs-root"
-        if not kok.is_dir():
-            raise DenetimHatasi("AppImage açılımı squashfs-root üretmedi")
+        kok = _appimage_cikar(yol, Path(gecici))
         icerik_denetle(kok)
     print(f"AppImage denetimi OK: {yol.name} ({yol.stat().st_size / (1024 * 1024):.1f} MiB)")
 

@@ -80,3 +80,24 @@ def test_appstream_lisansi_yanlissa_reddedilir(tmp_path):
         encoding="utf-8")
     with pytest.raises(mod.DenetimHatasi, match="AppStream lisansı MIT değil"):
         mod.icerik_denetle(kok)
+
+
+def test_appimage_denetle_artifacti_calistirmaz(tmp_path, monkeypatch):
+    import subprocess
+    appimage = tmp_path / "paket.AppImage"
+    appimage.write_bytes(b"x")
+    cagrilar = []
+
+    def sahte_calistir(cmd, **kwargs):
+        cagrilar.append(cmd)
+        return subprocess.CompletedProcess(cmd, 1, "", "hata")
+
+    monkeypatch.setattr(
+        mod.shutil, "which",
+        lambda ad: "/usr/bin/unsquashfs" if ad == "unsquashfs" else None)
+    monkeypatch.setattr(mod.subprocess, "run", sahte_calistir)
+    with pytest.raises(mod.DenetimHatasi, match="AppImage açılamadı"):
+        mod.appimage_denetle(appimage)
+    assert cagrilar and cagrilar[0][0].endswith("unsquashfs")
+    assert cagrilar[0][0] != str(appimage)
+    assert str(appimage) in cagrilar[0]

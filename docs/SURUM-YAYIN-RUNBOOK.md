@@ -178,6 +178,9 @@ gh run view <RUN_ID> --log-failed
 
 ### 4. Yerel yedek yayın (iş akışı çalışmazsa)
 
+Yerel doğrulama için `squashfs-tools` (`unsquashfs`) ve
+`defusedxml==0.7.1` kurulu olmalıdır.
+
 - [ ] Yerel derleme planını doğrula:
 
 ```bash

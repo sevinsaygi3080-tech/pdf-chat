@@ -31,7 +31,6 @@ from pathlib import Path
 KOK = Path(__file__).resolve().parents[1]
 if str(KOK / "scripts") not in sys.path:
     sys.path.insert(0, str(KOK / "scripts"))
-import appimage_denetle  # noqa: E402
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
 _APP_SURUM = re.compile(r'^APP_VERSION\s*=\s*"([^"]+)"', re.M)
@@ -96,6 +95,7 @@ def _exe_zip_dogrula(zip_yolu: Path) -> None:
 
 
 def _artefakt_dogrula(appimage: Path, exe_zip: Path) -> None:
+    import appimage_denetle  # doğrulama yolunda; dry-run bu bağımlılığı gerektirmez
     try:
         appimage_denetle.appimage_denetle(appimage)
     except appimage_denetle.DenetimHatasi as exc:
