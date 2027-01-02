@@ -1,8 +1,55 @@
 """PDF dosyaları içinde kelime arama penceresi."""
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 from typing import Any
+
+from merged_auxiliary_modules import tr_lower
+
+
+def _arama_katla(metin: str, ingilizce: bool) -> tuple[str, list[int]]:
+    parcalar: list[str] = []
+    kaynak: list[int] = []
+    i = 0
+    while i < len(metin):
+        son = i + 1
+        while son < len(metin) and unicodedata.combining(metin[son]):
+            son += 1
+        parca = unicodedata.normalize("NFC", metin[i:son])
+        if ingilizce:
+            kat = parca.lower().replace("i\u0307", "i")
+        else:
+            kat = tr_lower(parca)
+        parcalar.append(kat)
+        kaynak.extend([i] * len(kat))
+        i = son
+    return "".join(parcalar), kaynak
+
+
+def _pdf_arama_eslesmeleri(pdfs: dict[str, Any], query: str) -> list[tuple[str, str, int]]:
+    sorgu = (query or "").strip()
+    if not sorgu:
+        return []
+    aranacak = [
+        (False, _arama_katla(sorgu, False)[0]),
+        (True, _arama_katla(sorgu, True)[0]),
+    ]
+    aranacak = [(ing, needle) for ing, needle in aranacak if needle]
+    eslesenler: list[tuple[str, str, int]] = []
+    for pdf_path, pdf_data in pdfs.items():
+        if not isinstance(pdf_data, dict):
+            continue
+        metin = pdf_data.get("text", "")
+        if not isinstance(metin, str) or not metin:
+            continue
+        for ingilizce, needle in aranacak:
+            hay, kaynak = _arama_katla(metin, ingilizce)
+            idx = hay.find(needle)
+            if idx != -1:
+                eslesenler.append((pdf_path, metin, kaynak[idx]))
+                break
+    return eslesenler
 
 
 def search_pdf_by_keyword(self):
@@ -57,7 +104,7 @@ def search_pdf_by_keyword(self):
     result_labels: list[Any] = []
 
     def do_search(event=None):
-        query = search_entry.get().strip().lower()
+        query = search_entry.get().strip()
         if not query:
             return
 
@@ -65,12 +112,8 @@ def search_pdf_by_keyword(self):
             lbl.destroy()
         result_labels.clear()
 
-        matched_pdfs = []
         with lock_mgr.acquire("pdf"):
-            for pdf_path, pdf_data in self.pdfs.items():
-                pdf_text = pdf_data.get("text", "").lower()
-                if query in pdf_text:
-                    matched_pdfs.append((pdf_path, pdf_text))
+            matched_pdfs = _pdf_arama_eslesmeleri(self.pdfs, query)
 
         if not matched_pdfs:
             lbl = ctk.CTkLabel(
@@ -80,17 +123,14 @@ def search_pdf_by_keyword(self):
             result_labels.append(lbl)
             return
 
-        for i, (pdf_path, pdf_text) in enumerate(matched_pdfs):
+        eslesme_uzunlugu = len(tr_lower(query))
+        for i, (pdf_path, pdf_text, idx) in enumerate(matched_pdfs):
             pdf_name = Path(pdf_path).name
 
-            # Kelimenin geçtiği ilk 100 karakterlik snippet'i bul
-            idx = pdf_text.find(query)
-            if idx != -1:
-                start = max(0, idx - 30)
-                end = min(len(pdf_text), idx + len(query) + 30)
-                snippet = "..." + pdf_text[start:end] + "..."
-            else:
-                snippet = ""
+            # Kelimenin geçtiği ilk ~100 karakterlik snippet'i özgün metinden al
+            start = max(0, idx - 30)
+            end = min(len(pdf_text), idx + eslesme_uzunlugu + 30)
+            snippet = "..." + pdf_text[start:end] + "..."
 
             rf = ctk.CTkFrame(scroll, fg_color=C["surface2"], corner_radius=8)
             rf.grid(row=i, column=0, sticky="ew", pady=3, padx=4)
