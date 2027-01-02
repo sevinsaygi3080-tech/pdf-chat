@@ -1,0 +1,28 @@
+name: Özellik önerisi
+description: Yeni bir özellik veya kullanıcı deneyimi iyileştirmesi önerin.
+title: "[Özellik]: "
+labels: []
+body:
+  - type: textarea
+    id: sorun
+    attributes:
+      label: Çözmek istediğiniz sorun
+      description: Mevcut durumda karşılaştığınız zorluğu anlatın.
+    validations:
+      required: true
+  - type: textarea
+    id: oneri
+    attributes:
+      label: Önerdiğiniz çözüm
+      description: Davranışın nasıl çalışmasını istediğinizi açıklayın.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatifler
+    attributes:
+      label: Değerlendirilen alternatifler
+  - type: textarea
+    id: ek_baglam
+    attributes:
+      label: Ek bağlam
+      description: Ekran görüntüsü, örnek komut veya ilgili bağlantılar ekleyin.

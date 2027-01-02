@@ -105,6 +105,9 @@ Yazılım [`MIT Lisansı`](LICENSE) ile lisanslanmıştır. Üçüncü taraf bil
 
 Kaynak kodu ve proje geçmişi: [sevinsaygi3080-tech/pdf-chat](https://github.com/sevinsaygi3080-tech/pdf-chat).
 
+- Katkı rehberi: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Güvenlik açığı bildirimi: [SECURITY.md](SECURITY.md)
+
 <details>
 <summary>Bakım ve taşınabilirlik notları</summary>
 

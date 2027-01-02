@@ -100,3 +100,27 @@ def test_paket_dogrula_sirali_temiz(agac):
 def test_main_kullanim(agac, capsys):
     mod = _yukle('manifest_guncelle', SCRIPT)
     assert mod.main(['x']) == 2
+
+
+def test_status_yollari_yeniden_adlandirmayi_kapsar():
+    mod = _yukle('manifest_guncelle', SCRIPT)
+    yollar = mod._status_yollari('R  src/yeni.py\0src/eski.py\0')
+    assert yollar == {'src/yeni.py', 'src/eski.py'}
+
+
+def test_degisenler_yeni_klasordeki_ignore_dosyalarini_atlar(tmp_path):
+    import shutil
+    import subprocess
+
+    if shutil.which('git') is None:
+        pytest.skip('git bulunamadı')
+    mod = _yukle('manifest_guncelle', SCRIPT)
+    subprocess.run(['git', 'init', '-q'], cwd=tmp_path, check=True)
+    (tmp_path / '.gitignore').write_text('__pycache__/\n', encoding='utf-8')
+    (tmp_path / 'src').mkdir()
+    (tmp_path / 'src' / 'yeni.py').write_text('x = 1\n', encoding='utf-8')
+    (tmp_path / 'src' / '__pycache__').mkdir()
+    (tmp_path / 'src' / '__pycache__' / 'yeni.pyc').write_bytes(b'x')
+    yollar = mod._degisenler(tmp_path)
+    assert 'src/yeni.py' in yollar
+    assert 'src/__pycache__/yeni.pyc' not in yollar
