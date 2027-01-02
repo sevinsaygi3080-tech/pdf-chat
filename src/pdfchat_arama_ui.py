@@ -4,6 +4,25 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from merged_auxiliary_modules import tr_lower
+
+
+def _pdf_arama_eslesmeleri(pdfs: dict[str, Any], query: str) -> list[tuple[str, str, int]]:
+    needle = tr_lower((query or "").strip())
+    if not needle:
+        return []
+    eslesenler: list[tuple[str, str, int]] = []
+    for pdf_path, pdf_data in pdfs.items():
+        if not isinstance(pdf_data, dict):
+            continue
+        metin = pdf_data.get("text", "")
+        if not isinstance(metin, str) or not metin:
+            continue
+        idx = tr_lower(metin).find(needle)
+        if idx != -1:
+            eslesenler.append((pdf_path, metin, idx))
+    return eslesenler
+
 
 def search_pdf_by_keyword(self):
     """PDF dosya isimlerinde kelime arama açılır penceresi."""
@@ -57,7 +76,7 @@ def search_pdf_by_keyword(self):
     result_labels: list[Any] = []
 
     def do_search(event=None):
-        query = search_entry.get().strip().lower()
+        query = search_entry.get().strip()
         if not query:
             return
 
@@ -65,12 +84,8 @@ def search_pdf_by_keyword(self):
             lbl.destroy()
         result_labels.clear()
 
-        matched_pdfs = []
         with lock_mgr.acquire("pdf"):
-            for pdf_path, pdf_data in self.pdfs.items():
-                pdf_text = pdf_data.get("text", "").lower()
-                if query in pdf_text:
-                    matched_pdfs.append((pdf_path, pdf_text))
+            matched_pdfs = _pdf_arama_eslesmeleri(self.pdfs, query)
 
         if not matched_pdfs:
             lbl = ctk.CTkLabel(
@@ -80,17 +95,14 @@ def search_pdf_by_keyword(self):
             result_labels.append(lbl)
             return
 
-        for i, (pdf_path, pdf_text) in enumerate(matched_pdfs):
+        eslesme_uzunlugu = len(tr_lower(query))
+        for i, (pdf_path, pdf_text, idx) in enumerate(matched_pdfs):
             pdf_name = Path(pdf_path).name
 
-            # Kelimenin geçtiği ilk 100 karakterlik snippet'i bul
-            idx = pdf_text.find(query)
-            if idx != -1:
-                start = max(0, idx - 30)
-                end = min(len(pdf_text), idx + len(query) + 30)
-                snippet = "..." + pdf_text[start:end] + "..."
-            else:
-                snippet = ""
+            # Kelimenin geçtiği ilk ~100 karakterlik snippet'i özgün metinden al
+            start = max(0, idx - 30)
+            end = min(len(pdf_text), idx + eslesme_uzunlugu + 30)
+            snippet = "..." + pdf_text[start:end] + "..."
 
             rf = ctk.CTkFrame(scroll, fg_color=C["surface2"], corner_radius=8)
             rf.grid(row=i, column=0, sticky="ew", pady=3, padx=4)
