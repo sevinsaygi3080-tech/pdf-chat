@@ -1,0 +1,41 @@
+# CodeRabbit yapılandırması — bkz. https://docs.coderabbit.ai/reference/configuration
+language: "tr-TR"
+
+reviews:
+  profile: "chill"
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+  path_filters:
+    - "!src/**/*.py"
+    - "!tests/**/*.py"
+    - "!scripts/**"
+    - "!.github/workflows/**"
+    - "!.github/actionlint.yaml"
+    - "!.github/dependabot.yml"
+    - "!requirements*.txt"
+    - "!pdf-chat.sh"
+    - "-dogrulama/**"
+    - "-dist/**"
+    - "-build/**"
+    - "-ci-sonuclari/**"
+    - "-.venv/**"
+    - "-.pip-cache/**"
+    - "-**/*.AppImage"
+    - "-**/*.sha256"
+    - "-MANIFEST.sha256"
+  path_instructions:
+    - path: "src/**/*.py"
+      instructions: "Türkçe bir PDF sohbet uygulaması; yorum ve kullanıcı mesajları ağırlıklı Türkçe. Öncelik: gizli anahtar sızıntısı, yol aşımı, sessiz except, bellek sızıntısı ve zayıf donanımda performans regresyonu. Mevcut mimari sınırları koru (leaf modüller, v44 API uyumu)."
+    - path: "tests/**/*.py"
+      instructions: "Testler headless ve xdist ile paralel koşar; gerçek ağ veya model indirmesi yapma, HOME'u değiştiren conftest düzenine uy, mock'ları mevcut desenlere göre kur."
+    - path: ".github/workflows/**"
+      instructions: "Actions dakikası kısıtlı olabilir; uzun koşan adımları, gereksiz tetikleyicileri ve pull_request_target'ta güvenilmeyen girdi kullanımını işaretle."
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  opt_out: false
