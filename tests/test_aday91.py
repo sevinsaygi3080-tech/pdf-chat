@@ -709,7 +709,7 @@ def test_91_f5_kapali_belge_paritesi():
 
 
 def test_91_f5_kilit_orkestrasyonu():
-    """F5-kilit-KARARI: tek-global-kilit. (a) kaynak-pinleri (shim 8×_kilitli;
+    """F5-kilit-KARARI: tek-global-kilit. (a) kaynak-pinleri (shim 11×_kilitli;
     v44-OCR-yolu nested-alır: v44→shim-sırası; 82-literal-DOKUNULMADI);
     (b) çalışma-zamanı-dışlama: REND_KILIDI tutulunca get_pixmap bekler
     (OCR-thread ↔ ana-thread-PDFium-kesitleri-dışlanır); kilitlenme-yok."""
@@ -718,7 +718,7 @@ def test_91_f5_kilit_orkestrasyonu():
     import threading as _th
     import time as _time
     kaynak = (SRC / "pdfchat_pdfium_compat.py").read_text(encoding="utf-8")
-    assert len(_re.findall(r"^\s*@_kilitli\s*$", kaynak, _re.M)) == 8
+    assert len(_re.findall(r"^\s*@_kilitli\s*$", kaynak, _re.M)) == 11
     for ad in ("_karakterler", "_line_rect_top", "get_text", "get_links",
                "search_for", "__getitem__", "close", "open"):
         assert _re.search(rf"@_kilitli\s*\n\s*def {re.escape(ad)}\(", kaynak), ad
@@ -831,7 +831,7 @@ def test_91_f6_shim_paket_bagimsizlik():
     shim = (SRC / "pdfchat_pdfium_compat.py").read_text(encoding="utf-8")
     assert "import pymupdf" not in shim and "from pymupdf" not in shim
     assert "import fitz" not in shim and "from fitz" not in shim
-    assert len(re.findall(r"^\s*@_kilitli\s*$", shim, re.M)) == 8    # F5-yerinde
+    assert len(re.findall(r"^\s*@_kilitli\s*$", shim, re.M)) == 11    # F5-yerinde
     sys.path.insert(0, str(SRC))
     import pdfchat_fitz_compat as fc
     import pdfchat_pdfium_compat as uyum

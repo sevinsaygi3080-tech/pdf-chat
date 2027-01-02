@@ -255,6 +255,7 @@ _ci_kos duman \
     ../tests/test_benchmark_karsilastir.py \
     ../tests/test_alinti_kaynak_dogrulama.py \
     ../tests/test_pasif_pdf_on_yukleme.py \
+    ../tests/test_pdfium_yeni_dokuman.py \
     --basetemp="$BASTEMP/duman"
 
 # Benchmark kapısı (2026-12-16): getirme/tip kalitesi eşiği — sessiz
