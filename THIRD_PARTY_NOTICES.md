@@ -27,7 +27,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | Markdown | BSD-3-Clause |
 | mistune | BSD-3-Clause |
 | nltk | Apache License, Version 2.0 |
-| numpy | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| numpy | BSD License |
 | odfpy | GNU Library or Lesser General Public License (LGPL) |
 | pillow | MIT-CMU |
 | pypdf | BSD-3-Clause |
@@ -73,7 +73,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | httpcore | BSD-3-Clause |
 | httpcore2 | BSD-3-Clause |
 | httpx | BSD-3-Clause |
-| httpx2 | BSD-3-Clause |
+| httpx2 | BSD-3-Clause AND MIT |
 | huggingface_hub | Apache-2.0 |
 | idna | BSD-3-Clause |
 | jaraco.classes | MIT License |
@@ -141,12 +141,12 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 
 | Paket | Lisans |
 |---|---|
-| EbookLib | GNU Affero General Public License v3 or later (AGPLv3+) |
+| EbookLib | AGPLv3+ |
 | fpdf2 | LGPL-3.0-only |
 | pymupdf4llm | AGPL-3.0 (PyMuPDF bağımlılığı) |
 | pypdfium2 | BSD-3-Clause, Apache-2.0, dependency licenses |
 | pytesseract | Apache-2.0 |
-| RapidFuzz | MIT |
+| rapidfuzz | MIT |
 
 ### AGPL NOTU
 

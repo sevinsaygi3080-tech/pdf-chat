@@ -147,14 +147,14 @@ def icerik_uret(kok: Path = KOK,
 
     istege_tablo = []
     for ad in sorted(istege_adlar, key=_norm):
-        try:
-            dist = dist_fn(ad)
-        except metadata.PackageNotFoundError:
-            dist = None
-        gosterim = ad
-        if dist is not None:
-            gosterim = dist.metadata.get("Name") or ad
-        istege_tablo.append((gosterim, _lisans(gosterim, dist)))
+        lisans = _YEDEK_LISANS.get(_norm(ad))
+        if lisans is None:
+            try:
+                dist = dist_fn(ad)
+            except metadata.PackageNotFoundError:
+                dist = None
+            lisans = _lisans(ad, dist)
+        istege_tablo.append((ad, lisans))
 
     yerel = [
         (ad, lisans, not_)
