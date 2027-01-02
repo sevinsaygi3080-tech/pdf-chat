@@ -29,6 +29,25 @@ def test_pdf_aramasi_turkce_i_ve_noktasiz_i_eslestirir():
     assert eslesmeler[0][1] == "Işık hızı ve ısı"
 
 
+def test_pdf_aramasi_ingilizce_buyuk_i_eslestirir():
+    pdfs = {"a.pdf": {"text": "Istanbul is a city"}}
+
+    eslesmeler = _pdf_arama_eslesmeleri(pdfs, "istanbul")
+
+    assert len(eslesmeler) == 1
+    assert eslesmeler[0][0] == "a.pdf"
+
+
+def test_pdf_aramasi_ayristirilmis_noktali_i_eslestirir_ve_konumu_dogru_verir():
+    metin = "önce " + "I\u0307STANBUL" + " sonra"
+    pdfs = {"a.pdf": {"text": metin}}
+
+    eslesmeler = _pdf_arama_eslesmeleri(pdfs, "istanbul")
+
+    assert len(eslesmeler) == 1
+    assert eslesmeler[0][2] == metin.index("I\u0307STANBUL")
+
+
 def test_pdf_aramasi_bos_sorgu_ve_bozuk_kayitlarda_guvenli():
     pdfs = {
         "bozuk.pdf": {"text": 123},

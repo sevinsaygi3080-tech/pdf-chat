@@ -1,16 +1,41 @@
 """PDF dosyaları içinde kelime arama penceresi."""
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 from merged_auxiliary_modules import tr_lower
 
 
+def _arama_katla(metin: str, ingilizce: bool) -> tuple[str, list[int]]:
+    parcalar: list[str] = []
+    kaynak: list[int] = []
+    i = 0
+    while i < len(metin):
+        son = i + 1
+        while son < len(metin) and unicodedata.combining(metin[son]):
+            son += 1
+        parca = unicodedata.normalize("NFC", metin[i:son])
+        if ingilizce:
+            kat = parca.lower().replace("i\u0307", "i")
+        else:
+            kat = tr_lower(parca)
+        parcalar.append(kat)
+        kaynak.extend([i] * len(kat))
+        i = son
+    return "".join(parcalar), kaynak
+
+
 def _pdf_arama_eslesmeleri(pdfs: dict[str, Any], query: str) -> list[tuple[str, str, int]]:
-    needle = tr_lower((query or "").strip())
-    if not needle:
+    sorgu = (query or "").strip()
+    if not sorgu:
         return []
+    aranacak = [
+        (False, _arama_katla(sorgu, False)[0]),
+        (True, _arama_katla(sorgu, True)[0]),
+    ]
+    aranacak = [(ing, needle) for ing, needle in aranacak if needle]
     eslesenler: list[tuple[str, str, int]] = []
     for pdf_path, pdf_data in pdfs.items():
         if not isinstance(pdf_data, dict):
@@ -18,9 +43,12 @@ def _pdf_arama_eslesmeleri(pdfs: dict[str, Any], query: str) -> list[tuple[str, 
         metin = pdf_data.get("text", "")
         if not isinstance(metin, str) or not metin:
             continue
-        idx = tr_lower(metin).find(needle)
-        if idx != -1:
-            eslesenler.append((pdf_path, metin, idx))
+        for ingilizce, needle in aranacak:
+            hay, kaynak = _arama_katla(metin, ingilizce)
+            idx = hay.find(needle)
+            if idx != -1:
+                eslesenler.append((pdf_path, metin, kaynak[idx]))
+                break
     return eslesenler
 
 
