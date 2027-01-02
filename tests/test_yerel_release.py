@@ -2,6 +2,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 BETIK = ROOT / "scripts" / "yerel_release.py"
 
@@ -26,6 +28,7 @@ def test_yerel_release_exe_paketini_de_yukler():
     assert "_exe_paketi_hazirla" in icerik
     assert "exe_site_hazirla.sh" in icerik
     assert "[appimage, sha, exe_zip, exe_sha]" in icerik
+    assert "_artefakt_dogrula(appimage, exe_zip)" in icerik
 
 
 def test_zip_klasoru_uretir(tmp_path):
@@ -90,3 +93,31 @@ def test_release_yukle_taslak_release_listesinden_bulur(monkeypatch):
     monkeypatch.setattr(mod, "_api", sahte_api)
     assert mod._release_al("o/r", "x", "v1.2.3")["tag_name"] == "v1.2.3"
     assert len(cagrilar) == 2
+
+
+def test_exe_zip_lisans_dogrulamasi(tmp_path):
+    import importlib.util
+    import zipfile
+    spec = importlib.util.spec_from_file_location("yerel_release", BETIK)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    tam = tmp_path / "tam.zip"
+    with zipfile.ZipFile(tam, "w") as zf:
+        zf.writestr("_internal/LICENSE", (ROOT / "LICENSE").read_text(encoding="utf-8"))
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md",
+                    (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8"))
+    mod._exe_zip_dogrula(tam)
+
+    eksik = tmp_path / "eksik.zip"
+    with zipfile.ZipFile(eksik, "w") as zf:
+        zf.writestr("_internal/LICENSE", (ROOT / "LICENSE").read_text(encoding="utf-8"))
+    with pytest.raises(SystemExit, match="lisans bildirimi yok"):
+        mod._exe_zip_dogrula(eksik)
+
+    bozuk = tmp_path / "bozuk.zip"
+    with zipfile.ZipFile(bozuk, "w") as zf:
+        zf.writestr("_internal/LICENSE", "MIT License\n")
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md",
+                    (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8"))
+    with pytest.raises(SystemExit, match="kaynakla eşleşmiyor"):
+        mod._exe_zip_dogrula(bozuk)

@@ -49,6 +49,10 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert y.count("PDFCHAT_BUILD_COMMIT") >= 2
     assert "scripts/release_dogrula.py" in y
     assert "scripts/appimage_denetle.py" in y
+    assert "squashfs-tools" in y and "defusedxml==0.7.1" in y
+    assert "DOGRULAMA_PYTHON" in y and "python3 -m venv" in y
+    assert "pip install --quiet --user" not in y
+    assert "python3 scripts/appimage_denetle.py" not in y
     assert y.index("AppImage derle") < y.index("scripts/appimage_denetle.py")
     assert y.index("scripts/release_yukle.py") < y.index("scripts/release_dogrula.py")
 
@@ -118,6 +122,8 @@ def test_exe_duman_script_pinleri():
     s = (KOK / "scripts" / "exe_duman.sh").read_text(encoding="utf-8")
     assert "xvfb-run -a" in s and "wine 'Z:\\proje\\dist\\pdfchat_exe\\pdf-chat.exe'" in s
     assert "Zeyrek hazır" in s and "Sistem veri preloader tamamlandı" in s
+    assert "pdfchat_exe/_internal/LICENSE" in s
+    assert "pdfchat_exe/_internal/THIRD_PARTY_NOTICES.md" in s
     assert '"$rc" != 0 && "$rc" != 124' in s
     assert "grep -qF" in s
     r = subprocess.run(["bash", "-n", str(KOK / "scripts" / "exe_duman.sh")],
@@ -151,15 +157,19 @@ exit 0
     return fakebin
 
 
-def _exe_duman_kos(tmp_path, log, rc):
+def _exe_duman_kos(tmp_path, log, rc, lisanslar=True):
     import os
     import shutil
     fakebin = _sahte_docker_duman(tmp_path)
     kok = tmp_path / "repo"
     (kok / "scripts").mkdir(parents=True)
     shutil.copy2(KOK / "scripts" / "exe_duman.sh", kok / "scripts" / "exe_duman.sh")
-    (kok / "dist" / "pdfchat_exe").mkdir(parents=True)
+    (kok / "dist" / "pdfchat_exe" / "_internal").mkdir(parents=True)
     (kok / "dist" / "pdfchat_exe" / "pdf-chat.exe").write_text("", encoding="utf-8")
+    if lisanslar:
+        for ad in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+            (kok / "dist" / "pdfchat_exe" / "_internal" / ad).write_text(
+                "x", encoding="utf-8")
     env = os.environ.copy()
     env.update(PATH=f'{fakebin}:{env["PATH"]}',
                DOCKER_LOG=str(tmp_path / "docker.log"))
@@ -288,3 +298,11 @@ def test_ci_workflow_eski_calismalari_iptal_eder():
     assert "concurrency:" in y
     assert "group: ci-${{ github.ref }}" in y
     assert "cancel-in-progress: true" in y
+
+
+def test_exe_duman_lisans_eksikse_duser(tmp_path):
+    r, _ = _exe_duman_kos(
+        tmp_path, "INFO Zeyrek hazır\nINFO Sistem veri preloader tamamlandı", "124",
+        lisanslar=False)
+    assert r.returncode != 0
+    assert "lisans bildirimi yok" in r.stderr

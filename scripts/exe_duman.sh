@@ -32,6 +32,14 @@ if [[ ! -f "$KOK/dist/pdfchat_exe/pdf-chat.exe" ]]; then
   echo 'HATA: dist/pdfchat_exe/pdf-chat.exe yok. Önce ./pdf-chat.sh --exe koşun.' >&2
   exit 1
 fi
+for lisans in \
+  "$KOK/dist/pdfchat_exe/_internal/LICENSE" \
+  "$KOK/dist/pdfchat_exe/_internal/THIRD_PARTY_NOTICES.md"; do
+  if [[ ! -f "$lisans" ]]; then
+    echo "HATA: EXE paketinde lisans bildirimi yok: ${lisans#"$KOK"/}" >&2
+    exit 1
+  fi
+done
 
 # İç betik: kullanıcı uid 1000 ile wine + xvfb koşar (adey-192: prefix
 # 1000 sahipli; aday-200: xvfb imajda yok, root aşamasında kurulur).

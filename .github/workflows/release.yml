@@ -172,11 +172,28 @@ jobs:
           set -euo pipefail
           APP_VERSION="$SURUM" bash ./pdf-chat.sh --appimage
 
+      - name: AppImage doğrulama araçlarını kur
+        if: steps.eksik.outputs.atla != 'true'
+        run: |
+          set -euo pipefail
+          if ! command -v unsquashfs >/dev/null 2>&1; then
+            if [ "$(id -u)" -eq 0 ]; then
+              APT=(apt-get)
+            else
+              APT=(sudo apt-get)
+            fi
+            "${APT[@]}" update -qq
+            "${APT[@]}" install -y -qq --no-install-recommends squashfs-tools
+          fi
+          python3 -m venv "$RUNNER_TEMP/pdfchat-dogrulama-venv"
+          "$RUNNER_TEMP/pdfchat-dogrulama-venv/bin/python" -m pip install --quiet defusedxml==0.7.1
+          echo "DOGRULAMA_PYTHON=$RUNNER_TEMP/pdfchat-dogrulama-venv/bin/python" >> "$GITHUB_ENV"
+
       - name: AppImage içerik ve boyut kapısı
         if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
-          python3 scripts/appimage_denetle.py "dist/pdf-chat-$SURUM-x86_64.AppImage"
+          "$DOGRULAMA_PYTHON" scripts/appimage_denetle.py "dist/pdf-chat-$SURUM-x86_64.AppImage"
 
       - name: Release dosyalarını hazırla
         if: steps.eksik.outputs.atla != 'true'

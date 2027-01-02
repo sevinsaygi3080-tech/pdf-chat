@@ -78,6 +78,31 @@ def _appimage_derle(surum: str, ortam: dict[str, str], appimage: Path) -> None:
         raise SystemExit("HATA: AppImage üretilemedi.")
 
 
+def _exe_zip_dogrula(zip_yolu: Path) -> None:
+    gerekli = ("_internal/LICENSE", "_internal/THIRD_PARTY_NOTICES.md")
+    with zipfile.ZipFile(zip_yolu) as zf:
+        adlar = set(zf.namelist())
+        eksik = [ad for ad in gerekli if ad not in adlar]
+        if eksik:
+            raise SystemExit("HATA: EXE zip dosyasında lisans bildirimi yok: "
+                             + ", ".join(eksik))
+        for ad, kaynak in (
+            ("_internal/LICENSE", "LICENSE"),
+            ("_internal/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+        ):
+            if zf.read(ad) != (KOK / kaynak).read_bytes():
+                raise SystemExit(f"HATA: EXE zip dosyasındaki {ad} kaynakla eşleşmiyor")
+
+
+def _artefakt_dogrula(appimage: Path, exe_zip: Path) -> None:
+    import appimage_denetle  # doğrulama yolunda; dry-run bu bağımlılığı gerektirmez
+    try:
+        appimage_denetle.appimage_denetle(appimage)
+    except appimage_denetle.DenetimHatasi as exc:
+        raise SystemExit(f"HATA: {exc}") from None
+    _exe_zip_dogrula(exe_zip)
+
+
 def _exe_paketi_hazirla(surum: str, ortam: dict[str, str]) -> Path:
     exe_dir = KOK / "dist" / "pdfchat_exe"
     zip_yolu = KOK / "dist" / f"pdf-chat-{surum}-windows-x86_64.zip"
@@ -260,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
             gorevler.append(havuz.submit(_exe_paketi_hazirla, surum, ortam))
         for gorev in gorevler:
             gorev.result()
+    _artefakt_dogrula(appimage, exe_zip)
     sha.write_text(f"{_sha256(appimage)}  {appimage.name}\n", encoding="utf-8")
     exe_sha.write_text(f"{_sha256(exe_zip)}  {exe_zip.name}\n", encoding="utf-8")
 
