@@ -6,7 +6,7 @@ Geçmişteki iki sessiz hata sınıfını CI'da yakalar:
 2. `_model_rol_metni` mantığı değişirse eski vektör önbelleği geçersiz olur;
    `SEMANTIC_BUILD_RECIPE` bump'ı unutulmamalı.
 
-Ayrıca çalışma ortamındaki `fastembed` sürümünü ölçülmüş tabana (0.7.4,
+Ayrıca çalışma ortamındaki `fastembed` sürümünü ölçülmüş tabana (0.10.1,
 mean-pooling davranışı) sabitler: sürüm kayarsa CI kırmızı olur ve ölçüm
 tabanı yeniden doğrulanır. Gerçek model yüklemez; AST + kaynak kodu denetimidir.
 """
@@ -84,7 +84,7 @@ def test_model_rol_metni_degisimi_recipe_bumpi_zorunlu():
 
 
 def test_fastembed_surum_pini():
-    """Ölçülmüş mean-pooling davranışı (0.7.4) ortamda korunmalı.
+    """Ölçülmüş mean-pooling davranışı (0.10.1) ortamda korunmalı.
 
     `requirements.txt` derlenmiş artefaktların kaynak pininde olduğundan orada
     sürüm değiştirmek yeniden derleme zorunlu kılar; bu canary kurulu sürümü
@@ -95,8 +95,8 @@ def test_fastembed_surum_pini():
         kurulu = version("fastembed")
     except PackageNotFoundError:
         return  # fastembed opsiyonel; yoksa denetim bağlam dışı
-    assert kurulu == "0.7.4", (
-        f"fastembed {kurulu} — ölçülmüş taban 0.7.4 (mean pooling); "
+    assert kurulu == "0.10.1", (
+        f"fastembed {kurulu} — ölçülmüş taban 0.10.1 (mean pooling); "
         "gömme özdeşliği/benchmark yeniden doğrulanmalı")
 
 

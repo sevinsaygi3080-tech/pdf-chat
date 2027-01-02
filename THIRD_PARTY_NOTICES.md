@@ -22,7 +22,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | ctranslate2 | MIT |
 | customtkinter | Creative Commons Zero v1.0 Universal |
 | diskcache | Apache 2.0 |
-| fastembed | Apache License |
+| fastembed | Apache-2.0 |
 | keyring | MIT |
 | Markdown | BSD-3-Clause |
 | mistune | BSD-3-Clause |

@@ -7,7 +7,7 @@ tkinterweb>=4.25.5,<4.26
 # bağlanır; pymupdf kuruluysa aynen o kullanılır (otomatik-geri-düşme tersi).
 pypdfium2>=4.30,<8
 # PDF mantıksal sayfa etiketlerini Unicode ve özel ön eklerle okuyabilmek için
-pypdf>=6.21,<7
+pypdf>=7.2,<8
 requests>=2.31,<3
 # Çevrimiçi Cohere sağlayıcısı ve zengin biçimlendirme yedeği
 cohere>=5.15,<6
@@ -19,7 +19,7 @@ beautifulsoup4>=4.12,<5
 Markdown>=3.5,<4
 striprtf>=0.0.26,<1
 chardet>=5,<6
-Pillow>=10,<13
+Pillow>=13,<14
 diskcache>=5.6,<6
 # Anahtar kelime araması için hafif BM25 motoru
 numpy>=1.26,<2.3
@@ -30,7 +30,7 @@ tiktoken>=0.7,<1
 nltk>=3.9,<4
 zeyrek>=0.1,<1
 spacy>=3.8,<3.9
-fastembed>=0.7.4,<0.8
+fastembed>=0.9.1,<0.11
 # Çevrimdışı sayfa çevirisi (Argos/OPUS-MT ct2 paketleri — pdfchat_translate;
 # model paketleri ayrıca ve yalnız kullanıcı onayıyla data/system/translate altına iner)
 ctranslate2>=4.5,<5
