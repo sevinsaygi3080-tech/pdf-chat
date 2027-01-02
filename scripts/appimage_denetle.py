@@ -9,6 +9,7 @@ Kullanım: python3 scripts/appimage_denetle.py <AppImage> [--max-mb 256]
 from __future__ import annotations
 
 import argparse
+import mmap
 import shutil
 import subprocess
 import sys
@@ -86,22 +87,36 @@ def icerik_denetle(kok: Path) -> None:
         raise DenetimHatasi("AppImage içinde .pyc dosyası var: " + ", ".join(pyc[:5]))
 
 
+def _squashfs_offslari(yol: Path):
+    if yol.stat().st_size < 4:
+        return
+    with yol.open("rb") as dosya, mmap.mmap(
+            dosya.fileno(), 0, access=mmap.ACCESS_READ) as bellek:
+        konum = bellek.find(b"hsqs")
+        while konum != -1:
+            yield konum
+            konum = bellek.find(b"hsqs", konum + 4)
+
+
 def _appimage_cikar(yol: Path, gecici: Path) -> Path:
     arac = shutil.which("unsquashfs")
     if not arac:
         raise DenetimHatasi(
             "unsquashfs bulunamadı; AppImage doğrulaması için squashfs-tools kurun")
-    kok = gecici / "squashfs-root"
-    r = subprocess.run(
-        [arac, "-no-progress", "-d", str(kok), str(yol)],
-        capture_output=True, text=True, timeout=300,
-    )
-    if r.returncode != 0:
-        raise DenetimHatasi(
-            "AppImage açılamadı: " + (r.stderr or r.stdout).strip()[:300])
-    if not kok.is_dir():
-        raise DenetimHatasi("AppImage açılımı squashfs-root üretmedi")
-    return kok
+    son_hata = ""
+    for ofset in _squashfs_offslari(yol):
+        kok = gecici / "squashfs-root"
+        if kok.exists():
+            shutil.rmtree(kok)
+        r = subprocess.run(
+            [arac, "-no-progress", "-o", str(ofset), "-d", str(kok), str(yol)],
+            capture_output=True, text=True, timeout=300,
+        )
+        if r.returncode == 0 and kok.is_dir():
+            return kok
+        son_hata = (r.stderr or r.stdout).strip()
+    raise DenetimHatasi(
+        "AppImage açılamadı: " + (son_hata or "geçerli SquashFS bulunamadı")[:300])
 
 
 def appimage_denetle(yol: Path, max_mb: int = VARSAYILAN_MAX_MB) -> None:

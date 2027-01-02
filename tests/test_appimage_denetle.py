@@ -85,7 +85,7 @@ def test_appstream_lisansi_yanlissa_reddedilir(tmp_path):
 def test_appimage_denetle_artifacti_calistirmaz(tmp_path, monkeypatch):
     import subprocess
     appimage = tmp_path / "paket.AppImage"
-    appimage.write_bytes(b"x")
+    appimage.write_bytes(b"\0" * 4096 + b"hsqs" + b"\0" * 64)
     cagrilar = []
 
     def sahte_calistir(cmd, **kwargs):
@@ -101,3 +101,27 @@ def test_appimage_denetle_artifacti_calistirmaz(tmp_path, monkeypatch):
     assert cagrilar and cagrilar[0][0].endswith("unsquashfs")
     assert cagrilar[0][0] != str(appimage)
     assert str(appimage) in cagrilar[0]
+    assert cagrilar[0][cagrilar[0].index("-o") + 1] == "4096"
+
+
+def test_appimage_denetle_unsquashfs_ile_gecer(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+    sablon = _tam_agac(tmp_path / "sablon")
+    appimage = tmp_path / "paket.AppImage"
+    appimage.write_bytes(b"\0" * 4096 + b"hsqs" + b"\0" * 64)
+    cagrilar = []
+
+    def sahte_calistir(cmd, **kwargs):
+        cagrilar.append(cmd)
+        hedef = Path(cmd[cmd.index("-d") + 1])
+        shutil.copytree(sablon, hedef)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(
+        mod.shutil, "which",
+        lambda ad: "/usr/bin/unsquashfs" if ad == "unsquashfs" else None)
+    monkeypatch.setattr(mod.subprocess, "run", sahte_calistir)
+    mod.appimage_denetle(appimage)
+    assert cagrilar[0][0].endswith("unsquashfs")
+    assert cagrilar[0][cagrilar[0].index("-o") + 1] == "4096"
