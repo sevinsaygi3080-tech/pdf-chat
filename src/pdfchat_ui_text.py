@@ -2009,4 +2009,9 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "{sayi} chunks were reused from translation memory.",
         "de": "{sayi} Stücke wurden aus dem Übersetzungsspeicher übernommen.",
     },
+    "pdf_hazirlaniyor": {
+        "tr": "PDF hazırlanıyor…",
+        "en": "Preparing PDF…",
+        "de": "PDF wird vorbereitet…",
+    },
 }
