@@ -1,6 +1,7 @@
 """Release sonrası API doğrulaması: boyut, SHA-256 ve release durumu."""
 import hashlib
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -132,3 +133,66 @@ def test_taslak_release_etiket_ucu_bulunamazsa_listeden_bulunur(tmp_path):
 
     assert mod.dogrula("v1.2.3", dizin, repo="o/r", taslak=True,
                        api_get=api_get) == ["paket.bin", "paket.bin.sha256"]
+
+
+def test_windows_zip_lisanslari_dogrulanir(tmp_path, monkeypatch):
+    kaynak = tmp_path / "kaynak"
+    kaynak.mkdir()
+    (kaynak / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+    (kaynak / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "KOK", kaynak)
+    zip_yolu = tmp_path / "win.zip"
+    with zipfile.ZipFile(zip_yolu, "w") as zf:
+        zf.writestr("_internal/LICENSE", "MIT License\n")
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md", "# NOTICES\n")
+    mod._exe_zip_lisans_dogrula(zip_yolu)
+    with zipfile.ZipFile(zip_yolu, "w") as zf:
+        zf.writestr("_internal/LICENSE", "yanlis\n")
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md", "# NOTICES\n")
+    with pytest.raises(mod.DogrulamaHatasi, match="eşleşmiyor"):
+        mod._exe_zip_lisans_dogrula(zip_yolu)
+
+
+def test_appimage_smoke_lisanslari_dogrular(tmp_path, monkeypatch):
+    kaynak = tmp_path / "kaynak"
+    kaynak.mkdir()
+    (kaynak / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+    (kaynak / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "KOK", kaynak)
+    appimage = tmp_path / "fake.AppImage"
+    appimage.write_text(
+        "#!/bin/bash\n"
+        "if [ \"$1\" = \"--appimage-extract\" ]; then\n"
+        "  mkdir -p squashfs-root/usr/share/doc/pdf-chat\n"
+        f"  cp '{kaynak}/LICENSE' squashfs-root/usr/share/doc/pdf-chat/LICENSE\n"
+        f"  cp '{kaynak}/THIRD_PARTY_NOTICES.md' squashfs-root/usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md\n"
+        "  exit 0\n"
+        "fi\n"
+        "exit 0\n",
+        encoding="utf-8")
+    appimage.chmod(0o755)
+    mod._appimage_smoke(appimage)
+
+
+def test_appimage_smoke_lisans_eksikse_reddedilir(tmp_path, monkeypatch):
+    kaynak = tmp_path / "kaynak"
+    kaynak.mkdir()
+    (kaynak / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+    (kaynak / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "KOK", kaynak)
+    appimage = tmp_path / "fake.AppImage"
+    appimage.write_text(
+        "#!/bin/bash\n"
+        "if [ \"$1\" = \"--appimage-extract\" ]; then\n"
+        "  mkdir -p squashfs-root/usr/share/doc/pdf-chat\n"
+        f"  cp '{kaynak}/LICENSE' squashfs-root/usr/share/doc/pdf-chat/LICENSE\n"
+        "  exit 0\n"
+        "fi\n"
+        "exit 0\n",
+        encoding="utf-8")
+    appimage.chmod(0o755)
+    with pytest.raises(mod.DogrulamaHatasi, match="lisans dosyası yok"):
+        mod._appimage_smoke(appimage)

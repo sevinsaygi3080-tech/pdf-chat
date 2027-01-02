@@ -23,9 +23,11 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
 
 API = "https://api.github.com"
+KOK = Path(__file__).resolve().parents[1]
 _OZET_SATIRI = re.compile(r"^([0-9a-f]{64})  (.+)$")
 
 
@@ -113,8 +115,35 @@ def _indirme_erisilebilir(asset: dict, token: str) -> None:
             f"{asset.get('name')}: {e}") from None
 
 
+def _lisanslari_dogrula(kok: Path, dosyalar: dict[str, str]) -> None:
+    for ic_yol, kaynak in dosyalar.items():
+        yol = kok / ic_yol
+        if not yol.is_file():
+            raise DogrulamaHatasi(f"artefaktta lisans dosyası yok: {ic_yol}")
+        if yol.read_bytes() != (KOK / kaynak).read_bytes():
+            raise DogrulamaHatasi(f"artefakt lisansı kaynak {kaynak} ile eşleşmiyor")
+
+
+def _exe_zip_lisans_dogrula(zip_yolu: Path) -> None:
+    try:
+        with zipfile.ZipFile(zip_yolu) as zf:
+            adlar = set(zf.namelist())
+            for ic_yol, kaynak in (
+                ("_internal/LICENSE", "LICENSE"),
+                ("_internal/THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+            ):
+                if ic_yol not in adlar:
+                    raise DogrulamaHatasi(
+                        f"Windows EXE zip lisans bildirimi yok: {ic_yol}")
+                if zf.read(ic_yol) != (KOK / kaynak).read_bytes():
+                    raise DogrulamaHatasi(
+                        f"Windows EXE zip lisansı kaynak {kaynak} ile eşleşmiyor")
+    except zipfile.BadZipFile as hata:
+        raise DogrulamaHatasi(f"Windows EXE zip bozuk: {hata}") from None
+
+
 def _appimage_smoke(appimage: Path) -> None:
-    """İndirilen AppImage'i geçici veriyle açıp temel --self-test'ini koşar."""
+    """İndirilen AppImage'i geçici veriyle açıp --self-test ve lisans kontrolü yapar."""
     if not os.access(appimage, os.X_OK):
         appimage.chmod(appimage.stat().st_mode | 0o111)
     with tempfile.TemporaryDirectory(prefix="pdfchat-release-smoke-") as tmp:
@@ -151,6 +180,22 @@ def _appimage_smoke(appimage: Path) -> None:
             raise DogrulamaHatasi(
                 "AppImage smoke testi başarısız "
                 f"(çıkış {sonuc.returncode}): " + " | ".join(kuyruk))
+        try:
+            cikar = subprocess.run(
+                [str(appimage), "--appimage-extract"], cwd=kok, env=env,
+                capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired) as hata:
+            raise DogrulamaHatasi(
+                f"AppImage lisans kontrolü için açılamadı: {hata}") from None
+        if cikar.returncode != 0:
+            kuyruk = (cikar.stdout + cikar.stderr).strip().splitlines()[-5:]
+            raise DogrulamaHatasi(
+                "AppImage lisans kontrolü için açılamadı "
+                f"(çıkış {cikar.returncode}): " + " | ".join(kuyruk))
+        _lisanslari_dogrula(kok / "squashfs-root", {
+            "usr/share/doc/pdf-chat/LICENSE": "LICENSE",
+            "usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+        })
 
 
 def _yerel_ozetleri_dogrula(dosyalar: list[Path]) -> None:
@@ -252,6 +297,12 @@ def dogrula(etiket: str, dosya_dizini: Path, *, repo: str | None = None,
     else:
         (appimage_smoke or _appimage_smoke)(appimage)
         print(f"AppImage smoke testi geçti: {appimage.name}")
+
+    exe_adi = f"pdf-chat-{etiket.removeprefix('v')}-windows-x86_64.zip"
+    exe_zip = next((p for p in dosyalar if p.name == exe_adi), None)
+    if exe_zip is not None:
+        _exe_zip_lisans_dogrula(exe_zip)
+        print(f"Windows EXE lisans kontrolleri geçti: {exe_zip.name}")
 
     print("Release doğrulandı: " + ", ".join(dogrulanan))
     return dogrulanan
