@@ -43,6 +43,9 @@ rm -rf "$app/usr/lib/python3.12/site-packages/pip" \
        "$app/usr/lib/python3.12/site-packages/distutils-precedence.pth"
 cp -L /usr/local/lib/libpython3.12.so.1.0 "$app/usr/lib/"
 cp -a /app/src/. "$app/usr/src/"
+# MIT lisansı ve üçüncü taraf bildirimleri AppImage ile birlikte dağıtılır.
+mkdir -p "$app/usr/share/doc/pdf-chat"
+install -m 0644 /app/notices/LICENSE /app/notices/THIRD_PARTY_NOTICES.md "$app/usr/share/doc/pdf-chat/"
 # Doğrulama amaçlı izole Zeyrek 1.1 modülü ürün çalışma zamanında kullanılmaz.
 rm -rf "$app/usr/src/__pycache__" "$app/usr/src/resources_zeyrek_v1"
 rm -f "$app/usr/src/zeyrek_v1_combined.py"

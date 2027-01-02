@@ -400,6 +400,7 @@ appimage() {
     -e "APP_VERSION=$VERSION" \
     -e "PDFCHAT_BUILD_COMMIT=${PDFCHAT_BUILD_COMMIT:-$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)}" \
     -v "$ROOT/src:/app/src:ro" -v "$ROOT/scripts:/app/scripts:ro" \
+    -v "$ROOT/LICENSE:/app/notices/LICENSE:ro" -v "$ROOT/THIRD_PARTY_NOTICES.md:/app/notices/THIRD_PARTY_NOTICES.md:ro" \
     -v "$DATA_ROOT:/data" -v "$ROOT/dist:/output" \
     -v "$CACHE_ROOT/appimage:/output/.pdf-chat-cache" "$IMAGE" bash /app/scripts/appdir_builder.sh
   echo "Çıktı: $ROOT/dist/pdf-chat-$VERSION-x86_64.AppImage"
