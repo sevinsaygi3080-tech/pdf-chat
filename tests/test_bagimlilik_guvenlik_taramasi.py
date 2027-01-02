@@ -95,6 +95,32 @@ def test_main_temiz_durumda_sifir_dondurur(monkeypatch, capsys):
     assert "OK" in capsys.readouterr().out
 
 
+def test_cvss_vektoru_yuksek_ve_kritik_siddeti_verir():
+    mod = _modul()
+    kritik = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+    yuksek_vektor = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"
+    assert mod._cvss_siddeti(kritik) == "CRITICAL"
+    assert mod._cvss_siddeti(yuksek_vektor) == "HIGH"
+
+    def getir(vid):
+        return {"severity": [{"type": "CVSS_V3", "score": kritik}]}
+
+    assert mod._osv_siddeti(["PYSEC-X"], getir=getir) == "CRITICAL"
+
+
+def test_osv_kesintisi_taramayi_basarisiz_yapar(monkeypatch, capsys):
+    mod = _modul()
+
+    def cokus(vid):
+        raise mod.OsvHatasi(f"{vid}: timeout")
+
+    monkeypatch.setattr(mod, "_pip_audit_json", lambda: _veri())
+    monkeypatch.setattr(mod, "_osv_getir", cokus)
+    kod = mod.main()
+    assert kod == 2
+    assert "OSV" in capsys.readouterr().err
+
+
 def test_ci_guvenlik_kapisi_ve_pip_audit_bagimliligi():
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
         encoding="utf-8")

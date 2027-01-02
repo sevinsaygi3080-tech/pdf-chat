@@ -10,6 +10,7 @@ Kullanım:
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import sys
 import urllib.error
@@ -21,6 +22,61 @@ from typing import Callable
 OSV_URL = "https://api.osv.dev/v1/vulns/"
 YUKSEK = {"HIGH", "CRITICAL"}
 _OSV_CACHE: dict[str, str] = {}
+
+
+class OsvHatasi(RuntimeError):
+    """OSV sorgusu başarısız oldu; şiddet belirlenemedi."""
+
+
+def _cvss3_puan(vektor: str) -> float | None:
+    """CVSS v3.x taban puanını hesaplar; desteklenmeyen vektörde None döner."""
+    parcalar = vektor.split("/")
+    if not parcalar or not parcalar[0].startswith("CVSS:3"):
+        return None
+    metrik = dict(p.split(":", 1) for p in parcalar[1:] if ":" in p)
+    try:
+        kapsam_degisti = metrik["S"] == "C"
+        av = {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2}[metrik["AV"]]
+        ac = {"L": 0.77, "H": 0.44}[metrik["AC"]]
+        pr = {"N": 0.85,
+              "L": 0.68 if kapsam_degisti else 0.62,
+              "H": 0.5 if kapsam_degisti else 0.27}[metrik["PR"]]
+        ui = {"N": 0.85, "R": 0.62}[metrik["UI"]]
+        etki_degeri = {"H": 0.56, "L": 0.22, "N": 0.0}
+        c = etki_degeri[metrik["C"]]
+        i = etki_degeri[metrik["I"]]
+        a = etki_degeri[metrik["A"]]
+    except KeyError:
+        return None
+    iss = 1 - (1 - c) * (1 - i) * (1 - a)
+    if kapsam_degisti:
+        etki = 7.52 * (iss - 0.029) - 3.25 * (iss - 0.02) ** 15
+    else:
+        etki = 6.42 * iss
+    somut = 8.22 * av * ac * pr * ui
+    if etki <= 0:
+        return 0.0
+    ham = min(1.08 * (etki + somut), 10) if kapsam_degisti else min(etki + somut, 10)
+    # CVSS 3.1 Roundup: kayan nokta hatalarına karşı 1 ondalık yukarı yuvarlama
+    tam = round(ham * 100000)
+    if tam % 10000 == 0:
+        return tam / 100000
+    return (math.floor(tam / 10000) + 1) / 10
+
+
+def _cvss_siddeti(vektor: str) -> str:
+    puan = _cvss3_puan(vektor)
+    if puan is None:
+        return ""
+    if puan >= 9.0:
+        return "CRITICAL"
+    if puan >= 7.0:
+        return "HIGH"
+    if puan >= 4.0:
+        return "MEDIUM"
+    if puan > 0:
+        return "LOW"
+    return "NONE"
 
 
 def _osv_siddeti(ids: list[str],
@@ -38,9 +94,9 @@ def _osv_siddeti(ids: list[str],
                 if not siddet:
                     for item in veri.get("severity") or []:
                         if item.get("type", "").startswith("CVSS_V"):
-                            # Vektörün tam puanı için CVSS kütüphanesi gerekir;
-                            # bilinen GHSA kayıtları database_specific sağlar.
-                            break
+                            siddet = _cvss_siddeti(item.get("score", ""))
+                            if siddet:
+                                break
             _OSV_CACHE[vid] = siddet.upper()
         if siddet.upper() == "CRITICAL":
             return "CRITICAL"
@@ -57,8 +113,12 @@ def _osv_getir(vid: str) -> dict | None:
     try:
         with urllib.request.urlopen(istek, timeout=30) as yanit:
             return json.loads(yanit.read())
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-        return None
+    except urllib.error.HTTPError as hata:
+        if hata.code == 404:
+            return None
+        raise OsvHatasi(f"{vid}: HTTP {hata.code}") from hata
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as hata:
+        raise OsvHatasi(f"{vid}: {hata}") from hata
 
 
 def _vuln_siddeti(vuln: dict,
@@ -134,7 +194,12 @@ def main(argv: list[str] | None = None) -> int:
     except (RuntimeError, subprocess.TimeoutExpired) as hata:
         print(f"HATA: {hata}", file=sys.stderr)
         return 2
-    yuksek, bilinmeyen = tara(veri)
+    try:
+        yuksek, bilinmeyen = tara(veri)
+    except OsvHatasi as hata:
+        print(f"HATA: OSV şiddet sorgusu başarısız, tarama tamamlanamadı: {hata}",
+              file=sys.stderr)
+        return 2
     if bilinmeyen:
         print(f"UYARI: {len(bilinmeyen)} açıklamanın şiddeti OSV'den "
               f"alınamadı; bunlar kırmızı sayılmadı.", file=sys.stderr)
