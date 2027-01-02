@@ -635,6 +635,10 @@ class _Sayfa:
                     fontsize: float = 11.0, fontname: str = "helv",
                     **kwargs: object) -> None:
         """fitz-parite: yeni sayfaya tek metin nesnesi ekle."""
+        if kwargs:
+            raise TypeError(
+                f"insert_text: desteklenmeyen seçenek(ler): {', '.join(kwargs)}"
+            )
         self._kapandi()
         if self._belge is None:
             raise ValueError("sayfa belgesi yok")
@@ -810,6 +814,10 @@ class _Belge:
 
     @_kilitli
     def save(self, filename: str, **kwargs: object) -> None:
+        if kwargs:
+            raise TypeError(
+                f"save: desteklenmeyen seçenek(ler): {', '.join(kwargs)}"
+            )
         if self.is_closed:
             raise ValueError("document closed")
         self._ic.save(str(filename))
