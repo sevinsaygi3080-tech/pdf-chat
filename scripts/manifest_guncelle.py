@@ -47,7 +47,7 @@ def _oku(manifest: Path) -> dict[str, str]:
     return girdiler
 
 
-def _status_yollari(kok: Path, metin: str) -> set[str]:
+def _status_yollari(metin: str) -> set[str]:
     """`git status --porcelain=v1 -z` çıktısındaki yeni/eski yolları çıkar."""
     yollar: set[str] = set()
     parcalar = metin.split("\0")
@@ -62,13 +62,7 @@ def _status_yollari(kok: Path, metin: str) -> set[str]:
             if i < len(parcalar) and parcalar[i]:
                 yollar.add(parcalar[i])
                 i += 1
-        hedef = kok / yol
-        if durum == "??" and hedef.is_dir():
-            for dosya in hedef.rglob("*"):
-                if dosya.is_file():
-                    yollar.add(dosya.relative_to(kok).as_posix())
-        else:
-            yollar.add(yol)
+        yollar.add(yol)
     return yollar
 
 
@@ -77,10 +71,10 @@ def _degisenler(kok: Path) -> list[str]:
     yollar: set[str] = set()
     try:
         durum = subprocess.run(
-            ["git", "status", "--porcelain=v1", "-z"],  # noqa: S607
+            ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],  # noqa: S607
             cwd=kok, capture_output=True, text=True, timeout=30)
         if durum.returncode == 0:
-            yollar.update(_status_yollari(kok, durum.stdout))
+            yollar.update(_status_yollari(durum.stdout))
     except Exception:
         pass
     try:

@@ -54,5 +54,6 @@ body:
     id: gunlukler
     attributes:
       label: İlgili günlükler
-      description: `PDFCHAT_LOG_LEVEL=DEBUG` günlükleri belge metni içerebilir. Paylaşmadan önce PDF metnini, API anahtarlarını ve kişisel verileri çıkarın.
+      description: >-
+        `PDFCHAT_LOG_LEVEL=DEBUG` günlükleri belge metni içerebilir. Paylaşmadan önce PDF metnini, API anahtarlarını ve kişisel verileri çıkarın.
       render: shell
