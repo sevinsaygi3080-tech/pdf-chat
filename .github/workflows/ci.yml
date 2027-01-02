@@ -101,3 +101,6 @@ jobs:
         env:
           PDFCHAT_CI_BENCHMARK: "0"
         run: bash scripts/ci_yerel.sh duman
+
+      - name: Verify third-party notices
+        run: .venv/bin/python scripts/lisans_bildirimi_uret.py --kontrol

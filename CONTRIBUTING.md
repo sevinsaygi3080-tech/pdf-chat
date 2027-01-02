@@ -44,6 +44,12 @@ python3 scripts/manifest_guncelle.py --degisenler
 python3 scripts/paket_dogrula.py
 ```
 
+Lisans bildirimlerinin kurulu paket meta verisiyle uyumlu olduğunu doğrulayın:
+
+```bash
+.venv/bin/python scripts/lisans_bildirimi_uret.py --kontrol
+```
+
 ## Katkı kuralları
 
 - Değişiklikleri küçük ve odaklı pull request'ler halinde gönderin.

@@ -58,3 +58,12 @@ def test_github_ci_pinli_arac_dosyasini_kullanir():
         in ci_yerel
     )
     assert "pip install -q --ignore-installed ruff" not in ci_yerel
+
+
+def test_github_ci_lisans_bildirimi_kapisi():
+    ayar = yaml.safe_load(
+        (KOK / ".github" / "workflows" / "ci.yml").read_text(
+            encoding="utf-8"))
+    komutlar = list(_komutlar(ayar["jobs"]["validate"]["steps"]))
+    satirlar = [satir.strip() for k in komutlar for satir in k.splitlines()]
+    assert ".venv/bin/python scripts/lisans_bildirimi_uret.py --kontrol" in satirlar
