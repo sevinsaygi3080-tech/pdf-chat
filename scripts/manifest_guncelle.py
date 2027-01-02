@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -76,19 +75,18 @@ def _status_yollari(kok: Path, metin: str) -> set[str]:
 def _degisenler(kok: Path) -> list[str]:
     """Git'te değişen/yeni/silinen yollar (repoya göreli)."""
     yollar: set[str] = set()
-    git = shutil.which("git") or "git"
     try:
         durum = subprocess.run(
-            [git, "status", "--porcelain=v1", "-z"], cwd=kok,
-            capture_output=True, text=True, timeout=30)
+            ["git", "status", "--porcelain=v1", "-z"],  # noqa: S607
+            cwd=kok, capture_output=True, text=True, timeout=30)
         if durum.returncode == 0:
             yollar.update(_status_yollari(kok, durum.stdout))
     except Exception:
         pass
     try:
         fark = subprocess.run(
-            [git, "diff", "--name-only", "HEAD"], cwd=kok,
-            capture_output=True, text=True, timeout=30)
+            ["git", "diff", "--name-only", "HEAD"],  # noqa: S607
+            cwd=kok, capture_output=True, text=True, timeout=30)
         if fark.returncode == 0:
             yollar.update(s.strip() for s in fark.stdout.splitlines()
                           if s.strip())
