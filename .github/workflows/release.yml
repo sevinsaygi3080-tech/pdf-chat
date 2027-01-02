@@ -455,11 +455,10 @@ jobs:
             echo "HATA: etiket uzakta taşınmış ($ETIKET): $uzak != $ETIKET_COMMIT" >&2
             exit 1
           fi
-          if [[ "$TASLAK" == "true" ]]; then
-            python3 scripts/release_dogrula.py "$ETIKET" \
-              --dosya-dizini release-dosyalari --taslak
-          else
+          python3 scripts/release_dogrula.py "$ETIKET" \
+            --dosya-dizini release-dosyalari --taslak
+          if [[ "$TASLAK" != "true" ]]; then
             gh release edit "$ETIKET" --draft=false
-            python3 scripts/release_dogrula.py "$ETIKET" \
-              --dosya-dizini release-dosyalari
+            gh release view "$ETIKET" --json isDraft --jq '.isDraft' \
+              | grep -Fxq false
           fi

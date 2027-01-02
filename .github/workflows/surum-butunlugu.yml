@@ -43,6 +43,14 @@ jobs:
           echo "etiket=$etiket" >> "$GITHUB_OUTPUT"
           echo "Doğrulanacak sürüm: $etiket"
 
+      - name: Sürüm kaynak revizyonunu çek
+        env:
+          ETIKET: ${{ steps.etiket.outputs.etiket }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/$ETIKET:refs/tags/$ETIKET"
+          git checkout --detach "$ETIKET"
+
       - name: Sürüm bütünlüğünü doğrula
         env:
           GH_TOKEN: ${{ github.token }}

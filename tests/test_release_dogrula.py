@@ -19,11 +19,18 @@ def _hazirla(tmp_path: Path):
     ozet = hashlib.sha256(b"icerik").hexdigest()
     sha = dizin / "paket.bin.sha256"
     sha.write_text(f"{ozet}  paket.bin\n", encoding="utf-8")
+    win = dizin / "pdf-chat-1.2.3-windows-x86_64.zip"
+    with zipfile.ZipFile(win, "w") as zf:
+        zf.writestr("_internal/LICENSE", (ROOT / "LICENSE").read_bytes())
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md",
+                    (ROOT / "THIRD_PARTY_NOTICES.md").read_bytes())
     varliklar = [
         {"name": "paket.bin", "size": paket.stat().st_size,
          "state": "uploaded", "digest": f"sha256:{ozet}"},
         {"name": "paket.bin.sha256", "size": sha.stat().st_size,
          "state": "uploaded", "digest": f"sha256:{mod._sha256(sha)}"},
+        {"name": win.name, "size": win.stat().st_size,
+         "state": "uploaded", "digest": f"sha256:{mod._sha256(win)}"},
     ]
     release = {"tag_name": "v1.2.3", "draft": False, "assets": varliklar}
     return dizin, release, varliklar
@@ -36,7 +43,9 @@ def _dogrula(dizin, release, **kwargs):
 
 def test_dogrulama_basarili(tmp_path):
     dizin, release, _ = _hazirla(tmp_path)
-    assert _dogrula(dizin, release) == ["paket.bin", "paket.bin.sha256"]
+    assert _dogrula(dizin, release) == [
+        "paket.bin", "paket.bin.sha256",
+        "pdf-chat-1.2.3-windows-x86_64.zip"]
 
 
 def test_eksik_asset_reddedilir(tmp_path):
@@ -93,8 +102,9 @@ def test_indirme_kontrolu_tum_assetleri_dener(tmp_path):
     dizin, release, _ = _hazirla(tmp_path)
     kontrol = []
     _dogrula(dizin, release, indirme_kontrol=kontrol.append)
-    assert len(kontrol) == 2
-    assert {a["name"] for a in kontrol} == {"paket.bin", "paket.bin.sha256"}
+    assert len(kontrol) == 3
+    assert {a["name"] for a in kontrol} == {
+        "paket.bin", "paket.bin.sha256", "pdf-chat-1.2.3-windows-x86_64.zip"}
 
 
 def test_indirme_kontrolu_hatasi_dogrulamayi_duser(tmp_path):
@@ -132,7 +142,9 @@ def test_taslak_release_etiket_ucu_bulunamazsa_listeden_bulunur(tmp_path):
         return [{"tag_name": "baska", "draft": True}, release]
 
     assert mod.dogrula("v1.2.3", dizin, repo="o/r", taslak=True,
-                       api_get=api_get) == ["paket.bin", "paket.bin.sha256"]
+                       api_get=api_get) == [
+        "paket.bin", "paket.bin.sha256",
+        "pdf-chat-1.2.3-windows-x86_64.zip"]
 
 
 def test_windows_zip_lisanslari_dogrulanir(tmp_path, monkeypatch):
@@ -173,7 +185,8 @@ def test_appimage_smoke_lisanslari_dogrular(tmp_path, monkeypatch):
         "exit 0\n",
         encoding="utf-8")
     appimage.chmod(0o755)
-    mod._appimage_smoke(appimage)
+    monkeypatch.chdir(tmp_path)
+    mod._appimage_smoke(Path("fake.AppImage"))
 
 
 def test_appimage_smoke_lisans_eksikse_reddedilir(tmp_path, monkeypatch):
@@ -196,3 +209,47 @@ def test_appimage_smoke_lisans_eksikse_reddedilir(tmp_path, monkeypatch):
     appimage.chmod(0o755)
     with pytest.raises(mod.DogrulamaHatasi, match="lisans dosyası yok"):
         mod._appimage_smoke(appimage)
+
+
+def test_windows_zip_eksikse_reddedilir(tmp_path):
+    dizin, release, varliklar = _hazirla(tmp_path)
+    hedef = "pdf-chat-1.2.3-windows-x86_64.zip"
+    (dizin / hedef).unlink()
+    varliklar[:] = [v for v in varliklar if v["name"] != hedef]
+    with pytest.raises(mod.DogrulamaHatasi, match="Windows EXE zip eksik"):
+        _dogrula(dizin, release)
+
+
+def test_zip_lisans_boyut_siniri(tmp_path, monkeypatch):
+    kaynak = tmp_path / "kaynak"
+    kaynak.mkdir()
+    (kaynak / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    (kaynak / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "KOK", kaynak)
+    zip_yolu = tmp_path / "buyuk.zip"
+    with zipfile.ZipFile(zip_yolu, "w") as zf:
+        zf.writestr("_internal/LICENSE", b"x" * (mod._ZIP_LISANS_SINIRI + 1))
+        zf.writestr("_internal/THIRD_PARTY_NOTICES.md", "# NOTICES\n")
+    with pytest.raises(mod.DogrulamaHatasi, match="çok büyük"):
+        mod._exe_zip_lisans_dogrula(zip_yolu)
+
+
+def test_appimage_lisans_symlinki_reddedilir(tmp_path, monkeypatch):
+    kaynak = tmp_path / "kaynak"
+    kaynak.mkdir()
+    (kaynak / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    (kaynak / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    kok = tmp_path / "squashfs-root"
+    hedef = kok / "usr" / "share" / "doc" / "pdf-chat"
+    hedef.mkdir(parents=True)
+    (hedef / "THIRD_PARTY_NOTICES.md").write_text(
+        "# NOTICES\n", encoding="utf-8")
+    (hedef / "LICENSE").symlink_to(kaynak / "LICENSE")
+    monkeypatch.setattr(mod, "KOK", kaynak)
+    with pytest.raises(mod.DogrulamaHatasi, match="sembolik bağlantı"):
+        mod._lisanslari_dogrula(kok, {
+            "usr/share/doc/pdf-chat/LICENSE": "LICENSE",
+            "usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
+        })
