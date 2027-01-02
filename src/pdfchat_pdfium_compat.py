@@ -624,8 +624,9 @@ class _Sayfa:
             raise RuntimeError("metin nesnesi ayarlanamadı")
         x, y = float(point[0]), float(point[1])
         raw.FPDFPageObj_Transform(nesne, 1, 0, 0, 1, x, self.rect.height - y)
-        if not raw.FPDFPage_InsertObject(self._sayfa.raw, nesne):
-            raise RuntimeError("metin nesnesi sayfaya eklenemedi")
+        # FPDFPage_InsertObject is void in PDFium (no status to check); call it
+        # directly so both return-contract builds reach content generation.
+        raw.FPDFPage_InsertObject(self._sayfa.raw, nesne)
         raw.FPDFPage_GenerateContent(self._sayfa.raw)
 
     # ── aday-91 F3: render ──
