@@ -3,8 +3,6 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import lisans_bildirimi_uret as mod  # noqa: E402
@@ -40,10 +38,13 @@ def _kurulum(tmp_path):
             "kok", "1.0", ifade="MIT",
             gereksinimler=[
                 'ara>=1; python_version >= "3.0"',
+                'winpak; sys_platform == "win32"',
                 'ekstra; extra == "x"',
             ]),
         "ara": _Dist("ara", "2.0", lisans="BSD-3-Clause"),
-        "opsiyonel": _Dist("opsiyonel", "3.0", lisans="Apache-2.0"),
+        "opsiyonel": _Dist("opsiyonel", "3.0", lisans="Apache-2.0",
+                           gereksinimler=["opsiyonel-alt>=1"]),
+        "opsiyonel-alt": _Dist("opsiyonel-alt", "4.0", ifade="ISC"),
     }
 
     def dist_fn(ad):
@@ -55,23 +56,40 @@ def _kurulum(tmp_path):
     return dist_fn
 
 
-def test_icerik_gecisli_bagimliligi_ve_istege_baglilari_icerir(tmp_path):
+def test_icerik_gecisli_bagimliligi_ve_windows_bagimliligi_icerir(tmp_path):
     metin = mod.icerik_uret(tmp_path, _kurulum(tmp_path))
     zorunlu, istege = metin.split("## İsteğe bağlı", 1)
     assert "| kok | MIT |" in zorunlu
     assert "| ara | BSD-3-Clause |" in zorunlu
+    assert "| winpak | (meta-verisi-boş) |" in zorunlu
     assert "ekstra" not in zorunlu
     assert "AGPL" not in zorunlu
     assert "| opsiyonel | Apache-2.0 |" in istege
+    assert "| opsiyonel-alt | ISC |" in istege
     assert "| fpdf2 | LGPL-3.0-only |" in istege
     assert "AGPL NOTU" in istege and "pymupdf4llm" in istege
 
 
-def test_sbom_paketleri_gecisli_bagimliligi_icerir(tmp_path):
-    paketler = mod.sbom_paketleri(tmp_path, _kurulum(tmp_path))
-    adlar = {p["ad"] for p in paketler}
-    assert {"kok", "ara", "opsiyonel"} <= adlar
-    assert "ekstra" not in adlar
+def test_hucre_aktif_markdown_baglantilarini_kacirir(tmp_path):
+    (tmp_path / "requirements.txt").write_text("kotu>=1\n", encoding="utf-8")
+    (tmp_path / "requirements-optional.txt").write_text("", encoding="utf-8")
+    dag = {
+        "kotu": _Dist(
+            "kotu", "1.0",
+            lisans="[fishing](https://ornek.invalid) <img src=x> `x` *a*"),
+    }
+
+    def dist_fn(ad):
+        try:
+            return dag[ad]
+        except KeyError as hata:
+            raise metadata.PackageNotFoundError(ad) from hata
+
+    metin = mod.icerik_uret(tmp_path, dist_fn)
+    assert "[fishing]" not in metin
+    assert "<img" not in metin
+    assert "&#91;fishing&#93;" in metin
+    assert "&lt;img" in metin
 
 
 def test_kontrol_bayat_dosyayi_reddeder(tmp_path):
@@ -84,8 +102,3 @@ def test_kontrol_bayat_dosyayi_reddeder(tmp_path):
         mod.icerik_uret(tmp_path, dist_fn), encoding="utf-8")
     uygun, fark = mod.kontrol(tmp_path, dist_fn)
     assert uygun and fark == ""
-
-
-def test_yerel_bilesenler_bos_degil():
-    adlar = {b["ad"] for b in mod.yerel_bilesenler()}
-    assert {"python", "tcl-tk", "dejavu-fonts"} <= adlar

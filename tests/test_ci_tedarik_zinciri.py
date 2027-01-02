@@ -65,5 +65,5 @@ def test_github_ci_lisans_bildirimi_kapisi():
         (KOK / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"))
     komutlar = list(_komutlar(ayar["jobs"]["validate"]["steps"]))
-    assert any("scripts/lisans_bildirimi_uret.py --kontrol" in k
-               for k in komutlar)
+    satirlar = [satir.strip() for k in komutlar for satir in k.splitlines()]
+    assert ".venv/bin/python scripts/lisans_bildirimi_uret.py --kontrol" in satirlar

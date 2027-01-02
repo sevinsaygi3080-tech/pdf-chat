@@ -41,7 +41,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | tiktoken | MIT License |
 | tkinterdnd2 | MIT License |
 | tkinterweb | MIT |
-| tomli_w | MIT License |
+| tomli&#95;w | MIT License |
 | zeyrek | MIT |
 
 ### Geçişli
@@ -59,6 +59,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | click | BSD-3-Clause |
 | cloudpathlib | MIT License |
 | cloudpickle | BSD-3-Clause |
+| colorama | BSD-3-Clause |
 | confection | MIT |
 | cryptography | Apache-2.0 OR BSD-3-Clause |
 | cymem | MIT |
@@ -74,7 +75,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | httpcore2 | BSD-3-Clause |
 | httpx | BSD-3-Clause |
 | httpx2 | BSD-3-Clause AND MIT |
-| huggingface_hub | Apache-2.0 |
+| huggingface&#95;hub | Apache-2.0 |
 | idna | BSD-3-Clause |
 | jaraco.classes | MIT License |
 | jaraco.context | MIT |
@@ -94,11 +95,12 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | packaging | Apache-2.0 OR BSD-2-Clause |
 | preshed | MIT |
 | protobuf | BSD-3-Clause |
-| py_rust_stemmers | MIT |
+| py&#95;rust&#95;stemmers | MIT |
 | pycparser | BSD-3-Clause |
 | pydantic | MIT |
-| pydantic_core | MIT |
+| pydantic&#95;core | MIT |
 | Pygments | BSD-2-Clause |
+| pywin32-ctypes | BSD-3-Clause |
 | PyYAML | MIT |
 | regex | Apache-2.0 AND CNRI-Python |
 | rich | MIT |
@@ -106,7 +108,7 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | SecretStorage | BSD-3-Clause |
 | setuptools | MIT |
 | shellingham | ISC License |
-| smart_open | MIT |
+| smart&#95;open | MIT |
 | soupsieve | MIT |
 | spacy-legacy | MIT |
 | spacy-loggers | MIT |
@@ -118,22 +120,44 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | truststore | MIT |
 | typer | MIT |
 | types-requests | Apache-2.0 |
-| typing_extensions | PSF-2.0 |
+| typing&#95;extensions | PSF-2.0 |
 | typing-inspection | MIT |
 | urllib3 | MIT |
 | wasabi | MIT |
 | weasel | MIT |
+| win32-setctime | MIT |
 | wrapt | BSD-2-Clause |
 
 ## Paketlenen ikili bileşenler
 
+Linux AppImage ve Windows EXE'ye giren çekirdek bileşenler aşağıdadır.
+Paylaşımlı kitaplıklar platforma göre değişebilir; yalnız paketlenenler
+dağıtılır.
+
 | Bileşen | Lisans | Not |
 |---|---|---|
-| python | Python Software Foundation License (PSF-2.0) | Çalışma zamanı |
+| python | Python Software Foundation License (PSF-2.0) | Çekirdek çalışma zamanı |
 | tcl-tk | BSD benzeri (Tcl/Tk) | Tk arayüzü |
 | dejavu-fonts | Bitstream Vera / DejaVu | Yazı tipleri |
-| tesseract-ocr | Apache-2.0 | İsteğe bağlı OCR |
-| poppler | GPL-2.0-or-later | İsteğe bağlı OCR araçları |
+| libX11 | MIT | AppImage paylaşımlı kitaplık |
+| libXext | MIT | AppImage paylaşımlı kitaplık |
+| libXrender | MIT | AppImage paylaşımlı kitaplık |
+| libXft | MIT | AppImage paylaşımlı kitaplık |
+| libfontconfig | MIT benzeri | AppImage paylaşımlı kitaplık |
+| libfreetype | FreeType License (FTL) veya GPL-2.0 | AppImage paylaşımlı kitaplık |
+| libGL | MIT | AppImage paylaşımlı kitaplık |
+| libglib-2.0 | LGPL-2.1-or-later | AppImage paylaşımlı kitaplık |
+| libgomp | GPL-3.0-or-later (GCC Runtime Library Exception) | AppImage paylaşımlı kitaplık |
+
+## OCR sistem araçları
+
+Bu araçlar yalnız OCR etkinleştirilerek derlendiğinde paketlenir;
+varsayılan derlemede bulunmaz.
+
+| Bileşen | Lisans | Not |
+|---|---|---|
+| tesseract-ocr | Apache-2.0 | Yalnız OCR etkin derlemede paketlenir |
+| poppler | GPL-2.0-or-later | Yalnız OCR etkin derlemede paketlenir |
 
 ## İsteğe bağlı bağımlılıklar (requirements-optional.txt — yalnız istekle kurulur)
 
@@ -148,9 +172,16 @@ python3 scripts/lisans_bildirimi_uret.py --kontrol
 | pytesseract | Apache-2.0 |
 | rapidfuzz | MIT |
 
+### Geçişli
+
+| Paket | Lisans |
+|---|---|
+| pymupdf | AGPL-3.0 (veya Artifex ticari lisansı) |
+| pymupdf-layout | AGPL-3.0 (PyMuPDF bileşeni) |
+
 ### AGPL NOTU
 
 İsteğe bağlı listede AGPL bileşen vardır ve bunlar yalnız kullanıcı
-bilinçli olarak kurarsa ortamda bulunur: `pymupdf4llm` (kendi
-bağımlılığı **PyMuPDF — AGPL-3.0**) ve `EbookLib` (**AGPLv3+**).
+bilinçli olarak kurarsa ortamda bulunur: `pymupdf4llm` ve bağımlılığı
+**PyMuPDF — AGPL-3.0** ile `EbookLib` (**AGPLv3+**).
 Zorunlu bağımlılık ağacında AGPL bileşen yoktur.

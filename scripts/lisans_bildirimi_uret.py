@@ -23,29 +23,69 @@ CIKTI = KOK / "THIRD_PARTY_NOTICES.md"
 _ISTEK = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)([<>=!~].*)?$")
 _AD = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)")
 
-# İsteğe bağlı/lisans meta verisi eksik kalan bilinen paketler için yedek.
+# Kurulu meta verisi eksik veya isteğe bağlı ortamda bulunmayan paketler için
+# yedek lisans bilgisi. Yeni bir paket eklendiğinde burayı güncelleyin.
 _YEDEK_LISANS = {
     "pymupdf4llm": "AGPL-3.0 (PyMuPDF bağımlılığı)",
+    "pymupdf": "AGPL-3.0 (veya Artifex ticari lisansı)",
     "pymupdf-layout": "AGPL-3.0 (PyMuPDF bileşeni)",
     "fpdf2": "LGPL-3.0-only",
     "pytesseract": "Apache-2.0",
     "rapidfuzz": "MIT",
     "ebooklib": "AGPLv3+",
     "py-rust-stemmers": "MIT",
+    "colorama": "BSD-3-Clause",
+    "pywin32-ctypes": "BSD-3-Clause",
+    "win32-setctime": "MIT",
 }
 
-_YEREL_BILESENLER = (
+_ISTEGE_GECISLI = {
+    "pymupdf": "AGPL-3.0 (veya Artifex ticari lisansı)",
+    "pymupdf-layout": "AGPL-3.0 (PyMuPDF bileşeni)",
+}
+
+_CEKIRDEK_BILESENLER = (
     ("python", "Python Software Foundation License (PSF-2.0)",
-     "Çalışma zamanı"),
+     "Çekirdek çalışma zamanı"),
     ("tcl-tk", "BSD benzeri (Tcl/Tk)", "Tk arayüzü"),
     ("dejavu-fonts", "Bitstream Vera / DejaVu", "Yazı tipleri"),
-    ("tesseract-ocr", "Apache-2.0", "İsteğe bağlı OCR"),
-    ("poppler", "GPL-2.0-or-later", "İsteğe bağlı OCR araçları"),
+    ("libX11", "MIT", "AppImage paylaşımlı kitaplık"),
+    ("libXext", "MIT", "AppImage paylaşımlı kitaplık"),
+    ("libXrender", "MIT", "AppImage paylaşımlı kitaplık"),
+    ("libXft", "MIT", "AppImage paylaşımlı kitaplık"),
+    ("libfontconfig", "MIT benzeri", "AppImage paylaşımlı kitaplık"),
+    ("libfreetype", "FreeType License (FTL) veya GPL-2.0", "AppImage paylaşımlı kitaplık"),
+    ("libGL", "MIT", "AppImage paylaşımlı kitaplık"),
+    ("libglib-2.0", "LGPL-2.1-or-later", "AppImage paylaşımlı kitaplık"),
+    ("libgomp", "GPL-3.0-or-later (GCC Runtime Library Exception)",
+     "AppImage paylaşımlı kitaplık"),
 )
+
+_OCR_ARACLARI = (
+    ("tesseract-ocr", "Apache-2.0", "Yalnız OCR etkin derlemede paketlenir"),
+    ("poppler", "GPL-2.0-or-later", "Yalnız OCR etkin derlemede paketlenir"),
+)
+
+_HUCRE_TABLOSU = str.maketrans({
+    "|": r"\|",
+    "\\": r"\\",
+    "[": "&#91;",
+    "]": "&#93;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "`": "&#96;",
+    "*": "&#42;",
+    "_": "&#95;",
+    "~": "&#126;",
+})
 
 
 def _norm(ad: str) -> str:
     return re.sub(r"[-_.]+", "-", ad).lower()
+
+
+def _hucre(metin: str) -> str:
+    return str(metin).translate(_HUCRE_TABLOSU)
 
 
 def _dogrudan(yol: Path) -> list[str]:
@@ -69,30 +109,57 @@ def _kisalt(metin: str) -> str:
     return ilk[:97] + "..."
 
 
+def _hedef_ortamlari() -> list[dict[str, str]]:
+    linux = default_environment()
+    windows = dict(linux)
+    windows.update({
+        "os_name": "nt",
+        "sys_platform": "win32",
+        "platform_system": "Windows",
+        "platform_machine": "AMD64",
+        "platform_release": "10",
+        "platform_version": "10.0",
+    })
+    return [linux, windows]
+
+
+def _lisans_sec(ad: str, ifade: str, metin: str,
+                siniflar: list[str]) -> tuple[str, bool]:
+    ifade = (ifade or "").strip()
+    if ifade:
+        return ifade, True
+    metin = (metin or "").strip()
+    if (metin and metin.upper() not in {"UNKNOWN", "NONE"}
+            and not metin.startswith("Copyright") and len(metin) <= 80):
+        return _kisalt(metin), False
+    if siniflar:
+        return siniflar[-1].split(" :: ")[-1], False
+    if metin and not metin.startswith("Copyright"):
+        return _kisalt(metin), False
+    return _YEDEK_LISANS.get(_norm(ad), "(meta-verisi-boş)"), False
+
+
 def _lisans(ad: str, dist: object | None) -> str:
-    if dist is not None:
-        veri = dist.metadata
-        lexp = (veri.get("License-Expression") or "").strip()
-        if lexp:
-            return lexp
-        deger = (veri.get("License") or "").strip()
-        if (deger and deger.upper() not in {"UNKNOWN", "NONE"}
-                and not deger.startswith("Copyright") and len(deger) <= 80):
-            return _kisalt(deger)
-        siniflar = [
-            c for c in (veri.get_all("Classifier") or [])
-            if c.startswith("License ::")
-        ]
-        if siniflar:
-            return siniflar[-1].split(" :: ")[-1]
-        if deger and not deger.startswith("Copyright"):
-            return _kisalt(deger)
-    return _YEDEK_LISANS.get(_norm(ad), "(meta-verisi-boş)")
+    if dist is None:
+        return _YEDEK_LISANS.get(_norm(ad), "(meta-verisi-boş)")
+    veri = dist.metadata
+    siniflar = [
+        c for c in (veri.get_all("Classifier") or [])
+        if c.startswith("License ::")
+    ]
+    metin, _ = _lisans_sec(
+        ad,
+        veri.get("License-Expression") or "",
+        veri.get("License") or "",
+        siniflar,
+    )
+    return metin
 
 
 def _kapsam(dogrudan: list[str], dist_fn: Callable[[str], object]) -> dict:
     bulunan: dict[str, dict] = {}
     kuyruk = list(dogrudan)
+    ortamlar = _hedef_ortamlari()
     while kuyruk:
         ad = kuyruk.pop(0)
         anahtar = _norm(ad)
@@ -115,7 +182,8 @@ def _kapsam(dogrudan: list[str], dist_fn: Callable[[str], object]) -> dict:
                 if eslesme:
                     kuyruk.append(eslesme.group(1))
                 continue
-            if istek.marker and not istek.marker.evaluate(default_environment()):
+            if istek.marker and not any(
+                    istek.marker.evaluate(ortam) for ortam in ortamlar):
                 continue
             kuyruk.append(istek.name)
     return bulunan
@@ -126,7 +194,14 @@ def _tablo(satirlar: list[tuple[str, str]]) -> list[str]:
         return ["(yok)", ""]
     cikti = ["| Paket | Lisans |", "|---|---|"]
     for ad, lisans in satirlar:
-        cikti.append(f"| {ad} | {lisans.replace('|', '/')} |")
+        cikti.append(f"| {_hucre(ad)} | {_hucre(lisans)} |")
+    return cikti + [""]
+
+
+def _bilesen_tablosu(satirlar: tuple[tuple[str, str, str], ...]) -> list[str]:
+    cikti = ["| Bileşen | Lisans | Not |", "|---|---|---|"]
+    for ad, lisans, not_ in satirlar:
+        cikti.append(f"| {_hucre(ad)} | {_hucre(lisans)} | {_hucre(not_)} |")
     return cikti + [""]
 
 
@@ -145,20 +220,23 @@ def icerik_uret(kok: Path = KOK,
         if anahtar not in zorunlu_dogrudan:
             gecisli_tablo.append((kayit["ad"], _lisans(kayit["ad"], kayit["dist"])))
 
+    istege = _kapsam(istege_adlar, dist_fn)
+    istege_dogrudan = {_norm(ad) for ad in istege_adlar}
     istege_tablo = []
     for ad in sorted(istege_adlar, key=_norm):
         lisans = _YEDEK_LISANS.get(_norm(ad))
         if lisans is None:
-            try:
-                dist = dist_fn(ad)
-            except metadata.PackageNotFoundError:
-                dist = None
-            lisans = _lisans(ad, dist)
+            lisans = _lisans(ad, istege.get(_norm(ad), {}).get("dist"))
         istege_tablo.append((ad, lisans))
-
-    yerel = [
-        (ad, lisans, not_)
-        for ad, lisans, not_ in _YEREL_BILESENLER
+    istege_gecisli: dict[str, tuple[str, str]] = {}
+    for anahtar, kayit in istege.items():
+        if anahtar not in zorunlu and anahtar not in istege_dogrudan:
+            istege_gecisli[anahtar] = (
+                kayit["ad"], _lisans(kayit["ad"], kayit["dist"]))
+    for ad, lisans in _ISTEGE_GECISLI.items():
+        istege_gecisli[_norm(ad)] = (ad, lisans)
+    istege_gecisli_tablo = [
+        istege_gecisli[anahtar] for anahtar in sorted(istege_gecisli)
     ]
 
     satirlar = [
@@ -183,48 +261,34 @@ def icerik_uret(kok: Path = KOK,
         *_tablo(gecisli_tablo),
         "## Paketlenen ikili bileşenler",
         "",
-        "| Bileşen | Lisans | Not |",
-        "|---|---|---|",
-        *[f"| {ad} | {lisans} | {not_} |" for ad, lisans, not_ in yerel],
+        "Linux AppImage ve Windows EXE'ye giren çekirdek bileşenler aşağıdadır.",
+        "Paylaşımlı kitaplıklar platforma göre değişebilir; yalnız paketlenenler",
+        "dağıtılır.",
         "",
+        *_bilesen_tablosu(_CEKIRDEK_BILESENLER),
+        "## OCR sistem araçları",
+        "",
+        "Bu araçlar yalnız OCR etkinleştirilerek derlendiğinde paketlenir;",
+        "varsayılan derlemede bulunmaz.",
+        "",
+        *_bilesen_tablosu(_OCR_ARACLARI),
         "## İsteğe bağlı bağımlılıklar (requirements-optional.txt — yalnız istekle kurulur)",
         "",
         "### Doğrudan",
         "",
         *_tablo(istege_tablo),
+        "### Geçişli",
+        "",
+        *_tablo(istege_gecisli_tablo),
         "### AGPL NOTU",
         "",
         "İsteğe bağlı listede AGPL bileşen vardır ve bunlar yalnız kullanıcı",
-        "bilinçli olarak kurarsa ortamda bulunur: `pymupdf4llm` (kendi",
-        "bağımlılığı **PyMuPDF — AGPL-3.0**) ve `EbookLib` (**AGPLv3+**).",
+        "bilinçli olarak kurarsa ortamda bulunur: `pymupdf4llm` ve bağımlılığı",
+        "**PyMuPDF — AGPL-3.0** ile `EbookLib` (**AGPLv3+**).",
         "Zorunlu bağımlılık ağacında AGPL bileşen yoktur.",
         "",
     ]
     return "\n".join(satirlar)
-
-
-def sbom_paketleri(kok: Path = KOK,
-                   dist_fn: Callable[[str], object] = metadata.distribution) -> list[dict[str, str]]:
-    zorunlu = _dogrudan(kok / "requirements.txt")
-    istege = _dogrudan(kok / "requirements-optional.txt")
-    kapsam = _kapsam(zorunlu + istege, dist_fn)
-    sonuc = []
-    for _, kayit in sorted(kapsam.items()):
-        dist = kayit["dist"]
-        surum = dist.version if dist is not None else "bilinmiyor"
-        sonuc.append({
-            "ad": kayit["ad"],
-            "surum": surum,
-            "lisans": _lisans(kayit["ad"], dist),
-        })
-    return sonuc
-
-
-def yerel_bilesenler() -> list[dict[str, str]]:
-    return [
-        {"ad": ad, "lisans": lisans, "not": not_}
-        for ad, lisans, not_ in _YEREL_BILESENLER
-    ]
 
 
 def kontrol(kok: Path = KOK,
