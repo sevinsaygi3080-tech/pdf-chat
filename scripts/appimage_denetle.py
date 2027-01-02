@@ -33,6 +33,9 @@ ZORUNLU_YOLLAR = (
     "usr/share/pdfchat/nltk-data/corpora/stopwords/turkish",
     "usr/share/tiktoken/9b5ad71b2ce5302211f9c61530b329a4922fc6a4",
     "usr/share/pdfchat/migrate-data-dirs",
+    "usr/share/doc/pdf-chat/LICENSE",
+    "usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md",
+    "usr/share/metainfo/pdf-chat.appdata.xml",
 )
 
 
@@ -52,6 +55,18 @@ def icerik_denetle(kok: Path) -> None:
     eksik = [yol for yol in ZORUNLU_YOLLAR if not (kok / yol).exists()]
     if eksik:
         raise DenetimHatasi("AppImage zorunlu dosyaları eksik: " + ", ".join(eksik))
+    lisans = (kok / "usr/share/doc/pdf-chat/LICENSE").read_text(
+        encoding="utf-8", errors="replace")
+    if "MIT License" not in lisans or "Copyright (c) 2026-2027 VEDAT ŞAHBAZ" not in lisans:
+        raise DenetimHatasi("AppImage LICENSE dosyası MIT metnini içermiyor")
+    bildirim = (kok / "usr/share/doc/pdf-chat/THIRD_PARTY_NOTICES.md").read_text(
+        encoding="utf-8", errors="replace")
+    if "THIRD PARTY NOTICES" not in bildirim:
+        raise DenetimHatasi("AppImage THIRD_PARTY_NOTICES.md geçerli değil")
+    metainfo = (kok / "usr/share/metainfo/pdf-chat.appdata.xml").read_text(
+        encoding="utf-8", errors="replace")
+    if "<project_license>MIT</project_license>" not in metainfo:
+        raise DenetimHatasi("AppImage AppStream lisansı MIT değil")
     pycache = sorted(
         str(yol.relative_to(kok)) for yol in kok.rglob("__pycache__")
         if yol.is_dir())
