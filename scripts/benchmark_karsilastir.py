@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +15,12 @@ def _yukle(yol: Path) -> dict[str, Any]:
     veri = json.loads(yol.read_text(encoding="utf-8"))
     if not isinstance(veri, dict):
         raise ValueError(f"{yol}: JSON nesnesi bekleniyordu")
+    kapilar = veri.get("kapilar")
+    if not isinstance(kapilar, dict):
+        raise ValueError(f"{yol}: 'kapilar' alanı JSON nesnesi olmalı")
+    for ad, kayit in kapilar.items():
+        if not isinstance(ad, str) or not isinstance(kayit, dict):
+            raise ValueError(f"{yol}: kapı girdisi JSON nesnesi olmalı: {ad!r}")
     return veri
 
 
@@ -95,6 +104,45 @@ def tablo_markdown(
     )
 
 
+def _calisan_kosucu_mu(yol: Path) -> bool:
+    kilit = yol.parent / ".kilit"
+    if not kilit.exists():
+        return False
+    try:
+        import fcntl
+    except ImportError:
+        return False
+    try:
+        with kilit.open("r", encoding="utf-8") as dosya:
+            try:
+                fcntl.flock(dosya, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            finally:
+                try:
+                    fcntl.flock(dosya, fcntl.LOCK_UN)
+                except OSError:
+                    pass
+    except OSError:
+        return False
+    return False
+
+
+def _yaz_atomik(yol: Path, metin: str) -> None:
+    gecici: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=yol.parent,
+            prefix=f".{yol.name}.", suffix=".tmp", delete=False,
+        ) as dosya:
+            gecici = Path(dosya.name)
+            dosya.write(metin + "\n")
+        os.replace(gecici, yol)
+    finally:
+        if gecici is not None and gecici.exists():
+            gecici.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--onceki", type=Path, required=True, help="önceki sonuc.json")
@@ -102,11 +150,30 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cikti", type=Path, help="Markdown tablosunun yazılacağı dosya")
     args = ap.parse_args(argv)
 
-    eski = _yukle(args.onceki)
-    yeni = _yukle(args.guncel)
+    eski_yolu = args.onceki.resolve()
+    yeni_yolu = args.guncel.resolve()
+    if args.cikti:
+        cikti_yolu = args.cikti.resolve()
+        if cikti_yolu in {eski_yolu, yeni_yolu}:
+            print(
+                "Hata: --cikti girdi dosyalarından biriyle aynı olamaz",
+                file=sys.stderr,
+            )
+            return 2
+    for etiket, yol in (("önceki", eski_yolu), ("güncel", yeni_yolu)):
+        if _calisan_kosucu_mu(yol):
+            print(
+                f"Hata: {etiket} benchmark sonucu hâlâ yazılıyor ({yol}); "
+                "koşum bitince tekrar deneyin.",
+                file=sys.stderr,
+            )
+            return 2
+
+    eski = _yukle(eski_yolu)
+    yeni = _yukle(yeni_yolu)
     metin = tablo_markdown(eski, yeni, karsilastir(eski, yeni))
     if args.cikti:
-        args.cikti.write_text(metin + "\n", encoding="utf-8")
+        _yaz_atomik(args.cikti, metin)
     else:
         print(metin)
     return 0

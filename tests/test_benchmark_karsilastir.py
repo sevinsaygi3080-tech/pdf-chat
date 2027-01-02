@@ -5,6 +5,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pytest
+
 YOL = Path(__file__).resolve().parents[1] / "scripts" / "benchmark_karsilastir.py"
 spec = importlib.util.spec_from_file_location("benchmark_karsilastir", YOL)
 karsilastirici = importlib.util.module_from_spec(spec)
@@ -69,3 +71,57 @@ def test_bozuk_json_hata_verir(tmp_path):
         assert "JSON nesnesi" in str(exc)
     else:
         raise AssertionError("bozuk JSON hata vermeliydi")
+
+
+@pytest.mark.parametrize("veri", [
+    {},
+    {"kapilar": []},
+    {"kapilar": {"synthetic_qa": 5}},
+])
+def test_gecersiz_sema_hata_verir(tmp_path, veri):
+    yol = tmp_path / "bozuk.json"
+    yol.write_text(json.dumps(veri), encoding="utf-8")
+    with pytest.raises(ValueError):
+        karsilastirici._yukle(yol)
+
+
+def test_cikti_girdiyle_ayni_olamaz(tmp_path, capsys):
+    veri = _sonuc("v1", {"synthetic_qa": {"durum": "gecti", "saniye": 1.0}})
+    yol = tmp_path / "sonuc.json"
+    yol.write_text(json.dumps(veri), encoding="utf-8")
+
+    assert karsilastirici.main(
+        ["--onceki", str(yol), "--guncel", str(yol), "--cikti", str(yol)]
+    ) == 2
+    assert "--cikti" in capsys.readouterr().err
+    assert json.loads(yol.read_text(encoding="utf-8")) == veri
+
+
+def test_calisan_benchmark_varken_reddeder(tmp_path, capsys):
+    fcntl = pytest.importorskip("fcntl")
+    veri = _sonuc("v1", {"synthetic_qa": {"durum": "gecti", "saniye": 1.0}})
+    eski = tmp_path / "onceki.json"
+    yeni = tmp_path / "guncel.json"
+    eski.write_text(json.dumps(veri), encoding="utf-8")
+    yeni.write_text(json.dumps(veri), encoding="utf-8")
+    with (tmp_path / ".kilit").open("w", encoding="utf-8") as kilit:
+        fcntl.flock(kilit, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        assert karsilastirici.main(
+            ["--onceki", str(eski), "--guncel", str(yeni)]
+        ) == 2
+    assert "hâlâ yazılıyor" in capsys.readouterr().err
+
+
+def test_atomik_yazim_hedefi_korur(tmp_path, monkeypatch):
+    hedef = tmp_path / "tablo.md"
+    hedef.write_text("eski", encoding="utf-8")
+
+    def patlat(_kaynak, _hedef):
+        raise OSError("disk hatası")
+
+    monkeypatch.setattr(karsilastirici.os, "replace", patlat)
+    with pytest.raises(OSError):
+        karsilastirici._yaz_atomik(hedef, "yeni")
+
+    assert hedef.read_text(encoding="utf-8") == "eski"
+    assert not list(tmp_path.glob(".*.tmp"))
