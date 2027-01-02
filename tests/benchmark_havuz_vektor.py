@@ -229,6 +229,7 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
 
         # Kasayı diske yaz (aday-178 benchmarkıyla paylaşımlı kasa)
         _KASA.kaydet()
+        _kapsama_yaz(len(olculen))
 
         supurme: list[dict] = []
         if "--sweep" in sys.argv[1:]:
