@@ -173,28 +173,51 @@ def _tek_kosum(ciftler: list[dict], metinler: dict[str, str],
     }
 
 
+def _kapsam_ozeti(metinler: dict[str, str], ciftler: list[dict]) -> str:
+    ozet = hashlib.sha256()
+    for anahtar in sorted(metinler):
+        ozet.update(anahtar.encode("utf-8"))
+        ozet.update(b"\0")
+        ozet.update(metinler[anahtar].encode("utf-8"))
+        ozet.update(b"\0")
+    for cift in ciftler:
+        ozet.update(json.dumps(cift, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+        ozet.update(b"\0")
+    return ozet.hexdigest()
+
+
 def _kapsama_yolu() -> Path:
     return VEKTOR_OZBELLEK / "kapsama.json"
 
 
-def _kapsama_yaz(cift_sayisi: int) -> None:
+def _kapsama_yaz(cift_sayisi: int, kapsam: str) -> None:
     """Koşum-bitişi kapsama marker'ı: bu yapılandırmanın gömme ihtiyacı
     önbellektedir (model + M-kesiti + çift-kapsamı). W değişimi gömme
     kümesini değiştirmez (sinyal, gömme-listesinden SONRA harmanlanır)."""
     VEKTOR_OZBELLEK.mkdir(parents=True, exist_ok=True)
-    _kapsama_yolu().write_text(json.dumps({
-        "model": _model_adi(),
-        "M": ya._SEMANTIK_EN_COK,
-        "cift": cift_sayisi,
-    }, ensure_ascii=False), encoding="utf-8")
+    gecici = _kapsama_yolu().with_name(
+        f".{_kapsama_yolu().name}.{os.getpid()}.tmp"
+    )
+    try:
+        gecici.write_text(json.dumps({
+            "model": _model_adi(),
+            "M": ya._SEMANTIK_EN_COK,
+            "cift": cift_sayisi,
+            "kapsam": kapsam,
+        }, ensure_ascii=False), encoding="utf-8")
+        os.replace(gecici, _kapsama_yolu())
+    finally:
+        if gecici.exists():
+            gecici.unlink()
 
 
-def _kapsama_gecerli(cift_sayisi: int) -> bool:
+def _kapsama_gecerli(cift_sayisi: int, kapsam: str) -> bool:
     try:
         kayit = json.loads(_kapsama_yolu().read_text(encoding="utf-8"))
         return (kayit.get("model") == _model_adi()
                 and kayit.get("M") == ya._SEMANTIK_EN_COK
-                and int(kayit.get("cift", 0)) >= cift_sayisi)
+                and int(kayit.get("cift", 0)) >= cift_sayisi
+                and kayit.get("kapsam") == kapsam)
     except (OSError, ValueError, TypeError):
         return False
 
@@ -230,7 +253,8 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
     lemmatizer = bq._DeterministicLemmatizer()
     indeksler = {k: bg._indeks_kur(m) for k, m in metinler.items()}
 
-    if onbellek_ister and not _kapsama_gecerli(len(olculen)):
+    kapsam = _kapsam_ozeti(metinler, olculen)
+    if onbellek_ister and not _kapsama_gecerli(len(olculen), kapsam):
         return {"atlandi_onbellek": ["kapsama-marker-yok"], "cift_sayisi": len(olculen)}
 
     if taze:
@@ -250,7 +274,8 @@ def run_benchmark(kitap_suzgeci: set[str] | None = None,
         os.environ["PDFCHAT_ANLAM_SEMANTIK"] = "1"
         acik = _tek_kosum(olculen, metinler, sayfa_sayilari, indeksler, lemmatizer)
         sure_acik = time.time() - basla
-        _kapsama_yaz(len(olculen))
+        if kitap_suzgeci is None:
+            _kapsama_yaz(len(olculen), kapsam)
 
         tarama: list[dict] = []
         if "--tarama" in sys.argv[1:]:

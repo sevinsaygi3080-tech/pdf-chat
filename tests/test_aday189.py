@@ -98,6 +98,8 @@ def test_basarili_kosum_kapsama_markerini_yazar(monkeypatch, tmp_path):
 
     monkeypatch.setattr(bh, "_BellekKasa", _Kasa)
     rapor = bh.run_benchmark()
+    kapsam = bh._kapsam_ozeti({"k": "metin"}, [{"kitap": "k", "soru": "s"}])
     assert not rapor.get("atlandi_onbellek")
     assert bh._kapsama_yolu().is_file()
-    assert bh._kapsama_gecerli(1)
+    assert bh._kapsama_gecerli(1, kapsam)
+    assert not bh._kapsama_gecerli(1, "baska-kapsam")

@@ -1,7 +1,6 @@
 name: Benchmark kapıları
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: '0 4 * * 1'
 
@@ -21,6 +20,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           clean: false
+
+      - name: Clean untracked workspace files
+        run: git clean -ffdx -e tests/.anlam_vektor_cache -e tests/.fusion_vektor_cache
 
       - name: Set up Python venv
         run: |
