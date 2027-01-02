@@ -8,7 +8,7 @@ PDF Chat, PDF belgelerini masaüstü arayüzünde açıp içerikleri hakkında s
 
 | Platform | Paket / Package | Durum / Status |
 | --- | --- | --- |
-| Linux x86_64 | AppImage (GitHub Release) | Desteklenen / Supported |
+| Linux x86_64 (glibc ≥ 2.36) | AppImage (GitHub Release) | Desteklenen / Supported |
 | Linux x86_64 | `./pdf-chat.sh --run` (Docker + X11/XWayland) | Geliştirme / Development |
 | Windows x86_64 | `pdf-chat-<sürüm>-windows-x86_64.zip` | Deneysel / Experimental |
 
@@ -32,7 +32,7 @@ cd pdf-chat
 | --- | --- |
 | `./pdf-chat.sh --run` | Docker imajını hazırlar ve uygulamayı açar. |
 | `./pdf-chat.sh --appimage` | Linux AppImage üretir. |
-| `./pdf-chat.sh --exe` | Windows EXE paketini üretir (Docker + Wine). |
+| `./pdf-chat.sh --exe` | Windows EXE paketini üretir (önce `bash scripts/exe_site_hazirla.sh`; Docker + Wine). |
 | `./pdf-chat.sh --test` | Test paketini çalıştırır. |
 
 ## AppImage oluşturma
