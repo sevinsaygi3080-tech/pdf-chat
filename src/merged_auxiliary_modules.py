@@ -7299,6 +7299,7 @@ else:
     _pdf_cache = {}
 
 _path_cache_lock = threading.Lock()
+_pdf_read_lock = threading.Lock()
 
 
 def _get_cache_key(path: str) -> str:
@@ -7358,12 +7359,13 @@ def read_pdf_cached(path: str) -> tuple[str, int]:
         raise RuntimeError("PDF motoru yok!")
     # Never cache failures as empty documents; preserve blank page boundaries.
     try:
-        with fitz.open(path) as doc:
-            if doc.is_encrypted:
-                raise ValueError("PDF şifreli; şifresiz bir PDF kullanın")
-            text_parts = [f"--- Sayfa {i + 1} ---\n{page.get_text()}"
-                          for i, page in enumerate(doc)]
-            text, pages = "\f".join(text_parts), len(doc)
+        with _pdf_read_lock:
+            with fitz.open(path) as doc:
+                if doc.is_encrypted:
+                    raise ValueError("PDF şifreli; şifresiz bir PDF kullanın")
+                text_parts = [f"--- Sayfa {i + 1} ---\n{page.get_text()}"
+                              for i, page in enumerate(doc)]
+                text, pages = "\f".join(text_parts), len(doc)
         try:
             _, after_digest = _hash_pdf(path, lambda: False, before)
         except RuntimeError as exc:
