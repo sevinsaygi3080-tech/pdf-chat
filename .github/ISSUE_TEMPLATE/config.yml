@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Güvenlik açığı bildirimi
+    url: https://github.com/sevinsaygi3080-tech/pdf-chat/security/advisories/new
+    about: Lütfen güvenlik açıklarını herkese açık issue olarak paylaşmayın.

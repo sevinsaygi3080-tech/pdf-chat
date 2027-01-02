@@ -1,0 +1,58 @@
+name: Hata bildirimi
+description: Uygulama davranışı, kurulum veya paketleme sorunu bildirin.
+title: "[Hata]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Güvenlik açıkları için lütfen [SECURITY.md](../../SECURITY.md) adımlarını izleyin.
+  - type: textarea
+    id: ozet
+    attributes:
+      label: Hata özeti
+      description: Sorunu kısa ve açık biçimde anlatın.
+    validations:
+      required: true
+  - type: textarea
+    id: adimlar
+    attributes:
+      label: Yeniden üretme adımları
+      description: Sorunu tetikleyen adımları sırayla yazın.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: beklenen
+    attributes:
+      label: Beklenen davranış
+    validations:
+      required: true
+  - type: textarea
+    id: gerceklesen
+    attributes:
+      label: Gerçekleşen davranış
+      description: Hata mesajı veya ekran görüntüsü varsa ekleyin.
+    validations:
+      required: true
+  - type: textarea
+    id: ortam
+    attributes:
+      label: Ortam
+      description: İşletim sistemi, uygulama sürümü ve kullanılan paket biçimini yazın.
+      placeholder: |
+        İşletim sistemi:
+        Uygulama sürümü:
+        Paket biçimi: AppImage / Docker / Windows EXE
+        Sağlayıcı:
+    validations:
+      required: true
+  - type: textarea
+    id: gunlukler
+    attributes:
+      label: İlgili günlükler
+      description: Günlük parçalarını paylaşırken API anahtarı ve kişisel verileri çıkarın.
+      render: shell
