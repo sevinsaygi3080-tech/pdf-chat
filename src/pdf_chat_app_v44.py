@@ -22054,6 +22054,10 @@ class App(ctk.CTk):
         """
         data = load_session_compressed(fpath)
         if not data:
+            self._baslangic_uyarisi_bildir(
+                "error",
+                _ui_metin(_ui_dili(), "baslangic_oturum_yukleme_hatasi"),
+            )
             return False
 
         summary = self._summarize_session_for_prompt(data)
@@ -22372,6 +22376,11 @@ class App(ctk.CTk):
                         "name": Path(target).name,
                     }
                 self._start_restored_indexes(target, text, pages)
+            else:
+                self._baslangic_uyarisi_bildir(
+                    "error",
+                    _ui_metin(_ui_dili(), "pdf_bos"),
+                )
         except Exception as e:
             log.exception("Aktif PDF yükleme hatası: %s — %s", target, e)
             self._baslangic_uyarisi_bildir(
@@ -22418,6 +22427,7 @@ class App(ctk.CTk):
 
         if check_session:
             self._check_last_session()
+        self._baslangic_uyarilarini_goster(zorla=True)
 
     @staticmethod
     def _resolve_pdf_path(
@@ -25005,29 +25015,48 @@ class App(ctk.CTk):
         try:
             if _STARTUP_GUARD_FAILURES:
                 self._set_status(
-                    "error",
+                    "err",
                     _ui_metin(_ui_dili(), "baslangic_uyari").format(n=len(_STARTUP_GUARD_FAILURES)),
                     toast=False)
         except Exception as e:
             log.debug("Startup-guard uyarısı gösterilemedi: %s", e)
 
-    def _baslangic_uyarisi_goster(self, tur: str, mesaj: str) -> None:
+    def _baslangic_uyarilarini_goster(self, zorla: bool = False) -> None:
+        uyarilar = list(getattr(self, "_startup_uyarilari", []))
+        if not uyarilar or getattr(self, "_shutting_down", False):
+            return
+        if not zorla and getattr(self, "_status_version", 0) > getattr(
+            self, "_baslangic_uyarisi_surum", 0
+        ):
+            return
+        tur = "err" if any(t in ("err", "error") for t, _ in uyarilar) else "warn"
+        if len(uyarilar) == 1:
+            mesaj = uyarilar[0][1]
+        else:
+            mesaj = _ui_metin(_ui_dili(), "baslangic_uyarilari").format(n=len(uyarilar))
         try:
-            if not getattr(self, "_shutting_down", False):
-                self._set_status(tur, mesaj, toast=False)
+            self._set_status(tur, mesaj, toast=False)
         except Exception as e:
             log.debug("Başlangıç uyarısı gösterilemedi: %s", e)
 
     def _baslangic_uyarisi_bildir(self, tur: str, mesaj: str) -> None:
         try:
-            iscten_after(self, 0, self._baslangic_uyarisi_goster, tur, mesaj)
+            uyarilar = getattr(self, "_startup_uyarilari", None)
+            if uyarilar is None:
+                uyarilar = []
+                self._startup_uyarilari = uyarilar
+            if all(m != mesaj for _, m in uyarilar):
+                uyarilar.append((tur, mesaj))
+            self._baslangic_uyarisi_surum = getattr(self, "_status_version", 0)
+            iscten_after(self, 0, self._baslangic_uyarilarini_goster)
         except Exception as e:
             log.debug("Başlangıç uyarısı sıraya alınamadı: %s", e)
 
     def _sistem_preloader_sonuc_isle(self, results: dict[str, str]) -> None:
+        istege_bagli = {"GGUF model", "Çeviri paketleri (Argos)", "tiktoken blob"}
         hatalar = [
             ad for ad, durum in results.items()
-            if str(durum).startswith("başarısız")
+            if ad not in istege_bagli and str(durum).startswith("başarısız")
         ]
         if hatalar:
             self._baslangic_uyarisi_bildir(

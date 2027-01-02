@@ -397,6 +397,11 @@ METINLER: dict[str, dict[str, str]] = {
         "en": "The startup data check could not be completed — see the log for details.",
         "de": "Die Start-Datenprüfung konnte nicht abgeschlossen werden — Details im Protokoll.",
     },
+    "baslangic_uyarilari": {
+        "tr": "Başlangıç uyarıları: {n} sorun oluştu — ayrıntılar log'da.",
+        "en": "Startup warnings: {n} issues occurred — see the log for details.",
+        "de": "Startwarnungen: {n} Probleme aufgetreten — Details im Protokoll.",
+    },
     "oturum_yuklendi": {"tr": "Oturum yüklendi: {oid}...", "en": "Session loaded: {oid}...", "de": "Sitzung geladen: {oid}..."},
     "yuklendi_ozet": {"tr": "Yüklendi — {n} PDF, {t} mesaj", "en": "Loaded — {n} PDFs, {t} messages", "de": "Geladen — {n} PDFs, {t} Nachrichten"},
     "yerel_token_etiket": {"tr": "≡ Yerel işlem — token tahmini güncellenmedi", "en": "≡ Local job — token estimate not updated", "de": "≡ Lokaler Lauf — Token-Schätzung nicht aktualisiert"},
