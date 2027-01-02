@@ -185,13 +185,15 @@ jobs:
             "${APT[@]}" update -qq
             "${APT[@]}" install -y -qq --no-install-recommends squashfs-tools
           fi
-          python3 -m pip install --quiet --user defusedxml==0.7.1
+          python3 -m venv "$RUNNER_TEMP/pdfchat-dogrulama-venv"
+          "$RUNNER_TEMP/pdfchat-dogrulama-venv/bin/python" -m pip install --quiet defusedxml==0.7.1
+          echo "DOGRULAMA_PYTHON=$RUNNER_TEMP/pdfchat-dogrulama-venv/bin/python" >> "$GITHUB_ENV"
 
       - name: AppImage içerik ve boyut kapısı
         if: steps.eksik.outputs.atla != 'true'
         run: |
           set -euo pipefail
-          python3 scripts/appimage_denetle.py "dist/pdf-chat-$SURUM-x86_64.AppImage"
+          "$DOGRULAMA_PYTHON" scripts/appimage_denetle.py "dist/pdf-chat-$SURUM-x86_64.AppImage"
 
       - name: Release dosyalarını hazırla
         if: steps.eksik.outputs.atla != 'true'

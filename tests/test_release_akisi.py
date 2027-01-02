@@ -50,6 +50,9 @@ def test_release_akisi_appimage_ve_exe_derler():
     assert "scripts/release_dogrula.py" in y
     assert "scripts/appimage_denetle.py" in y
     assert "squashfs-tools" in y and "defusedxml==0.7.1" in y
+    assert "DOGRULAMA_PYTHON" in y and "python3 -m venv" in y
+    assert "pip install --quiet --user" not in y
+    assert "python3 scripts/appimage_denetle.py" not in y
     assert y.index("AppImage derle") < y.index("scripts/appimage_denetle.py")
     assert y.index("scripts/release_yukle.py") < y.index("scripts/release_dogrula.py")
 
