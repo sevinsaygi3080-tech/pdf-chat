@@ -17850,6 +17850,8 @@ class App(ctk.CTk):
         # or observes the missing record and discards its staged cache.
         with lock_mgr.acquire("pdf"):
             was_active = path == self.active_pdf_path
+            # Bekleyen pasif ön yükleme bu belgeyi yayınlamasın.
+            getattr(self, "_pasif_bekleyen", set()).discard(path)
             self.pdfs.pop(path, None)
             if was_active:
                 self.active_pdf_path = ""
@@ -22620,13 +22622,28 @@ class App(ctk.CTk):
                     _ui_metin(_ui_dili(), "pdf_yuklenemedi"),
                 )
 
-    def _pasif_pdfleri_on_yukle(self, paths: list[str]) -> None:
+    def _pasif_pdfleri_on_yukle(self, paths: list[str], nesil=None) -> None:
         """Geri yüklenen pasif PDF'leri arka planda hazırla; aktif belgeyi değiştirme."""
+        def _sahiplik_gecerli(path: str) -> bool:
+            # nesil: bu batch'i başlatan restore; yeni session/restore geldiyse geçersiz.
+            if nesil is None:
+                return True
+            return (
+                getattr(self, "_pasif_nesil", 0) == nesil
+                and path in getattr(self, "_pasif_bekleyen", set())
+            )
+
         for path in paths:
             if getattr(self, "_shutting_down", False) or getattr(self, "_loading_cancelled", False):
                 return
+            if not _sahiplik_gecerli(path):
+                continue
             try:
-                self._cache_active_pdf(path, bildir=False)
+                self._cache_active_pdf(
+                    path,
+                    bildir=False,
+                    kontrol=lambda p=path: _sahiplik_gecerli(p),
+                )
             except Exception as exc:
                 log.warning(
                     "Pasif PDF ön yükleme hatası: %s — %s",
