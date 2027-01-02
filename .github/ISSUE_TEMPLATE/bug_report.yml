@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Güvenlik açıkları için lütfen [SECURITY.md](../../SECURITY.md) adımlarını izleyin.
+        Güvenlik açıkları için lütfen [SECURITY.md](https://github.com/sevinsaygi3080-tech/pdf-chat/blob/main/SECURITY.md) adımlarını izleyin.
   - type: textarea
     id: ozet
     attributes:
@@ -54,5 +54,5 @@ body:
     id: gunlukler
     attributes:
       label: İlgili günlükler
-      description: Günlük parçalarını paylaşırken API anahtarı ve kişisel verileri çıkarın.
+      description: `PDFCHAT_LOG_LEVEL=DEBUG` günlükleri belge metni içerebilir. Paylaşmadan önce PDF metnini, API anahtarlarını ve kişisel verileri çıkarın.
       render: shell

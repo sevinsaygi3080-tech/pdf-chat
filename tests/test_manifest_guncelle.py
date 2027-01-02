@@ -100,3 +100,14 @@ def test_paket_dogrula_sirali_temiz(agac):
 def test_main_kullanim(agac, capsys):
     mod = _yukle('manifest_guncelle', SCRIPT)
     assert mod.main(['x']) == 2
+
+
+def test_status_yollari_yeniden_adlandirmayi_ve_klasoru_kapsar(tmp_path):
+    mod = _yukle('manifest_guncelle', SCRIPT)
+    (tmp_path / 'src').mkdir()
+    (tmp_path / 'src' / 'yeni.py').write_text('x = 1\n', encoding='utf-8')
+    (tmp_path / 'yeni-klasor').mkdir()
+    (tmp_path / 'yeni-klasor' / 'a.txt').write_text('x', encoding='utf-8')
+    metin = 'R  src/yeni.py\0src/eski.py\0?? yeni-klasor/\0'
+    yollar = mod._status_yollari(tmp_path, metin)
+    assert {'src/yeni.py', 'src/eski.py', 'yeni-klasor/a.txt'} <= yollar

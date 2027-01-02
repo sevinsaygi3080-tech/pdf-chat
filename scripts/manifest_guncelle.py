@@ -17,6 +17,8 @@ Davranış:
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,29 +48,52 @@ def _oku(manifest: Path) -> dict[str, str]:
     return girdiler
 
 
+def _status_yollari(kok: Path, metin: str) -> set[str]:
+    """`git status --porcelain=v1 -z` çıktısındaki yeni/eski yolları çıkar."""
+    yollar: set[str] = set()
+    parcalar = metin.split("\0")
+    i = 0
+    while i < len(parcalar):
+        parca = parcalar[i]
+        i += 1
+        if len(parca) < 4:
+            continue
+        durum, yol = parca[:2], parca[3:]
+        if durum[0] in "RC" or durum[1] in "RC":
+            if i < len(parcalar) and parcalar[i]:
+                yollar.add(parcalar[i])
+                i += 1
+        hedef = kok / yol
+        if durum == "??" and hedef.is_dir():
+            for dosya in hedef.rglob("*"):
+                if dosya.is_file():
+                    yollar.add(dosya.relative_to(kok).as_posix())
+        else:
+            yollar.add(yol)
+    return yollar
+
+
 def _degisenler(kok: Path) -> list[str]:
     """Git'te değişen/yeni/silinen yollar (repoya göreli)."""
     yollar: set[str] = set()
-    for komut in (["git", "status", "--porcelain=v1", "-z"],
-                  ["git", "diff", "--name-only", "HEAD"]):
-        try:
-            cikti = subprocess.run(komut, cwd=kok, capture_output=True,
-                                   text=True, timeout=30)
-        except Exception:
-            continue
-        if cikti.returncode != 0:
-            continue
-        if "-z" in komut:
-            parcalar = [p for p in cikti.stdout.split("\0") if p]
-            for parca in parcalar:
-                if parca.startswith("??") or parca[:2].strip() not in ("",):
-                    # durum sütunu + boşluk + yol
-                    yollar.add(parca[3:].strip()) if len(parca) > 3 else None
-        else:
-            for satir in cikti.stdout.splitlines():
-                satir = satir.strip()
-                if satir:
-                    yollar.add(satir)
+    git = shutil.which("git") or "git"
+    try:
+        durum = subprocess.run(
+            [git, "status", "--porcelain=v1", "-z"], cwd=kok,
+            capture_output=True, text=True, timeout=30)
+        if durum.returncode == 0:
+            yollar.update(_status_yollari(kok, durum.stdout))
+    except Exception:
+        pass
+    try:
+        fark = subprocess.run(
+            [git, "diff", "--name-only", "HEAD"], cwd=kok,
+            capture_output=True, text=True, timeout=30)
+        if fark.returncode == 0:
+            yollar.update(s.strip() for s in fark.stdout.splitlines()
+                          if s.strip())
+    except Exception:
+        pass
     # MANIFEST'in kendisi sonuç kümesindeyse çıkar (öz-hash aşağıda).
     yollar.discard("MANIFEST.sha256")
     return sorted(yollar)
@@ -115,7 +140,13 @@ def guncelle(kok: Path, secilen: list[str] | None = None,
         girdiler["MANIFEST.sha256"] = oz_hash
         tum = sorted(girdiler)
     metin = "".join(f"{girdiler[y]}  {y}\n" for y in tum)
-    manifest.write_text(metin, encoding="utf-8")
+    gecici = manifest.with_name(f".{manifest.name}.{os.getpid()}.tmp")
+    try:
+        gecici.write_text(metin, encoding="utf-8")
+        os.replace(gecici, manifest)
+    finally:
+        if gecici.exists():
+            gecici.unlink()
     return degisen
 
 

@@ -1,7 +1,8 @@
 # Katkı Rehberi
 
 PDF Chat'e katkıda bulunmak istediğiniz için teşekkürler. Proje Linux x86_64
-üzerinde Docker Engine ile geliştirilir ve test edilir.
+üzerinde Docker Engine ile geliştirilir ve test edilir. GUI testleri ve AppImage
+duman testleri için `python3-tk` ve `xvfb` sistem paketleri gerekir.
 
 ## Geliştirme ortamı
 
